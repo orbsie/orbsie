@@ -1,0 +1,260 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/modular-cave-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6d6f64756c61722d636176652d6b6974",
+  "archiveSha256": "48f37a6d4f241124cd7da17da1c6d4ed1bf1820bb149dcb233fbd5ebdd8ba996",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "0889f6cf5c972b42de634c2f1f8bec37d92e8d65acf28830afb159c04e3c6954",
+  "sourceId": "kenney-modular-cave-kit-20261214",
+  "namespace": "kenney.cave",
+  "title": "Kenney Modular Cave Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "1.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "corridor-corner.glb",
+      "id": "corridor-corner",
+      "label": "Corridor corner",
+      "summary": "Corridor corner. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Corridor corner",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor-intersection.glb",
+      "id": "corridor-intersection",
+      "label": "Corridor intersection",
+      "summary": "Corridor intersection. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Corridor intersection",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor-junction.glb",
+      "id": "corridor-junction",
+      "label": "Corridor junction",
+      "summary": "Corridor junction. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Corridor junction",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor-transition.glb",
+      "id": "corridor-transition",
+      "label": "Corridor transition",
+      "summary": "Corridor transition. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Corridor transition",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor-wide.glb",
+      "id": "corridor-wide",
+      "label": "Corridor wide",
+      "summary": "Corridor wide. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Corridor wide",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor.glb",
+      "id": "corridor",
+      "label": "Corridor",
+      "summary": "Corridor. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Corridor",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "gate-metal-bars.glb",
+      "id": "gate-metal-bars",
+      "label": "Gate metal bars",
+      "summary": "Gate metal bars. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Gate metal bars",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gate-overhang.glb",
+      "id": "gate-overhang",
+      "label": "Gate overhang",
+      "summary": "Gate overhang. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Gate overhang",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gate-rock.glb",
+      "id": "gate-rock",
+      "label": "Gate rock",
+      "summary": "Gate rock. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Gate rock",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ladder.glb",
+      "id": "ladder",
+      "label": "Ladder",
+      "summary": "Ladder. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Ladder",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "room-large.glb",
+      "id": "room-large",
+      "label": "Room large",
+      "summary": "Room large. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Room large",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "room-small.glb",
+      "id": "room-small",
+      "label": "Room small",
+      "summary": "Room small. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Room small",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "room-wide.glb",
+      "id": "room-wide",
+      "label": "Room wide",
+      "summary": "Room wide. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Room wide",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stairs-wide.glb",
+      "id": "stairs-wide",
+      "label": "Stairs wide",
+      "summary": "Stairs wide. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Stairs wide",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "template-floor-layer-hole.glb",
+      "id": "template-floor-layer-hole",
+      "label": "Template floor layer hole",
+      "summary": "Template floor layer hole. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Template floor layer hole",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "template-wall-stairs.glb",
+      "id": "template-wall-stairs",
+      "label": "Template wall stairs",
+      "summary": "Template wall stairs. Stylized 3D piece for cave scenes.",
+      "tags": [
+        "Template wall stairs",
+        "cave",
+        "mining",
+        "underground",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

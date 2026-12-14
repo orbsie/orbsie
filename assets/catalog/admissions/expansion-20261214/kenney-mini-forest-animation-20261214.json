@@ -1,0 +1,49 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/mini-forest",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6d696e692d666f72657374",
+  "archiveSha256": "8691614018075a66458e35915b8c358c2e6178648aedadafcdf313b924aa6581",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "0629109f3ab090d569835d035c5a1f90fc0b76727bec28b128a5b4c1d35dd8c2",
+  "publisher": "Kenney",
+  "title": "Kenney Mini Forest Characters",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "1.0",
+  "downloadedAt": "2026-12-14",
+  "namespace": "kenney.mini-forest",
+  "sourceId": "kenney-mini-forest-animation-20261214",
+  "modelRoot": "Models/GLB format",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "character-archer.glb",
+      "id": "character-archer",
+      "label": "Forest archer",
+      "summary": "Stylized forest archer with original locomotion clips and a named right-arm bone pivot for authored attachments.",
+      "tags": [
+        "Forest archer",
+        "storybook",
+        "stylized",
+        "low poly",
+        "character",
+        "skinned character",
+        "animated character"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "sprint",
+        "jump",
+        "crouch",
+        "sit"
+      ],
+      "nodeIndices": [
+        6
+      ]
+    }
+  ]
+}

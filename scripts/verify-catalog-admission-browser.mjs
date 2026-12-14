@@ -24,6 +24,9 @@ const sources = sourceIds.map((id) => {
   assert(assets.length, `Unknown or empty source ${id}`);
   return { id, assets };
 });
+const hasArticulation = sources.some(({ assets }) =>
+  assets.some(({ runtimeProfile }) => Boolean(runtimeProfile)),
+);
 const html = `<!doctype html><title>Catalog asset review</title><style>
 body{background:#f0f4f7;color:#243743;font:14px system-ui,sans-serif;margin:16px}
 #sheet{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
@@ -38,6 +41,7 @@ const { outputFiles } = await build({
       export { applyCatalogSurface, catalogAssetMaterialSide, createAssetDataTexture, createCatalogSurface } from "./src/lib/asset-texture";
       export { applyCatalogReflections } from "./src/lib/catalog-reflections";
       export { reconstructAssetGeometry } from "./src/lib/asset-geometry-queue";
+      ${hasArticulation ? 'export { prepareCatalogArticulation } from "./src/lib/catalog-articulation";' : ""}
     `,
     resolveDir: process.cwd(),
   },
@@ -117,36 +121,62 @@ try {
               );
             const bytes = await response.arrayBuffer();
             const start = performance.now();
-            const { decoded } = await new Promise((resolve, reject) => {
-              const timer = setTimeout(
-                () => reject(Error(`${asset.id} decode timed out`)),
-                10_000,
-              );
-              worker.onmessage = ({ data }) => {
-                clearTimeout(timer);
-                if (data.error) reject(Error(`${asset.id}: ${data.error}`));
-                else resolve(data);
-              };
-              worker.onerror = (event) => {
-                clearTimeout(timer);
-                reject(Error(`${asset.id}: ${event.message}`));
-              };
-              worker.postMessage(
-                {
-                  bytes,
-                  id: asset.id,
-                  asset,
-                  maxAssetBytes: 2 * 1024 * 1024,
-                  maxVertices: 65_000,
-                  maxGeometryBytes: 6 * 1024 * 1024,
-                  verifyManifest: true,
-                },
-                [bytes],
-              );
-            });
+            const prepared = asset.runtimeProfile
+              ? await (async () => {
+                  const digest = new Uint8Array(
+                    await crypto.subtle.digest("SHA-256", bytes),
+                  );
+                  const hex = Array.from(digest, (part) =>
+                    part.toString(16).padStart(2, "0"),
+                  ).join("");
+                  if (
+                    hex !== asset.sha256 ||
+                    bytes.byteLength !== asset.sizeBytes
+                  )
+                    throw Error(
+                      `${asset.id} does not match its admitted bytes.`,
+                    );
+                  return THREE.prepareCatalogArticulation(
+                    new Uint8Array(bytes),
+                    asset,
+                    65_000,
+                    6 * 1024 * 1024,
+                  );
+                })()
+              : THREE.reconstructAssetGeometry(
+                  (
+                    await new Promise((resolve, reject) => {
+                      const timer = setTimeout(
+                        () => reject(Error(`${asset.id} decode timed out`)),
+                        10_000,
+                      );
+                      worker.onmessage = ({ data }) => {
+                        clearTimeout(timer);
+                        if (data.error)
+                          reject(Error(`${asset.id}: ${data.error}`));
+                        else resolve(data);
+                      };
+                      worker.onerror = (event) => {
+                        clearTimeout(timer);
+                        reject(Error(`${asset.id}: ${event.message}`));
+                      };
+                      worker.postMessage(
+                        {
+                          bytes,
+                          id: asset.id,
+                          asset,
+                          maxAssetBytes: 2 * 1024 * 1024,
+                          maxVertices: 65_000,
+                          maxGeometryBytes: 6 * 1024 * 1024,
+                          verifyManifest: true,
+                        },
+                        [bytes],
+                      );
+                    })
+                  ).decoded,
+                );
             const decodeMs = performance.now() - start;
-            const { geometry, baseColorTexture, surface } =
-              THREE.reconstructAssetGeometry(decoded);
+            const { geometry, baseColorTexture, surface } = prepared;
             const box = geometry.boundingBox;
             const center = box.getCenter(new THREE.Vector3());
             const radius = box.getSize(new THREE.Vector3()).length() * 0.5;
@@ -175,7 +205,7 @@ try {
                   [0, 1.25, -4],
                 ]
               : [[3, 2.5, 4]];
-            for (const angle of angles) {
+            const appendAngle = async (angle) => {
               camera.position.set(...angle);
               camera.lookAt(0, 0, 0);
               renderer.render(scene, camera);
@@ -184,6 +214,48 @@ try {
               img.src = renderer.domElement.toDataURL();
               await img.decode();
               figure.append(img);
+            };
+            for (const angle of angles) await appendAngle(angle);
+            let motion;
+            if (prepared.articulation) {
+              const instance = prepared.articulation.createInstance();
+              const clip =
+                asset.runtimeProfile.clips.find(({ name }) =>
+                  /walk|run/i.test(name),
+                ) ?? asset.runtimeProfile.clips[0];
+              const positions = geometry.getAttribute("position").array;
+              try {
+                instance.sample(geometry, clip.id, 0);
+                const initial = positions.slice();
+                const samples = [0.23, 0.61];
+                let maxDelta = 0;
+                for (const time of samples) {
+                  instance.sample(
+                    geometry,
+                    clip.id,
+                    time * clip.durationSeconds,
+                  );
+                  for (let i = 0; i < positions.length; i++)
+                    maxDelta = Math.max(
+                      maxDelta,
+                      Math.abs(positions[i] - initial[i]),
+                    );
+                  await appendAngle(angles[0]);
+                }
+                if (!(maxDelta > 0.00001))
+                  throw Error(
+                    `${asset.id} clip ${clip.name} did not move the model.`,
+                  );
+                motion = {
+                  clipId: clip.id,
+                  clipName: clip.name,
+                  samples: samples.length,
+                  maxDelta,
+                };
+              } finally {
+                instance.dispose();
+                prepared.articulation.dispose();
+              }
             }
             const caption = document.createElement("figcaption");
             caption.textContent = asset.label;
@@ -191,9 +263,11 @@ try {
             document.querySelector("#sheet").append(figure);
             results.push({
               id: asset.id,
+              sha256: asset.sha256,
               vertices: geometry.getAttribute("position").count,
               texture: map ? [map.image.width, map.image.height] : null,
               views: angles.length,
+              ...(motion ? { motion } : {}),
               doubleSided: material.side === THREE.DoubleSide,
               normalTexture: maps?.normal
                 ? [maps.normal.image.width, maps.normal.image.height]

@@ -1,0 +1,262 @@
+{
+  "reviewer": "Codex visual and motion review",
+  "browserReportSha256": "bbaa5fe677df56050d84fd2eb113fe0a945733a99ac68c4a03959082d16b487e",
+  "decisions": [
+    {
+      "id": "kenney.cube-pets.animal-beaver",
+      "sha256": "052603693c08bf7b0fd3a079c070ea2a853faa78401c3bdf9470ab7b1c3b1eb9",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-bee",
+      "sha256": "07258f1354c3068a796f9ef25c3df8af78a2a9dbcd0d8ef00191240589028295",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-bunny",
+      "sha256": "6730b88b0b27ae3dc11e937a1a060d0d364d5181c7fd2ea97799ddbda164ceb5",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-cat",
+      "sha256": "3e6e19b0e1215497b649924835c11f5d39d20b5c7d89ede0b9f433598472ed57",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-caterpillar",
+      "sha256": "e84f096eecce0858994d686f38259afd34a8211442c5fdb40d8eb37f90c449e8",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-chick",
+      "sha256": "abf401d91f4804097615d68e66d45b7edf2fbd2d9487af9bb4764e5b934dd7d7",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-cow",
+      "sha256": "2a69e73f7aa716d57af75f89cc23452c3e078c6c271b89e9302a511ca4e24c98",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-crab",
+      "sha256": "1e415b7429cdddf72081ddd371c75f30bc33d501e727f5bdeee8ce5c1de6b8c1",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-deer",
+      "sha256": "07ec9f414b243c8fc06a8ac125e144962cf0fcdbacea33a523e8339e5ff7ec1e",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-dog",
+      "sha256": "53464336be88e7ef8bb523f6c473eb51616836b2510722fa02fdc3423bed4fb3",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-elephant",
+      "sha256": "f58f869a805187e4bd38b6b5ef086b04fe21c32e35672f8cb3269d5cf07d4f01",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-fish",
+      "sha256": "e030b79c606ca61a32751ee03120042b53f3a61966327055c08a8c0b924af0a3",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-fox",
+      "sha256": "9fe47f0284e42aaafc227802b0245e463056a5a52af817add3c99caec85526a9",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-giraffe",
+      "sha256": "d214d3b37656d6d3058a0e06b9b1f120489f004ad50dfb3d36654d716c1cf816",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-hog",
+      "sha256": "4ef6aa4f15bd362f348d24becae52c414fbeffd980abca38ca0af005f4ce1b90",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-koala",
+      "sha256": "f5f634160faf5dc11431519b294914c3c7f9e16ef6d41a179222a5ca4f92669b",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-lion",
+      "sha256": "8703bbf0ee9877eb2a0f2afc9e0c6393b0e5511a8f8570bef55080980ac4ef81",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-monkey",
+      "sha256": "049225eb13a2e1b284901dfe8017c9029080e9159393893a7f3a640fa9895804",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-panda",
+      "sha256": "6ac94f96759d52ec83a3df32efec3229a5c057505df8abc980538ae056249317",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-parrot",
+      "sha256": "4f562e675ec1a4ecf518d3172a65cafe7b477baa2f3f536634f45929648308db",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-penguin",
+      "sha256": "f5a4a84c67ed750f295bfb189e2da89d402a0f4d9a28c2730e29a71386407927",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-pig",
+      "sha256": "15a7bc0b55820bc75f9fce12d8ed084c7541f2ffdebb0c0e4572704cd9abe24f",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.cube-pets.animal-polar",
+      "sha256": "f32fd21170a18f7a9a8d240c969a8ed8a61d64e6e23b95b83b6fec079ab887f5",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "reject",
+      "notes": "Keep as a bear-family variant of the selected cube panda for milestone counting."
+    },
+    {
+      "id": "kenney.cube-pets.animal-tiger",
+      "sha256": "67c5cdc7aef0aeb492092af38f1dfce48dd509fbba105589519549c8889365c5",
+      "evidenceSourceId": "kenney-cube-pets-animation-20261214",
+      "evidenceSha256": "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.mini-forest.character-archer",
+      "sha256": "5f6a75cbeb9360d98f1fdb785345b632ad767f45bebe8fdcdf28ee0349a5e4a2",
+      "evidenceSourceId": "kenney-mini-forest-animation-20261214",
+      "evidenceSha256": "1e5014fa74ae1f3ac602d79a64a7edae23b12e8b17b4fe3a29c26882f103da2c",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.platformer.character-oobi",
+      "sha256": "69926b28742599194338815fd10e2c4c2f9a5666dd1409a560144635fa2196f9",
+      "evidenceSourceId": "kenney-platformer-kit-animation-20261214",
+      "evidenceSha256": "c3e09b924ffb902d9c00d2507465cb013d0342f25ce49ec700df3bc83963f3dd",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.platformer.character-oodi",
+      "sha256": "c5febded927823ba189f9c260c375c3b3cc5dffa02f8f7b1e5a70dce0b7c99ca",
+      "evidenceSourceId": "kenney-platformer-kit-animation-20261214",
+      "evidenceSha256": "c3e09b924ffb902d9c00d2507465cb013d0342f25ce49ec700df3bc83963f3dd",
+      "decision": "reject",
+      "notes": "Keep as a face and palette variant of the selected Oobi space-suit protagonist."
+    },
+    {
+      "id": "kenney.platformer.character-ooli",
+      "sha256": "142f4431b4d78985990508a11866207cc6d9c5f699403297037911be507bae05",
+      "evidenceSourceId": "kenney-platformer-kit-animation-20261214",
+      "evidenceSha256": "c3e09b924ffb902d9c00d2507465cb013d0342f25ce49ec700df3bc83963f3dd",
+      "decision": "reject",
+      "notes": "Keep as a face and palette variant of the selected Oobi space-suit protagonist."
+    },
+    {
+      "id": "kenney.platformer.character-oopi",
+      "sha256": "d5e1683297075bcea879b135b1b77c2ecd75b7729d48280a7304c12b293b03a0",
+      "evidenceSourceId": "kenney-platformer-kit-animation-20261214",
+      "evidenceSha256": "c3e09b924ffb902d9c00d2507465cb013d0342f25ce49ec700df3bc83963f3dd",
+      "decision": "reject",
+      "notes": "Keep as a face and palette variant of the selected Oobi space-suit protagonist."
+    },
+    {
+      "id": "kenney.platformer.character-oozi",
+      "sha256": "7cfe276954bb5e6c6fe6f2abd16a861082661da43be9329155cbb88240e7dcc1",
+      "evidenceSourceId": "kenney-platformer-kit-animation-20261214",
+      "evidenceSha256": "c3e09b924ffb902d9c00d2507465cb013d0342f25ce49ec700df3bc83963f3dd",
+      "decision": "reject",
+      "notes": "Keep as a face and palette variant of the selected Oobi space-suit protagonist."
+    },
+    {
+      "id": "kenney.arcade.character-employee",
+      "sha256": "f70f24813bc9c67a3eacbb8b58a9311f3bf1580c4177935acda750718fcd278f",
+      "evidenceSourceId": "kenney-mini-arcade-animation-20261214",
+      "evidenceSha256": "e2b0e08208876f67896bab9b895390b85438084ad5dd46388f449166f5e9263e",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    },
+    {
+      "id": "kenney.arcade.character-gamer",
+      "sha256": "52c8281197308e984860d65b9494c60515ce939945e419d133c21e30c2676a66",
+      "evidenceSourceId": "kenney-mini-arcade-animation-20261214",
+      "evidenceSha256": "e2b0e08208876f67896bab9b895390b85438084ad5dd46388f449166f5e9263e",
+      "decision": "approve",
+      "notes": "Read the body and material detail from front, rear and three-quarter views, with visible source locomotion in two sampled poses."
+    }
+  ]
+}

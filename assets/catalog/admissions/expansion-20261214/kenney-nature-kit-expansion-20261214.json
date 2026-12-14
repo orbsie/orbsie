@@ -1,0 +1,802 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/nature-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6e61747572652d6b6974",
+  "archiveSha256": "fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "cb96b75e3560ac78d7a53ce6f083f4cdb5c53faea6141b62d63458dcfe1e4b9d",
+  "sourceId": "kenney-nature-kit-expansion-20261214",
+  "namespace": "kenney.nature",
+  "title": "Kenney Nature Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLTF format",
+  "storage": "gcs",
+  "format": "original-glb",
+  "assets": [
+    {
+      "file": "bed.glb",
+      "id": "bed",
+      "label": "Folding camping cot",
+      "summary": "Raised turquoise camping cot with a small pillow and crossed wooden legs.",
+      "tags": [
+        "Folding camping cot",
+        "camp bed",
+        "cot",
+        "folding bed",
+        "camp furniture",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bridge_stoneRound.glb",
+      "id": "bridge-stone-round",
+      "label": "Arched pale stone bridge",
+      "summary": "Pale stone footbridge with an open arch underneath and low parapets.",
+      "tags": [
+        "Arched pale stone bridge",
+        "stone bridge",
+        "arched bridge",
+        "footbridge",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "bridge_woodNarrow.glb",
+      "id": "bridge-wood-narrow",
+      "label": "Narrow timber bridge",
+      "summary": "Short flat timber footbridge with rails and squared corner posts.",
+      "tags": [
+        "Narrow timber bridge",
+        "timber bridge",
+        "narrow footbridge",
+        "wood rails",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cactus_short.glb",
+      "id": "cactus-short",
+      "label": "Cactus short",
+      "summary": "Cactus short. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Cactus short",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cactus_tall.glb",
+      "id": "cactus-tall",
+      "label": "Cactus tall",
+      "summary": "Cactus tall. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Cactus tall",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "campfire_bricks.glb",
+      "id": "campfire-bricks",
+      "label": "Campfire bricks",
+      "summary": "Campfire bricks. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Campfire bricks",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "canoe_paddle.glb",
+      "id": "canoe-paddle",
+      "label": "Canoe paddle",
+      "summary": "Canoe paddle. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Canoe paddle",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cliff_cave_rock.glb",
+      "id": "cliff-cave-rock",
+      "label": "Earth cliff cave entrance",
+      "summary": "Earth-toned cliff panel cut with an irregular passable-looking cave arch.",
+      "tags": [
+        "Earth cliff cave entrance",
+        "cliff opening",
+        "cave entrance",
+        "terrain module",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cliff_corner_rock.glb",
+      "id": "cliff-corner-rock",
+      "label": "Earth cliff corner trim",
+      "summary": "Narrow earth-toned trim for joining cliff modules at a corner.",
+      "tags": [
+        "Earth cliff corner trim",
+        "cliff corner",
+        "terrain trim",
+        "cliff edge",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cliff_steps_rock.glb",
+      "id": "cliff-steps-rock",
+      "label": "Cliff steps rock",
+      "summary": "Cliff steps rock. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Cliff steps rock",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cliff_waterfall_rock.glb",
+      "id": "cliff-waterfall-rock",
+      "label": "Cliff waterfall panel",
+      "summary": "Vertical terrain panel with blue water down one face and earth-colored banks.",
+      "tags": [
+        "Cliff waterfall panel",
+        "waterfall",
+        "cliff water panel",
+        "terrain module",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "crop_carrot.glb",
+      "id": "crop-carrot",
+      "label": "Crop carrot",
+      "summary": "Crop carrot. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Crop carrot",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "crop_pumpkin.glb",
+      "id": "crop-pumpkin",
+      "label": "Crop pumpkin",
+      "summary": "Crop pumpkin. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Crop pumpkin",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "crops_cornStageD.glb",
+      "id": "crops-corn-stage-d",
+      "label": "Mature corn stalk",
+      "summary": "Tall mature corn with a series of leaves and pale cobs.",
+      "tags": [
+        "Mature corn stalk",
+        "corn",
+        "maize",
+        "farm crop",
+        "harvest",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "crops_wheatStageB.glb",
+      "id": "crops-wheat-stage-b",
+      "label": "Mature wheat cluster",
+      "summary": "Group of slender pale stalks with visible seed heads.",
+      "tags": [
+        "Mature wheat cluster",
+        "wheat",
+        "grain",
+        "field crop",
+        "harvest",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "fence_corner.glb",
+      "id": "fence-corner",
+      "label": "Fence corner",
+      "summary": "Fence corner. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Fence corner",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence_planks.glb",
+      "id": "fence-planks",
+      "label": "Fence planks",
+      "summary": "Fence planks. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Fence planks",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "flower_purpleA.glb",
+      "id": "flower-purple-a",
+      "label": "Purple bell flower",
+      "summary": "Single purple bell-shaped bloom on a low two-leaf stem.",
+      "tags": [
+        "Purple bell flower",
+        "purple flower",
+        "bell flower",
+        "garden plant",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "flower_redB.glb",
+      "id": "flower-red-b",
+      "label": "Red polygonal flower",
+      "summary": "Single red angular bloom with a thick stem and leaf detail.",
+      "tags": [
+        "Red polygonal flower",
+        "red flower",
+        "red bloom",
+        "garden plant",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "flower_yellowC.glb",
+      "id": "flower-yellow-c",
+      "label": "Yellow cup flower",
+      "summary": "Wide yellow cup-shaped bloom on a short leafy stem.",
+      "tags": [
+        "Yellow cup flower",
+        "yellow flower",
+        "cup flower",
+        "garden plant",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "grass_leafsLarge.glb",
+      "id": "grass-leafs-large",
+      "label": "Dense ground foliage",
+      "summary": "Low cluster of angular leaves, suitable for forest floor patches.",
+      "tags": [
+        "Dense ground foliage",
+        "ground foliage",
+        "leaf cluster",
+        "understory",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "ground_pathCross.glb",
+      "id": "ground-path-cross",
+      "label": "Ground path cross",
+      "summary": "Ground path cross. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Ground path cross",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "ground_pathStraight.glb",
+      "id": "ground-path-straight",
+      "label": "Ground path straight",
+      "summary": "Ground path straight. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Ground path straight",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "ground_riverBend.glb",
+      "id": "ground-river-bend",
+      "label": "Ground river bend",
+      "summary": "Ground river bend. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Ground river bend",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "lily_large.glb",
+      "id": "lily-large",
+      "label": "Lily pad with pink flower",
+      "summary": "Flat green lily pad with a small faceted pink bloom.",
+      "tags": [
+        "Lily pad with pink flower",
+        "lily pad",
+        "water lily",
+        "pond flower",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "log_stack.glb",
+      "id": "log-stack",
+      "label": "Log stack",
+      "summary": "Log stack. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Log stack",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "mushroom_redGroup.glb",
+      "id": "mushroom-red-group",
+      "label": "Mushroom red group",
+      "summary": "Mushroom red group. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Mushroom red group",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "path_stoneCircle.glb",
+      "id": "path-stone-circle",
+      "label": "Path stone circle",
+      "summary": "Path stone circle. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Path stone circle",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "plant_bushTriangle.glb",
+      "id": "plant-bush-triangle",
+      "label": "Plant bush triangle",
+      "summary": "Plant bush triangle. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Plant bush triangle",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "rock_largeE.glb",
+      "id": "rock-large-e",
+      "label": "Broad grass-topped rock",
+      "summary": "Low broad tan rock with a flat green grassy top.",
+      "tags": [
+        "Broad grass-topped rock",
+        "grassy rock",
+        "flat boulder",
+        "stepping stone",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rock_tallF.glb",
+      "id": "rock-tall-f",
+      "label": "Grass-topped stone spire",
+      "summary": "Tall tapered earth-toned rock with a green top and rear band.",
+      "tags": [
+        "Grass-topped stone spire",
+        "rock spire",
+        "grassy cliff",
+        "stone pillar",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "statue_column.glb",
+      "id": "statue-column",
+      "label": "Statue column",
+      "summary": "Statue column. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Statue column",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "statue_head.glb",
+      "id": "statue-head",
+      "label": "Statue head",
+      "summary": "Statue head. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Statue head",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "statue_obelisk.glb",
+      "id": "statue-obelisk",
+      "label": "Statue obelisk",
+      "summary": "Statue obelisk. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Statue obelisk",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stump_old.glb",
+      "id": "stump-old",
+      "label": "Stump old",
+      "summary": "Stump old. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Stump old",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stump_round.glb",
+      "id": "stump-round",
+      "label": "Stump round",
+      "summary": "Stump round. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Stump round",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tent_detailedOpen.glb",
+      "id": "tent-detailed-open",
+      "label": "Tent detailed open",
+      "summary": "Tent detailed open. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Tent detailed open",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tree_blocks.glb",
+      "id": "tree-blocks",
+      "label": "Block-canopy tree",
+      "summary": "Tree with a tiered cubic green canopy.",
+      "tags": [
+        "Block-canopy tree",
+        "blocky tree",
+        "box canopy",
+        "voxel tree",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree_cone.glb",
+      "id": "tree-cone",
+      "label": "Cone-canopy tree",
+      "summary": "Tree with a single rounded cone canopy on a tan trunk.",
+      "tags": [
+        "Cone-canopy tree",
+        "conical tree",
+        "tree canopy",
+        "storybook tree",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree_detailed.glb",
+      "id": "tree-detailed",
+      "label": "Branching block-canopy tree",
+      "summary": "Tall trunk supporting three separate blocky green canopies.",
+      "tags": [
+        "Branching block-canopy tree",
+        "branching tree",
+        "block canopy",
+        "three crowns",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree_oak.glb",
+      "id": "tree-oak",
+      "label": "Round oak tree",
+      "summary": "Single round faceted green crown with a low exposed root flare.",
+      "tags": [
+        "Round oak tree",
+        "oak",
+        "round canopy",
+        "deciduous tree",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree_palmBend.glb",
+      "id": "tree-palm-bend",
+      "label": "Bent palm tree",
+      "summary": "Curved bare trunk with a crown of drooping fronds.",
+      "tags": [
+        "Bent palm tree",
+        "palm",
+        "tropical tree",
+        "beach foliage",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree_pineGroundA.glb",
+      "id": "tree-pine-ground-a",
+      "label": "Ground-sweeping fir",
+      "summary": "Conical evergreen with deep green foliage extending down to the ground.",
+      "tags": [
+        "Ground-sweeping fir",
+        "fir",
+        "pine",
+        "ground-sweeping branches",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree_pineRoundA.glb",
+      "id": "tree-pine-round-a",
+      "label": "Tiered rounded pine",
+      "summary": "Pine tree with graduated green tiers, separated by short visible branch gaps.",
+      "tags": [
+        "Tiered rounded pine",
+        "pine",
+        "evergreen",
+        "tiered canopy",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree_pineTallB.glb",
+      "id": "tree-pine-tall-b",
+      "label": "High-canopy pine",
+      "summary": "Pine with a long bare trunk and a small pointed canopy.",
+      "tags": [
+        "High-canopy pine",
+        "tall pine",
+        "exposed trunk",
+        "conifer",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree_plateau.glb",
+      "id": "tree-plateau",
+      "label": "Flat-crown branching tree",
+      "summary": "Tall trunk with several flat-topped, spreading green crowns.",
+      "tags": [
+        "Flat-crown branching tree",
+        "flat crown",
+        "branching tree",
+        "umbrella tree",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree_thin.glb",
+      "id": "tree-thin",
+      "label": "Slender multi-crown tree",
+      "summary": "Slender trunk with a tall top crown and two compact side crowns.",
+      "tags": [
+        "Slender multi-crown tree",
+        "slender tree",
+        "side crowns",
+        "deciduous tree",
+        "forest",
+        "storybook",
+        "nature",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

@@ -1,0 +1,67 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/mini-arcade",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6d696e692d617263616465",
+  "archiveSha256": "2acfe5cb44d392e834f77cf5488528c7cd45427cdf5fb941ce99856276158c19",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "f6042b6169407f419031ae0a0577c71d05b0033af5fa708cc77dce5731af886c",
+  "publisher": "Kenney",
+  "title": "Kenney Mini Arcade Characters",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "1.2",
+  "downloadedAt": "2026-12-14",
+  "namespace": "kenney.arcade",
+  "sourceId": "kenney-mini-arcade-animation-20261214",
+  "modelRoot": "Models/GLB format",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "character-employee.glb",
+      "id": "character-employee",
+      "label": "Arcade employee",
+      "summary": "Stylized arcade employee character with compact source locomotion clips.",
+      "tags": [
+        "Arcade employee",
+        "storybook",
+        "stylized",
+        "low poly",
+        "character",
+        "skinned character",
+        "animated character"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "sprint",
+        "jump"
+      ]
+    },
+    {
+      "file": "character-gamer.glb",
+      "id": "character-gamer",
+      "label": "Arcade player",
+      "summary": "Stylized arcade player character with compact source locomotion clips.",
+      "tags": [
+        "Arcade player",
+        "storybook",
+        "stylized",
+        "low poly",
+        "character",
+        "skinned character",
+        "animated character"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "sprint",
+        "jump"
+      ]
+    }
+  ]
+}

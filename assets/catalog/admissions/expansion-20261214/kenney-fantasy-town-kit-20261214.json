@@ -1,0 +1,537 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/fantasy-town-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f66616e746173792d746f776e2d6b6974",
+  "archiveSha256": "1a7530c09f4d2fa2cdee259876f089334f8b1f27fa86a0c4f54ef86cdd8676ef",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "fb8e4817197ef9f62215e95b4451a0f09c769c8e03e416e3a2ce108dfa6117e4",
+  "sourceId": "kenney-fantasy-town-kit-20261214",
+  "namespace": "kenney.fantasy-town",
+  "title": "Kenney Fantasy Town Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "balcony-wall-fence.glb",
+      "id": "balcony-wall-fence",
+      "label": "Timber balcony rail section",
+      "summary": "Timber railing piece with short spindles and shaped side posts.",
+      "tags": [
+        "Timber balcony rail section",
+        "balcony railing",
+        "wood fence",
+        "village trim",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cart-high.glb",
+      "id": "cart-high",
+      "label": "Covered wooden cart",
+      "summary": "Tall wheeled cart with curved timber bows over a tan covered load.",
+      "tags": [
+        "Covered wooden cart",
+        "covered wagon",
+        "village cart",
+        "trade cart",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cart.glb",
+      "id": "cart",
+      "label": "Open wooden utility cart",
+      "summary": "Two-wheel timber cart with a shallow open bed and short rails.",
+      "tags": [
+        "Open wooden utility cart",
+        "wood cart",
+        "utility wagon",
+        "market transport",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "chimney.glb",
+      "id": "chimney",
+      "label": "Chimney",
+      "summary": "Chimney. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Chimney",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "fence-broken.glb",
+      "id": "fence-broken",
+      "label": "Fence broken",
+      "summary": "Fence broken. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Fence broken",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence-gate.glb",
+      "id": "fence-gate",
+      "label": "Fence gate",
+      "summary": "Fence gate. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Fence gate",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hedge-gate.glb",
+      "id": "hedge-gate",
+      "label": "Hedge gate",
+      "summary": "Hedge gate. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Hedge gate",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "hedge-large.glb",
+      "id": "hedge-large",
+      "label": "Hedge large",
+      "summary": "Hedge large. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Hedge large",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "lantern.glb",
+      "id": "lantern",
+      "label": "Slender village street lamp",
+      "summary": "Tall gray street-lamp model with a small tapered lamp head.",
+      "tags": [
+        "Slender village street lamp",
+        "street lamp",
+        "village lamp",
+        "lamppost",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "planks-opening.glb",
+      "id": "planks-opening",
+      "label": "Wood floor with square opening",
+      "summary": "Flat wood plank module leaving a square floor opening.",
+      "tags": [
+        "Wood floor with square opening",
+        "floor hatch frame",
+        "wood floor",
+        "access opening",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "road-bend.glb",
+      "id": "road-bend",
+      "label": "Road bend",
+      "summary": "Road bend. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Road bend",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "road-edge-slope.glb",
+      "id": "road-edge-slope",
+      "label": "Road edge slope",
+      "summary": "Road edge slope. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Road edge slope",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road-slope.glb",
+      "id": "road-slope",
+      "label": "Road slope",
+      "summary": "Road slope. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Road slope",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roof-flat.glb",
+      "id": "roof-flat",
+      "label": "Roof flat",
+      "summary": "Roof flat. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Roof flat",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "roof-gable.glb",
+      "id": "roof-gable",
+      "label": "Roof gable",
+      "summary": "Roof gable. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Roof gable",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "roof-high-point.glb",
+      "id": "roof-high-point",
+      "label": "Red peaked tower roof",
+      "summary": "Tall tapering red roof cap for a small tower.",
+      "tags": [
+        "Red peaked tower roof",
+        "tower roof",
+        "peak roof",
+        "village turret",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "roof-window.glb",
+      "id": "roof-window",
+      "label": "Green roof dormer module",
+      "summary": "Small projecting roof and wall section framing a recessed dormer.",
+      "tags": [
+        "Green roof dormer module",
+        "dormer",
+        "roof window",
+        "roof module",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-stone-handrail.glb",
+      "id": "stairs-stone-handrail",
+      "label": "Stairs stone handrail",
+      "summary": "Stairs stone handrail. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Stairs stone handrail",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-stone-round.glb",
+      "id": "stairs-stone-round",
+      "label": "Curved stone staircase",
+      "summary": "Pale stone treads climbing around a central pillar.",
+      "tags": [
+        "Curved stone staircase",
+        "spiral staircase",
+        "stone stairs",
+        "curved stairs",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stall-bench.glb",
+      "id": "stall-bench",
+      "label": "Stall bench",
+      "summary": "Stall bench. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Stall bench",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stall-stool.glb",
+      "id": "stall-stool",
+      "label": "Stall stool",
+      "summary": "Stall stool. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Stall stool",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stall.glb",
+      "id": "stall",
+      "label": "Wooden market display table",
+      "summary": "Simple low timber table with a wide rectangular display surface.",
+      "tags": [
+        "Wooden market display table",
+        "market table",
+        "merchant stall",
+        "display table",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-arch.glb",
+      "id": "wall-arch",
+      "label": "Wall arch support",
+      "summary": "A narrow stone-and-timber side support for assembling a wall arch.",
+      "tags": [
+        "Wall arch support",
+        "arch support",
+        "jamb",
+        "wall trim",
+        "module",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-broken.glb",
+      "id": "wall-broken",
+      "label": "Wall broken",
+      "summary": "Wall broken. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Wall broken",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-door.glb",
+      "id": "wall-door",
+      "label": "Wall door",
+      "summary": "Wall door. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Wall door",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-doorway-round.glb",
+      "id": "wall-doorway-round",
+      "label": "Wall doorway round",
+      "summary": "Wall doorway round. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Wall doorway round",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-window-round.glb",
+      "id": "wall-window-round",
+      "label": "Wall window round",
+      "summary": "Wall window round. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Wall window round",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-window-shutters.glb",
+      "id": "wall-window-shutters",
+      "label": "Wall window shutters",
+      "summary": "Wall window shutters. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Wall window shutters",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-wood-corner.glb",
+      "id": "wall-wood-corner",
+      "label": "Wall wood corner",
+      "summary": "Wall wood corner. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Wall wood corner",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "watermill.glb",
+      "id": "watermill",
+      "label": "Waterwheel",
+      "summary": "A timber paddled wheel for dressing a mill beside a waterway.",
+      "tags": [
+        "Waterwheel",
+        "waterwheel",
+        "paddle wheel",
+        "mill part",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wheel.glb",
+      "id": "wheel",
+      "label": "Wheel",
+      "summary": "Wheel. Stylized 3D piece for village scenes.",
+      "tags": [
+        "Wheel",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "windmill.glb",
+      "id": "windmill",
+      "label": "Windmill sails",
+      "summary": "A four-armed wooden sail assembly for a custom windmill body.",
+      "tags": [
+        "Windmill sails",
+        "windmill sails",
+        "windmill blades",
+        "mill part",
+        "village",
+        "storybook",
+        "medieval",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

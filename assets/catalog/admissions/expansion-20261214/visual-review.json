@@ -1,0 +1,1406 @@
+{
+  "reviewer": "Codex visual review with independent product review",
+  "browserReportSha256": "cfed69173c2dedee28bd01edaeea3b91cb66b1a0765a346defb8c7ddd764e0e0",
+  "decisions": [
+    {
+      "id": "kenney.mini-forest.bridge",
+      "sha256": "660698aee857357fe8b67afc238d0d5f92da3758b2ed882489fb1b29c91f6b72",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.building-platform",
+      "sha256": "c318b4d425c0b65c99198cdd2546b16804115190480d381fd1db07b85df385f8",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.building-roof",
+      "sha256": "0582b36834d3bb2708c0993372d10b3a444f3e9df9756e3113d0f2826e1eb2c8",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.building-structure",
+      "sha256": "f27ae2210309b772421b444b0459982ac69e8633f87b1a5a202bdc73d8657442",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.fence",
+      "sha256": "da6fc21b0dff78a28837e082300a6ed7437066c108e80883eeb0971f5825dfc5",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.flag",
+      "sha256": "aeeb758a236225c1b2d8b653df1de41ac06ebba3fab46dda56252bd9de2edd11",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.ladder",
+      "sha256": "de4dbc21efcd03b6f11aeb0626dea8db1410aa39fde4d5073c6854ce2983fd6e",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.patch-dirt",
+      "sha256": "59664b94a495a121fba011222f9a13a21e44ca29c899dad3d05b3577c35a3e89",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.patch-grass",
+      "sha256": "04a49c8c177842e470483a5f299d5e11483e7be146685145b89ed91e2a5f95cf",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.plant",
+      "sha256": "62d0d21708f2fd99f51650011fa6f7cc221c8ecd7739bde9bf6fc72eecbf2bec",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.platform",
+      "sha256": "5cb3abc7434d0eab07f04f635729ec54a7b0746fca7010c86102125b5ba3d8ee",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.rocks-high",
+      "sha256": "c59329a5a3875d86c14fe50e60f9ee40f66a29d9e3e0ec422bc9b81e0a6f3f3b",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.rocks-low",
+      "sha256": "f1963ef7f485b8f82fd897d2e1639f64bfa649170233036bd98966343935b7d7",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.rocks-ramp",
+      "sha256": "7745306eb8e1fba90632663b409ba1f446a3801ab1a99e0c6578d7b843314a60",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.stones",
+      "sha256": "35b1f35bd6da36bba8a864e911b8125383385f93961f94c16bbba0bab05be689",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.target",
+      "sha256": "aef7a7c412fb93fcba1e89ea82124711c505da48afb16ad564c8bd4163960554",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.tent",
+      "sha256": "75614842ec8cad5e0a01df33f444583b136012bb69d81efc7e14814531f20104",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.tree-high",
+      "sha256": "04a1879aeedb6f4ebba7b7470458425203898f978c9095d166650e70f16e38fc",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.mini-forest.tree",
+      "sha256": "6f384310e9d8da9a93b0da18bca3d0e91588790187eae6a42f960c2fabff38eb",
+      "evidenceSourceId": "kenney-mini-forest-20261214",
+      "evidenceSha256": "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+      "decision": "approve",
+      "notes": "The three views show clear distinct silhouettes and the matching woodland palette."
+    },
+    {
+      "id": "kenney.nature.bed",
+      "sha256": "ed064d4d9e6cf0c87f9146cb38a652d0df5427b60d0486fed190ab74d9510df4",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.bridge-stone-round",
+      "sha256": "0b2254c5eb59a5fac2c7185cdc9af8efb941a31f0c0fb5a3fabaeb60c0108b41",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.bridge-wood-narrow",
+      "sha256": "df46d1ba2ae557f3c69850c4faf03bcd16786fff305bce772f5b260e50def351",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.cactus-short",
+      "sha256": "81ac9fc4c66eacceaf4aebcb6df3468ea450a2f5081151bb11400282efbc51bd",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.cactus-tall",
+      "sha256": "d43a1aca5952e1f8a104d64a0edfec09c39f15102ca6bdc531460dd5a2c53d25",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.campfire-bricks",
+      "sha256": "ecdca761c6c07ee417261140d5449872b7f51f3671df2d536e2a03b65480563f",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.canoe-paddle",
+      "sha256": "7f8e0bc5beacfa1e4ae12f942ab045b1f7a13a04b497859f749bf7999b99d0bd",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.cliff-cave-rock",
+      "sha256": "2d83296b0166ad0e980152ad4f45b4e45349e932a6b6c2adbe7eb606a6472d8d",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.cliff-corner-rock",
+      "sha256": "4a22b80e18ac1798035867b7ff6e4d78161fa25b507112c903ad6f80765cf181",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.cliff-steps-rock",
+      "sha256": "f290e67a836ec459efcedb013f67258c2043fec128f07d6a16454e8505b7530f",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.cliff-waterfall-rock",
+      "sha256": "08063b24498cae385c204e9038a72f0dd438fdfa29ecf106a0df5e656b7edff6",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.crop-carrot",
+      "sha256": "2a3641c609dd837a4feebb4f5c95d4cd43c3046e800acd416f4f6a3b923ba9d8",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.crop-pumpkin",
+      "sha256": "5b4878c5996033629419c26ac32153ce8ac06bbbdac98e4fa8a5cbab98f78077",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.crops-corn-stage-d",
+      "sha256": "d90d9cbba85e99526b254adee638495f914480831ab41d00807378c004c112c3",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.crops-wheat-stage-b",
+      "sha256": "589db4d6fe0bd7616c1f1c2f10a335704b2dad5d24638dc08a5b2e5334c68852",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.fence-corner",
+      "sha256": "f37060de68c5680e518183d44e7ac498e0bfe7b04f3fe71e355d8a4670ef83f1",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.fence-planks",
+      "sha256": "2db68f60d24443dbeab05dedd92fcc665d0e21bd261c6a668ea9022a732a06a9",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.flower-purple-a",
+      "sha256": "f6fc34c96a03420a74fe36d4c2d0ec88f15204fcad99cd1416c3c4ecb22e48c4",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.flower-red-b",
+      "sha256": "1ed430a4ee2be9e86649e1ce22ec23162814a3f8c2ad133117315db19293fc16",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.flower-yellow-c",
+      "sha256": "4115c017390b3e157466a8719e9e2af6c5385505135e7012982b9410760ba9f3",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.grass-leafs-large",
+      "sha256": "a68b9b3d9639afaeb4ace840d5a8e3f21ffc4e8afc1eab15566500fbb2bee3e3",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.ground-path-cross",
+      "sha256": "6638d277b1fa06912d7fe2617f25507c14dfa7a39b16211d73bf4ae6ca79bb2f",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.ground-path-straight",
+      "sha256": "86a1e88aaa028ccdfb98b6653c282c6aadb0fbccf9c4de00a834516b9bf79d37",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.ground-river-bend",
+      "sha256": "26bc9c6cc1a9f6c0e9e6a430a92b655e53150dd6dea0085e76a3828d0fd92f86",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.hanging-moss",
+      "sha256": "2124c2d038054f1ea89d470a6095d35c2fbdb2674916db93400ea6ed5f499cb0",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "reject",
+      "notes": "A flat silhouette with little readable moss detail at the review camera distance."
+    },
+    {
+      "id": "kenney.nature.lily-large",
+      "sha256": "c8f7080df0ae3166e9d33f523b66360c2ac7556dff36cc9c8ee78b6a676c7db2",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.log-stack",
+      "sha256": "90eaae4a01ba1f25c2f0c6d83087e4a7a8fac684f2452615245333968d118d68",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.mushroom-red-group",
+      "sha256": "29f02df0589dd2b09e8d2aff6a4662394dac5cfcf1fec701640dcbd6127e0802",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.mushroom-red-tall",
+      "sha256": "d982f6c5dce9ca870132448034eced9e84573aeed87e9158e18a3a033124f810",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "reject",
+      "notes": "Keep as a proportion variant of the existing single red mushroom."
+    },
+    {
+      "id": "kenney.nature.path-stone-circle",
+      "sha256": "d3f2044acdaeb7100d82aca702207e9c2f198aa0f03b9aef79a714e3a4a563f5",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.plant-bush-triangle",
+      "sha256": "e944e19adda28436fdc63d77019aa490e6591358659a14abea8aa654181fc417",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.rock-large-e",
+      "sha256": "8207ce8100b7c756e55e67bee030edadeb332d7d72220027b5818f1987039def",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.rock-small-flat-a",
+      "sha256": "40ceafacfaabb0f04f93688fd8696c1464c65512bef219e1459c1f238cbbbe21",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "reject",
+      "notes": "Withheld as a close counterpart of the broader selected grass-topped rock."
+    },
+    {
+      "id": "kenney.nature.rock-tall-f",
+      "sha256": "823cecdfa45e9b23c608a4b3ade9e699e0dea0e0141dde4e757fe97ad5850c10",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.statue-column",
+      "sha256": "5d7f6c8bce8d1dc7ee62b1841376cda331c4359acfa2b9a11dd7e78c14ea9dbb",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.statue-head",
+      "sha256": "02a0c58e713176004f9054f6a6181b965e2cc25ff7c77f5d17458b00c270b60e",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.statue-obelisk",
+      "sha256": "e18013044ad6453a1850226be29f63c37d67e0002141f5f6a4d14a46bde69e00",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.stump-old",
+      "sha256": "4c2d2da34804c1662c6a776a9d60fe4449e6f6fdd50914bfec7d5cca3e9ceddb",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.stump-round",
+      "sha256": "e9b0f385f0ef98493ef716a055aa51e0b99efb8445279be7bb8bd83329a4c4af",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tent-detailed-open",
+      "sha256": "d54d9665d07e0ff9680e56731c9f5338fc25d93788504d63b8375f54e6444193",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tree-blocks",
+      "sha256": "cb74bda3024bbe396c01b3d5b381a93e6d7c73241079868c19ac420ad52e475c",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tree-cone",
+      "sha256": "90be4d214ee2cbf79d317677cb87fc11dac9873b73e446b75e8c12825a374272",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tree-detailed",
+      "sha256": "c041daf2f0fb1d49e4325227cbcd58667adbe51e9b55e8c1f0a94b74cc521b3b",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tree-oak",
+      "sha256": "d7fd8773674928c50c11b66d12c636d49bdcc15a8b1c7fbb98e6f63a3439a3f3",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tree-palm-bend",
+      "sha256": "8af9dae16ce3c03183f9457996ebdd135167199514e8f4f944ee2bd82828d5c9",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tree-pine-ground-a",
+      "sha256": "dfffda4e4f0796076c502561cbf9527245656b7384b67657edc2a45205bbce51",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tree-pine-round-a",
+      "sha256": "7dc9711f31585eafdcb965d0649c30af5e19f2def1955f7a915081d30759ef8e",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tree-pine-tall-b",
+      "sha256": "49b54146351e1e009e97ee592f997a90a16b10c5467baf734d352df1cddec5d1",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tree-plateau",
+      "sha256": "7f19e347ff28703dd9e5fcce89b920156e291fbdb19331a57cb31a95c73e1322",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kenney.nature.tree-small",
+      "sha256": "d26c0eeed65cc681667f50042ef23ec72ce47ae3b39837bfeec170b05ba6ab6a",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "reject",
+      "notes": "Withheld as a close counterpart of the selected cone tree."
+    },
+    {
+      "id": "kenney.nature.tree-thin",
+      "sha256": "f0f1f6861fe0446963d3be216cc628324f538bb0841bc9a8e14140313f64e2f3",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
+      "decision": "approve",
+      "notes": "The three views show a coherent faceted nature palette and a readable terrain or dressing role."
+    },
+    {
+      "id": "kaykit.halloween.arch",
+      "sha256": "06c174efc5b389d4ea6a8b516561fbd755adb613a90ebad4a8cf336945d96e4e",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.arch-gate",
+      "sha256": "f036cb6055ae8321aae4dba44fa5ef6931a55bcf86acdc4527b6df80987b83b4",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.bench-decorated",
+      "sha256": "620dd90bcaa8c7c29a86c4a3f28373ecd07247a7ddd2faf7e994c2103b9d6c6a",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.candle",
+      "sha256": "bd6c71fea9c09a79b05cde1f5cc11c3aa61bd9383ff423189ab8df4bbb2dd90f",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.candle-melted",
+      "sha256": "f50b5d75f02ba9806b80032c6a8691e6cbf9c85a94882e1b21d55de7436d5ce9",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "reject",
+      "notes": "Keep the single slanted candle as a variant of the selected plain candle."
+    },
+    {
+      "id": "kaykit.halloween.candle-triple",
+      "sha256": "0a92cf2c892f5c4d3e9451722019d9e8b990dd47d608a965a2182123beaace72",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "reject",
+      "notes": "Normalized geometry matches the active KayKit dungeon candle cluster after uniform scale."
+    },
+    {
+      "id": "kaykit.halloween.coffin",
+      "sha256": "28ac92d1e1a6aaf4d49bab8d29c4c60678d1e6a7368dbc47a591f8ded78e0c60",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.crypt",
+      "sha256": "46a7ac69cef8ea6d2195d4b74434bc0dbea58061187d3481711fd3e23c4e8b80",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.fence-gate",
+      "sha256": "3e40f50d8d8424af745a8c18794d4c85db7b24b3a2936448cb4891925b89e49c",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.gravemarker-a",
+      "sha256": "dbe075bc6cc26f3fc4579533e0f6ce3aac0997f058f1ee83b5fe3ebb2105bc4f",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.lantern-hanging",
+      "sha256": "6fe3f7174c6e7fe22d03859c2234d9996087b3d156258275a7858bed042ee87a",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.lantern-standing",
+      "sha256": "8c02eafae20a7012605ff203bac0749de870ecaf6bdb649c427c1c08b2e68f81",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.path-a",
+      "sha256": "7e9078339b3dc7aa6a114df2f68edfa6ae922401f18a2ad48a0e0df33172bf80",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.plaque-candles",
+      "sha256": "88c82e91e3a6f1378b50f8e10bfbccdb67992953747a710069bcf4e09c391b8f",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.post-lantern",
+      "sha256": "7943ec80652ca39afee05746ba34deeed9feb9daf5fcbb7f68ac2dc46f8919e0",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.pumpkin-orange-jackolantern",
+      "sha256": "0f307bfeb48d1e6261af4df24813f1ef7c751e82a3bbee4866db6cad3c3602d9",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.pumpkin-orange-small",
+      "sha256": "b210fa5f054b959d680af2d1b7d829ccdd26940775754c0bf65935e1be93773c",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.shrine-candles",
+      "sha256": "de597fd09b2432dde143427691da81200496bb7ca943dfcc66c267e677adff2d",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.skull-candle",
+      "sha256": "868880a53b6730ad37daefcb0bed8420f9b09202fcbd0a388a4632da95c944fb",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.tree-dead-large",
+      "sha256": "4b14232210fe5de0ad77c9f1df2c87ffc89524abe2f2d998b916a5ad6f628eae",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.halloween.tree-dead-medium",
+      "sha256": "f8d087a91b530f32f9e296774e1e142efda620d185f682cc3850b88164c33a0f",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "reject",
+      "notes": "Keep this slightly smaller silhouette as a variant of the selected dead tree."
+    },
+    {
+      "id": "kaykit.halloween.tree-pine-orange-large",
+      "sha256": "d97d4407bc3ba2fbd05303f52af51e8f5b217e12b6d0923581d551ee3b206ea1",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+      "decision": "approve",
+      "notes": "The three views show readable stone, wood or painted decoration and useful haunted setting detail."
+    },
+    {
+      "id": "kaykit.restaurant.bowl",
+      "sha256": "4f66d289ac5fe7f8428e73517938841607d32699064fb33813ade977936193a6",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.chair-a",
+      "sha256": "f7e264d70fd674ec581f802806aebbf6d6dec88f3f2098a92ef440fd93600dbe",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.chair-stool",
+      "sha256": "1de40166e97554606e87db2b2ade1d75e72c4aadb87215ad30df925e68d53f08",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.crate-carrots",
+      "sha256": "4df582a3745f99836e497d972dca7ce1ef6a5bafba56bc4e4b90daca601517db",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.crate-lettuce",
+      "sha256": "3c9083895b803e331f3882fce824212c79d7fa109a922d72750b720bed41e83f",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.cuttingboard",
+      "sha256": "40e14a15ba99eeeec4dc01f891024f474ca1fbd3c4c802adc5867e3e58852d3a",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.dishrack-plates",
+      "sha256": "88fd877799c6975b07fb722c79d1f006d8d3fbb81e85c2830c1505e8eb85dcb8",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.extractorhood",
+      "sha256": "6c5d157493b14856af5622b293ee1dced0bc193924e7a28d6d931db6f355f49c",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.floor-kitchen",
+      "sha256": "8c0d9451e35f21a2c081298f40735150fed2109515f083a21de8c0900faac69b",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.food-burger",
+      "sha256": "c4309ac61f4e93df396a63f6f216444740fe28adee748684d49a97d4fdbb893f",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.food-dinner",
+      "sha256": "178f3d69e226a041474fec2000bd79cb5bdda48bb495d54ec8a52663c8272d9c",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.food-stew",
+      "sha256": "e769eb3fcbcb61c676b3b8e1070a294efd502fc9c19e3f097ad17bd4512cc7b3",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.fridge-a",
+      "sha256": "d35a8cc2881330ca7841b9c36d344cf62cd81ab339184aa3e578a9049f8ba6c5",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.fridge-b",
+      "sha256": "51226cb06fe6a3aaa8480044ff9df94d2208139f179fefb49cb1b081dfffb884",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "reject",
+      "notes": "Similar footprint and outer silhouette to the selected two-door refrigerator."
+    },
+    {
+      "id": "kaykit.restaurant.jar-a-large",
+      "sha256": "94d3ea322f2ec8e5542a92772bc65df4d10f5c2db50c2000316fbea13bf9bbb4",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.kitchencabinet",
+      "sha256": "5f3ab084f9323425837850b132b35f89fd182aaf2dc8a6158ede3f952d288984",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.kitchencounter-innercorner",
+      "sha256": "a5922cb3d6d03e71ae4b692ef770569bc23c98723fa5cd5e9483e6a1d4ef7832",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.kitchencounter-sink",
+      "sha256": "0de4dc8395c0567ab14133013710689ebfd47afb8ef5928ae8fe9fce769d0a39",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.kitchencounter-straight-a",
+      "sha256": "3f3c6bed72b5b22b9c35234c158703a68514fbbab9628e6480dbffd6c1ec379f",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.kitchentable-sink-large-decorated",
+      "sha256": "7404c13fb9e90d9e02dbb6c2e9b54f4eda80ca36ae980177e5e975428f19dc66",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.lid-a",
+      "sha256": "fcb516947196329e381ab6e94317942b8a621a3e48bb081e18de367d6d2cd062",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.menu",
+      "sha256": "e3049a6a77c55cfe00d93dffd1241b54392ce16c1f730db87ff571a0818221c2",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.oven",
+      "sha256": "ebf27aa1e16ac1ede4d604318c2faab1d4196d1797c284a00736d350c1f9da19",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.pan-a",
+      "sha256": "44819ad4f1c449b9330b9aab6edcd6fe8b4f95bc8e37b364efe467e5e4a51cd3",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.papertowel",
+      "sha256": "cdf90f670e710661e79ab9980b7384595febdb14f62214c67f3e1c912ebbd99a",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.plate",
+      "sha256": "110b3549c532b1f8adfb1c46239953a696c87dd0d8f34fdd2e4c455fd12d1fe1",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.pot-a-stew",
+      "sha256": "8f7236b2abd742591ef12436caabb63de55cb5ccd9ca8eb15784ad875f0bb030",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.shelf-papertowel",
+      "sha256": "18f8951c2685652435dcdde10ef15b44fc82a69b1e914cab6f0d7a832ec651bd",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.stove-multi",
+      "sha256": "2122b44f365984683485e5fbf997676be96580fc727513c452969f3fa488b4a6",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.stove-single",
+      "sha256": "17bc90272f51018eb837415ae5dc8166863069588580c317f6cbf273647480d5",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.table-round-a-decorated",
+      "sha256": "be95f9b1c57777f089ee1db1d8d44a519d8af8dd374b2e25162e63b23d4f9066",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.wall-orderwindow",
+      "sha256": "19cea3342a3fc77ecdacd28844ada999d315ff187e2f1e12ec5adf5f5a91b23a",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kaykit.restaurant.wall-window-open",
+      "sha256": "09c1c5a7f914fed8f17bfaef21021c5fe2cdab926fef25757a0b23695f444110",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+      "decision": "approve",
+      "notes": "The three views show a clearly identifiable kitchen or dining piece in the shared diner palette."
+    },
+    {
+      "id": "kenney.fantasy-town.balcony-wall-fence",
+      "sha256": "ab15c4fe2e8a4f31e8d3c601b6933dadba256221a41b37aa8fa18bebc8c95c4f",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.cart-high",
+      "sha256": "60b5f051d2860939c338eae0636c51e406a5301f92847488c75b9d7db8ee3d10",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.cart",
+      "sha256": "82bf433ce061b528fd1a6998474f7434537094ad5cad0c60d6b264053733cf76",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.chimney",
+      "sha256": "074321ebd06a5485cf341549ec0e74cc9467e008414e13abb3cc083bd800116e",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.fence-broken",
+      "sha256": "80124c3beb84145d2576878de621153af7d3c9a6a3c1e60743222314e68220ae",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.fence-gate",
+      "sha256": "b0ab9cab6916e40e9c376f269e51b5fe91fc2b4e926e4fe6640d7f40eabd848f",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.hedge-gate",
+      "sha256": "d3f4db146a5427b2e26e8fd9bbfaa9f252ed2198d2852d291ac35719d02b3e22",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.hedge-large",
+      "sha256": "a1b7675ec329f5711cdab3af00b32ef6ffebaef662594d515e692fa7a7b9a394",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.lantern",
+      "sha256": "6bd53ddf549169ee1fa0b57f49499e5f84499146b8bb71479bb8f8e1cc804d23",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.planks-opening",
+      "sha256": "54f28808cb0e16d898ddaae86529bd7bf42be8dd3820ec6f0421c08f74dc5c6f",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.road-bend",
+      "sha256": "58c8a7d5ceea06ea59dceb65307a20bedc657502eb1671367acb5b291ecc7fc7",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.road-edge-slope",
+      "sha256": "19d118e7879c9d38b85e1fb2297885e66b8eec27a36a756e7cb4b813dca3f7ab",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.road-slope",
+      "sha256": "0da56159cdfd2f4e9420eb890bef6953079ff246b8d053b290420044de99ee17",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-flat",
+      "sha256": "d8212882a4f217f544b9bbeb68fa1bdda537cc39b4f97d3cb821cc6b19b3a971",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-gable",
+      "sha256": "62c459d30f9a51e21fb072a35b4d74ae363fb669f18004b685a8b68343a90623",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-high-point",
+      "sha256": "b1d90f6cc8b60c3af43ae087c4dce2212d4e62f907c61e09044cc7de56e74133",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-window",
+      "sha256": "dead0e976edf63c4def3d473bbb7edc8b3917d61e070c41963292801a1bb2471",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-stone-handrail",
+      "sha256": "063f88b6b6f803d697a2216514b628fc9ade14908e95eb12f80e8cf4db2032d6",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-stone-round",
+      "sha256": "bdf1ded82f5fe240c2fd66757485741b54b3f6a808f378715c92b5f135f240b6",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.stall-bench",
+      "sha256": "e540261190048bc36c1e21a8153876be566f13b2e8da0ea82dc21ac292e2d2c0",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.stall-stool",
+      "sha256": "39a9a7deac30344ec56177c43c3b4ce30ecd1faec656816679c02bffb4adfd12",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.stall",
+      "sha256": "c9dc9e0568a53caabea42cd629ce888e813baa82c8e498e227262aa1a0ae6779",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.tree-crooked",
+      "sha256": "83d663ef66e95bba78ca28ca59e9e9fa4133757dcbd32f00f90b07c702017ce7",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "reject",
+      "notes": "Withheld due to the similar mature pine silhouettes in the forest cohort."
+    },
+    {
+      "id": "kenney.fantasy-town.tree-high-round",
+      "sha256": "288f02dca0300aea2b56176d9717e7dd31b59b0b4dcc8fdd8c5abc1b0fbb6964",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "reject",
+      "notes": "Withheld due to the similar conical tree in the nature cohort."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-arch",
+      "sha256": "e3976424a1716c6fe349b93e9e0254755fd5f301652b00c28f4b401c6e70eba7",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-broken",
+      "sha256": "02445c13a11bffcc37137f3364946a72fc638993a0c8cc5a43ca76b099c87ecd",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-door",
+      "sha256": "1b0f51fdc3821d4216750b3866d3069d4a54ea4e71ced04e50ef47a6da2d22a5",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-doorway-round",
+      "sha256": "12bf816ed27b6874ad8f08735e870a9664e12009e3e37dfedcbd109750291286",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-window-round",
+      "sha256": "13e22b37668941ee21ad6000f0e3b18fbbf0ccd39a76154aca29a5f18ed9aca3",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-window-shutters",
+      "sha256": "758f06db8ad48afa186ecfeb24c1c7ea37083b8fbb54b38856b79c9f824db293",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-wood-corner",
+      "sha256": "60f2eb266c6eddf76142896b9df097858c76432f757a04996132255e7c489b64",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.watermill",
+      "sha256": "e4913e32df90ef2bab45e7d2ca8de5dc14c4b8394c1e0c30deb9cf45778da0ca",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.wheel",
+      "sha256": "a77a214a1dcc288528e8dd3c912694c79036c20c93a7daf8310bacde1aec6b76",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.fantasy-town.windmill",
+      "sha256": "7a8ea6d8bbe26acd4501fd2fb34a790f0c82eca745e400383b14502b6749a46f",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+      "decision": "approve",
+      "notes": "The three views show a distinct modular profile or village-use silhouette."
+    },
+    {
+      "id": "kenney.cave.corridor-corner",
+      "sha256": "96b127b2a2905d36a1f80249b5bd8abcffb1a1c84e734092712f2c13718d237a",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.corridor-intersection",
+      "sha256": "b7fb8d6adafdad744fbc2b2acd5adbfe2b7fac4b268125dcb20dd705bbdf18bc",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.corridor-junction",
+      "sha256": "21294b73cd275603ec09f411d90f8a798602850856db42757c044b17e4b7335d",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.corridor-transition",
+      "sha256": "6ff28cb1c8f6253025b22b04b75f3d6442d71321c16e0323d87da0e3294d3f66",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.corridor-wide",
+      "sha256": "7bc4d6ae50517385324034de87b98321ce94e0701a002904d731c205fac0d76a",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.corridor",
+      "sha256": "39c7ff770d5980790ba42072a1d1365b7b327e9fca5474d69d50f58a225b0291",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.gate-metal-bars",
+      "sha256": "9deb8c557c4b053a21cbcdeb8c9b1bd57f831f0cf1cc4001b14bc49b2290127b",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.gate-overhang",
+      "sha256": "f17c7e94619a919d58d5f23bc075206773efd4221650931e0b03a1f39db3168d",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.gate-rock",
+      "sha256": "71974402fa3fc34e2b8982d5cdb0afd42a2b4d85c17470faed01b33cb8bed0aa",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.ladder",
+      "sha256": "e8b249ed0867a864bb044bfdbe8d333d782e27731d172127541a55c0b1fb6f30",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.room-large",
+      "sha256": "2caaa4ef005c64eae91115a74d1a24314ef33d6c0c76a48f07ed57f113f72654",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.room-small",
+      "sha256": "0e74f3a580f1d05c14a895073e7e4ff54eb0643949130a9ad8bcb1d6d747ab42",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.room-wide",
+      "sha256": "33cef4ad16ff0310049d411d0282a7e8b973e6de1b1be460aa8abc2de02dbf7b",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.stairs-wide",
+      "sha256": "b590797abcd8ec131239e97b6843dca7c7a33d44ebffaaaed3951afbc7faf2e2",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.template-floor-layer-hole",
+      "sha256": "d67cb8a427229dfcd00a096a939fea592e8dffd9f4a32acbfe7da3f6015f202a",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    },
+    {
+      "id": "kenney.cave.template-wall-stairs",
+      "sha256": "b7fdbb05311dd4d057ab9708a6642f83f6e0f60dd0ae26c06acfd21e1c11f870",
+      "evidenceSourceId": "kenney-modular-cave-kit-20261214",
+      "evidenceSha256": "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+      "decision": "approve",
+      "notes": "The three views show a distinct route or support profile in the cave kit."
+    }
+  ]
+}

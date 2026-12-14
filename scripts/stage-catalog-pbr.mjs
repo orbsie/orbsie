@@ -83,10 +83,13 @@ const recordSchema = z
   })
   .strict();
 
-const [recordPath, archivePath, outputPath] = process.argv.slice(2);
-if (!recordPath || !archivePath || !outputPath || process.argv.length !== 5)
+const args = process.argv.slice(2);
+const candidateMode = args[0] === "--candidate";
+if (candidateMode) args.shift();
+const [recordPath, archivePath, outputPath] = args;
+if (args.length !== 3)
   throw Error(
-    "Run node scripts/stage-catalog-pbr.mjs RECORD.json ARCHIVE.zip NEW_DIRECTORY.",
+    "Run node scripts/stage-catalog-pbr.mjs [--candidate] RECORD.json ARCHIVE.zip NEW_DIRECTORY.",
   );
 
 const outputRoot = resolve(outputPath);
@@ -714,10 +717,11 @@ async function stageModel(spec, archiveFiles) {
 const outputFiles = new Map();
 const assetHashes = new Set();
 const models = [];
-for (const spec of sourceSpecs) {
+const rejected = [];
+async function inspectModel(spec) {
   const staged = await stageModel(spec, files);
   const sha256 = hash(staged.bytes);
-  if (assetHashes.has(sha256))
+  if (!candidateMode && assetHashes.has(sha256))
     throw Error(`Duplicate model payload ${spec.id}.`);
   assetHashes.add(sha256);
   const path = record.storage
@@ -756,10 +760,23 @@ for (const spec of sourceSpecs) {
     },
     collision: {
       recommended: spec.collision,
-      source: "catalog review",
+      source: candidateMode ? "proposed during staging" : "catalog review",
       embedded: false,
     },
   });
+}
+
+for (const spec of sourceSpecs) {
+  try {
+    await inspectModel(spec);
+  } catch (error) {
+    if (!candidateMode) throw error;
+    rejected.push({
+      id: `${record.namespace}.${spec.id}`,
+      archiveEntry: spec.gltfPath,
+      reason: [error.message, error.cause?.message].filter(Boolean).join(" "),
+    });
+  }
 }
 
 const licenseFile = `assets/catalog/licenses/${record.sourceId}-LICENSE.txt`;
@@ -803,8 +820,16 @@ const source = {
       : `Static glTF 2.0 mesh buffers and transforms are preserved. Opaque base-color, normal, and packed metallic-roughness images were embedded as PNG at no more than ${MAX_IMAGE_EDGE}×${MAX_IMAGE_EDGE}; AO is supported only when it shares the packed metallic-roughness texture.`,
 };
 outputFiles.set(
-  "manifest-additions.json",
-  JSON.stringify({ source, assets: models }, null, 2) + "\n",
+  candidateMode ? "candidate-additions.json" : "manifest-additions.json",
+  JSON.stringify(
+    {
+      source,
+      assets: models,
+      ...(candidateMode ? { rejected } : {}),
+    },
+    null,
+    2,
+  ) + "\n",
 );
 await mkdir(outputRoot);
 for (const [path, contents] of outputFiles) {

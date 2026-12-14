@@ -16,10 +16,15 @@ import {
   embedCatalogGlbAtlas,
   optimizeCatalogEmbeddedAtlas,
 } from "./lib/catalog-glb-atlas.mjs";
+import {
+  MAX_ANIMATION_SOURCE_BYTES,
+  retainCatalogAnimationClips,
+} from "./lib/catalog-animation-derivative.mjs";
 import { inspectCatalogGlb } from "./lib/catalog-glb-inspection.mjs";
 
 const MAX_ARCHIVE_BYTES = 50 * 1024 * 1024;
 const MAX_RESOURCE_BYTES = 2 * 1024 * 1024;
+const MAX_ANIMATION_PACK_SOURCE_BYTES = 64 * 1024 * 1024;
 const MAX_PACK_ASSETS = 150;
 const hash = (value) => createHash("sha256").update(value).digest("hex");
 const digest = z.string().regex(/^[a-f0-9]{64}$/);
@@ -48,6 +53,16 @@ const reviewedModel = z
     summary: shortText,
     tags: z.array(shortText).min(2).max(12),
     collision: z.enum(["none", "box", "platform", "visual-only"]),
+    clipNames: z.array(shortText).min(1).max(16).optional(),
+    nodeIndices: z
+      .array(z.number().int().nonnegative())
+      .max(8)
+      .refine((indices) => new Set(indices).size === indices.length)
+      .optional(),
+    defaultClip: z
+      .string()
+      .regex(/^clip-[0-9]+$/)
+      .optional(),
   })
   .strict();
 const packSchema = z
@@ -69,14 +84,31 @@ const packSchema = z
     licenseEntry: entryPath,
     licenseSha256: digest,
     storage: z.literal("gcs").optional(),
+    runtimeProfile: z.literal("orbsie.catalog-articulation/v1").optional(),
     format: z
-      .enum(["external-gltf", "external-glb", "embedded-glb", "color-glb"])
+      .enum([
+        "external-gltf",
+        "external-glb",
+        "embedded-glb",
+        "color-glb",
+        "original-glb",
+      ])
       .default("external-gltf"),
     atlas: entryPath.refine((value) => value.endsWith(".png")).optional(),
     assets: z.array(reviewedModel).min(1).max(MAX_PACK_ASSETS),
   })
   .strict()
-  .refine(({ format, atlas, assets }) => {
+  .refine(({ format, atlas, assets, runtimeProfile }) => {
+    if (
+      !runtimeProfile &&
+      assets.some(
+        ({ defaultClip, clipNames, nodeIndices }) =>
+          defaultClip || clipNames || nodeIndices,
+      )
+    )
+      return false;
+    if (runtimeProfile && !["external-glb", "original-glb"].includes(format))
+      return false;
     if (format === "external-gltf")
       return (
         Boolean(atlas) &&
@@ -88,10 +120,13 @@ const packSchema = z
     );
   }, "Use exact GLB filenames or glTF source stems, and pin the PNG atlas when it is external.");
 
-const [recordPath, archivePath, outputPath] = process.argv.slice(2);
-if (!recordPath || !archivePath || !outputPath || process.argv.length !== 5)
+const args = process.argv.slice(2);
+const candidateMode = args[0] === "--candidate";
+if (candidateMode) args.shift();
+const [recordPath, archivePath, outputPath] = args;
+if (args.length !== 3)
   throw Error(
-    "Run node scripts/stage-catalog-pack.mjs RECORD.json ARCHIVE.zip NEW_DIRECTORY.",
+    "Run node scripts/stage-catalog-pack.mjs [--candidate] RECORD.json ARCHIVE.zip NEW_DIRECTORY.",
   );
 
 // Release staging writes only to a new directory outside the working tree.
@@ -122,17 +157,30 @@ for (const asset of pack.assets) {
   }
   if (pack.atlas) wanted.add(entry(pack.atlas, asset.directory));
 }
+const animationEntries = new Set(
+  pack.assets
+    .filter(({ clipNames }) => clipNames)
+    .map(({ file, directory }) => entry(file, directory)),
+);
+const memberLimit = (name) =>
+  animationEntries.has(name) ? MAX_ANIMATION_SOURCE_BYTES : MAX_RESOURCE_BYTES;
+let animationBytes = 0;
 const files = unzipSync(archive, {
   filter({ name, originalSize }) {
     if (!wanted.has(name)) return false;
-    if (originalSize > MAX_RESOURCE_BYTES)
+    if (animationEntries.has(name)) {
+      animationBytes += originalSize;
+      if (animationBytes > MAX_ANIMATION_PACK_SOURCE_BYTES)
+        throw Error("Selected animation sources exceed the 64 MiB pack limit.");
+    }
+    if (originalSize > memberLimit(name))
       throw Error(`Source member exceeds the staging limit: ${name}`);
     return true;
   },
 });
 function sourceBytes(path) {
   const bytes = files[path];
-  if (!bytes?.length || bytes.length > MAX_RESOURCE_BYTES)
+  if (!bytes?.length || bytes.length > memberLimit(path))
     throw Error(`Missing or oversized source member: ${path}`);
   return Buffer.from(bytes);
 }
@@ -162,11 +210,13 @@ async function stageExternalAtlas(path) {
 }
 const atlases = new Map();
 
-async function stageModel({ file, directory }) {
+async function stageModel({ file, directory, clipNames }) {
+  const compactClips = (source) =>
+    clipNames ? retainCatalogAnimationClips(source, clipNames) : source;
   if (!pack.atlas) {
     const archiveEntry = entry(file, directory);
     const original = sourceBytes(archiveEntry);
-    let bytes = original;
+    let bytes = compactClips(original);
     if (pack.format === "embedded-glb") {
       try {
         bytes = await optimizeCatalogEmbeddedAtlas(original);
@@ -192,7 +242,11 @@ async function stageModel({ file, directory }) {
     const original = sourceBytes(archiveEntry);
     try {
       return {
-        bytes: embedCatalogGlbAtlas(original, atlas.bytes, pack.atlas),
+        bytes: embedCatalogGlbAtlas(
+          compactClips(original),
+          atlas.bytes,
+          pack.atlas,
+        ),
         archiveEntry,
         sourceFiles: [sourceReport(archiveEntry, original), atlas.report],
       };
@@ -220,13 +274,37 @@ async function stageModel({ file, directory }) {
 const outputFiles = new Map();
 const assetHashes = new Set();
 const models = [];
-for (const asset of pack.assets) {
+const rejected = [];
+async function inspectModel(asset) {
   const { bytes, archiveEntry, sourceFiles } = await stageModel(asset);
-  const { gltf, bounds } = await inspectCatalogGlb(bytes);
+  const { gltf, bounds, runtimeProfile } = await inspectCatalogGlb(
+    bytes,
+    pack.runtimeProfile && {
+      runtimeProfile: pack.runtimeProfile,
+      defaultClip: asset.defaultClip,
+      ...(asset.nodeIndices ? { nodeIndices: asset.nodeIndices } : {}),
+    },
+  );
+  if (
+    pack.runtimeProfile &&
+    runtimeProfile?.schemaVersion !== pack.runtimeProfile
+  )
+    throw Error(
+      "The requested runtime profile is unavailable in this inspector.",
+    );
+  if (
+    asset.nodeIndices?.length &&
+    !asset.nodeIndices.every((index) =>
+      runtimeProfile?.nodes?.some(({ id }) => id === `node-${index}`),
+    )
+  )
+    throw Error(
+      "The requested attachment nodes are unavailable in this inspector.",
+    );
   if (pack.format === "color-glb" && gltf.textureCount !== 0)
     throw Error(`Texture-free GLB expected in ${archiveEntry}.`);
   const sha256 = hash(bytes);
-  if (assetHashes.has(sha256))
+  if (!candidateMode && assetHashes.has(sha256))
     throw Error(`Duplicate model payload ${asset.id}.`);
   assetHashes.add(sha256);
   const path = pack.storage
@@ -253,6 +331,7 @@ for (const asset of pack.assets) {
     sizeBytes: bytes.length,
     sha256,
     gltf,
+    ...(runtimeProfile ? { runtimeProfile } : {}),
     bounds: { ...bounds, origin: `source scene origin; bottom Y=${minY}` },
     scale: {
       axis: "Y-up",
@@ -262,10 +341,25 @@ for (const asset of pack.assets) {
     },
     collision: {
       recommended: asset.collision,
-      source: "catalog review",
+      source: candidateMode ? "proposed during staging" : "catalog review",
       embedded: false,
     },
   });
+}
+for (const asset of pack.assets) {
+  try {
+    await inspectModel(asset);
+  } catch (error) {
+    if (!candidateMode) throw error;
+    rejected.push({
+      id: `${pack.namespace}.${asset.id}`,
+      archiveEntry: entry(
+        pack.format === "external-gltf" ? `${asset.file}.gltf` : asset.file,
+        asset.directory,
+      ),
+      reason: [error.message, error.cause?.message].filter(Boolean).join(" "),
+    });
+  }
 }
 const licenseFile = `assets/catalog/licenses/${pack.sourceId}-LICENSE.txt`;
 outputFiles.set(licenseFile, license);
@@ -275,11 +369,19 @@ if (pack.storage)
     license,
   );
 let notes =
-  "The original texture-free GLBs were verified and copied byte for byte.";
+  pack.format === "original-glb"
+    ? "The original GLBs were verified and copied byte for byte."
+    : "The original texture-free GLBs were verified and copied byte for byte.";
 if (pack.atlas)
   notes = `Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}); both resources are embedded in each GLB.${pack.format === "external-glb" ? " Redundant default UV transform declarations were removed." : ""}`;
 else if (pack.format === "embedded-glb")
   notes = `Source mesh data and transforms are unchanged. Each embedded PNG atlas was downsampled to at most 256×256 with nearest-neighbor filtering (Sharp ${sharp.versions.sharp}).`;
+if (pack.assets.some(({ clipNames }) => clipNames))
+  notes =
+    (pack.format === "original-glb"
+      ? "Source mesh data and transforms are unchanged."
+      : notes) +
+    " The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers.";
 const source = {
   sourceId: pack.sourceId,
   title: pack.title,
@@ -311,8 +413,16 @@ const source = {
   notes,
 };
 outputFiles.set(
-  "manifest-additions.json",
-  JSON.stringify({ source, assets: models }, null, 2) + "\n",
+  candidateMode ? "candidate-additions.json" : "manifest-additions.json",
+  JSON.stringify(
+    {
+      source,
+      assets: models,
+      ...(candidateMode ? { rejected } : {}),
+    },
+    null,
+    2,
+  ) + "\n",
 );
 await mkdir(outputRoot);
 for (const [path, contents] of outputFiles) {

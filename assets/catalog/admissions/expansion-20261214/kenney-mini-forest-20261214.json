@@ -1,0 +1,345 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/mini-forest",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6d696e692d666f72657374",
+  "archiveSha256": "8691614018075a66458e35915b8c358c2e6178648aedadafcdf313b924aa6581",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "0629109f3ab090d569835d035c5a1f90fc0b76727bec28b128a5b4c1d35dd8c2",
+  "sourceId": "kenney-mini-forest-20261214",
+  "namespace": "kenney.mini-forest",
+  "title": "Kenney Mini Forest",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "1.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "bridge.glb",
+      "id": "bridge",
+      "label": "Forest rope bridge",
+      "summary": "Curved plank footbridge with rope handrails and timber end posts.",
+      "tags": [
+        "Forest rope bridge",
+        "rope bridge",
+        "wooden footbridge",
+        "rope rail",
+        "walkway",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building-platform.glb",
+      "id": "building-platform",
+      "label": "Forest lookout platform",
+      "summary": "Small wooden platform with wraparound rope railing.",
+      "tags": [
+        "Forest lookout platform",
+        "wooden platform",
+        "forest lookout",
+        "rope railing",
+        "treehouse",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "building-roof.glb",
+      "id": "building-roof",
+      "label": "Blue lookout shelter roof",
+      "summary": "Blue shingled gable roof with short wooden supports.",
+      "tags": [
+        "Blue lookout shelter roof",
+        "shelter roof",
+        "blue roof",
+        "wooden posts",
+        "treehouse",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "building-structure.glb",
+      "id": "building-structure",
+      "label": "Timber lookout support frame",
+      "summary": "Open four-post timber support frame with cross bracing.",
+      "tags": [
+        "Timber lookout support frame",
+        "timber frame",
+        "cross brace",
+        "building support",
+        "lookout",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence.glb",
+      "id": "fence",
+      "label": "Single-rope forest fence",
+      "summary": "Two low posts with a sagging rope between them.",
+      "tags": [
+        "Single-rope forest fence",
+        "rope fence",
+        "trail barrier",
+        "timber posts",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "flag.glb",
+      "id": "flag",
+      "label": "Blue forest trail flag",
+      "summary": "Blue cloth marker on a short wooden post.",
+      "tags": [
+        "Blue forest trail flag",
+        "blue flag",
+        "trail marker",
+        "checkpoint",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "ladder.glb",
+      "id": "ladder",
+      "label": "Ladder",
+      "summary": "Ladder. Stylized 3D piece for forest scenes.",
+      "tags": [
+        "Ladder",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "patch-dirt.glb",
+      "id": "patch-dirt",
+      "label": "Rounded dirt patch",
+      "summary": "Flat rounded patch of exposed soil for a forest clearing.",
+      "tags": [
+        "Rounded dirt patch",
+        "dirt patch",
+        "soil",
+        "forest clearing",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "patch-grass.glb",
+      "id": "patch-grass",
+      "label": "Tufted grass patch",
+      "summary": "Rounded patch of low grass with several upright tufts.",
+      "tags": [
+        "Tufted grass patch",
+        "grass patch",
+        "grass tufts",
+        "ground cover",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "plant.glb",
+      "id": "plant",
+      "label": "Broad-leaf forest sprout",
+      "summary": "Small green plant with a few thick spread leaves.",
+      "tags": [
+        "Broad-leaf forest sprout",
+        "forest plant",
+        "sprout",
+        "broad leaves",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "platform.glb",
+      "id": "platform",
+      "label": "Rounded grassy island",
+      "summary": "Rounded soil platform with a grassy top and an attached lower ledge.",
+      "tags": [
+        "Rounded grassy island",
+        "grass island",
+        "floating platform",
+        "grassy ledge",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "rocks-high.glb",
+      "id": "rocks-high",
+      "label": "Tall basalt column cluster",
+      "summary": "Tall clustered purple-gray stone columns with uneven tops.",
+      "tags": [
+        "Tall basalt column cluster",
+        "basalt columns",
+        "rock pillar",
+        "stone outcrop",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rocks-low.glb",
+      "id": "rocks-low",
+      "label": "Low basalt column cluster",
+      "summary": "Low clustered purple-gray stone columns with uneven tops.",
+      "tags": [
+        "Low basalt column cluster",
+        "basalt columns",
+        "rock stump",
+        "short outcrop",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rocks-ramp.glb",
+      "id": "rocks-ramp",
+      "label": "Stepped basalt outcrop",
+      "summary": "Cluster of purple-gray stone columns arranged in ascending tiers.",
+      "tags": [
+        "Stepped basalt outcrop",
+        "stepped rock",
+        "basalt stairs",
+        "stone ramp",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stones.glb",
+      "id": "stones",
+      "label": "Small orange outcrop",
+      "summary": "Cluster of short orange-brown rock forms with scattered chips.",
+      "tags": [
+        "Small orange outcrop",
+        "small rocks",
+        "stone cluster",
+        "ground dressing",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "target.glb",
+      "id": "target",
+      "label": "Bullseye practice target",
+      "summary": "Red and white octagonal target on an angled wooden stand.",
+      "tags": [
+        "Bullseye practice target",
+        "bullseye",
+        "practice target",
+        "range prop",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tent.glb",
+      "id": "tent",
+      "label": "Blue forest A-frame tent",
+      "summary": "Low blue cloth shelter pitched with timber posts and base pegs.",
+      "tags": [
+        "Blue forest A-frame tent",
+        "camping tent",
+        "blue tent",
+        "forest camp",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tree-high.glb",
+      "id": "tree-high",
+      "label": "Tall forest pine with side shoots",
+      "summary": "Tall tiered green conifer with exposed trunk and small side growth.",
+      "tags": [
+        "Tall forest pine with side shoots",
+        "tall pine",
+        "forest tree",
+        "conifer",
+        "side shoots",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree.glb",
+      "id": "tree",
+      "label": "Compact forest pine",
+      "summary": "Compact tiered green conifer with a short brown trunk.",
+      "tags": [
+        "Compact forest pine",
+        "pine",
+        "conifer",
+        "evergreen",
+        "forest",
+        "storybook",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

@@ -1,0 +1,619 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/cube-pets",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f637562652d70657473",
+  "archiveSha256": "b3bdc99a2ec92c687b875718c5d01e9231d2711ed0e2845f295b474bb42a1283",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "73ac1d7002d33d6ec517fd1070ed99c0b58b58b7a41e92e42225cccab6a7c216",
+  "publisher": "Kenney",
+  "title": "Kenney Cube Pets",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "namespace": "kenney.cube-pets",
+  "sourceId": "kenney-cube-pets-animation-20261214",
+  "modelRoot": "Models/GLB format",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "animal-beaver.glb",
+      "id": "animal-beaver",
+      "label": "Cube beaver",
+      "summary": "Cube-shaped beaver with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Beaver",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-bee.glb",
+      "id": "animal-bee",
+      "label": "Cube bee",
+      "summary": "Cube-shaped bee with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Bee",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-bunny.glb",
+      "id": "animal-bunny",
+      "label": "Cube bunny",
+      "summary": "Cube-shaped bunny with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Bunny",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-cat.glb",
+      "id": "animal-cat",
+      "label": "Cube cat",
+      "summary": "Cube-shaped cat with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Cat",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-caterpillar.glb",
+      "id": "animal-caterpillar",
+      "label": "Cube caterpillar",
+      "summary": "Cube-shaped caterpillar with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Caterpillar",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-chick.glb",
+      "id": "animal-chick",
+      "label": "Cube chick",
+      "summary": "Cube-shaped chick with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Chick",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-cow.glb",
+      "id": "animal-cow",
+      "label": "Cube cow",
+      "summary": "Cube-shaped cow with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Cow",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-crab.glb",
+      "id": "animal-crab",
+      "label": "Cube crab",
+      "summary": "Cube-shaped crab with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Crab",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-deer.glb",
+      "id": "animal-deer",
+      "label": "Cube deer",
+      "summary": "Cube-shaped deer with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Deer",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-dog.glb",
+      "id": "animal-dog",
+      "label": "Cube dog",
+      "summary": "Cube-shaped dog with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Dog",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-elephant.glb",
+      "id": "animal-elephant",
+      "label": "Cube elephant",
+      "summary": "Cube-shaped elephant with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Elephant",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-fish.glb",
+      "id": "animal-fish",
+      "label": "Cube fish",
+      "summary": "Cube-shaped fish with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Fish",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-fox.glb",
+      "id": "animal-fox",
+      "label": "Cube fox",
+      "summary": "Cube-shaped fox with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Fox",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-giraffe.glb",
+      "id": "animal-giraffe",
+      "label": "Cube giraffe",
+      "summary": "Cube-shaped giraffe with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Giraffe",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-hog.glb",
+      "id": "animal-hog",
+      "label": "Cube wild hog",
+      "summary": "Cube-shaped wild hog with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Wild hog",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-koala.glb",
+      "id": "animal-koala",
+      "label": "Cube koala",
+      "summary": "Cube-shaped koala with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Koala",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-lion.glb",
+      "id": "animal-lion",
+      "label": "Cube lion",
+      "summary": "Cube-shaped lion with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Lion",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-monkey.glb",
+      "id": "animal-monkey",
+      "label": "Cube monkey",
+      "summary": "Cube-shaped monkey with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Monkey",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-panda.glb",
+      "id": "animal-panda",
+      "label": "Cube panda",
+      "summary": "Cube-shaped panda with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Panda",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-parrot.glb",
+      "id": "animal-parrot",
+      "label": "Cube parrot",
+      "summary": "Cube-shaped parrot with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Parrot",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-penguin.glb",
+      "id": "animal-penguin",
+      "label": "Cube penguin",
+      "summary": "Cube-shaped penguin with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Penguin",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-pig.glb",
+      "id": "animal-pig",
+      "label": "Cube pig",
+      "summary": "Cube-shaped pig with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Pig",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    },
+    {
+      "file": "animal-tiger.glb",
+      "id": "animal-tiger",
+      "label": "Cube tiger",
+      "summary": "Cube-shaped tiger with its original idle, walking, running, eating, dance and gesture animations.",
+      "tags": [
+        "Tiger",
+        "storybook",
+        "stylized",
+        "low poly",
+        "animated pet",
+        "animated animal",
+        "cube-shaped animal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "run",
+        "eat",
+        "dance",
+        "gesture-positive",
+        "gesture-negative"
+      ]
+    }
+  ]
+}

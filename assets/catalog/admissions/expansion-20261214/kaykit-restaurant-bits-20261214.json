@@ -1,0 +1,582 @@
+{
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0/tree/153c8a7535b48237854cb54ff6890679f8c574d1",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0/zip/153c8a7535b48237854cb54ff6890679f8c574d1",
+  "archiveSha256": "5d2ebd136bfe116b78d5e931e0ceb14391fac3dee29e561d962b5fff90101d0a",
+  "licenseEntry": "KayKit-Restaurant-Bits-1.0-153c8a7535b48237854cb54ff6890679f8c574d1/addons/kaykit_restaurant_bits/Assets/LICENSE.txt",
+  "licenseSha256": "4da4ad3a3face68a71c11c8adc8e93017fdeb8fd67fcb0ca8286bd9c3dbbf674",
+  "sourceId": "kaykit-restaurant-bits-20261214",
+  "namespace": "kaykit.restaurant",
+  "title": "KayKit Restaurant Bits",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "version": "153c8a7535b48237854cb54ff6890679f8c574d1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "KayKit-Restaurant-Bits-1.0-153c8a7535b48237854cb54ff6890679f8c574d1/addons/kaykit_restaurant_bits/Assets/gltf",
+  "storage": "gcs",
+  "format": "external-gltf",
+  "atlas": "restaurantbits_texture.png",
+  "assets": [
+    {
+      "file": "bowl",
+      "id": "bowl",
+      "label": "Bowl",
+      "summary": "Bowl. Stylized 3D piece for cozy scenes.",
+      "tags": [
+        "Bowl",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "chair_A",
+      "id": "chair-a",
+      "label": "Orange diner chair",
+      "summary": "Small diner chair with an orange seat and back on gray metal legs.",
+      "tags": [
+        "Orange diner chair",
+        "diner chair",
+        "restaurant seating",
+        "cafe chair",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "chair_stool",
+      "id": "chair-stool",
+      "label": "Round orange diner stool",
+      "summary": "Round cushioned stool on a short central gray support.",
+      "tags": [
+        "Round orange diner stool",
+        "diner stool",
+        "bar stool",
+        "round stool",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "crate_carrots",
+      "id": "crate-carrots",
+      "label": "Crate carrots",
+      "summary": "Crate carrots. Stylized 3D piece for cozy scenes.",
+      "tags": [
+        "Crate carrots",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "crate_lettuce",
+      "id": "crate-lettuce",
+      "label": "Crate lettuce",
+      "summary": "Crate lettuce. Stylized 3D piece for cozy scenes.",
+      "tags": [
+        "Crate lettuce",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cuttingboard",
+      "id": "cuttingboard",
+      "label": "Wooden chopping board",
+      "summary": "Flat wooden preparation board with a small notch.",
+      "tags": [
+        "Wooden chopping board",
+        "cutting board",
+        "kitchen prep",
+        "chopping board",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "dishrack_plates",
+      "id": "dishrack-plates",
+      "label": "Dish rack with plates",
+      "summary": "Gray drying rack holding a row of upright white dinner plates.",
+      "tags": [
+        "Dish rack with plates",
+        "dish rack",
+        "plate stand",
+        "clean plates",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "extractorhood",
+      "id": "extractorhood",
+      "label": "Kitchen extractor hood",
+      "summary": "Gray kitchen extractor hood with a squared chimney and controls.",
+      "tags": [
+        "Kitchen extractor hood",
+        "range hood",
+        "extractor fan",
+        "vent hood",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "floor_kitchen",
+      "id": "floor-kitchen",
+      "label": "Checkerboard kitchen floor tile",
+      "summary": "Four-square floor piece with alternating black and white tiles.",
+      "tags": [
+        "Checkerboard kitchen floor tile",
+        "checkerboard floor",
+        "kitchen tile",
+        "diner floor",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "food_burger",
+      "id": "food-burger",
+      "label": "Hamburger on a plate",
+      "summary": "Stacked hamburger with bun, cheese, lettuce and tomato on a plate.",
+      "tags": [
+        "Hamburger on a plate",
+        "hamburger",
+        "plated burger",
+        "restaurant food",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "food_dinner",
+      "id": "food-dinner",
+      "label": "Roast dinner plate",
+      "summary": "A large roast shank with vegetables served on a white plate.",
+      "tags": [
+        "Roast dinner plate",
+        "roast dinner",
+        "plated meal",
+        "restaurant food",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "food_stew",
+      "id": "food-stew",
+      "label": "Bowl of vegetable stew",
+      "summary": "White ceramic bowl filled with chunky orange and green stew.",
+      "tags": [
+        "Bowl of vegetable stew",
+        "vegetable stew",
+        "stew bowl",
+        "plated food",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "fridge_A",
+      "id": "fridge-a",
+      "label": "Teal two-door refrigerator",
+      "summary": "Rounded teal refrigerator with a small upper freezer door.",
+      "tags": [
+        "Teal two-door refrigerator",
+        "retro refrigerator",
+        "fridge",
+        "freezer",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "jar_A_large",
+      "id": "jar-a-large",
+      "label": "White pantry jar with blue lid",
+      "summary": "Rounded white jar with a blue cap.",
+      "tags": [
+        "White pantry jar with blue lid",
+        "pantry jar",
+        "kitchen storage",
+        "blue lid",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kitchencabinet",
+      "id": "kitchencabinet",
+      "label": "Double-door kitchen cabinet",
+      "summary": "White wall cabinet with two doors and orange knobs.",
+      "tags": [
+        "Double-door kitchen cabinet",
+        "kitchen cabinet",
+        "overhead cupboard",
+        "wall cabinet",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kitchencounter_innercorner",
+      "id": "kitchencounter-innercorner",
+      "label": "Inner-corner kitchen counter",
+      "summary": "White corner counter with an orange countertop for joining kitchen runs.",
+      "tags": [
+        "Inner-corner kitchen counter",
+        "corner counter",
+        "modular kitchen",
+        "countertop",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kitchencounter_sink",
+      "id": "kitchencounter-sink",
+      "label": "Kitchen counter with sink",
+      "summary": "Orange-topped kitchen module with inset sink and curved faucet.",
+      "tags": [
+        "Kitchen counter with sink",
+        "kitchen sink",
+        "countertop",
+        "faucet",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kitchencounter_straight_A",
+      "id": "kitchencounter-straight-a",
+      "label": "Straight drawer counter",
+      "summary": "White base drawers beneath a flat orange kitchen worktop.",
+      "tags": [
+        "Straight drawer counter",
+        "kitchen drawers",
+        "counter",
+        "countertop",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kitchentable_sink_large_decorated",
+      "id": "kitchentable-sink-large-decorated",
+      "label": "Dishwashing station with dishes",
+      "summary": "Open steel dishwashing bench with a faucet, sink, and stacks of plates.",
+      "tags": [
+        "Dishwashing station with dishes",
+        "dishwashing station",
+        "steel workbench",
+        "restaurant sink",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "lid_A",
+      "id": "lid-a",
+      "label": "Round pot lid",
+      "summary": "Simple gray round lid with a low central grip.",
+      "tags": [
+        "Round pot lid",
+        "pot lid",
+        "pan cover",
+        "cookware",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "menu",
+      "id": "menu",
+      "label": "Blank menu stand",
+      "summary": "Gray tabletop menu frame with a blank panel and weighted foot.",
+      "tags": [
+        "Blank menu stand",
+        "blank menu stand",
+        "sign holder",
+        "tabletop display",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "oven",
+      "id": "oven",
+      "label": "Red countertop oven",
+      "summary": "Compact red tabletop cooker with dark window and gray controls.",
+      "tags": [
+        "Red countertop oven",
+        "countertop oven",
+        "microwave",
+        "counter appliance",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pan_A",
+      "id": "pan-a",
+      "label": "Shallow frying pan",
+      "summary": "Low round gray pan with a short handle.",
+      "tags": [
+        "Shallow frying pan",
+        "frying pan",
+        "skillet",
+        "cookware",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "papertowel",
+      "id": "papertowel",
+      "label": "Countertop paper towel roll",
+      "summary": "White paper roll on a freestanding brown spindle holder.",
+      "tags": [
+        "Countertop paper towel roll",
+        "paper towel roll",
+        "countertop holder",
+        "kitchen",
+        "cozy",
+        "restaurant",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "plate",
+      "id": "plate",
+      "label": "Plate",
+      "summary": "Plate. Stylized 3D piece for cozy scenes.",
+      "tags": [
+        "Plate",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pot_A_stew",
+      "id": "pot-a-stew",
+      "label": "Stew in a handled pot",
+      "summary": "Gray two-handled cooking pot filled with chunky vegetable stew.",
+      "tags": [
+        "Stew in a handled pot",
+        "stockpot",
+        "stew pot",
+        "cookware",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "shelf_papertowel",
+      "id": "shelf-papertowel",
+      "label": "Wall-mounted paper towel holder",
+      "summary": "White horizontal towel roll under a small wooden wall shelf.",
+      "tags": [
+        "Wall-mounted paper towel holder",
+        "paper towel shelf",
+        "wall holder",
+        "kitchen",
+        "cozy",
+        "restaurant",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stove_multi",
+      "id": "stove-multi",
+      "label": "Red four-burner stovetop",
+      "summary": "Red stovetop with four dark grates and four front knobs.",
+      "tags": [
+        "Red four-burner stovetop",
+        "four burners",
+        "gas stove",
+        "cooktop",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stove_single",
+      "id": "stove-single",
+      "label": "Red single-burner stovetop",
+      "summary": "Compact red stovetop with a single dark grate and front knob.",
+      "tags": [
+        "Red single-burner stovetop",
+        "one burner",
+        "gas stove",
+        "hot plate",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "table_round_A_decorated",
+      "id": "table-round-a-decorated",
+      "label": "Set round diner table",
+      "summary": "Low round orange table set with burgers, plates and condiments.",
+      "tags": [
+        "Set round diner table",
+        "set table",
+        "restaurant table",
+        "diner furniture",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall_orderwindow",
+      "id": "wall-orderwindow",
+      "label": "Food service counter window",
+      "summary": "Two-tone wall module with a wide open serving window and sill.",
+      "tags": [
+        "Food service counter window",
+        "service window",
+        "pass-through",
+        "food counter",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall_window_open",
+      "id": "wall-window-open",
+      "label": "Open diner window module",
+      "summary": "Two-tone wall module with a small square window opening.",
+      "tags": [
+        "Open diner window module",
+        "open window",
+        "wall module",
+        "diner",
+        "cozy",
+        "restaurant",
+        "kitchen",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

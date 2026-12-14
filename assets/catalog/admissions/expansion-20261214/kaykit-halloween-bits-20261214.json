@@ -1,0 +1,338 @@
+{
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0/tree/6dc69bf6b2fa766a985754f35ec6a0324090e6c6",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0/zip/6dc69bf6b2fa766a985754f35ec6a0324090e6c6",
+  "archiveSha256": "17b6155ba9aab19cc0c39468c3dd6791aaa99078e44c8e76f68f7af2d1309bba",
+  "licenseEntry": "KayKit-Halloween-Bits-1.0-6dc69bf6b2fa766a985754f35ec6a0324090e6c6/addons/kaykit_halloween_bits/Assets/LICENSE.txt",
+  "licenseSha256": "a514c41d8d5f2a07c94c55acd29ba94f50b86837f972e37edb4cbdeb7ba0e0e0",
+  "sourceId": "kaykit-halloween-bits-20261214",
+  "namespace": "kaykit.halloween",
+  "title": "KayKit Halloween Bits",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "version": "6dc69bf6b2fa766a985754f35ec6a0324090e6c6",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "KayKit-Halloween-Bits-1.0-6dc69bf6b2fa766a985754f35ec6a0324090e6c6/addons/kaykit_halloween_bits/Assets/gltf",
+  "storage": "gcs",
+  "format": "external-gltf",
+  "atlas": "halloweenbits_texture.png",
+  "assets": [
+    {
+      "file": "arch",
+      "id": "arch",
+      "label": "Mortared stone archway",
+      "summary": "Open gray masonry arch with dressed blocks and short footings.",
+      "tags": [
+        "Mortared stone archway",
+        "stone arch",
+        "open doorway",
+        "ruin entrance",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "arch_gate",
+      "id": "arch-gate",
+      "label": "Stone arch with iron gate",
+      "summary": "Gray masonry arch filled with tall pointed iron bars.",
+      "tags": [
+        "Stone arch with iron gate",
+        "stone arch",
+        "iron gate",
+        "gated entrance",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "bench_decorated",
+      "id": "bench-decorated",
+      "label": "Bench decorated",
+      "summary": "Bench decorated. Stylized 3D piece for halloween scenes.",
+      "tags": [
+        "Bench decorated",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "candle",
+      "id": "candle",
+      "label": "Candle",
+      "summary": "Candle. Stylized 3D piece for halloween scenes.",
+      "tags": [
+        "Candle",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "coffin",
+      "id": "coffin",
+      "label": "Coffin",
+      "summary": "Coffin. Stylized 3D piece for halloween scenes.",
+      "tags": [
+        "Coffin",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "crypt",
+      "id": "crypt",
+      "label": "Crypt",
+      "summary": "Crypt. Stylized 3D piece for halloween scenes.",
+      "tags": [
+        "Crypt",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "fence_gate",
+      "id": "fence-gate",
+      "label": "Fence gate",
+      "summary": "Fence gate. Stylized 3D piece for halloween scenes.",
+      "tags": [
+        "Fence gate",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "gravemarker_A",
+      "id": "gravemarker-a",
+      "label": "Wooden cross grave marker",
+      "summary": "Simple dark wooden cross grave marker.",
+      "tags": [
+        "Wooden cross grave marker",
+        "wood cross",
+        "grave marker",
+        "graveyard",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "lantern_hanging",
+      "id": "lantern-hanging",
+      "label": "Chain-hung amber lantern",
+      "summary": "Dark framed lantern with amber panels and a short hanging chain.",
+      "tags": [
+        "Chain-hung amber lantern",
+        "hanging lantern",
+        "lantern chain",
+        "amber panels",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "lantern_standing",
+      "id": "lantern-standing",
+      "label": "Amber hand lantern",
+      "summary": "Small dark framed lantern with amber panels and a top carry loop.",
+      "tags": [
+        "Amber hand lantern",
+        "hand lantern",
+        "portable lamp",
+        "amber lantern",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "path_A",
+      "id": "path-a",
+      "label": "Irregular gray flagstone patch",
+      "summary": "Cluster of irregular pale gray paving stones.",
+      "tags": [
+        "Irregular gray flagstone patch",
+        "flagstones",
+        "stone paving",
+        "path tile",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "plaque_candles",
+      "id": "plaque-candles",
+      "label": "Candle plaque",
+      "summary": "Low layered stone plaque topped with candles.",
+      "tags": [
+        "Candle plaque",
+        "candle cluster",
+        "stone plaque",
+        "shrine decor",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "post_lantern",
+      "id": "post-lantern",
+      "label": "Timber lantern post",
+      "summary": "A weathered timber bracket carries a hanging amber lantern.",
+      "tags": [
+        "Timber lantern post",
+        "lantern post",
+        "path light",
+        "timber bracket",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pumpkin_orange_jackolantern",
+      "id": "pumpkin-orange-jackolantern",
+      "label": "Carved jack-o\u2019-lantern",
+      "summary": "Orange pumpkin with a carved face and short stem.",
+      "tags": [
+        "Carved jack-o\u2019-lantern",
+        "carved pumpkin",
+        "jack-o-lantern",
+        "halloween prop",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pumpkin_orange_small",
+      "id": "pumpkin-orange-small",
+      "label": "Pumpkin orange small",
+      "summary": "Pumpkin orange small. Stylized 3D piece for halloween scenes.",
+      "tags": [
+        "Pumpkin orange small",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "shrine_candles",
+      "id": "shrine-candles",
+      "label": "Shrine candles",
+      "summary": "Shrine candles. Stylized 3D piece for halloween scenes.",
+      "tags": [
+        "Shrine candles",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "skull_candle",
+      "id": "skull-candle",
+      "label": "Skull candle",
+      "summary": "Skull candle. Stylized 3D piece for halloween scenes.",
+      "tags": [
+        "Skull candle",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "tree_dead_large",
+      "id": "tree-dead-large",
+      "label": "Bare forked tree",
+      "summary": "Tall leafless tree with a dark crooked trunk and bare branches.",
+      "tags": [
+        "Bare forked tree",
+        "dead tree",
+        "bare branches",
+        "spooky forest",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tree_pine_orange_large",
+      "id": "tree-pine-orange-large",
+      "label": "Autumn orange pine",
+      "summary": "Tiered pointed conifer with orange foliage and a short dark trunk.",
+      "tags": [
+        "Autumn orange pine",
+        "orange tree",
+        "autumn pine",
+        "conifer",
+        "halloween",
+        "storybook",
+        "spooky",
+        "low poly",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}
