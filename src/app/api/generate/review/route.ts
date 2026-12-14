@@ -253,12 +253,12 @@ export async function POST(request: Request) {
         503,
         "Authoring review is temporarily unavailable. Retry shortly.",
       );
+    await ensureCatalogRelease();
     const parsed = reviewRequestSchema.safeParse(
       await boundedJSON(request, 512 * 1024),
     );
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
-    await ensureCatalogRelease();
     const input = parsed.data;
     const reviewProfile = request.headers.has("X-Orbsie-Authoring-Profile")
       ? readAuthoringReviewProfile(request, input.provider, true)

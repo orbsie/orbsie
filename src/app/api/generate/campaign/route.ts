@@ -262,9 +262,9 @@ export async function POST(request: Request) {
   }
   try {
     checkOrigin(request);
-    const parsed = requestSchema.safeParse(
-      await boundedJSON(request, 4 * 1024 * 1024),
-    );
+    const body = await boundedJSON(request, 4 * 1024 * 1024);
+    await ensureCatalogRelease();
+    const parsed = requestSchema.safeParse(body);
     if (!parsed.success)
       throw new HttpError(
         400,
@@ -276,7 +276,6 @@ export async function POST(request: Request) {
       editorSceneStreamUnsupported(request.headers)
     )
       return editorSceneStreamUpdateResponse();
-    await ensureCatalogRelease();
     const identity = await resolveCampaignRunIdentity(request);
     trialCookie = identity.trialCookie;
     if (data.action === "start") {

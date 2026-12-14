@@ -105,12 +105,12 @@ export async function POST(request: Request) {
         "Authoring review is temporarily unavailable. Retry shortly.",
       );
 
+    await ensureCatalogRelease();
     const parsed = reviewStartRequestSchema.safeParse(
       await boundedJSON(request, 512 * 1024),
     );
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
-    await ensureCatalogRelease();
     const input = parsed.data;
     const reviewProfile = readAuthoringReviewProfile(
       request,

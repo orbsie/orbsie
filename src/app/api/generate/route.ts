@@ -177,6 +177,7 @@ export async function POST(request: Request) {
       });
       return respond(editorSceneStreamUpdateResponse());
     }
+    await ensureCatalogRelease();
     const parsed = z
       .object({
         provider: z.enum(["openrouter", "openai", "free"]),
@@ -220,7 +221,6 @@ export async function POST(request: Request) {
         throw new HttpError(400, "The saved build cursor is invalid.");
       }
     }
-    await ensureCatalogRelease();
     if (parsed.data.catalogVisualReference) {
       const reference = parsed.data.catalogVisualReference;
       const asset = findCatalogAsset(reference.assetId);

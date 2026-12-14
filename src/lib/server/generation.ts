@@ -2663,7 +2663,7 @@ export async function generateCommands({
           claimGenerationContinuation &&
           additionalRounds < MAX_ADDITIONAL_GENERATION_ROUNDS &&
           !(claimCompaction && finishReason === "length") &&
-          deepSeekCorePass &&
+          (deepSeekCorePass || directOpenAI) &&
           !(
             firstRoundError instanceof SceneProtocolError &&
             (firstRoundError.protocolSubreason ===
@@ -2702,8 +2702,11 @@ export async function generateCommands({
             ...requestBody,
             // Thinking and scene commands share the output budget. The repair
             // needs display tokens even when the first call used its full budget.
-            max_tokens: maxTokens,
+            ...(directOpenAI
+              ? { max_completion_tokens: maxTokens }
+              : { max_tokens: maxTokens }),
             tools: undefined,
+            parallel_tool_calls: undefined,
             messages: [
               ...messages,
               {

@@ -99,7 +99,7 @@ export function interactionPrefabEntityIds(spec: PrefabSpec) {
 }
 
 function prefixFor(id: string) {
-  return `pf_${id}_`;
+  return `pf_${id.replaceAll("-", "_")}_`;
 }
 
 function ownedRules(spec: PrefabSpec) {

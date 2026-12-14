@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { GAME_SESSION_INPUTS } from "./game-session";
 
-const MAX_FRAMES = 900;
+const MAX_FRAMES = 1500;
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
 
 export const authoringPlaytestSegmentsSchema = z

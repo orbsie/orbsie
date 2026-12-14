@@ -21,7 +21,7 @@ export const interactionPosition = z.tuple([
 ]);
 export const interactionPrefabFields = {
   version: z.literal(1),
-  id: z.string().regex(/^[a-z][a-z0-9]{0,11}$/),
+  id: z.string().regex(/^[a-z][a-z0-9-]{0,19}$/),
   targetId: interactionEntityId,
 };
 const movementDuration = z.number().min(0.25).max(3);
