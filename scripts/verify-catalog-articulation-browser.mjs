@@ -13,11 +13,14 @@ import {
 } from "../src/lib/catalog-provenance.ts";
 
 const sourcePath = process.argv[2];
+const editedParts = process.argv[3] === "--parts";
 const nodeIndex =
-  process.argv[3] === undefined ? undefined : Number(process.argv[3]);
-if (!sourcePath && nodeIndex !== undefined)
+  editedParts || process.argv[3] === undefined
+    ? undefined
+    : Number(process.argv[3]);
+if (!sourcePath && (nodeIndex !== undefined || editedParts))
   throw new Error(
-    "The Archer attachment witness needs its pinned source GLB path.",
+    "The admitted source GLB path is required for the attachment or parts witness.",
   );
 const bytes = sourcePath
   ? new Uint8Array(await readFile(sourcePath))
@@ -33,6 +36,7 @@ const record = {
   ...(await inspectCatalogGlb(bytes, {
     runtimeProfile: "orbsie.catalog-articulation/v1",
     ...(nodeIndex !== undefined ? { nodeIndices: [nodeIndex] } : {}),
+    ...(editedParts ? { editableNodeIndices: [3, 4] } : {}),
   })),
 };
 const clip = sourcePath
@@ -58,6 +62,18 @@ const attachedLantern = attachment
       attachment: { parentEntityId: "ribbon", nodeId: attachment.id },
     }
   : undefined;
+if (editedParts) {
+  assert.deepEqual(record.runtimeProfile.parts, [
+    { id: "node-3", name: "tail" },
+    { id: "node-4", name: "leg-back-left" },
+  ]);
+}
+const tailEdit = {
+  partId: "node-3",
+  tint: "#fa12ad",
+  offset: [0, 0.18, 0],
+  scale: [1.3, 1.25, 1.3],
+};
 const project = {
   version: 1,
   id: "b727008a-4309-48a9-b348-5897d5d38fb6",
@@ -82,7 +98,8 @@ const project = {
         ...(sourcePath
           ? {
               animationClip: attachment ? undefined : clip?.id,
-              tint: "#fa12ad",
+              tint: editedParts ? "#09cdf0" : "#fa12ad",
+              ...(editedParts ? { partEdits: [tailEdit] } : {}),
             }
           : {}),
       },
@@ -114,14 +131,18 @@ const project = {
   messages: [],
 };
 const editorProject =
-  attachedLantern && sourcePath
+  editedParts || (attachedLantern && sourcePath)
     ? {
         ...project,
         entities: project.entities.map((entity) =>
           entity.id === "ribbon"
             ? {
                 ...entity,
-                geometry: { ...entity.geometry, animationClip: actionClip },
+                geometry: {
+                  ...entity.geometry,
+                  animationClip: actionClip,
+                  ...(editedParts ? { partEdits: undefined } : {}),
+                },
               }
             : entity,
         ),
@@ -158,6 +179,7 @@ const [editor, player] = await Promise.all([
 import { createRoot } from "react-dom/client";
 import World from "./src/components/world";
 import { useOrb } from "./src/lib/store";
+import { applyOperation } from "./src/lib/protocol";
 import { installWorldPlaybackAssets } from "./src/lib/asset-playback-catalog";
 import "./src/player/player.css";
 const root = createRoot(document.getElementById("root"));
@@ -165,6 +187,16 @@ installWorldPlaybackAssets(${JSON.stringify({ schemaVersion: "orbsie.asset-catal
 await useOrb.getState().load(${JSON.stringify(editorProject)});
 Object.assign(window, {
   fixtureError: () => useOrb.getState().error,
+  fixtureApplyTailEdit: () => {
+    const state = useOrb.getState();
+    const { project } = applyOperation(state.project, {
+      version: 1, projectId: state.project.id, runId: "parts-witness",
+      operationId: "edit-tail", sequence: 1, baseRevision: state.project.revision,
+      command: { type: "set_catalog_part", id: "ribbon", partId: ${JSON.stringify(tailEdit.partId)},
+        edit: ${JSON.stringify({ tint: tailEdit.tint, offset: tailEdit.offset, scale: tailEdit.scale })} },
+    }, { runId: "parts-witness", sequence: 0, seen: new Set() });
+    state.set({ project });
+  },
   fixturePause: () => {
     Object.defineProperty(document, "hidden", { configurable: true, value: true });
     document.dispatchEvent(new Event("visibilitychange"));
@@ -284,7 +316,7 @@ try {
       }
       // Wait for background colors and the shared formation transition to settle.
       await page.waitForTimeout(1200);
-      const silhouette = async () => {
+      const silhouette = async (verify = true) => {
         const { data, info } = await sharp(
           await page.locator("canvas").first().screenshot(),
         )
@@ -292,12 +324,14 @@ try {
           .raw()
           .toBuffer({ resolveWithObject: true });
         let pixels = 0;
+        let cyanPixels = 0;
         let xSum = 0;
         let amberPixels = 0;
         let amberXSum = 0;
         let amberYSum = 0;
         for (let i = 0; i < data.length; i += info.channels) {
           const [r, g, b] = data.subarray(i, i + 3);
+          if (g > 55 && g > r * 1.6 && b > r * 1.6) cyanPixels++;
           if (r > 55 && r > g * 1.55 && b > g * 1.25) {
             pixels++;
             xSum += (i / info.channels) % info.width;
@@ -314,10 +348,11 @@ try {
             amberYSum += Math.floor(i / (info.channels * info.width));
           }
         }
-        assert(
-          pixels > 40,
-          `${mode} rig must draw more than 40 magenta pixels, got ${pixels}`,
-        );
+        if (verify)
+          assert(
+            pixels > 40,
+            `${mode} rig must draw more than 40 magenta pixels, got ${pixels}`,
+          );
         if (attachedLantern)
           assert(
             amberPixels > 20,
@@ -325,6 +360,7 @@ try {
           );
         return {
           pixels,
+          cyanPixels,
           x: xSum / pixels,
           ...(attachedLantern
             ? {
@@ -337,6 +373,41 @@ try {
             : {}),
         };
       };
+      if (editedParts) {
+        let baseline;
+        if (mode === "editor-webgl") {
+          baseline = await silhouette(false);
+          assert(
+            baseline.cyanPixels > 200 && baseline.pixels < 10,
+            "The unedited fox should be cyan.",
+          );
+          await page.evaluate(() => window.fixtureApplyTailEdit());
+          await page.waitForTimeout(1200);
+        } else {
+          assert(requested.has(`/offline${record.path}`));
+          assert((await page.locator(".software-world canvas").count()) > 0);
+        }
+        const edit = await silhouette();
+        assert(
+          edit.cyanPixels > 200 && edit.cyanPixels > edit.pixels * 1.5,
+          "The edited fox must retain a distinct cyan body and magenta tail.",
+        );
+        if (baseline)
+          assert(
+            edit.cyanPixels > baseline.cyanPixels * 0.65,
+            "Editing the selected tail must preserve the unrelated body.",
+          );
+        assert.deepEqual(pageErrors, []);
+        assert.deepEqual(externalRequests, []);
+        report.push({
+          mode,
+          sourcePart: "node-3",
+          bodyPixels: edit.cyanPixels,
+          tailPixels: edit.pixels,
+          ...(baseline ? { baselineBodyPixels: baseline.cyanPixels } : {}),
+        });
+        continue;
+      }
       const beforeInput = await silhouette();
       if (mode === "offline-software" && attachedLantern) {
         await page.getByRole("region", { name: "Gameplay area" }).focus();
