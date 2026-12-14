@@ -29,7 +29,10 @@ const inspectionOptions = { runtimeProfile: CATALOG_ARTICULATION_PROFILE };
 const bytes = catalogArticulationFixture();
 const sha256 = createHash("sha256").update(bytes).digest("hex");
 const assetId = "fixture.articulation-ribbon" as AssetId;
-const inspected = await inspectCatalogGlb(bytes, inspectionOptions);
+const inspected = await inspectCatalogGlb(bytes, {
+  ...inspectionOptions,
+  nodeIndices: [3],
+});
 const record = {
   id: assetId,
   path: `/models/catalog/${sha256}.glb`,
@@ -68,6 +71,13 @@ describe("catalog articulation admission", () => {
         { id: "clip-1", name: "Step left", durationSeconds: 1 },
       ],
       defaultClip: "clip-0",
+      nodes: [
+        {
+          id: "node-3",
+          name: "Attachment",
+          restMatrix: new Matrix4().elements,
+        },
+      ],
     });
     expect(inspected.gltf.animationCount).toBe(2);
     expect(inspected.bounds.max[1]).toBeCloseTo(1.7);
@@ -91,6 +101,21 @@ describe("catalog articulation admission", () => {
       catalogAssetSchema.safeParse({ ...released, runtimeProfile: undefined })
         .success,
     ).toBe(false);
+  });
+
+  it("admits only explicitly selected, named source nodes", async () => {
+    await expect(
+      inspectCatalogGlb(bytes, { ...inspectionOptions, nodeIndices: [2] }),
+    ).rejects.toThrow(/explicit source name/);
+    await expect(
+      inspectCatalogGlb(bytes, { ...inspectionOptions, nodeIndices: [3, 3] }),
+    ).rejects.toThrow(/unique/);
+    await expect(
+      inspectCatalogGlb(bytes, { ...inspectionOptions, nodeIndices: [300] }),
+    ).rejects.toThrow(/active scene/);
+    await expect(
+      inspectCatalogGlb(bytes, inspectionOptions),
+    ).resolves.not.toHaveProperty("runtimeProfile.nodes");
   });
 
   it.each([

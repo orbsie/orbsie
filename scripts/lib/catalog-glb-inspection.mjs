@@ -1,3 +1,4 @@
+import { parseCatalogRuntimeProfile } from "../../src/lib/catalog-runtime-profile.mjs";
 import { transformedCatalogSourceBounds } from "./catalog-source-bounds.mjs";
 import {
   inspectCatalogGlbDocument,
@@ -38,21 +39,37 @@ function validateBounds(bounds) {
 
 /** Inspect a small, self-contained GLB for offline catalog admission. */
 export async function inspectCatalogGlb(bytes, options) {
-  const { gltf, runtimeProfile } = inspectCatalogGlbDocument(bytes, options);
+  const { gltf, selectedNodes, runtimeProfile } = inspectCatalogGlbDocument(
+    bytes,
+    options,
+  );
   let source;
   try {
     source = await transformedCatalogSourceBounds(
       bytes,
       "/models/catalog-inspection.glb",
+      selectedNodes?.map(({ index }) => index),
     );
   } catch (error) {
     reject(
       `transformed scene geometry could not be inspected (${error.message}).`,
     );
   }
+  const nodes = selectedNodes?.map(({ id, name, index }) => {
+    const matrix = source.nodeMatrices?.get(index);
+    if (!matrix) reject("requested attachment node could not be measured.");
+    return {
+      id,
+      name,
+      restMatrix: matrix.map((value) => Number(value.toFixed(8))),
+    };
+  });
+  const profile = nodes
+    ? parseCatalogRuntimeProfile({ ...runtimeProfile, nodes })
+    : runtimeProfile;
   return {
     gltf,
     bounds: validateBounds(source.bounds),
-    ...(runtimeProfile ? { runtimeProfile } : {}),
+    ...(profile ? { runtimeProfile: profile } : {}),
   };
 }

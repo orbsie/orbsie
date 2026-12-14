@@ -13,6 +13,8 @@ import {
   MAX_CATALOG_BOUND,
 } from "./catalog-glb-validation.mjs";
 import {
+  catalogArticulationNodeIndex,
+  CATALOG_NODE_MATRIX_TOLERANCE,
   MAX_ARTICULATION_BYTES,
   MAX_ARTICULATION_TRIANGLE_VERTICES,
 } from "./catalog-runtime-profile.mjs";
@@ -311,11 +313,14 @@ export async function prepareCatalogArticulation(
   const profile = asset.runtimeProfile;
   if (!profile)
     invalidGeometry("The catalog model has no articulation profile.");
+  const { nodes, ...expectedProfile } = profile;
+  const nodeIndices = nodes?.map(({ id }) => catalogArticulationNodeIndex(id)!);
   let inspected: ReturnType<typeof inspectCatalogGlbDocument>;
   try {
     inspected = inspectCatalogGlbDocument(bytes, {
       runtimeProfile: profile.schemaVersion,
       defaultClip: profile.defaultClip ?? null,
+      nodeIndices,
     });
   } catch (error) {
     throw new AssetGeometryError(
@@ -324,7 +329,9 @@ export async function prepareCatalogArticulation(
       { cause: error },
     );
   }
-  if (JSON.stringify(inspected.runtimeProfile) !== JSON.stringify(profile))
+  if (
+    JSON.stringify(inspected.runtimeProfile) !== JSON.stringify(expectedProfile)
+  )
     throw new AssetGeometryError(
       "integrity-failed",
       "Catalog articulation metadata does not match the model.",
@@ -349,12 +356,48 @@ export async function prepareCatalogArticulation(
         "The loaded catalog clips do not match their admitted durations.",
       );
     }
+    if (
+      nodes?.some(
+        (node, index) => inspected.selectedNodes?.[index]?.name !== node.name,
+      )
+    )
+      throw new AssetGeometryError(
+        "integrity-failed",
+        "Catalog attachment node names do not match the model.",
+      );
+    gltf.scene.updateMatrixWorld(true);
+    const measuredNodes = new Map(
+      nodes?.map((node) => [
+        catalogArticulationNodeIndex(node.id)!,
+        node.restMatrix,
+      ]),
+    );
     gltf.scene.traverse((object) => {
       const nodeIndex = gltf.parser.associations.get(object)?.nodes;
       delete object.userData.orbsieCatalogNodeIndex;
-      if (nodeIndex !== undefined)
-        object.userData.orbsieCatalogNodeIndex = nodeIndex;
+      if (nodeIndex === undefined) return;
+      object.userData.orbsieCatalogNodeIndex = nodeIndex;
+      const expectedMatrix = measuredNodes.get(nodeIndex);
+      if (expectedMatrix) {
+        if (
+          object.matrixWorld.elements.some(
+            (component, index) =>
+              Math.abs(component - expectedMatrix[index]) >
+              CATALOG_NODE_MATRIX_TOLERANCE,
+          )
+        )
+          throw new AssetGeometryError(
+            "integrity-failed",
+            "Catalog attachment rest transform does not match the model.",
+          );
+        measuredNodes.delete(nodeIndex);
+      }
     });
+    if (measuredNodes.size)
+      throw new AssetGeometryError(
+        "integrity-failed",
+        "A catalog attachment node is missing from the loaded rig.",
+      );
     const meshes = meshObjects(gltf.scene);
     for (const mesh of meshes) {
       if (!mesh.geometry.getAttribute("normal"))

@@ -1,6 +1,8 @@
 import { inspectCatalogArticulation } from "./catalog-articulation-validation.mjs";
 import {
   CATALOG_ARTICULATION_PROFILE,
+  catalogArticulationNodeName,
+  MAX_CATALOG_ATTACHMENTS,
   MAX_ARTICULATION_NODES,
   MAX_ARTICULATION_TRIANGLE_VERTICES,
   parseCatalogRuntimeProfile,
@@ -823,6 +825,31 @@ export function inspectCatalogGlbDocument(bytes, options = {}) {
     articulation,
   );
   let runtimeProfile;
+  let selectedNodes;
+  if (options.nodeIndices !== undefined) {
+    const indices = options.nodeIndices;
+    if (
+      !articulation ||
+      !Array.isArray(indices) ||
+      !indices.length ||
+      indices.length > MAX_CATALOG_ATTACHMENTS ||
+      new Set(indices).size !== indices.length ||
+      indices.some((index) => !graph.activeNodes.has(index))
+    )
+      reject(
+        "requested attachment node indices must be unique active scene nodes.",
+      );
+    selectedNodes = [...indices]
+      .sort((left, right) => left - right)
+      .map((index) => {
+        const name = catalogArticulationNodeName(json.nodes[index].name);
+        if (!name)
+          reject(
+            "requested attachment node must have an explicit source name.",
+          );
+        return { id: `node-${index}`, index, name };
+      });
+  }
   if (articulation) {
     const { kind, clips } = inspectCatalogArticulation(
       json,
@@ -843,6 +870,7 @@ export function inspectCatalogGlbDocument(bytes, options = {}) {
   }
   return {
     runtimeProfile,
+    selectedNodes,
     gltf: {
       version: "2.0",
       meshes: geometry.meshes.length,

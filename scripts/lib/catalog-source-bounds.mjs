@@ -146,7 +146,11 @@ function geometryOnlyGlb(inputBytes) {
  * This follows the production decoder's indexed-to-non-indexed merge and
  * avoids including unused vertices in a shared accessor.
  */
-export async function transformedCatalogSourceBounds(bytes, expectedPath) {
+export async function transformedCatalogSourceBounds(
+  bytes,
+  expectedPath,
+  selectedNodeIndices = [],
+) {
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((url) => {
     throw new Error(
@@ -166,7 +170,12 @@ export async function transformedCatalogSourceBounds(bytes, expectedPath) {
       max: [-Infinity, -Infinity, -Infinity],
     };
     const meshes = [];
+    const selected = new Set(selectedNodeIndices);
+    const nodeMatrices = new Map();
     gltf.scene.traverse((object) => {
+      const nodeIndex = gltf.parser.associations.get(object)?.nodes;
+      if (selected.has(nodeIndex))
+        nodeMatrices.set(nodeIndex, object.matrixWorld.toArray());
       if (!object.isMesh) return;
       const bounds = activeMeshBounds(object);
       if (!bounds) return;
@@ -195,6 +204,7 @@ export async function transformedCatalogSourceBounds(bytes, expectedPath) {
         ),
       },
       meshes,
+      ...(selected.size ? { nodeMatrices } : {}),
       nodeCount: (() => {
         let count = 0;
         gltf.scene.traverse(() => count++);
