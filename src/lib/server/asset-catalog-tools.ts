@@ -98,6 +98,16 @@ export const catalogToolDefinitions = [
             maximum: 10_000_000,
             description: "Maximum admitted GLB download size for one model.",
           },
+          requireAttachmentNodes: {
+            type: "boolean",
+            description:
+              "Require measured, admitted source attachment nodes. Source labels do not imply a hand grip or working interaction.",
+          },
+          requireEditableParts: {
+            type: "boolean",
+            description:
+              "Require independently named rigid mesh parts admitted for bounded part editing.",
+          },
           requireAnimationClips: {
             type: "boolean",
             description:
@@ -147,6 +157,8 @@ type SearchArguments = {
   maxTriangles?: number;
   maxModelBytes?: number;
   requireAnimationClips?: boolean;
+  requireAttachmentNodes?: boolean;
+  requireEditableParts?: boolean;
 };
 
 type InspectArguments = { assetId: string };
@@ -202,6 +214,8 @@ function isSearchArguments(value: unknown): value is SearchArguments {
           "maxTriangles",
           "maxModelBytes",
           "requireAnimationClips",
+          "requireAttachmentNodes",
+          "requireEditableParts",
         ].includes(key),
     )
   )
@@ -215,6 +229,8 @@ function isSearchArguments(value: unknown): value is SearchArguments {
     maxTriangles,
     maxModelBytes,
     requireAnimationClips,
+    requireAttachmentNodes,
+    requireEditableParts,
   } = value;
   if (
     typeof query !== "string" ||
@@ -266,7 +282,11 @@ function isSearchArguments(value: unknown): value is SearchArguments {
     boundedOptionalInteger(maxTriangles, 1_000_000) &&
     boundedOptionalInteger(maxModelBytes, 10_000_000) &&
     (requireAnimationClips === undefined ||
-      typeof requireAnimationClips === "boolean")
+      typeof requireAnimationClips === "boolean") &&
+    (requireAttachmentNodes === undefined ||
+      typeof requireAttachmentNodes === "boolean") &&
+    (requireEditableParts === undefined ||
+      typeof requireEditableParts === "boolean")
   );
 }
 
@@ -433,7 +453,11 @@ export function createCatalogToolSession(
             asset.gltf.triangles <= args.maxTriangles) &&
           (args.maxModelBytes === undefined ||
             asset.sizeBytes <= args.maxModelBytes) &&
-          (!args.requireAnimationClips || asset.gltf.animationCount > 0)
+          (!args.requireAnimationClips || asset.gltf.animationCount > 0) &&
+          (!args.requireAttachmentNodes ||
+            Boolean(asset.runtimeProfile?.nodes?.length)) &&
+          (!args.requireEditableParts ||
+            Boolean(asset.runtimeProfile?.parts?.length))
         );
       },
     );

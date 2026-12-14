@@ -126,6 +126,17 @@ describe("bounded asset catalog tools", () => {
         kind: "skinned" as const,
         clips: [{ id: "clip-0", name: "Walk", durationSeconds: 1 }],
         defaultClip: "clip-0",
+        nodes: [
+          {
+            id: "node-0",
+            name: "Mount",
+            restMatrix: [1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1],
+          },
+        ],
+        parts: [
+          { id: "node-1", name: "Wing left" },
+          { id: "node-2", name: "Wing right" },
+        ],
       },
       gltf: { ...baseAsset.gltf, animationCount: 1 },
     };
@@ -157,6 +168,13 @@ describe("bounded asset catalog tools", () => {
       [],
       { runtimeProfile: CATALOG_ARTICULATION_PROFILE },
     );
+    const filtered = execute(current, "search_assets", {
+      query: "blue widget",
+      requireAttachmentNodes: true,
+      requireEditableParts: true,
+    });
+    expect(JSON.stringify(filtered)).toContain(animated.id);
+    expect(JSON.stringify(filtered)).not.toContain(still.id);
     expect(
       execute(current, "inspect_asset", { assetId: animated.id }),
     ).toMatchObject({
