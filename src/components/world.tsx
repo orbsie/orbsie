@@ -65,6 +65,11 @@ import {
   type PlayerInputLatencySnapshot,
 } from "@/lib/player-input";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
+import {
+  advanceCatalogSceneClock,
+  catalogPoseSampleTime,
+} from "@/lib/catalog-scene-clock";
+import { EntityLight } from "./entity-light";
 import { applyCatalogReflections } from "@/lib/catalog-reflections";
 import {
   applyCatalogSurface,
@@ -1049,6 +1054,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     assetRecipe?.kind === "asset" && isAssetId(assetRecipe.assetId)
       ? assetRecipe.assetId
       : undefined,
+    assetRecipe?.kind === "asset" ? assetRecipe.animationClip : undefined,
   );
   const generated = useGeneratedGeometry(
     assetRecipe?.kind === "generated" ? assetRecipe.model?.sha256 : undefined,
@@ -1614,7 +1620,35 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       if (mesh.current.geometry !== visual) mesh.current.geometry = visual;
     }
     if (
+      catalog?.articulation?.animated &&
+      assetRecipe?.kind === "asset" &&
+      complete &&
+      entity.stage === "ready" &&
+      resourceMatchesRecipe &&
+      group.current.visible &&
+      mesh.current?.visible
+    ) {
+      try {
+        const time = catalogPoseSampleTime(
+          session,
+          entity.id,
+          catalog.articulation.vertexCount,
+        );
+        if (time !== undefined)
+          catalog.articulation.sample(
+            geometry,
+            assetRecipe.animationClip,
+            time,
+          );
+      } catch (error) {
+        useOrb
+          .getState()
+          .set({ error: `${entity.label}: ${(error as Error).message}` });
+      }
+    }
+    if (
       playing &&
+      !entity.light &&
       group.current.visible &&
       gameplayVisibility.ready &&
       !selected &&
@@ -1694,6 +1728,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       position={entity.position}
       scale={entity.scale}
     >
+      {entity.light && <EntityLight entity={entity} session={session} />}
       <points
         ref={particles}
         onAfterRender={(renderer, _scene, renderCamera) => {
@@ -2223,6 +2258,24 @@ function Player({
       window.removeEventListener("orbsie-input", touch);
     };
   }, [session]);
+  useFrame((_, delta) => {
+    const state = useOrb.getState();
+    const project = renderedProject(state);
+    const campaign = activeCampaignView(state);
+    advanceCatalogSceneClock(session, {
+      projectId: project.id,
+      playing: state.playing,
+      reset: state.reset,
+      generation: session.resetGeneration,
+      active:
+        !document.hidden &&
+        (state.playing
+          ? !campaign?.paused &&
+            (!session.state || session.state.status === "playing")
+          : state.phase === "editing"),
+      delta,
+    });
+  }, -1);
   useFrame(({ clock }, delta) => {
     if (!ref.current) return;
     ref.current.visible = playing;
@@ -2666,6 +2719,10 @@ function finiteBox(box: THREE.Box3): boolean {
 function webGLGeometryBounds(
   geometry: THREE.BufferGeometry,
 ): THREE.Box3 | null {
+  if (geometry.userData.orbsieCatalogArticulated)
+    return geometry.boundingBox && finiteBox(geometry.boundingBox)
+      ? geometry.boundingBox
+      : null;
   if (webGLGeometryBoundsCache.has(geometry))
     return webGLGeometryBoundsCache.get(geometry) ?? null;
   let localBounds: THREE.Box3 | null = null;

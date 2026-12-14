@@ -1,0 +1,293 @@
+import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
+import { createServer } from "node:http";
+import { readFile } from "node:fs/promises";
+import { chromium } from "@playwright/test";
+import { build } from "esbuild";
+import sharp from "sharp";
+import { inspectCatalogGlb } from "./lib/catalog-glb-inspection.mjs";
+import { catalogArticulationFixture } from "../tests/fixtures/catalog-articulation.ts";
+import {
+  packCatalogAssets,
+  USED_CATALOG_PATH,
+} from "../src/lib/catalog-provenance.ts";
+
+const sourcePath = process.argv[2];
+const bytes = sourcePath
+  ? new Uint8Array(await readFile(sourcePath))
+  : catalogArticulationFixture();
+const sha256 = createHash("sha256").update(bytes).digest("hex");
+const id = "fixture.articulation-ribbon";
+const record = {
+  id,
+  path: `/models/catalog/${sha256}.glb`,
+  sizeBytes: bytes.byteLength,
+  sha256,
+  tags: [],
+  ...(await inspectCatalogGlb(bytes, {
+    runtimeProfile: "orbsie.catalog-articulation/v1",
+  })),
+};
+const clip = sourcePath
+  ? record.runtimeProfile.clips.find(({ name }) => /walk|run/i.test(name))
+  : undefined;
+const scale = 5 / Math.max(...record.bounds.size);
+const project = {
+  version: 1,
+  id: "b727008a-4309-48a9-b348-5897d5d38fb6",
+  title: "Catalog articulation browser fixture",
+  seed: 42,
+  revision: 0,
+  entities: [
+    {
+      id: "ribbon",
+      label: "Skinned ribbon",
+      stage: "ready",
+      position: [
+        (-(record.bounds.min[0] + record.bounds.max[0]) / 2) * scale,
+        -record.bounds.min[1] * scale,
+        (-(record.bounds.min[2] + record.bounds.max[2]) / 2) * scale,
+      ],
+      scale: [scale, scale, scale],
+      color: "#ff00ab",
+      geometry: {
+        kind: "asset",
+        assetId: id,
+        ...(sourcePath ? { animationClip: clip?.id, tint: "#fa12ad" } : {}),
+      },
+    },
+  ],
+  environment: { sky: "#acc9e2", ground: "#344b45", water: "#70aabb" },
+  messages: [],
+};
+const packed = await packCatalogAssets(
+  {
+    schemaVersion: "orbsie.asset-catalog/v1",
+    catalogVersion: "fixture",
+    assets: [record],
+    sources: [],
+  },
+  async () => bytes,
+);
+assert.deepEqual(packed[record.path.slice(1)], bytes);
+
+const buildOptions = {
+  absWorkingDir: process.cwd(),
+  bundle: true,
+  jsx: "automatic",
+  format: "esm",
+  alias: { "@": "./src" },
+  write: false,
+  define: { "process.env.NODE_ENV": '"production"' },
+};
+const [editor, player] = await Promise.all([
+  build({
+    ...buildOptions,
+    outfile: "editor.js",
+    stdin: {
+      resolveDir: process.cwd(),
+      loader: "tsx",
+      contents: `
+import { createRoot } from "react-dom/client";
+import World from "./src/components/world";
+import { useOrb } from "./src/lib/store";
+import { installWorldPlaybackAssets } from "./src/lib/asset-playback-catalog";
+import "./src/player/player.css";
+const root = createRoot(document.getElementById("root"));
+installWorldPlaybackAssets(${JSON.stringify({ schemaVersion: "orbsie.asset-catalog/v1", assets: [record] })}, [${JSON.stringify(id)}]);
+await useOrb.getState().load(${JSON.stringify(project)});
+Object.assign(window, {
+  fixtureError: () => useOrb.getState().error,
+  fixturePause: () => {
+    Object.defineProperty(document, "hidden", { configurable: true, value: true });
+    document.dispatchEvent(new Event("visibilitychange"));
+  },
+  fixtureResume: () => {
+    Reflect.deleteProperty(document, "hidden");
+    document.dispatchEvent(new Event("visibilitychange"));
+  },
+});
+root.render(
+  <main>
+    <div className="canvas">
+      <World initialNavigationDistance={12} onRendererReady={renderer => {window.fixtureRenderer = renderer; document.querySelector("main").dataset.ready = "true"}} />
+    </div>
+  </main>
+);
+`,
+    },
+  }),
+  build({
+    ...buildOptions,
+    entryPoints: ["src/player/main.tsx"],
+    outfile: "runtime.js",
+    define: {
+      ...buildOptions.define,
+      ORBSIE_SCOPED_PLAYBACK: "true",
+      ORBSIE_STANDALONE_PLAYER: "true",
+      ORBSIE_STANDALONE_ASSET_WORKER: JSON.stringify(
+        "./asset-geometry-worker.js",
+      ),
+    },
+  }),
+]);
+
+const html = (script) =>
+  `<!doctype html><meta charset="utf-8"><link rel="stylesheet" href="./${script}.css"><div id="root"></div><script type="module" src="./${script}.js"></script>`;
+const resources = new Map([
+  ["/", ["text/html", html("editor")]],
+  ["/offline/", ["text/html", html("runtime")]],
+  ["/offline/project.json", ["application/json", JSON.stringify(project)]],
+  [
+    `/offline/${USED_CATALOG_PATH}`,
+    ["application/json", packed[USED_CATALOG_PATH]],
+  ],
+  [record.path, ["model/gltf-binary", bytes]],
+  [
+    `/offline${record.path}`,
+    ["model/gltf-binary", packed[record.path.slice(1)]],
+  ],
+]);
+for (const output of [...editor.outputFiles, ...player.outputFiles]) {
+  const name = output.path.split("/").at(-1);
+  const prefix = name.startsWith("runtime") ? "/offline/" : "/";
+  resources.set(`${prefix}${name}`, [
+    name.endsWith(".js") ? "text/javascript" : "text/css",
+    output.contents,
+  ]);
+}
+
+const requested = new Set();
+const server = createServer((request, response) => {
+  requested.add(request.url);
+  const resource = resources.get(request.url);
+  if (!resource) return response.writeHead(404).end();
+  response.writeHead(200, { "Content-Type": resource[0] }).end(resource[1]);
+});
+await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+const origin = `http://127.0.0.1:${server.address().port}`;
+let browser;
+try {
+  browser = await chromium.launch({
+    args: [
+      "--no-sandbox",
+      "--use-gl=angle",
+      "--use-angle=swiftshader",
+      "--enable-unsafe-swiftshader",
+    ],
+  });
+  const report = [];
+  for (const [path, mode] of [
+    ["/", "editor-webgl"],
+    ["/offline/", "offline-software"],
+  ]) {
+    const context = await browser.newContext({
+      viewport: { width: 800, height: 600 },
+    });
+    const page = await context.newPage();
+    try {
+      const pageErrors = [];
+      const externalRequests = [];
+      page.on("pageerror", (error) => pageErrors.push(error.message));
+      await page.route("**/*", (route) => {
+        if (route.request().url().startsWith(origin)) return route.continue();
+        externalRequests.push(route.request().url());
+        return route.abort();
+      });
+      if (mode === "offline-software") {
+        await page.addInitScript(() => {
+          const getParameter = WebGL2RenderingContext.prototype.getParameter;
+          WebGL2RenderingContext.prototype.getParameter = function (name) {
+            if (name === 0x9246)
+              return "Android Emulator OpenGL ES Translator (Google SwiftShader)";
+            return getParameter.call(this, name);
+          };
+        });
+      }
+      await page.goto(origin + path);
+      try {
+        await page
+          .locator('main[data-ready="true"]')
+          .waitFor({ timeout: 20_000 });
+      } catch (error) {
+        throw new Error(
+          `${mode} never became ready: ${await page.locator("body").innerText()} ${pageErrors.join("; ")}`,
+          { cause: error },
+        );
+      }
+      // Wait for background colors and the shared formation transition to settle.
+      await page.waitForTimeout(1200);
+      const silhouette = async () => {
+        const { data, info } = await sharp(
+          await page.locator("canvas").first().screenshot(),
+        )
+          .removeAlpha()
+          .raw()
+          .toBuffer({ resolveWithObject: true });
+        let pixels = 0;
+        let xSum = 0;
+        for (let i = 0; i < data.length; i += info.channels) {
+          const [r, g, b] = data.subarray(i, i + 3);
+          if (r > 55 && r > g * 1.55 && b > g * 1.25) {
+            pixels++;
+            xSum += (i / info.channels) % info.width;
+          }
+        }
+        assert(
+          pixels > 40,
+          `${mode} rig must draw more than 40 magenta pixels, got ${pixels}`,
+        );
+        return { pixels, x: xSum / pixels };
+      };
+      const poses = [];
+      for (let sample = 0; sample < 8; sample++) poses.push(await silhouette());
+      const x = poses.map((pose) => pose.x);
+      const motionPixels = Math.max(...x) - Math.min(...x);
+      assert(
+        motionPixels > (sourcePath ? 1 : 6),
+        `${mode} skin must move on canvas, got ${motionPixels}px`,
+      );
+      let pausedPixels;
+      if (mode === "editor-webgl") {
+        assert.equal(
+          await page.evaluate(() => window.fixtureRenderer),
+          "webgl",
+        );
+        await page.evaluate(() => window.fixturePause());
+        const paused = await silhouette();
+        pausedPixels = Math.abs((await silhouette()).x - paused.x);
+        assert(pausedPixels < 2, `paused editor skin moved ${pausedPixels}px`);
+        await page.evaluate(() => window.fixtureResume());
+        assert.equal(await page.evaluate(() => window.fixtureError()), "");
+      } else {
+        assert(requested.has(`/offline${record.path}`));
+        assert((await page.locator(".software-world canvas").count()) > 0);
+        await page
+          .getByRole("button", { name: "Restart", exact: false })
+          .first()
+          .click();
+        await silhouette();
+      }
+      assert.deepEqual(pageErrors, []);
+      assert.deepEqual(externalRequests, []);
+      report.push({
+        mode,
+        motionPixels,
+        pausedPixels,
+        visiblePixels: poses[0].pixels,
+      });
+    } finally {
+      await context.close();
+    }
+  }
+  console.log(
+    JSON.stringify(
+      { assetId: id, sha256, bytes: bytes.length, report },
+      null,
+      2,
+    ),
+  );
+} finally {
+  await browser?.close();
+  server.close();
+}

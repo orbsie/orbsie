@@ -1,4 +1,20 @@
 import { z } from "zod";
+import {
+  MAX_ARTICULATION_CLIPS,
+  parseCatalogRuntimeProfile,
+} from "./catalog-runtime-profile.mjs";
+
+const runtimeProfile = z.unknown().transform((input, context) => {
+  try {
+    return parseCatalogRuntimeProfile(input);
+  } catch {
+    context.addIssue({
+      code: "custom",
+      message: "Invalid catalog runtime profile",
+    });
+    return z.NEVER;
+  }
+});
 
 const assetId = z
   .string()
@@ -34,6 +50,7 @@ export const catalogAssetSchema = z
     sourceFiles: z.array(hashes).min(1).max(16),
     sizeBytes: count.positive().max(2 * 1024 * 1024),
     sha256,
+    runtimeProfile: runtimeProfile.optional(),
     gltf: z
       .object({
         version: z.literal("2.0"),
@@ -45,7 +62,7 @@ export const catalogAssetSchema = z
         materials: z.array(text).max(64),
         textureCount: count,
         embeddedTextures: z.boolean(),
-        animationCount: z.literal(0),
+        animationCount: count.max(MAX_ARTICULATION_CLIPS),
       })
       .strict(),
     bounds: z
@@ -73,7 +90,15 @@ export const catalogAssetSchema = z
       .strict(),
   })
   .strict()
-  .refine((asset) => asset.path === `/models/catalog/${asset.sha256}.glb`);
+  .refine((asset) => asset.path === `/models/catalog/${asset.sha256}.glb`)
+  .refine(
+    (asset) =>
+      asset.gltf.animationCount === (asset.runtimeProfile?.clips.length ?? 0),
+    {
+      message: "Catalog clip count must match the runtime profile.",
+      path: ["gltf", "animationCount"],
+    },
+  );
 
 export const catalogSourceSchema = z
   .object({

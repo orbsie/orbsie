@@ -18,6 +18,8 @@ import type {
 } from "./asset-geometry-core";
 import { AssetGeometryError } from "./asset-geometry-error";
 import { catalogTextureBytes } from "./asset-texture";
+import { MAX_ARTICULATION_BYTES } from "./catalog-runtime-profile.mjs";
+import type { CatalogArticulationSource } from "./catalog-articulation";
 
 export { AssetGeometryError } from "./asset-geometry-error";
 export type { AssetGeometryWorkerFactory } from "./asset-geometry-queue";
@@ -62,6 +64,7 @@ export interface LoadedAssetGeometry {
   readonly geometry: THREE.BufferGeometry;
   readonly baseColorTexture?: AssetTextureTransfer;
   readonly surface?: AssetSurfaceTransfer;
+  readonly articulation?: CatalogArticulationSource;
   readonly byteLength: number;
   readonly release: () => void;
   readonly dispose: () => void;
@@ -75,11 +78,12 @@ export interface AssetGeometryCacheStats {
 }
 
 interface GeometryEntry {
-  readonly id: AssetId;
+  readonly key: string;
   readonly asset: PlaybackAsset;
   readonly geometry: THREE.BufferGeometry;
   readonly baseColorTexture?: AssetTextureTransfer;
   readonly surface?: AssetSurfaceTransfer;
+  readonly articulation?: CatalogArticulationSource;
   readonly byteLength: number;
   cached: boolean;
   pendingLeaseHold: boolean;
@@ -87,7 +91,15 @@ interface GeometryEntry {
   released: boolean;
 }
 
+function disposeGeometryEntry(entry: GeometryEntry): void {
+  if (entry.released) return;
+  entry.released = true;
+  entry.articulation?.dispose();
+  entry.geometry.dispose();
+}
+
 interface PendingEntry {
+  readonly key: string;
   readonly id: AssetId;
   readonly controller: AbortController;
   consumers: number;
@@ -320,8 +332,8 @@ export class AssetGeometryLoader {
   readonly #workerFactory?: AssetGeometryWorkerFactory;
   readonly #workerTimeoutMs?: number;
   readonly #maxQueuedJobs?: number;
-  readonly #cache = new Map<AssetId, GeometryEntry>();
-  readonly #pending = new Map<AssetId, PendingEntry>();
+  readonly #cache = new Map<string, GeometryEntry>();
+  readonly #pending = new Map<string, PendingEntry>();
   readonly #ephemeral = new Set<GeometryEntry>();
   #cacheBytes = 0;
   #activeLeases = 0;
@@ -389,27 +401,31 @@ export class AssetGeometryLoader {
     }
     throwIfAborted(options.signal);
     const id = asset.id as AssetId;
-    const cached = this.#cache.get(id);
+    // A standalone registry can be replaced by another world with the same
+    // logical ID. Only the same immutable record may reuse decoded geometry.
+    const key = JSON.stringify(asset);
+    const cached = this.#cache.get(key);
     if (cached) {
       this.#touch(cached);
       return this.#lease(cached);
     }
-    let pending = this.#pending.get(id);
+    let pending = this.#pending.get(key);
     if (pending?.controller.signal.aborted && !pending.done) {
-      this.#pending.delete(id);
+      this.#pending.delete(key);
       pending = undefined;
     }
     if (!pending) {
       const controller = new AbortController();
       pending = {
         id,
+        key,
         controller,
         consumers: 0,
         done: false,
         promise: Promise.resolve(undefined as never),
       };
       pending.promise = this.#start(asset, pending);
-      this.#pending.set(id, pending);
+      this.#pending.set(key, pending);
     }
     pending.consumers += 1;
     let abandoned = false;
@@ -437,13 +453,10 @@ export class AssetGeometryLoader {
   }
 
   cancel(value?: AssetId): void {
-    if (value === undefined) {
-      for (const pending of this.#pending.values()) pending.controller.abort();
-      return;
+    const id = value === undefined ? undefined : requirePlaybackAsset(value).id;
+    for (const pending of this.#pending.values()) {
+      if (id === undefined || pending.id === id) pending.controller.abort();
     }
-    this.#pending
-      .get(requirePlaybackAsset(value).id as AssetId)
-      ?.controller.abort();
   }
 
   dispose(): void {
@@ -452,14 +465,12 @@ export class AssetGeometryLoader {
     for (const pending of this.#pending.values()) pending.controller.abort();
     this.#pending.clear();
     for (const entry of this.#cache.values()) {
-      entry.released = true;
-      entry.geometry.dispose();
+      disposeGeometryEntry(entry);
     }
     this.#cache.clear();
     this.#cacheBytes = 0;
     for (const entry of this.#ephemeral) {
-      entry.released = true;
-      entry.geometry.dispose();
+      disposeGeometryEntry(entry);
     }
     this.#ephemeral.clear();
     this.#activeLeases = 0;
@@ -469,25 +480,30 @@ export class AssetGeometryLoader {
     const promise = (async () => {
       let releaseLoadSlot: () => void = () => undefined;
       try {
-        if (typeof window !== "undefined") {
-          releaseLoadSlot = await acquireBrowserAssetLoadSlot(
-            pending.controller.signal,
-          );
-          throwIfAborted(pending.controller.signal);
-        }
         const url =
           this.#baseUrl !== undefined
             ? assetUrlFor(asset.id, this.#baseUrl)
             : typeof ORBSIE_STANDALONE_ASSET_WORKER !== "undefined"
               ? `.${assetPathFor(asset.id)}`
               : assetPathFor(asset.id);
+        if (typeof window !== "undefined") {
+          releaseLoadSlot = await acquireBrowserAssetLoadSlot(
+            pending.controller.signal,
+          );
+          throwIfAborted(pending.controller.signal);
+        }
+        const maxAssetBytes = asset.runtimeProfile
+          ? Math.min(this.#maxAssetBytes, MAX_ARTICULATION_BYTES)
+          : this.#maxAssetBytes;
+        const verifyManifest =
+          Boolean(asset.runtimeProfile) || this.#verifyManifest;
         const raw = this.#fetchBytes
           ? await this.#fetchBytes(url, pending.controller.signal)
           : await defaultFetchBytes(
               url,
               pending.controller.signal,
-              this.#maxAssetBytes,
-              this.#verifyManifest ? asset.sizeBytes : undefined,
+              maxAssetBytes,
+              verifyManifest ? asset.sizeBytes : undefined,
             );
         throwIfAborted(pending.controller.signal);
         if (!(raw instanceof ArrayBuffer) && !(raw instanceof Uint8Array))
@@ -496,12 +512,12 @@ export class AssetGeometryLoader {
             "The catalog asset resolver returned invalid bytes.",
           );
         const bytes = raw instanceof Uint8Array ? raw : new Uint8Array(raw);
-        if (bytes.byteLength > this.#maxAssetBytes)
+        if (bytes.byteLength > maxAssetBytes)
           throw new AssetGeometryError(
             "too-large",
-            `Asset ${asset.id} is larger than the ${this.#maxAssetBytes} byte read limit.`,
+            `Asset ${asset.id} is larger than the ${maxAssetBytes} byte read limit.`,
           );
-        if (this.#verifyManifest) {
+        if (verifyManifest) {
           if (bytes.byteLength !== asset.sizeBytes)
             throw new AssetGeometryError(
               "integrity-failed",
@@ -513,34 +529,55 @@ export class AssetGeometryLoader {
               `Asset ${asset.id} does not match its manifest SHA-256.`,
             );
         }
-        let prepared: PreparedAssetGeometry | undefined;
+        let prepared:
+          | (PreparedAssetGeometry & {
+              articulation?: CatalogArticulationSource;
+            })
+          | undefined;
         let transferred = false;
         try {
-          prepared = await prepareAssetGeometry(
-            bytes,
-            asset.id as AssetId,
-            this.#maxVertices,
-            this.#maxGeometryBytes,
-            pending.controller.signal,
-            {
-              workerUrl: this.#workerUrl,
-              workerFactory: this.#workerFactory,
-              workerTimeoutMs: this.#workerTimeoutMs,
-              maxQueuedJobs: this.#maxQueuedJobs,
-              maxAssetBytes: this.#maxAssetBytes,
-              verifyManifest: this.#verifyManifest,
-            },
-          );
+          if (asset.runtimeProfile) {
+            const { prepareCatalogArticulation } =
+              await import("./catalog-articulation");
+            throwIfAborted(pending.controller.signal);
+            prepared = await prepareCatalogArticulation(
+              bytes,
+              asset,
+              this.#maxVertices,
+              this.#maxGeometryBytes,
+            );
+          } else {
+            prepared = await prepareAssetGeometry(
+              bytes,
+              asset.id as AssetId,
+              this.#maxVertices,
+              this.#maxGeometryBytes,
+              pending.controller.signal,
+              {
+                workerUrl: this.#workerUrl,
+                workerFactory: this.#workerFactory,
+                workerTimeoutMs: this.#workerTimeoutMs,
+                maxQueuedJobs: this.#maxQueuedJobs,
+                maxAssetBytes,
+                verifyManifest,
+              },
+            );
+          }
           throwIfAborted(pending.controller.signal);
           const entry: GeometryEntry = {
-            id: asset.id as AssetId,
+            key: pending.key,
             asset,
             geometry: prepared.geometry,
             baseColorTexture: prepared.baseColorTexture,
             surface: prepared.surface,
+            articulation: prepared.articulation,
             byteLength:
+              prepared.articulation?.byteLength ??
               bytesOfGeometry(prepared.geometry) +
-              catalogTextureBytes(prepared.baseColorTexture, prepared.surface),
+                catalogTextureBytes(
+                  prepared.baseColorTexture,
+                  prepared.surface,
+                ),
             cached: false,
             pendingLeaseHold: pending.consumers > 0,
             refs: 0,
@@ -549,14 +586,17 @@ export class AssetGeometryLoader {
           pending.entry = entry;
           if (entry.byteLength <= this.#maxCacheBytes) {
             entry.cached = true;
-            this.#cache.set(entry.id, entry);
+            this.#cache.set(entry.key, entry);
             this.#cacheBytes += entry.byteLength;
             this.#trimCache();
           } else this.#ephemeral.add(entry);
           transferred = true;
           return entry;
         } finally {
-          if (!transferred) prepared?.geometry.dispose();
+          if (!transferred) {
+            prepared?.articulation?.dispose();
+            prepared?.geometry.dispose();
+          }
         }
       } catch (error) {
         if (error instanceof AssetGeometryError) throw error;
@@ -566,8 +606,8 @@ export class AssetGeometryLoader {
         releaseLoadSlot();
         pending.done = true;
         if (pending.consumers <= 0) this.#settleUnclaimedEntry(pending);
-        if (this.#pending.get(pending.id) === pending)
-          this.#pending.delete(pending.id);
+        if (this.#pending.get(pending.key) === pending)
+          this.#pending.delete(pending.key);
       }
     })();
     pending.promise = promise;
@@ -590,9 +630,8 @@ export class AssetGeometryLoader {
       entry.refs = Math.max(0, entry.refs - 1);
       this.#activeLeases = Math.max(0, this.#activeLeases - 1);
       if (!entry.cached && entry.refs === 0) {
-        entry.released = true;
         this.#ephemeral.delete(entry);
-        entry.geometry.dispose();
+        disposeGeometryEntry(entry);
       }
       this.#trimCache();
     };
@@ -603,6 +642,7 @@ export class AssetGeometryLoader {
         ? { baseColorTexture: entry.baseColorTexture }
         : {}),
       ...(entry.surface ? { surface: entry.surface } : {}),
+      ...(entry.articulation ? { articulation: entry.articulation } : {}),
       byteLength: entry.byteLength,
       release,
       dispose: release,
@@ -611,8 +651,8 @@ export class AssetGeometryLoader {
 
   #touch(entry: GeometryEntry): void {
     if (!entry.cached) return;
-    this.#cache.delete(entry.id);
-    this.#cache.set(entry.id, entry);
+    this.#cache.delete(entry.key);
+    this.#cache.set(entry.key, entry);
   }
 
   #trimCache(): void {
@@ -626,8 +666,7 @@ export class AssetGeometryLoader {
         continue;
       this.#cache.delete(id);
       this.#cacheBytes -= entry.byteLength;
-      entry.released = true;
-      entry.geometry.dispose();
+      disposeGeometryEntry(entry);
     }
   }
 
@@ -636,8 +675,7 @@ export class AssetGeometryLoader {
     if (!entry) return;
     entry.pendingLeaseHold = false;
     if (!entry.cached && entry.refs === 0 && this.#ephemeral.delete(entry)) {
-      entry.released = true;
-      entry.geometry.dispose();
+      disposeGeometryEntry(entry);
     }
     this.#trimCache();
   }

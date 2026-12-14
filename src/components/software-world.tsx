@@ -36,6 +36,15 @@ import {
   paletteColorForEntity,
 } from "@/lib/art-direction";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
+import {
+  advanceCatalogSceneClock,
+  catalogPoseSampleTime,
+} from "@/lib/catalog-scene-clock";
+import type { CatalogArticulationInstance } from "@/lib/catalog-articulation";
+import {
+  MAX_ENTITY_LIGHTS,
+  resolvedEntityLightIntensity,
+} from "@/lib/entity-light";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
 import {
   shouldUseGeneratedRenderLOD,
@@ -167,6 +176,7 @@ export type SoftwareGeometryEntry = SoftwareDisplayedGeometry & {
   tint?: string;
   renderLOD?: GeneratedRenderLOD;
   renderingReduced?: boolean;
+  articulation?: CatalogArticulationInstance;
 };
 
 type SoftwareWorldFixtureDiagnostics = typeof globalThis & {
@@ -403,6 +413,7 @@ function SoftwareEntity({
     recipe?.kind === "asset" && isAssetId(recipe.assetId)
       ? recipe.assetId
       : undefined,
+    recipe?.kind === "asset" ? recipe.animationClip : undefined,
   );
   const generated = useGeneratedGeometry(
     recipe?.kind === "generated" ? recipe.model?.sha256 : undefined,
@@ -434,6 +445,8 @@ function SoftwareEntity({
     let entry: SoftwareGeometryEntry = geometry
       ? {
           geometry: bakeSoftwareTextureColors(geometry, loadedTexture),
+          articulation:
+            recipe?.kind === "asset" ? catalog?.articulation : undefined,
           tint: recipe?.tint,
           ready: true,
           sourceRecipe: entity.geometry,
@@ -492,6 +505,7 @@ function SoftwareEntity({
     entity.surface,
     entity.surfaceSlots,
     loaded?.geometry,
+    catalog?.articulation,
     loadedTexture,
     onChange,
     recipe?.tint,
@@ -1080,6 +1094,10 @@ function finiteBounds(bounds: THREE.Box3): boolean {
 function softwareGeometryBounds(
   geometry: THREE.BufferGeometry,
 ): THREE.Box3 | undefined {
+  if (geometry.userData.orbsieCatalogArticulated)
+    return geometry.boundingBox && finiteBounds(geometry.boundingBox)
+      ? geometry.boundingBox
+      : undefined;
   if (localSoftwareBounds.has(geometry))
     return localSoftwareBounds.get(geometry) ?? undefined;
   let bounds: THREE.Box3 | null = null;
@@ -1158,6 +1176,13 @@ type SoftwareFog = {
   range: ReturnType<typeof worldFogRange>;
 };
 
+interface SoftwarePointLight {
+  position: THREE.Vector3;
+  color: THREE.Color;
+  intensity: number;
+  distance: number;
+}
+
 function drawEntity(
   entry: SoftwareGeometryEntry,
   entity: Entity,
@@ -1171,6 +1196,7 @@ function drawEntity(
   faces: SoftwareFace[],
   markers: SoftwareMarker[],
   receivers: SoftwareDecalReceivers,
+  localLights: readonly SoftwarePointLight[],
   exposure: number,
   keyTint: WorldLightingProfile["softwareKeyTint"],
   fog?: SoftwareFog,
@@ -1214,6 +1240,7 @@ function drawEntity(
   const a = new THREE.Vector3();
   const b = new THREE.Vector3();
   const c = new THREE.Vector3();
+  const center = new THREE.Vector3();
   const tint = colorOverride ?? entry.tint;
   const override = tint === undefined ? undefined : new THREE.Color(tint);
   const palette =
@@ -1243,12 +1270,13 @@ function drawEntity(
       ];
     if (keyTint)
       rgb = [rgb[0] * keyTint[0], rgb[1] * keyTint[1], rgb[2] * keyTint[2]];
+    const worldTriangle = [
+      a.clone().applyMatrix4(matrix),
+      b.clone().applyMatrix4(matrix),
+      c.clone().applyMatrix4(matrix),
+    ] as [THREE.Vector3, THREE.Vector3, THREE.Vector3];
     const clipped = projectSoftwareTriangle(
-      [
-        a.clone().applyMatrix4(matrix),
-        b.clone().applyMatrix4(matrix),
-        c.clone().applyMatrix4(matrix),
-      ],
+      worldTriangle,
       camera,
       width,
       height,
@@ -1270,6 +1298,24 @@ function drawEntity(
         rgb[1] * exposure,
         rgb[2] * exposure,
       ];
+      if (localLights.length) {
+        center
+          .copy(worldTriangle[0])
+          .add(worldTriangle[1])
+          .add(worldTriangle[2])
+          .divideScalar(3);
+        for (const light of localLights) {
+          const distanceSquared = center.distanceToSquared(light.position);
+          if (distanceSquared >= light.distance * light.distance) continue;
+          const edge = 1 - distanceSquared / (light.distance * light.distance);
+          const gain =
+            (light.intensity * edge * edge) /
+            (1 + 4 * Math.PI * distanceSquared);
+          lit[0] += rgb[0] * light.color.r * gain;
+          lit[1] += rgb[1] * light.color.g * gain;
+          lit[2] += rgb[2] * light.color.b * gain;
+        }
+      }
       faces.push({
         entityId: entity.id,
         points: clipped.points,
@@ -2088,6 +2134,27 @@ function drawScene(
   const markers: SoftwareMarker[] = [];
   const decalReceivers = softwareDecalReceivers(project.entities);
   const playing = useOrb.getState().playing;
+  const localLights: SoftwarePointLight[] = [];
+  for (const entity of project.entities) {
+    if (
+      !entity.light ||
+      entity.stage !== "ready" ||
+      (entity.behavior?.type === "collect" && score.includes(entity.id))
+    )
+      continue;
+    const override = playing ? session.entityOverride(entity.id) : undefined;
+    const intensity = resolvedEntityLightIntensity(entity, override);
+    if (intensity <= 0) continue;
+    localLights.push({
+      position: new THREE.Vector3().setFromMatrixPosition(
+        softwareEntityMatrix(project, entity, time, session, playing),
+      ),
+      color: new THREE.Color(entity.light.color),
+      intensity,
+      distance: entity.light.distance,
+    });
+    if (localLights.length >= MAX_ENTITY_LIGHTS) break;
+  }
   const visibleEntityIds =
     settledWorkspace && !playing
       ? visibleEntitiesForSettledWorkspace(
@@ -2156,6 +2223,31 @@ function drawScene(
       session,
       playing,
     );
+    if (!visibleByBounds) continue;
+    if (
+      canDrawFull &&
+      entry?.articulation?.animated &&
+      entity.stage === "ready" &&
+      entity.geometry?.kind === "asset"
+    ) {
+      try {
+        const time = catalogPoseSampleTime(
+          session,
+          entity.id,
+          entry.articulation.vertexCount,
+        );
+        if (time !== undefined)
+          entry.articulation.sample(
+            entry.geometry,
+            entity.geometry.animationClip,
+            time,
+          );
+      } catch (error) {
+        useOrb
+          .getState()
+          .set({ error: `${entity.label}: ${(error as Error).message}` });
+      }
+    }
     const completion = completionRecords.get(entity.id);
     const passesGameplayFrustum =
       proxyOnly ||
@@ -2170,7 +2262,6 @@ function drawScene(
           transformedGameplayBounds,
         )
       );
-    if (!visibleByBounds) continue;
     if (!passesGameplayFrustum) continue;
 
     if (proxyOnly && bounds) {
@@ -2226,6 +2317,7 @@ function drawScene(
         faces,
         markers,
         decalReceivers,
+        localLights,
         gameplayMarker ? 1 : lighting.softwareExposure,
         gameplayMarker ? undefined : lighting.softwareKeyTint,
         fog,
@@ -3053,6 +3145,19 @@ export default function SoftwareWorld({
         const projectNow = renderedProject(current);
         const campaign = activeCampaignView(current);
         const currentPhase = current.phase;
+        advanceCatalogSceneClock(session, {
+          projectId: projectNow.id,
+          playing: current.playing,
+          reset: current.reset,
+          generation: session.resetGeneration,
+          active:
+            !document.hidden &&
+            (current.playing
+              ? !campaign?.paused &&
+                (!session.state || session.state.status === "playing")
+              : currentPhase === "editing"),
+          delta,
+        });
         const mobile = (canvas.clientWidth || 1) < 700;
         if (previousViewportMobile.current !== mobile) {
           previousViewportMobile.current = mobile;

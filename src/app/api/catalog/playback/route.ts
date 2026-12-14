@@ -2,6 +2,7 @@ import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { z } from "zod";
 import { findCatalogAsset } from "../../../../lib/asset-catalog";
 import {
+  MAX_CATALOG_PLAYBACK_RESPONSE_BYTES,
   MAX_WORLD_PLAYBACK_ASSETS,
   parsePlaybackAsset,
 } from "../../../../lib/asset-playback-catalog";
@@ -15,7 +16,6 @@ import {
 export const runtime = "nodejs";
 
 const MAX_CATALOG_PLAYBACK_REQUEST_BYTES = 32 * 1024;
-const MAX_CATALOG_PLAYBACK_RESPONSE_BYTES = 256 * 1024;
 
 const requestSchema = z
   .object({

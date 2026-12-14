@@ -1,0 +1,438 @@
+import * as THREE from "three";
+import { clone as cloneSkeleton } from "three/addons/utils/SkeletonUtils.js";
+import {
+  catalogMaterialColor,
+  disposeObjectResources,
+  loadCatalogSourceScene,
+  type PreparedAssetGeometry,
+} from "./asset-geometry-core";
+import { AssetGeometryError } from "./asset-geometry-error";
+import type { PlaybackAsset } from "./asset-playback-catalog";
+import {
+  inspectCatalogGlbDocument,
+  MAX_CATALOG_BOUND,
+} from "./catalog-glb-validation.mjs";
+import {
+  MAX_ARTICULATION_BYTES,
+  MAX_ARTICULATION_TRIANGLE_VERTICES,
+} from "./catalog-runtime-profile.mjs";
+import { catalogTextureBytes } from "./asset-texture";
+import { prepareFormationParticles } from "./formation-particles";
+
+interface CatalogMeshProjection {
+  offset: number;
+  vertices: Uint32Array;
+  materialGroups: readonly {
+    start: number;
+    count: number;
+    materialIndex?: number;
+  }[];
+}
+
+export interface CatalogArticulationInstance {
+  readonly root: THREE.Object3D;
+  readonly vertexCount: number;
+  readonly animated: boolean;
+  readNodeMatrix(nodeIndex: number, target: THREE.Matrix4): boolean;
+  sample(
+    geometry: THREE.BufferGeometry,
+    clip: string | undefined,
+    activeSeconds: number,
+  ): void;
+  dispose(): void;
+}
+
+export interface CatalogArticulationSource {
+  readonly byteLength: number;
+  createInstance(): CatalogArticulationInstance;
+  dispose(): void;
+}
+
+function meshObjects(root: THREE.Object3D): THREE.Mesh[] {
+  const meshes: THREE.Mesh[] = [];
+  root.traverse((object) => {
+    const mesh = object as THREE.Mesh;
+    if (mesh.isMesh) meshes.push(mesh);
+  });
+  return meshes;
+}
+
+function invalidGeometry(detail: string): never {
+  throw new AssetGeometryError("parse-failed", detail);
+}
+
+function createProjection(meshes: readonly THREE.Mesh[], maxVertices: number) {
+  let count = 0;
+  const parts: CatalogMeshProjection[] = [];
+  for (const mesh of meshes) {
+    const { index, groups } = mesh.geometry;
+    const position = mesh.geometry.getAttribute("position");
+    if (!position) invalidGeometry("An articulated part has no vertices.");
+    const vertexCount = index?.count ?? position.count;
+    if (
+      count + vertexCount >
+      Math.min(maxVertices, MAX_ARTICULATION_TRIANGLE_VERTICES)
+    )
+      throw new AssetGeometryError(
+        "too-large",
+        "Articulated catalog vertex budget exceeded.",
+      );
+    const vertices = new Uint32Array(vertexCount);
+    for (let vertex = 0; vertex < vertexCount; vertex++)
+      vertices[vertex] = index?.getX(vertex) ?? vertex;
+    parts.push({
+      offset: count,
+      vertices,
+      materialGroups: groups.length
+        ? groups
+        : [{ start: 0, count: vertexCount }],
+    });
+    count += vertexCount;
+  }
+  if (!count) invalidGeometry("Articulated catalog geometry is empty.");
+  return { parts, count };
+}
+
+// Each synchronous projection commits to its instance geometry before the
+// next rig samples. Share scratch arrays across the scene and its cached models.
+const projectedPositions = new Float32Array(
+  MAX_ARTICULATION_TRIANGLE_VERTICES * 3,
+);
+const projectedNormals = new Float32Array(
+  MAX_ARTICULATION_TRIANGLE_VERTICES * 3,
+);
+
+/**
+ * Keep the skeleton and animation tracks on a private rig. The projected
+ * vertices feed the existing formation and picking paths in both renderers.
+ */
+function createProjector(
+  root: THREE.Object3D,
+  parts: readonly CatalogMeshProjection[],
+  count: number,
+) {
+  const meshes = meshObjects(root);
+  const positions = projectedPositions.subarray(0, count * 3);
+  const normals = projectedNormals.subarray(0, count * 3);
+  const point = new THREE.Vector3();
+  const normal = new THREE.Vector3();
+  const skinNormal = new THREE.Vector4();
+  const normalMatrix = new THREE.Matrix3();
+  const box = new THREE.Box3();
+
+  return (target: THREE.BufferGeometry) => {
+    root.updateMatrixWorld(true);
+    box.makeEmpty();
+    for (const [meshIndex, mesh] of meshes.entries()) {
+      const { vertices, offset } = parts[meshIndex];
+      const sourceNormal = mesh.geometry.getAttribute("normal");
+      const skin = mesh as THREE.SkinnedMesh;
+      normalMatrix.getNormalMatrix(mesh.matrixWorld);
+      for (const [localIndex, vertex] of vertices.entries()) {
+        mesh.getVertexPosition(vertex, point).applyMatrix4(mesh.matrixWorld);
+        if (
+          !(
+            Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) <=
+            MAX_CATALOG_BOUND
+          )
+        )
+          invalidGeometry(
+            "Articulated catalog pose exceeds its coordinate limits.",
+          );
+        box.expandByPoint(point);
+        normal.fromBufferAttribute(sourceNormal, vertex);
+        if (skin.isSkinnedMesh) {
+          skinNormal.set(normal.x, normal.y, normal.z, 0);
+          skin.applyBoneTransform(vertex, skinNormal);
+          normal.set(skinNormal.x, skinNormal.y, skinNormal.z);
+        }
+        normal.applyNormalMatrix(normalMatrix);
+        const destination = (offset + localIndex) * 3;
+        point.toArray(positions, destination);
+        normal.toArray(normals, destination);
+      }
+    }
+    const position = target.getAttribute("position");
+    const normalAttribute = target.getAttribute("normal");
+    position.array.set(positions);
+    normalAttribute.array.set(normals);
+    position.needsUpdate = true;
+    normalAttribute.needsUpdate = true;
+    target.boundingBox ??= new THREE.Box3();
+    target.boundingBox.copy(box);
+    target.boundingSphere ??= new THREE.Sphere();
+    box.getBoundingSphere(target.boundingSphere);
+  };
+}
+
+function createGeometry(
+  meshes: readonly THREE.Mesh[],
+  parts: readonly CatalogMeshProjection[],
+  count: number,
+  textured: boolean,
+) {
+  const geometry = new THREE.BufferGeometry();
+  const colors = new THREE.Float32BufferAttribute(count * 3, 3);
+  const uv = textured
+    ? new THREE.Float32BufferAttribute(count * 2, 2)
+    : undefined;
+  geometry.setAttribute(
+    "position",
+    new THREE.Float32BufferAttribute(count * 3, 3),
+  );
+  geometry.setAttribute(
+    "normal",
+    new THREE.Float32BufferAttribute(count * 3, 3),
+  );
+  geometry.setAttribute("color", colors);
+  if (uv) geometry.setAttribute("uv", uv);
+  for (const [meshIndex, mesh] of meshes.entries()) {
+    const { vertices, offset, materialGroups } = parts[meshIndex];
+    const materials = Array.isArray(mesh.material)
+      ? mesh.material
+      : [mesh.material];
+    const vertexColor = mesh.geometry.getAttribute("color");
+    const sourceUv = mesh.geometry.getAttribute("uv");
+    for (const { start, count: partCount, materialIndex } of materialGroups) {
+      const tint = catalogMaterialColor(materials[materialIndex ?? 0]);
+      for (
+        let localIndex = start;
+        localIndex < start + partCount;
+        localIndex++
+      ) {
+        const vertex = vertices[localIndex];
+        const destination = offset + localIndex;
+        colors.setXYZ(
+          destination,
+          tint.r * (vertexColor?.getX(vertex) ?? 1),
+          tint.g * (vertexColor?.getY(vertex) ?? 1),
+          tint.b * (vertexColor?.getZ(vertex) ?? 1),
+        );
+        if (uv && sourceUv)
+          uv.setXY(destination, sourceUv.getX(vertex), sourceUv.getY(vertex));
+      }
+    }
+  }
+  return geometry;
+}
+
+function poseInstance(
+  root: THREE.Object3D,
+  animations: readonly THREE.AnimationClip[],
+  parts: readonly CatalogMeshProjection[],
+  count: number,
+  asset: PlaybackAsset,
+): CatalogArticulationInstance {
+  const nodes = new Map<number, THREE.Object3D>();
+  root.traverse((object) => {
+    const index = object.userData.orbsieCatalogNodeIndex;
+    if (Number.isInteger(index)) nodes.set(index, object);
+  });
+  const mixer = new THREE.AnimationMixer(root);
+  const project = createProjector(root, parts, count);
+  const clips = new Map(
+    asset.runtimeProfile?.clips.map(({ id }, index) => [id, animations[index]]),
+  );
+  let disposed = false;
+  let activeClip: string | undefined;
+  let activeAction: THREE.AnimationAction | undefined;
+  let lastTarget: THREE.BufferGeometry | undefined;
+  let lastTime = Number.NaN;
+  let failed = false;
+  return {
+    root,
+    vertexCount: count,
+    animated: animations.length > 0,
+    readNodeMatrix(nodeIndex, target) {
+      const node = nodes.get(nodeIndex);
+      if (disposed || failed || !node) return false;
+      root.updateMatrixWorld(true);
+      target.copy(node.matrixWorld);
+      return true;
+    },
+    sample(target, requestedClip, activeSeconds) {
+      if (disposed) return;
+      const clipId = requestedClip ?? asset.runtimeProfile?.defaultClip;
+      const clip = clipId === undefined ? undefined : clips.get(clipId);
+      if (clipId !== undefined && !clip)
+        invalidGeometry(
+          `The selected animation clip is unavailable for ${asset.id}.`,
+        );
+      const seconds = Number.isFinite(activeSeconds)
+        ? Math.max(0, activeSeconds)
+        : 0;
+      const time = clip ? seconds % clip.duration : 0;
+      if (
+        clipId === activeClip &&
+        (failed || (lastTarget === target && time === lastTime))
+      )
+        return;
+      if (clipId !== activeClip) {
+        failed = false;
+        activeAction?.stop();
+        activeAction = clip ? mixer.clipAction(clip).reset().play() : undefined;
+        activeClip = clipId;
+      }
+      if (activeAction) mixer.setTime(time);
+      try {
+        project(target);
+      } catch (error) {
+        failed = true;
+        throw error;
+      }
+      lastTarget = target;
+      lastTime = time;
+    },
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      mixer.stopAllAction();
+      mixer.uncacheRoot(root);
+      const skeletons = new Set<THREE.Skeleton>();
+      for (const mesh of meshObjects(root)) {
+        const skin = mesh as THREE.SkinnedMesh;
+        if (skin.isSkinnedMesh) skeletons.add(skin.skeleton);
+      }
+      for (const skeleton of skeletons) skeleton.dispose();
+      lastTarget = undefined;
+    },
+  };
+}
+
+/** Construct only after the loader has verified the exact descriptor bytes. */
+export async function prepareCatalogArticulation(
+  bytes: Uint8Array,
+  asset: PlaybackAsset,
+  maxVertices: number,
+  maxGeometryBytes: number,
+): Promise<
+  PreparedAssetGeometry & { articulation: CatalogArticulationSource }
+> {
+  const profile = asset.runtimeProfile;
+  if (!profile)
+    invalidGeometry("The catalog model has no articulation profile.");
+  let inspected: ReturnType<typeof inspectCatalogGlbDocument>;
+  try {
+    inspected = inspectCatalogGlbDocument(bytes, {
+      runtimeProfile: profile.schemaVersion,
+      defaultClip: profile.defaultClip ?? null,
+    });
+  } catch (error) {
+    throw new AssetGeometryError(
+      "parse-failed",
+      "The articulated catalog resource is invalid.",
+      { cause: error },
+    );
+  }
+  if (JSON.stringify(inspected.runtimeProfile) !== JSON.stringify(profile))
+    throw new AssetGeometryError(
+      "integrity-failed",
+      "Catalog articulation metadata does not match the model.",
+    );
+
+  const { gltf, baseColorTexture, surface, doubleSided } =
+    await loadCatalogSourceScene(
+      bytes,
+      asset,
+      MAX_ARTICULATION_BYTES,
+      maxGeometryBytes,
+    );
+  let geometry: THREE.BufferGeometry | undefined;
+  try {
+    if (
+      gltf.animations.length !== profile.clips.length ||
+      gltf.animations.some(
+        (clip, index) => clip.duration !== profile.clips[index].durationSeconds,
+      )
+    ) {
+      invalidGeometry(
+        "The loaded catalog clips do not match their admitted durations.",
+      );
+    }
+    gltf.scene.traverse((object) => {
+      const nodeIndex = gltf.parser.associations.get(object)?.nodes;
+      delete object.userData.orbsieCatalogNodeIndex;
+      if (nodeIndex !== undefined)
+        object.userData.orbsieCatalogNodeIndex = nodeIndex;
+    });
+    const meshes = meshObjects(gltf.scene);
+    for (const mesh of meshes) {
+      if (!mesh.geometry.getAttribute("normal"))
+        mesh.geometry.computeVertexNormals();
+    }
+    const { parts, count } = createProjection(meshes, maxVertices);
+    geometry = createGeometry(meshes, parts, count, Boolean(baseColorTexture));
+    createProjector(gltf.scene, parts, count)(geometry);
+    const box = geometry.boundingBox!;
+    if (
+      [box.min, box.max].some((point, side) =>
+        point
+          .toArray()
+          .some(
+            (value, axis) =>
+              Math.abs(value - asset.bounds[side === 0 ? "min" : "max"][axis]) >
+              0.0001,
+          ),
+      )
+    ) {
+      throw new AssetGeometryError(
+        "integrity-failed",
+        "Catalog rest bounds do not match the admitted collision proxy.",
+      );
+    }
+    prepareFormationParticles(geometry, baseColorTexture);
+    geometry.userData.orbsieCatalogArticulated = true;
+    geometry.userData.orbsieAssetId = asset.id;
+    geometry.userData.orbsieAssetPath = asset.path;
+    geometry.userData.orbsieAssetDoubleSided =
+      doubleSided ||
+      meshes.every(({ material }) =>
+        (Array.isArray(material) ? material : [material]).every(
+          (entry) => entry.side === THREE.DoubleSide,
+        ),
+      );
+    // The parsed geometry, channel arrays, projection mapping and decoded maps
+    // are shared by leases and counted in the existing bounded loader cache.
+    const byteLength =
+      bytes.byteLength +
+      count * Uint32Array.BYTES_PER_ELEMENT +
+      Object.values(geometry.attributes).reduce(
+        (sum, attr) => sum + attr.array.byteLength,
+        0,
+      ) +
+      catalogTextureBytes(baseColorTexture, surface);
+    if (byteLength > maxGeometryBytes)
+      throw new AssetGeometryError(
+        "too-large",
+        "Articulated catalog geometry exceeds its decoded budget.",
+      );
+    let disposed = false;
+    const articulation: CatalogArticulationSource = {
+      byteLength,
+      createInstance() {
+        if (disposed)
+          throw new AssetGeometryError(
+            "disposed",
+            "Catalog articulation is no longer available.",
+          );
+        return poseInstance(
+          cloneSkeleton(gltf.scene),
+          gltf.animations,
+          parts,
+          count,
+          asset,
+        );
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        disposeObjectResources(gltf.scene);
+      },
+    };
+    return { geometry, baseColorTexture, surface, articulation };
+  } catch (error) {
+    geometry?.dispose();
+    disposeObjectResources(gltf.scene);
+    throw error;
+  }
+}

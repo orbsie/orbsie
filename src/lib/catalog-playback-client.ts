@@ -1,4 +1,4 @@
-const MAX_CATALOG_PLAYBACK_RESPONSE_BYTES = 256 * 1024;
+import { MAX_CATALOG_PLAYBACK_RESPONSE_BYTES } from "./asset-playback-catalog";
 
 function unavailable(): never {
   throw Error("Catalog playback information is unavailable. Try again.");

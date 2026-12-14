@@ -7,13 +7,14 @@ const catalogManifest = JSON.parse(
 const playbackManifest = {
   maxAssetBytes: catalogManifest.policy.maxCheckedInBytes,
   assets: catalogManifest.assets.map(
-    ({ id, path, sizeBytes, sha256, bounds, tags }) => ({
+    ({ id, path, sizeBytes, sha256, bounds, tags, runtimeProfile }) => ({
       id,
       path,
       sizeBytes,
       sha256,
       bounds: { min: bounds.min, max: bounds.max },
       tags: tags.filter((tag) => tag === "platform" || tag === "bridge"),
+      ...(runtimeProfile ? { runtimeProfile } : {}),
     }),
   ),
 };

@@ -1,4 +1,9 @@
 import rawPlaybackCatalog from "@/lib/bundled-playback-catalog";
+import {
+  MAX_ARTICULATION_BYTES,
+  parseCatalogRuntimeProfile,
+  type CatalogRuntimeProfile,
+} from "./catalog-runtime-profile.mjs";
 import type { AssetId } from "./asset-catalog";
 
 declare const ORBSIE_SCOPED_PLAYBACK: boolean | undefined;
@@ -8,6 +13,7 @@ export const CATALOG_PLAYBACK_RECORD = "catalog_playback";
 export const MAX_CATALOG_ASSET_ID_LENGTH = 120;
 export const CATALOG_ASSET_ID_PATTERN = /^[a-z0-9]+(?:[.-][a-z0-9]+)+$/;
 export const MAX_WORLD_PLAYBACK_ASSETS = 160;
+export const MAX_CATALOG_PLAYBACK_RESPONSE_BYTES = 1024 * 1024;
 export const DEFAULT_PLAYBACK_ASSET_BYTE_LIMIT = 10 * 1024 * 1024;
 
 export interface PlaybackAsset {
@@ -20,6 +26,7 @@ export interface PlaybackAsset {
     readonly max: readonly number[];
   };
   readonly tags: readonly string[];
+  readonly runtimeProfile?: CatalogRuntimeProfile;
 }
 
 export const catalogAssetByteBudget =
@@ -27,15 +34,6 @@ export const catalogAssetByteBudget =
   ORBSIE_SCOPED_PLAYBACK === true
     ? DEFAULT_PLAYBACK_ASSET_BYTE_LIMIT
     : rawPlaybackCatalog.maxAssetBytes;
-const bundledPlaybackAssets =
-  typeof ORBSIE_SCOPED_PLAYBACK !== "undefined" &&
-  ORBSIE_SCOPED_PLAYBACK === true
-    ? []
-    : (rawPlaybackCatalog.assets as readonly PlaybackAsset[]);
-let playbackAssetsById = new Map<string, PlaybackAsset>(
-  bundledPlaybackAssets.map((asset) => [asset.id as string, asset]),
-);
-
 function fail(message: string): never {
   throw new Error(`[asset-catalog] ${message}`);
 }
@@ -161,6 +159,17 @@ export function parsePlaybackAsset(value: unknown): PlaybackAsset {
       playbackTags.push(tag);
   }
 
+  let runtimeProfile: CatalogRuntimeProfile | undefined;
+  if (value.runtimeProfile !== undefined) {
+    if ((sizeBytes as number) > MAX_ARTICULATION_BYTES)
+      registryFail("invalid-asset");
+    try {
+      runtimeProfile = parseCatalogRuntimeProfile(value.runtimeProfile);
+    } catch {
+      registryFail("invalid-asset");
+    }
+  }
+
   return Object.freeze({
     id: id as AssetId,
     path,
@@ -171,8 +180,21 @@ export function parsePlaybackAsset(value: unknown): PlaybackAsset {
       max: Object.freeze(max),
     }),
     tags: Object.freeze(playbackTags),
+    ...(runtimeProfile ? { runtimeProfile } : {}),
   });
 }
+
+const bundledPlaybackAssets =
+  typeof ORBSIE_SCOPED_PLAYBACK !== "undefined" &&
+  ORBSIE_SCOPED_PLAYBACK === true
+    ? []
+    : (rawPlaybackCatalog.assets as readonly PlaybackAsset[]);
+let playbackAssetsById = new Map<string, PlaybackAsset>(
+  bundledPlaybackAssets.map((asset) => [
+    asset.id as string,
+    asset.runtimeProfile === undefined ? asset : parsePlaybackAsset(asset),
+  ]),
+);
 
 function validatePlaybackSelection(
   manifest: unknown,

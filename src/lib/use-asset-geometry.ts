@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import type { BufferGeometry, DataTexture } from "three";
+import type { CatalogArticulationInstance } from "./catalog-articulation";
 import { AssetGeometryLoader } from "./asset-geometry";
 import type { AssetId } from "./asset-catalog";
 import { createAssetDataTexture } from "./asset-texture";
@@ -21,9 +22,14 @@ export function isAssetGeometryReady(id: AssetId) {
   return (readyAssets.get(id) ?? 0) > 0;
 }
 
-export function useAssetGeometry(assetId: AssetId | undefined) {
+export function useAssetGeometry(
+  assetId: AssetId | undefined,
+  animationClip?: string,
+) {
   const [result, setResult] = useState<{
     id: AssetId;
+    animationClip?: string;
+    articulation?: CatalogArticulationInstance;
     geometry?: BufferGeometry;
     texture?: DataTexture;
     surface?: AssetSurfaceTransfer;
@@ -36,6 +42,7 @@ export function useAssetGeometry(assetId: AssetId | undefined) {
     const controller = new AbortController();
     let owned: BufferGeometry | undefined;
     let texture: DataTexture | undefined;
+    let articulation: CatalogArticulationInstance | undefined;
     let lease: Awaited<ReturnType<AssetGeometryLoader["load"]>> | undefined;
     let leaseReleased = false;
     let retainedAppearanceCount = 0;
@@ -64,6 +71,14 @@ export function useAssetGeometry(assetId: AssetId | undefined) {
             return;
           }
           lease = loaded;
+          if (
+            animationClip !== undefined &&
+            !loaded.asset.runtimeProfile?.clips.some(
+              ({ id }) => id === animationClip,
+            )
+          )
+            throw new Error("The selected animation clip is unavailable.");
+          articulation = loaded.articulation?.createInstance();
           owned = loaded.geometry.clone();
           texture = loaded.baseColorTexture
             ? createAssetDataTexture(loaded.baseColorTexture)
@@ -71,12 +86,16 @@ export function useAssetGeometry(assetId: AssetId | undefined) {
           readyAssets.set(assetId, (readyAssets.get(assetId) ?? 0) + 1);
           setResult({
             id: assetId,
+            animationClip,
+            articulation,
             geometry: owned,
             texture,
             surface: loaded.surface,
             ...(texture ? { retain } : {}),
           });
         } catch {
+          articulation?.dispose();
+          articulation = undefined;
           texture?.dispose();
           texture = undefined;
           owned?.dispose();
@@ -86,18 +105,24 @@ export function useAssetGeometry(assetId: AssetId | undefined) {
           if (!controller.signal.aborted && !disposed)
             setResult({
               id: assetId,
+              animationClip,
               error: "This model could not be loaded.",
             });
         }
       },
       () => {
         if (!controller.signal.aborted && !disposed)
-          setResult({ id: assetId, error: "This model could not be loaded." });
+          setResult({
+            id: assetId,
+            animationClip,
+            error: "This model could not be loaded.",
+          });
       },
     );
     return () => {
       disposed = true;
       controller.abort();
+      articulation?.dispose();
       if (retainedAppearanceCount === 0) releaseLease();
       if (owned) {
         const remaining = (readyAssets.get(assetId) ?? 1) - 1;
@@ -107,6 +132,8 @@ export function useAssetGeometry(assetId: AssetId | undefined) {
       texture?.dispose();
       owned?.dispose();
     };
-  }, [assetId]);
-  return result?.id === assetId ? result : undefined;
+  }, [assetId, animationClip]);
+  return result?.id === assetId && result?.animationClip === animationClip
+    ? result
+    : undefined;
 }

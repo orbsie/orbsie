@@ -107,6 +107,8 @@ export async function readCatalogProvenance(
       model.sha256 !== known.sha256 ||
       model.path !== known.path ||
       model.sizeBytes !== known.sizeBytes ||
+      JSON.stringify(model.runtimeProfile) !==
+        JSON.stringify(known.runtimeProfile) ||
       model.bounds.min.some(
         (value, axis) => value !== known.bounds.min[axis],
       ) ||

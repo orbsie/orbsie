@@ -114,26 +114,33 @@ function bytesOfGeometry(geometry: THREE.BufferGeometry): number {
   return bytes;
 }
 
-function disposeObjectResources(root: THREE.Object3D): void {
+export function disposeObjectResources(root: THREE.Object3D): void {
+  const disposed = new Set<object>();
+  const disposeOnce = (resource: { dispose(): void } | undefined) => {
+    if (!resource || disposed.has(resource)) return;
+    disposed.add(resource);
+    resource.dispose();
+  };
   root.traverse((object) => {
     const mesh = object as THREE.Mesh;
     if (!mesh.isMesh) return;
-    mesh.geometry?.dispose();
+    disposeOnce(mesh.geometry);
+    const skin = mesh as THREE.SkinnedMesh;
+    if (skin.isSkinnedMesh) disposeOnce(skin.skeleton);
     const materials = Array.isArray(mesh.material)
       ? mesh.material
-      : mesh.material
-        ? [mesh.material]
-        : [];
+      : [mesh.material];
     for (const material of materials) {
+      if (!material) continue;
       for (const value of Object.values(material)) {
         if (
           value &&
           typeof value === "object" &&
           (value as THREE.Texture).isTexture
         )
-          (value as THREE.Texture).dispose();
+          disposeOnce(value as THREE.Texture);
       }
-      material.dispose();
+      disposeOnce(material);
     }
   });
 }
@@ -181,7 +188,9 @@ function asNonIndexedPart(
   }
 }
 
-function materialColor(material: THREE.Material | undefined): THREE.Color {
+export function catalogMaterialColor(
+  material: THREE.Material | undefined,
+): THREE.Color {
   const color = material && "color" in material ? material.color : undefined;
   return color instanceof THREE.Color
     ? color.clone()
@@ -199,7 +208,7 @@ function addVertexColors(
       "Asset mesh has no position attribute.",
     );
   const source = geometry.getAttribute("color");
-  const color = materialColor(material);
+  const color = catalogMaterialColor(material);
   const colors = new Float32Array(position.count * 3);
   for (let index = 0; index < position.count; index++) {
     if (source) {
@@ -510,6 +519,7 @@ function materialFactor(value: unknown, label: string, max = 1): number {
 
 function materialTextureSet(
   material: JsonObject,
+  allowUntexturedDoubleSided: boolean,
 ): MaterialTextureSet | undefined {
   if (material.alphaMode !== undefined && material.alphaMode !== "OPAQUE")
     throw new AssetGeometryError(
@@ -546,7 +556,10 @@ function materialTextureSet(
     );
   const surface = normal !== undefined || packed !== undefined;
   if (baseColor === undefined) {
-    if (surface || material.doubleSided === true)
+    if (
+      surface ||
+      (material.doubleSided === true && !allowUntexturedDoubleSided)
+    )
       throw new AssetGeometryError(
         "parse-failed",
         "Catalog surface materials require a base-color texture.",
@@ -681,11 +694,13 @@ function validateEmbeddedTextures(
   json: JsonObject,
   binary: Uint8Array,
   maxAssetBytes: number,
+  allowUntexturedDoubleSided = false,
 ) {
   // Keep material-array positions intact for primitive references.
   const materials = jsonArray(json.materials).map(jsonObject);
   const textureSets = materials.map(
-    (material) => material && materialTextureSet(material),
+    (material) =>
+      material && materialTextureSet(material, allowUntexturedDoubleSided),
   );
   const set = textureSets.find((candidate) => candidate !== undefined);
   if (!set) return;
@@ -959,48 +974,20 @@ function unknownAsset(value: unknown): AssetGeometryError {
   );
 }
 
-/** Decode and validate one catalog asset. This function is worker safe. */
-export async function decodeAssetGeometry(
-  value: Uint8Array | ArrayBuffer,
-  id: AssetId | string,
-  maxVertices: number,
-  maxGeometryBytes: number,
-  options: DecodeAssetGeometryOptions = {},
-): Promise<AssetGeometryTransfer> {
-  let asset: PlaybackAsset;
-  try {
-    asset = options.asset ?? requirePlaybackAsset(id);
-    if (asset.id !== id) throw unknownAsset(id);
-  } catch (error) {
-    throw unknownAsset(id);
-  }
-  const bytes = asBytes(value);
-  const maxAssetBytes = positiveBound(
-    options.maxAssetBytes ?? catalogAssetByteBudget,
-    "maxAssetBytes",
-  );
-  if (bytes.byteLength > maxAssetBytes)
-    throw new AssetGeometryError(
-      "too-large",
-      `Asset ${asset.id} is larger than the ${maxAssetBytes} byte read limit.`,
-    );
-  const verifyManifest = options.verifyManifest ?? true;
-  if (verifyManifest) {
-    if (bytes.byteLength !== asset.sizeBytes)
-      throw new AssetGeometryError(
-        "integrity-failed",
-        `Asset ${asset.id} does not match its manifest size.`,
-      );
-    if ((await sha256Hex(bytes)) !== asset.sha256)
-      throw new AssetGeometryError(
-        "integrity-failed",
-        `Asset ${asset.id} does not match its manifest SHA-256.`,
-      );
-  }
-  const vertexLimit = positiveBound(maxVertices, "maxVertices");
-  const geometryLimit = positiveBound(maxGeometryBytes, "maxGeometryBytes");
+/** Parse a self-contained catalog GLB with the existing bounded texture decoder. */
+export async function loadCatalogSourceScene(
+  bytes: Uint8Array,
+  asset: PlaybackAsset,
+  maxAssetBytes: number,
+  geometryLimit: number,
+) {
   const { json, binary } = parseGlb(bytes);
-  const textureInfo = validateEmbeddedTextures(json, binary, maxAssetBytes);
+  const textureInfo = validateEmbeddedTextures(
+    json,
+    binary,
+    maxAssetBytes,
+    Boolean(asset.runtimeProfile),
+  );
   const decodedBytes =
     textureInfo?.textures.reduce(
       (bytes, image) => bytes + image.width * image.height * 4,
@@ -1014,11 +1001,27 @@ export async function decodeAssetGeometry(
   const loaderTextures = new Map<number, THREE.DataTexture>();
   let baseColorTexture: AssetTextureTransfer | undefined;
   let surface: AssetSurfaceTransfer | undefined;
-  let gltf: Awaited<ReturnType<GLTFLoader["parseAsync"]>> | undefined;
   try {
     const parseBuffer = new ArrayBuffer(bytes.byteLength);
     new Uint8Array(parseBuffer).set(bytes);
     const loader = new GLTFLoader(parseManager(asset.path));
+    if (asset.runtimeProfile) {
+      loader.register((parser) => ({
+        name: "orbsie-catalog-articulation",
+        beforeRoot() {
+          // GLTFLoader otherwise binds unnamed tracks to UUIDs that cannot
+          // follow an independent clone. The original resource bytes stay intact.
+          for (const [index, node] of (parser.json.nodes ?? []).entries()) {
+            if (
+              !node.name ||
+              !THREE.PropertyBinding.sanitizeNodeName(node.name)
+            )
+              node.name = `OrbsieNode${index}`;
+          }
+          return null;
+        },
+      }));
+    }
     if (textureInfo) {
       const { baseColor, normal, packed, ...factors } = textureInfo.set;
       const prepared = new Map<number, AssetTextureTransfer>();
@@ -1060,7 +1063,68 @@ export async function decodeAssetGeometry(
         },
       }));
     }
-    gltf = await loader.parseAsync(parseBuffer, asset.path);
+    const gltf = await loader.parseAsync(parseBuffer, asset.path);
+    return {
+      gltf,
+      baseColorTexture,
+      surface,
+      doubleSided: textureInfo?.doubleSided,
+    };
+  } finally {
+    for (const texture of loaderTextures.values()) texture.dispose();
+  }
+}
+
+/** Decode and validate one catalog asset. This function is worker safe. */
+export async function decodeAssetGeometry(
+  value: Uint8Array | ArrayBuffer,
+  id: AssetId | string,
+  maxVertices: number,
+  maxGeometryBytes: number,
+  options: DecodeAssetGeometryOptions = {},
+): Promise<AssetGeometryTransfer> {
+  let asset: PlaybackAsset;
+  try {
+    asset = options.asset ?? requirePlaybackAsset(id);
+    if (asset.id !== id) throw unknownAsset(id);
+  } catch (error) {
+    throw unknownAsset(id);
+  }
+  const bytes = asBytes(value);
+  const maxAssetBytes = positiveBound(
+    options.maxAssetBytes ?? catalogAssetByteBudget,
+    "maxAssetBytes",
+  );
+  if (bytes.byteLength > maxAssetBytes)
+    throw new AssetGeometryError(
+      "too-large",
+      `Asset ${asset.id} is larger than the ${maxAssetBytes} byte read limit.`,
+    );
+  const verifyManifest = options.verifyManifest ?? true;
+  if (verifyManifest) {
+    if (bytes.byteLength !== asset.sizeBytes)
+      throw new AssetGeometryError(
+        "integrity-failed",
+        `Asset ${asset.id} does not match its manifest size.`,
+      );
+    if ((await sha256Hex(bytes)) !== asset.sha256)
+      throw new AssetGeometryError(
+        "integrity-failed",
+        `Asset ${asset.id} does not match its manifest SHA-256.`,
+      );
+  }
+  const vertexLimit = positiveBound(maxVertices, "maxVertices");
+  const geometryLimit = positiveBound(maxGeometryBytes, "maxGeometryBytes");
+  if (asset.runtimeProfile)
+    throw new AssetGeometryError(
+      "parse-failed",
+      "An articulated catalog model requires its profile loader.",
+    );
+  let scene: THREE.Group | undefined;
+  try {
+    const { gltf, baseColorTexture, surface, doubleSided } =
+      await loadCatalogSourceScene(bytes, asset, maxAssetBytes, geometryLimit);
+    scene = gltf.scene;
     let geometry: THREE.BufferGeometry | undefined;
     let transferred = false;
     try {
@@ -1069,11 +1133,10 @@ export async function decodeAssetGeometry(
         asset,
         vertexLimit,
         geometryLimit,
-        textureInfo !== undefined,
+        baseColorTexture !== undefined,
         baseColorTexture,
       );
-      if (textureInfo?.doubleSided)
-        geometry.userData.orbsieAssetDoubleSided = true;
+      if (doubleSided) geometry.userData.orbsieAssetDoubleSided = true;
       const box = geometry.boundingBox;
       const sphere = geometry.boundingSphere;
       if (!box || !sphere)
@@ -1128,8 +1191,7 @@ export async function decodeAssetGeometry(
       { cause: error },
     );
   } finally {
-    if (gltf) disposeObjectResources(gltf.scene);
-    for (const texture of loaderTextures.values()) texture.dispose();
+    if (scene) disposeObjectResources(scene);
   }
 }
 

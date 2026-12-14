@@ -28,7 +28,7 @@ function activeMeshBounds(mesh) {
   const count = index?.count ?? position.count;
   for (let offset = 0; offset < count; offset++) {
     const vertex = index ? index.getX(offset) : offset;
-    point.fromBufferAttribute(position, vertex).applyMatrix4(mesh.matrixWorld);
+    mesh.getVertexPosition(vertex, point).applyMatrix4(mesh.matrixWorld);
     include(bounds, point.toArray());
   }
   return finiteBounds(bounds) ? bounds : null;
@@ -39,6 +39,7 @@ function disposeScene(scene) {
     const mesh = object;
     if (!mesh.isMesh) return;
     mesh.geometry?.dispose();
+    if (mesh.isSkinnedMesh) mesh.skeleton.dispose();
     const materials = Array.isArray(mesh.material)
       ? mesh.material
       : mesh.material
