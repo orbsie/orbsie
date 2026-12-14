@@ -1,0 +1,205 @@
+{
+  "sourcePageUrl": "https://gobkit.com/freebies",
+  "downloadUrl": "https://gobkit.com/freebies/animal009/gobkit-animal009-pack.zip",
+  "archiveSha256": "ba5ec5ad1c3a3476af13b20ab94da209cb75a5adde164da6b88eef5ec4f3fc55",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+  "sourceId": "gobkit-animal009-pack-20261214",
+  "namespace": "gobkit.animal009",
+  "modelRoot": ".",
+  "title": "Gobkit Free Animal Pack Vol.7",
+  "publisher": "Gobkit",
+  "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+  "version": "Publisher free API archive, checksum pinned",
+  "wholeRigScale": 0.2,
+  "downloadedAt": "2026-12-14",
+  "format": "original-glb",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "Archerfish.glb",
+      "id": "archerfish",
+      "label": "Archerfish",
+      "summary": "Stylized archerfish with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Archerfish",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "archerfish"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Bird-of-paradise.glb",
+      "id": "bird-of-paradise",
+      "label": "Bird of paradise",
+      "summary": "Stylized bird of paradise with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Bird of paradise",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "paradise"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "BrahmaChicken.glb",
+      "id": "brahmachicken",
+      "label": "Brahma chicken",
+      "summary": "Stylized brahma chicken with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Brahma chicken",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "chicken"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Eland.glb",
+      "id": "eland",
+      "label": "Eland",
+      "summary": "Stylized eland with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Eland",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "eland"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Kingfisher.glb",
+      "id": "kingfisher",
+      "label": "Kingfisher",
+      "summary": "Stylized kingfisher with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Kingfisher",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "kingfisher"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Moorishidol.glb",
+      "id": "moorishidol",
+      "label": "Moorish idol",
+      "summary": "Stylized moorish idol with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Moorish idol",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "idol"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Poitoudonkey.glb",
+      "id": "poitoudonkey",
+      "label": "Poitou donkey",
+      "summary": "Stylized poitou donkey with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Poitou donkey",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "donkey"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Tarsier.glb",
+      "id": "tarsier",
+      "label": "Tarsier",
+      "summary": "Stylized tarsier with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Tarsier",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "tarsier"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    }
+  ]
+}

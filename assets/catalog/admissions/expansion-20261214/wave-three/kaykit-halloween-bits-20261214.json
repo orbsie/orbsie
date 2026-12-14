@@ -1,0 +1,146 @@
+{
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0/tree/6dc69bf6b2fa766a985754f35ec6a0324090e6c6",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Halloween-Bits-1.0/zip/6dc69bf6b2fa766a985754f35ec6a0324090e6c6",
+  "archiveSha256": "17b6155ba9aab19cc0c39468c3dd6791aaa99078e44c8e76f68f7af2d1309bba",
+  "licenseEntry": "KayKit-Halloween-Bits-1.0-6dc69bf6b2fa766a985754f35ec6a0324090e6c6/addons/kaykit_halloween_bits/Assets/LICENSE.txt",
+  "licenseSha256": "a514c41d8d5f2a07c94c55acd29ba94f50b86837f972e37edb4cbdeb7ba0e0e0",
+  "sourceId": "kaykit-halloween-bits-20261214",
+  "namespace": "kaykit.halloween",
+  "title": "KayKit Halloween Bits",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "version": "6dc69bf6b2fa766a985754f35ec6a0324090e6c6",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "KayKit-Halloween-Bits-1.0-6dc69bf6b2fa766a985754f35ec6a0324090e6c6/addons/kaykit_halloween_bits/Assets/gltf",
+  "storage": "gcs",
+  "format": "external-gltf",
+  "atlas": "halloweenbits_texture.png",
+  "assets": [
+    {
+      "file": "post",
+      "id": "post",
+      "label": "Timber bracket post",
+      "summary": "Timber bracket post for a haunted graveyard.",
+      "tags": [
+        "Timber bracket post",
+        "halloween",
+        "graveyard",
+        "spooky",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bench",
+      "id": "bench",
+      "label": "Bench",
+      "summary": "Bench for a haunted graveyard.",
+      "tags": [
+        "Bench",
+        "halloween",
+        "graveyard",
+        "spooky",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "fence",
+      "id": "fence",
+      "label": "Fence",
+      "summary": "Fence for a haunted graveyard.",
+      "tags": [
+        "Fence",
+        "halloween",
+        "graveyard",
+        "spooky",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "skull",
+      "id": "skull",
+      "label": "Skull",
+      "summary": "Skull for a haunted graveyard.",
+      "tags": [
+        "Skull",
+        "halloween",
+        "graveyard",
+        "spooky",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bone_A",
+      "id": "bone-a",
+      "label": "Single long bone",
+      "summary": "Single long bone for a haunted graveyard.",
+      "tags": [
+        "Single long bone",
+        "halloween",
+        "graveyard",
+        "spooky",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "shrine",
+      "id": "shrine",
+      "label": "Shrine",
+      "summary": "Shrine for a haunted graveyard.",
+      "tags": [
+        "Shrine",
+        "halloween",
+        "graveyard",
+        "spooky",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "grave_A",
+      "id": "grave-a",
+      "label": "Pale rounded gravestone",
+      "summary": "Pale rounded gravestone for a haunted graveyard.",
+      "tags": [
+        "Pale rounded gravestone",
+        "halloween",
+        "graveyard",
+        "spooky",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "ribcage",
+      "id": "ribcage",
+      "label": "Ribcage",
+      "summary": "Ribcage for a haunted graveyard.",
+      "tags": [
+        "Ribcage",
+        "halloween",
+        "graveyard",
+        "spooky",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "gravemarker_B",
+      "id": "gravemarker-b",
+      "label": "Decorated wooden cross marker",
+      "summary": "Decorated wooden cross marker for a haunted graveyard.",
+      "tags": [
+        "Decorated wooden cross marker",
+        "halloween",
+        "graveyard",
+        "spooky",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

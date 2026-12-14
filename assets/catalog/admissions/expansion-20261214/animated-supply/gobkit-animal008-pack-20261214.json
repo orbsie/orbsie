@@ -1,0 +1,251 @@
+{
+  "sourcePageUrl": "https://gobkit.com/freebies",
+  "downloadUrl": "https://gobkit.com/freebies/animal008/gobkit-animal008-pack.zip",
+  "archiveSha256": "3231d945120cd6103bb41064e0787af5b11bf7a0a0e22fe048a4afa9ba286a58",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+  "sourceId": "gobkit-animal008-pack-20261214",
+  "namespace": "gobkit.animal008",
+  "modelRoot": ".",
+  "title": "Gobkit Free Animal Pack Vol.6",
+  "publisher": "Gobkit",
+  "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+  "version": "Publisher free API archive, checksum pinned",
+  "wholeRigScale": 0.2,
+  "downloadedAt": "2026-12-14",
+  "format": "original-glb",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "Aye-aye.glb",
+      "id": "aye-aye",
+      "label": "Aye aye",
+      "summary": "Stylized aye aye with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Aye aye",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "aye"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Beaver.glb",
+      "id": "beaver",
+      "label": "Beaver",
+      "summary": "Stylized beaver with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Beaver",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "beaver"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Chihuahua.glb",
+      "id": "chihuahua",
+      "label": "Chihuahua",
+      "summary": "Stylized chihuahua with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Chihuahua",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "chihuahua"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Chinchilla.glb",
+      "id": "chinchilla",
+      "label": "Chinchilla",
+      "summary": "Stylized chinchilla with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Chinchilla",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "chinchilla"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Hoopoe.glb",
+      "id": "hoopoe",
+      "label": "Hoopoe",
+      "summary": "Stylized hoopoe with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Hoopoe",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "hoopoe"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Manatee.glb",
+      "id": "manatee",
+      "label": "Manatee",
+      "summary": "Stylized manatee with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Manatee",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "manatee"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Parrotfish.glb",
+      "id": "parrotfish",
+      "label": "Parrotfish",
+      "summary": "Stylized parrotfish with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Parrotfish",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "parrotfish"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Proboscismonkey.glb",
+      "id": "proboscismonkey",
+      "label": "Proboscis monkey",
+      "summary": "Stylized proboscis monkey with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Proboscis monkey",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "monkey"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Sawfish.glb",
+      "id": "sawfish",
+      "label": "Sawfish",
+      "summary": "Stylized sawfish with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Sawfish",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "sawfish"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Tiger.glb",
+      "id": "tiger",
+      "label": "Tiger",
+      "summary": "Stylized tiger with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Tiger",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "tiger"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    }
+  ]
+}

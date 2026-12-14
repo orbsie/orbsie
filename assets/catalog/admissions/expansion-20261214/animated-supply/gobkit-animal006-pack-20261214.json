@@ -1,0 +1,251 @@
+{
+  "sourcePageUrl": "https://gobkit.com/freebies",
+  "downloadUrl": "https://gobkit.com/freebies/animal006/gobkit-animal006-pack.zip",
+  "archiveSha256": "348c344ac76532e0e15bb8f4b05ad6e730286d48f90fe237fee758a8a398ca1e",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+  "sourceId": "gobkit-animal006-pack-20261214",
+  "namespace": "gobkit.animal006",
+  "modelRoot": ".",
+  "title": "Gobkit Free Animal Pack Vol.4",
+  "publisher": "Gobkit",
+  "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+  "version": "Publisher free API archive, checksum pinned",
+  "wholeRigScale": 0.2,
+  "downloadedAt": "2026-12-14",
+  "format": "original-glb",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "BlueTang.glb",
+      "id": "bluetang",
+      "label": "Blue tang",
+      "summary": "Stylized blue tang with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Blue tang",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "tang"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Doe.glb",
+      "id": "doe",
+      "label": "Doe",
+      "summary": "Stylized doe with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Doe",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "doe"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Elephant.glb",
+      "id": "elephant",
+      "label": "Elephant",
+      "summary": "Stylized elephant with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Elephant",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "elephant"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Fox.glb",
+      "id": "fox",
+      "label": "Fox",
+      "summary": "Stylized fox with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Fox",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "fox"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Goose.glb",
+      "id": "goose",
+      "label": "Goose",
+      "summary": "Stylized goose with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Goose",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "goose"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Hare.glb",
+      "id": "hare",
+      "label": "Hare",
+      "summary": "Stylized hare with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Hare",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "hare"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Hedgehog.glb",
+      "id": "hedgehog",
+      "label": "Hedgehog",
+      "summary": "Stylized hedgehog with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Hedgehog",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "hedgehog"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Lion.glb",
+      "id": "lion",
+      "label": "Lion",
+      "summary": "Stylized lion with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Lion",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "lion"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Squirrel.glb",
+      "id": "squirrel",
+      "label": "Squirrel",
+      "summary": "Stylized squirrel with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Squirrel",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "squirrel"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Zebra.glb",
+      "id": "zebra",
+      "label": "Zebra",
+      "summary": "Stylized zebra with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Zebra",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "zebra"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    }
+  ]
+}

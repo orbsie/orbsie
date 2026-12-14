@@ -1,0 +1,206 @@
+{
+  "sourcePageUrl": "https://gobkit.com/freebies",
+  "downloadUrl": "https://gobkit.com/freebies/animalB/gobkit-animalB-pack.zip",
+  "archiveSha256": "a5d73ab6621b7526caf16ea33f65d76a53071278be63d5bae3f68f5204a68bc5",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "2cc1ee106e8214cd1b7ab82dc2f447d79a040c767266b9360bddd74eaba54ff6",
+  "sourceId": "gobkit-animalb-pack-20261214",
+  "namespace": "gobkit.animalb",
+  "modelRoot": ".",
+  "title": "Gobkit Free Animal Pack Vol. 2",
+  "publisher": "Gobkit",
+  "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+  "version": "Publisher free API archive, checksum pinned",
+  "wholeRigScale": 0.2,
+  "downloadedAt": "2026-12-14",
+  "format": "original-glb",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "Bee.glb",
+      "id": "bee",
+      "label": "Bee",
+      "summary": "Stylized bee with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Bee",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "bee"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Blue.glb",
+      "id": "blue",
+      "label": "Blue fantasy minion",
+      "summary": "Stylized blue fantasy minion with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Blue fantasy minion",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "monster",
+        "fantasy minion",
+        "storybook"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Fugu.glb",
+      "id": "fugu",
+      "label": "Pufferfish",
+      "summary": "Stylized pufferfish with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Pufferfish",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "pufferfish"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Goat.glb",
+      "id": "goat",
+      "label": "Goat",
+      "summary": "Stylized goat with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Goat",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "goat"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Marmot.glb",
+      "id": "marmot",
+      "label": "Marmot",
+      "summary": "Stylized marmot with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Marmot",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "marmot"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Rat.glb",
+      "id": "rat",
+      "label": "Rat",
+      "summary": "Stylized rat with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Rat",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "rat"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Seal.glb",
+      "id": "seal",
+      "label": "Seal",
+      "summary": "Stylized seal with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Seal",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "seal"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Whale.glb",
+      "id": "whale",
+      "label": "Whale",
+      "summary": "Stylized whale with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Whale",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "whale"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    }
+  ]
+}

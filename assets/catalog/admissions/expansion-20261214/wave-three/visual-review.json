@@ -1,0 +1,2606 @@
+{
+  "reviewer": "Codex visual review",
+  "browserReportSha256": "3c5e3f70122c5beadf4e01de27e2b67637b370708f4f8590c74b987f98a42f3c",
+  "decisions": [
+    {
+      "id": "kenney.nature.log",
+      "sha256": "8c8fe8f6adfc03a3c0cd6cb24961ff74be96c2da284d70322f05797d049972d6",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.sign",
+      "sha256": "c658c21672ecd63c5d3e53f06f875d68e6509edb1ab7e3b75374df7c61e7dd0c",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.grass",
+      "sha256": "260e41d3e5f2472492ed7b475c5b92a30b13ce2bad408535b5ff50574d4575e7",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.tree-fat",
+      "sha256": "84b262c5dda3a91ac6c95f9d8b23a0ebbb1951d678c0e1375d3e32623cc43ee2",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.bed-floor",
+      "sha256": "a59c8878186ab180f43e55249184b5c8e6af7d6501f908898202ac14c474a05f",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.pot-large",
+      "sha256": "57e60214bc6ab1dc3764c9ffe80091ff45f2bfd49fbc313c1b68dcaab1537aef",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.crop-melon",
+      "sha256": "4296c5fc07c4d0707ab11b9d97d2978132f4bf525a00ccd20e463fdcf04a5e5f",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.fence-bend",
+      "sha256": "3f46171bdfbc8878b59216102bf4ac67f7ca35e9b66420604199b3e305321fef",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.lily-small",
+      "sha256": "38184c9eeb560acabd4d7f1d16852422df056edf0b318c97854c250e048cad3c",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.path-stone",
+      "sha256": "06f2eb4f914df4dd419b7fb33e81059bc0b1a5b941a193b7c9f8ffd8851146c5",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.plant-bush",
+      "sha256": "ae7b1beb39e242b13f5f29e3ec23ef21034b814f82297b8aa00a9bf4e1b09590",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.mushroom-tan",
+      "sha256": "455cbacdcdac82cc20420c3f21eaba3ff2fbceadb2e13d35a39d52130dba5a80",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.rock-large-f",
+      "sha256": "4222107db4a47471494bdbf1eb2ad0ff297628afbcb7c392618e5742d831e0d4",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.statue-block",
+      "sha256": "5caa9f4d0ede962d36f78355b73e59c88e4c978ba4ef44e6df6e52d484c60bac",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.stone-tall-f",
+      "sha256": "2c7698f979742da434f0dd928706b7ee9fb1abd0e3ac13ca6651c624165f7992",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.campfire-logs",
+      "sha256": "98d87cdcf9095b94fd348d0946e911dd4ca6c0956bac3318cfd2b0030b86055a",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.platform-beach",
+      "sha256": "4fa4a12535983be876098841c2114bfd755a590b0db84251f44a96cbd224bfe5",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.stump-old-tall",
+      "sha256": "8606cbd41c2a11143f083e796668cc413d58ab90cf5e53450fd93e6fcfde48e0",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.flower-purple-b",
+      "sha256": "2afb10cd68a9a7b185fc46110be0da550ea2aef86ef9ac6b7339f217eb4b636a",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.ground-path-bend",
+      "sha256": "9a0009dc7a8389f12a76ba6f3b793d3fe21d31148d6b8ffde7c10b85a73a7a62",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.bridge-center-stone",
+      "sha256": "f3681603a3d6523f8298da7d4c8d00e653c6028136c3427af07952fa3ca10519",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.crops-bamboo-stage-a",
+      "sha256": "7bafbd69c78b1f6b92fe72e8fd6d1b6ea4b25d6af141c0baa85c27b60aa34e41",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.tent-detailed-closed",
+      "sha256": "fe8a2f9033cc87f1ec01b6c18bae7c57b84e787b4b210328ed708a4a3f9bb994",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.cliff-block-cave-rock",
+      "sha256": "2c373a596840a4f3bffa1aba7a93d7da9d2aa1dded54f7a9966e4e4b3fce7d43",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.log-large",
+      "sha256": "e7a92369062d491e5a31a163d390e07db04ee573605bbfa84c00660d18896b4c",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.pot-small",
+      "sha256": "1141d9e16099c2103f1a177de0cae4ea979a3246439e33074923e4cfe3098df8",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.tree-palm",
+      "sha256": "27bbb23d26ed788d84de6df2f7fab0acc3fe0ff16c7d08cdcfa1fffcb11de324",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.crop-turnip",
+      "sha256": "5e121c6042742497ed02081a7c62fc80aec2191f04e22a57d81d02130689f71d",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.grass-large",
+      "sha256": "af49a595624abca7249824eeefb944d4baf974abeeb5b16110d175da3563d6cd",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.rock-small-e",
+      "sha256": "e6e03586ca03316bab707ced869f5d4fa50dccc67dd056e94b667fc1e929c05c",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.stone-tall-g",
+      "sha256": "a686a7bde391b49822ab299aac00c18fa3422c8099585be12fd594ecb0580137",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.campfire-planks",
+      "sha256": "0d26e842f7f5cb607ad37205e930822656b7c6ba570f9d0ba6b039cea90f8ab7",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.flower-purple-c",
+      "sha256": "beb85b66766c9943a89a5ee27114d3befe22569db9a6f0b5f8366b687f9c1e42",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.plant-bush-large",
+      "sha256": "10e1d9fbf29d96d1d1a56fb2ce25ae66537505101759229afe01ae22c6c45e02",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.fence-bend-center",
+      "sha256": "07963bccfd2f69aafdeb5165cfb0b20937cb390b9770a38c9b469ffd0f0dd745",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.path-stone-corner",
+      "sha256": "50f977934adfc20bb70dc647a618a9227516391ac40bfa26e07b4207c5ae222e",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.tent-small-closed",
+      "sha256": "326bb7909d67a587149be7f048f39257daadc899d80b5f956090571881b096e0",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.crops-bamboo-stage-b",
+      "sha256": "238c4cbeedf747dea96d579cf63301d35bb8709310f0405596c8f988dcc366e6",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.stump-round-detailed",
+      "sha256": "3017359bd0bdf84fa137f8aca33b31b1a54c3a3f11d36e1d0995868dedd53768",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.ground-path-bend-bank",
+      "sha256": "9455bde3c36450d5b9cca2e7e9958c83d70c3f20f058e88ec13757d2624d9667",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.statue-column-damaged",
+      "sha256": "ce8f21c31ec16ad67759dd171860bd85fd57fc3857963610c4ed8a39c8d91b95",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.bridge-center-stone-round",
+      "sha256": "ec0e73f593a3230b9f10bfe69dec5e95c8c031f1a1a81e1a308501ef3a70e68c",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.cliff-block-diagonal-rock",
+      "sha256": "32b61e963ba99695624f213e4d893c5d2ac028dd831ba65bcd220ee5a6006114",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.grass-leafs",
+      "sha256": "8bc4c0b17c2e64c34e1acbf7c4a2fd8c04cfcd7155328e61767887b2ced112c7",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.statue-ring",
+      "sha256": "5c62e4165f7a76436faa0b20e98b47d0a9e5021dcbf2a0eef0cdf0912180f02c",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.flower-red-a",
+      "sha256": "171930b7789ddbf735af3745576b5393750beb9133b9ff4a444bb6bb2986c020",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.rock-small-f",
+      "sha256": "51099549e8dd6a68db2afe2e5c514a8601ee59e11766d5975c540314f9b7deb8",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.stump-square",
+      "sha256": "bf46b38e2899ee4f2046be166d1cedd157f021a771c4b3ef235aa7de4f56a873",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.path-stone-end",
+      "sha256": "0b07fd6ca7e5af705fa3c2e47e4a0453d8a8bdd8ca1d92ccbee8ccc9f5bfb22b",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.log-stack-large",
+      "sha256": "58dc0ce3321b3b57f7b8c5aea47e1a212a5f462822af57a26f9ba5c4d48e65ab",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.tent-small-open",
+      "sha256": "d32c3f7a5926de03521a012774316d38e09c27bd6dbae7cefdb01debe003ecdd",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.crops-corn-stage-a",
+      "sha256": "085e2f0501f0f39acc10762cf46449fd962d9ac0630e7fd128cf9aa4a1edcfb5",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.ground-path-corner",
+      "sha256": "704324699e7151e72d4d06bb782fbc4017c418a1c0d562c5d9bdc96c95e9c081",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.fence-planks-double",
+      "sha256": "0bbc8fe43f7a1d20de8ff2d687b5b08675beacb431e43ebbb0b1705b9c684f55",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.cliff-block-half-rock",
+      "sha256": "a3d29368524dd6968d5920f1aba2bdf6e6d189ccc60123f5d036c56653c31c5e",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.bridge-center-wood-round",
+      "sha256": "382c95860d1805457a77e43ae1e47cc77d7a05cb5b1921e5e0f44f6627d0e11f",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.tree-palm-detailed-short",
+      "sha256": "bc1013aaacca3bdd116ad1cded4f9499f008fe3056e760f3238be05aa21ff9f2",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.plant-bush-large-triangle",
+      "sha256": "098af3618e20e5a2cb5f6e24a7c67c0a80663f989137d86430bc9e2b1b2d52e4",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.path-wood",
+      "sha256": "395f1d5972484f0ba96ef27446cc986b02245b1166c8681e566a3697f6a97688",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.fence-simple",
+      "sha256": "ecaf6c29532aa9fd305a8ef71df769d60748bd797f2eb1c63bdefc4edb8062a7",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.flower-red-c",
+      "sha256": "5a5c9c8572e8f56287ee1f5f836f98ac08e275f31325b4bc91d2832bc142ceb7",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.plant-bush-small",
+      "sha256": "a9620a7d1fb165ae68d323676f80dbb2a9e3aafb21110d18d18d90b07026b91d",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.bridge-side-stone",
+      "sha256": "2da6236082152f843a29393225be8bbbd28abacf597acc35704c0bb393bc4127",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.rock-small-flat-b",
+      "sha256": "83e4af8ef8050974de45e255cb7a6959116d77174d6931fd95b219b74e23fb8d",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.crops-corn-stage-b",
+      "sha256": "509cec80fa70356fd65cac01eaf227bc775261ed6f3af426c64eea9b20e7d05c",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.stump-square-detailed",
+      "sha256": "d84fa1d9c2e57d07669b9e0072f61fb12f83dc8a20786caf9e75818cd4dcbfcc",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.tree-palm-detailed-tall",
+      "sha256": "2cbea0f9621cde884c63a7b4ad787bda1d051fa27ef3c66b9f2b65328dc53683",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.ground-path-corner-small",
+      "sha256": "d48127637fb555a2af23ef60928952de10c2adc67796dd8263c3a7e86a04706b",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.cliff-block-slope-half-walls-rock",
+      "sha256": "95a25398990b978071d461998c442c034feb517ecea6538e88ed2ee957a2c3e6",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.flower-yellow-a",
+      "sha256": "8a3b08cd2ca411c21f9c581d5bda651d78b13c50cba45ad8fa0389398ead6d1d",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.ground-path-end",
+      "sha256": "2682ba6e407dd86227550fe1c4f5f4940d033e532140787a5d5838c4e5eca610",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.tree-palm-short",
+      "sha256": "d2526ca31c144a238820aa5c0f6183c5b9cf37fd3cc037932e637cf7c473ba27",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.path-wood-corner",
+      "sha256": "0eeda5d33db00f64bab2f192379a5feaac116f9e9ced1b8e3c88a773f393e8c3",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.plant-flat-short",
+      "sha256": "5885f6bb6ce004eb7ccc887fd30b7671492a94be76ffeb1e64c07c47d6b7bae1",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.rock-small-flat-c",
+      "sha256": "dc889263e79ab77a147d6b413e1d099de00c4dab10eb8fbe284e3c95ce715120",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.crops-corn-stage-c",
+      "sha256": "deb8b4b74247fd8dc8834cf0a954c818c76c5da9564b244a6354ec4ab65da059",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.fence-simple-center",
+      "sha256": "dd2eba4993ee8f3777685ce09a2652a7af4e592604002188f2440da4217c85b5",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.bridge-side-stone-round",
+      "sha256": "26554af65f17af00b12246aa950f267fd940cd0b3973314ee767f6a458687005",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.stump-square-detailed-wide",
+      "sha256": "fee070370d60a2d6cf5868c3b994b002b2772c35602f6d6b2396b9049d6256c0",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.cliff-block-slope-walls-rock",
+      "sha256": "055776add47ad3a13c53900a728ace7533c02f7afa27fdb57557ca117d44a55d",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.rock-small-g",
+      "sha256": "d7135a8763b685dcc8c6c839c668d8e9efbfd25b203d878d66e0198dc28fa30f",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.path-wood-end",
+      "sha256": "eeab39b94ee4f25f20abeb3932493e9a44eb6e5c10b77121cb97d90b8a028325",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.nature.tree-palm-tall",
+      "sha256": "cbd2c2ea7d0316be7514d44699527c566ce91e0542e8b6c6bf431a155e5655f6",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.flower-yellow-b",
+      "sha256": "aaa8707779a5de59f881f80185bc507b35ec3fd5f23a39d6447ef61141dcd4f5",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.nature.plant-flat-tall",
+      "sha256": "b192523736f32754788de4dc7a5dcf30a58322b260ec8969120c91432a10b633",
+      "evidenceSourceId": "kenney-nature-kit-expansion-20261214",
+      "evidenceSha256": "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.blade",
+      "sha256": "9aa30bd4ad9ef9d5cf9540ce9a2f7fbd0d1020223fab21e32c4895b1b12ee7c4",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.overhang",
+      "sha256": "95bc3973107ba191e2ab6704d76095f538179284bf3c2740c2e9ca5605d927be",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.rock-large",
+      "sha256": "4fe5508e6ab11f6d3400e7a22081f4efef04239e54eabeb93c3157d04b90300e",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.planks-half",
+      "sha256": "e77193deec4295b57ef1e8b63597a28ad486ebe399ce1fa18bd19da3013f2d3f",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.balcony-wall",
+      "sha256": "fcccc0afc56db1707aba64363f6899e035eeb1a1a2e1df9af217ca6bcd405eca",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.chimney-base",
+      "sha256": "92e127b588c4faa2fadc690219ea6a4971afac7261da4ff8e05067803f9c2456",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.fence-curved",
+      "sha256": "ca8a8e387028647ccb030a7afc67e70103e2dcb60737486931af1828c0bf7391",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.hedge-curved",
+      "sha256": "53a804518877d521b4801c98c92f343e15aacd122c4e502184094626d6e8744d",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.pillar-stone",
+      "sha256": "ab271642fc6bed28bf3c518e1bd301e7c959aa32c0452655c01f7541979f1578",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.watermill-wide",
+      "sha256": "ba26899bc490c0cdd2b01491ff7b746cdf74a3cf1603e4751d88a6a48a555274",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.poles-horizontal",
+      "sha256": "67a517f0e39e4c35e1729d66e902471ab3e266b9a283e5650ac4a162e2d33655",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.road-corner-inner",
+      "sha256": "2433833ae0f4ef7c8c5c54051e1c1418336aca21c462679220dd0f2cc31b5188",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-corner-inner",
+      "sha256": "aeae4ebbbc547d8f3d67d921fa51c1d3684899bb657634c1b7d0d595bda0fc28",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.tree-high-crooked",
+      "sha256": "513df7ecb20797121795d3200fb311f2296f58edf5912fdf4243c76d7f034a70",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-arch-top-detail",
+      "sha256": "898e59fb40c01809a9e62ec3623b738c74f6133546f028ce7ba6862aa42b886a",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-full-corner-inner",
+      "sha256": "97b07cc3081b06594b6942086e489f5953b3fdd19fa3f8d2a24458d7778ee732",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.fence",
+      "sha256": "a20a8fda9f3b4939a3e5b2934aafd405057e2ac02e872016a034f443460849f4",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.poles",
+      "sha256": "d3076f328dcb393331b78cdb96c58b4b523712bc7039a5077616ad7b6ef6c99b",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.planks",
+      "sha256": "eda4caa234f326192872d5f7a0555399db6b38d8cbbe6e7f8f753b05b5006d41",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.tree-high",
+      "sha256": "7dd6a8c56d54383dcaeb793a01733ba2d4e0511702dd4dd6463ffc0b980f352f",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.rock-small",
+      "sha256": "7315aa3cd18c9027f4dfcacaa30d2e3bac92bf78cef44944ecfdc9f213e14078",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.chimney-top",
+      "sha256": "009cb88bbff9c6260a445048ffc77a99d5059581449bc3ab82423482efbe528b",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.pillar-wood",
+      "sha256": "840ff680b20ab65c5798c479e1f9c7e1fd09d93254c49d2cb32ae7ae1a7f0e7b",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.road-corner",
+      "sha256": "e04e03478319c9d16ead7e98bf4673f6abc44ba5664bb491876839bf06c36361",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-arch-top",
+      "sha256": "0c2068cde734aaab4681338fe46886970d711ac36239e36d1da68f172902b621",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-corner-round",
+      "sha256": "7ed9ac9c487e9729085efb2683f9d5dd733beb2f7bd69927284d39f4041d5b17",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.hedge-large-curved",
+      "sha256": "a6c576805f7f99abfeaa3f14e1b4fb75efff4b641d51370f5b3324bca3870f1e",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-full-corner-outer",
+      "sha256": "8ff06592e7f6923a519c9890a1f4e7993de894d71bb67900a609f7398ef889cf",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.tree",
+      "sha256": "c0573ea1913ceabbd92d83315279e3010d55d38a89aabcdffd179cf06c398155",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.rock-wide",
+      "sha256": "d82d75314af82b52e4625a6f7f0f777dec9bb02b8d8109b914f4bc79397eff5f",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-corner",
+      "sha256": "5e137c24d78218175921551e945160e2c5d0e52d4beeed08b926c282c541dcbc",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-full",
+      "sha256": "4f756f682e6e76cc38397604141979de49ea4dfce02a25c19d1a1edd77b3a303",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.road-curb-end",
+      "sha256": "91900fc5b8dc91cfa4cf147f0bebe3b2ac254e7e3c5027d0d84e5e52d1b1542a",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-block-half",
+      "sha256": "ae98d80dbfffcf02298860ab1a7cb1045b14abe729e4dded3036cd08a7054e71",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.hedge-large-gate",
+      "sha256": "e2e1e8d0f7c44d5bf3a1d3a36e6874b9c6d48479f43c8e0fcae0a24f33a1d1a9",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.hedge",
+      "sha256": "7174526f4516f796643c6372fe2f39bf702f8ef2624a9790f933d77b4d887ec3",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.road-edge",
+      "sha256": "7d7824fa2c68c4d8751add121d4a70fea31508459567022c7e06e0a879a57e92",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-block",
+      "sha256": "ca472e87c6eeaba23b79e7a525af352c6273120dea0115d68d8d26f533c5856d",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-gable-detail",
+      "sha256": "dc74072b7411c7e7503d12da5cee9b930754c97c484e0833dc5145854f01f38c",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-stone-corner",
+      "sha256": "07648ebb2fc161189b2d8b2df023811151dc96b5994baea9a8be35ef3ff78125",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.road",
+      "sha256": "9466af9cf36bea8ade1f419b0717c19225352565c37a475ffd07a8fb00b10f6b",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-stone",
+      "sha256": "e7951c43927ba7ad33e049357618f40ff47342804dcf55a3f671004fe4dfdbc6",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-gable-end",
+      "sha256": "8ad17955788d458ce4f968947cc6ec65b944c3af0fae9cb94566136a66e05a0b",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-corner-detail",
+      "sha256": "c282875b3d494a637e95f9bc05fd24c38eed1de77e291b23d7d7a2be1d45cf60",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-gable-top",
+      "sha256": "225199611ecafeedb3c7ead286c91b4b2b73d710e3c74307898711fcee0c3b18",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-corner-diagonal-half",
+      "sha256": "71f25ae2c073026480d7bd973c0a1ff215b921b7f49a100dfc3bb591112b3001",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-wide-stone-handrail",
+      "sha256": "67fc09c22da3f3490adf65b1cab25d21f53d47631b7e4f60de75440bcc60ae7a",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-wide-stone",
+      "sha256": "42014b819b2aab06d8ea10d48e31a29383d26ff22d1a9fe3f8e3f63416402f67",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-corner-diagonal",
+      "sha256": "87810de844e87912b6dceb450de670c5203d44b925397a649085b6327c1a73fd",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-high-corner-round",
+      "sha256": "010d0d33222f3f371eac88a94ee63f9487b7bb6efa40daa2d07a7a374efce2c0",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.roof-high-corner",
+      "sha256": "6cc7f8ee4610d2f9d91450b68d937fe976ae26b85e8a0f8ee2bfee96e2bb9a6b",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-corner-edge",
+      "sha256": "85f5da029efd1325f872384e521d1bc049649ef450a504e787ab96c86cf3e176",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-wide-wood-handrail",
+      "sha256": "fd501dd676c89f3319ab2621be7f4400937672124c0e484e01e199a1d65af040",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.fantasy-town.wall-corner",
+      "sha256": "4f68bb486528a00ea5c4ac9bc5659da25ca33d9aa4a0546e0950754866c60a72",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Matches normalized geometry or source bytes for kenney.fantasy-town.wall-wood-corner."
+    },
+    {
+      "id": "kenney.fantasy-town.stairs-wide-wood",
+      "sha256": "529f45ee1085ef80e3db9e8aeb3e41fc169c3fa0c36f75f60011a9bf4a900a28",
+      "evidenceSourceId": "kenney-fantasy-town-kit-20261214",
+      "evidenceSha256": "b7f477a0e55fa37f0e71638b0d6e498396d52bf4d594eb3257e1607178b73ecd",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.wall",
+      "sha256": "545933c9893021430d7d650aafc066037ca4e086d5ddbcf199ffe1c991c0142c",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.crate",
+      "sha256": "79f878a0ab0cf3b3dc7b797f7bfb0fc320a2aa492a94f3eedf2285b9ad68ba5b",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.knife",
+      "sha256": "63ee80429f9a7eb8e062921536fdaf99d839f7b65e826b1c9593cc7c1cdadc80",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.pot-a",
+      "sha256": "8e1364799c9005ea05cc3af6170b927703ca4fca904767702f990123f4eebaed",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.door-a",
+      "sha256": "49f67ef9cd8c4a0f199a3064eeb21786cd0505af6f81062fa45d78388f7615cc",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.ketchup",
+      "sha256": "1959c452ebb2a2a4551b74de169bf841f333751ede7b6a87359c1cc04d03abd7",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.pan-006",
+      "sha256": "2bca2e04312d65cb865c64f3600bce969912fac76b027a60005b5500a86166e1",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.dishrack",
+      "sha256": "f68ac6f1e26aa190bec8bdb82c676b73f2d2334c177be45148827a4fa827e01a",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.pillar-a",
+      "sha256": "b8e5a195c4f3c7d18410ff1316c3f55a1bc87f05cd2a96b798b2f69940a1ec14",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.lid-large",
+      "sha256": "dba31d76eccbe44a75ef7b367b5ff7d701c097b137cbadcb3a9aa5086fa65472",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.stew-bowl",
+      "sha256": "7e07c70ff13ae0f8bbaf65880e6bd03541b802f3372818e4b3f6b6cc3cb09164",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.towelrail",
+      "sha256": "464c3861dd2d04b5c5815203a4f24ae66649d47d704c233a85e454e35d672e10",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.bowl-dirty",
+      "sha256": "63ff467a75db6561dd0e961db92fed598ec73bd0c92ac70cb938b790c2be7132",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.plate-dirty",
+      "sha256": "d44a2b4e3007618618f54a18f23c6abfc22d3130c1c49bd771307dc25011cc7a",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.jar-a-medium",
+      "sha256": "4db3e614ab955ef7ca3c6a9d3b8f3f86d24c52350c62553327f1692da868873e",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.table-round-a",
+      "sha256": "9e1a37e54c0fd9404991a4b384e644251938a8911c1a53f7fd2b02e69ee4c1fb",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.kitchentable-a",
+      "sha256": "d7d3a53af48f4410a50e4d1173437c5911b3f8493748e6d079a461076f642bdf",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.fridge-a-decorated",
+      "sha256": "2ea9f25a637814a56ccb40b8bb6e82f3b2051cfee39fe2714f5524d19def8a33",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.floor-kitchen-small",
+      "sha256": "492d5d4323bd53b6f428a2dc043b12cb6f5093ccdfa7cd0cfc3320a210b694b6",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.food-ingredient-bun",
+      "sha256": "b9393ff44b5c18a7cde6397694a1a98207cd0cd20734359f69da81e0268619bb",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.kitchencabinet-corner",
+      "sha256": "98ced36e86f9baae0d078b5268cc49f8fa662363f1a04e8757e0d11754d4435f",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.stove-multi-countertop",
+      "sha256": "533498e3649444e938506dae947974081950571bb243e19c259206d91dc88930",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.shelf-papertowel-decorated",
+      "sha256": "d92ef20e651feca031f26c05d7be6e8df2b44674ca543fe904a466f963c38684",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.kitchencounter-innercorner-backsplash",
+      "sha256": "7983cd103d74c88de8a218cae15f3fbc0244a74e9c7c2e075e8df6433eebc866",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.pillar-b",
+      "sha256": "b1c2505af57a9305f6066440627de8528ce6e21819cec424414b8dd3a1e0d066",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.stew-pot",
+      "sha256": "7c5749387b54cc27dd69a7f1e16516a8e2b0a914f36610c86f889872ff5e8d08",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.pot-large",
+      "sha256": "7bba36e3c7f5f3149f11fd3d3a01d5dd2906e7adbf1f7c6129e502b0cb0f5bb7",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.bowl-small",
+      "sha256": "906902906201e14294ca820dd1ed9ce4877beb8687c2eaafde641180d0933575",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.crate-buns",
+      "sha256": "a7be9963a399ce962f60588cd166dba78166232cc0e65be3ed2cbe57daffc400",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.jar-a-small",
+      "sha256": "03268b78f9f30e9583f90ac98915dfbf1fa7f5a4fb2160e696acd2a502844b5b",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.plate-small",
+      "sha256": "bc070842f8210fd682e0330a3a4258992c842bddf60dded6d1830a74b6599334",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.wall-decorated",
+      "sha256": "31bfc9270bf42b929935a2655f87761cb707f7c5a950299e3e1ba88d89da82a0",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.table-round-a-small",
+      "sha256": "de9b8dae7155f87da5e0c74c00ac595b02697eebdb36f254b8051480721eacc4",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.kitchentable-a-large",
+      "sha256": "a5e4e8bb0206ef82b4b77ad2e78f25feed8844bda538b2b9c9983c6bc9c348da",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.stove-multi-decorated",
+      "sha256": "dfb472c5a000f9f098de84e9515efd192976d10fb82365cf57848300b40a222f",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.food-ingredient-bun-bottom",
+      "sha256": "c6b8098f6729f95609886a57510956d3b49a521b5f34fa1543f6489bcf689c03",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.kitchencabinet-corner-half",
+      "sha256": "cfa2ce2eb1f5bc01ab008e01199465168bc2ad1b67cf57dd7126e280b0d80652",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.kitchencounter-outercorner",
+      "sha256": "5ac541108c188c01999308c5dd5bd72fc190c83d686598db7285c0b23c9d6f50",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.crate-cheese",
+      "sha256": "c5d15096a91a85343a1670799c41b5a60928443b7daf41e7143f0130fac4409f",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.wall-doorway",
+      "sha256": "2b7b057568bf5e08f471d5f96c58cb8610d7872732a4d3b244efbd5e17d066c0",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.kitchencabinet-half",
+      "sha256": "fc4f0f97224c24e39c020c47ae8453d82da2674b862fa58ac724c7661d394d45",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.food-ingredient-bun-top",
+      "sha256": "824cf4448ac26cbb883aef7f82538a630cc93b0a0ac8339ca913f26ca8200fbf",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.restaurant.stove-single-countertop",
+      "sha256": "ef9aff2b9a2fec070f9e3d9771e9587601935e1184c39a2b439bf81403efd05d",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.restaurant.table-round-a-small-decorated",
+      "sha256": "efd8ec86166b9712a09218848cb5f29318ce823ce7a147bfdbbe7f031863bdff",
+      "evidenceSourceId": "kaykit-restaurant-bits-20261214",
+      "evidenceSha256": "7992b4f189a77301a893ee360a1f2ab158c45a87abe224bfc0c1f112a558942a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.halloween.post",
+      "sha256": "7c10777a555d0546c050187ea8ff891f19d432ca98d56b33882f78df0d4e4a97",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.halloween.bench",
+      "sha256": "8ce47b03ac26954e4d9c31b2f3443cca314e54d9433877b1bbf44eabab71b567",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.halloween.fence",
+      "sha256": "570400d7ee2d838943796f99b074e57b4688fd94135f294fab84f6d1be5bbf01",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.halloween.skull",
+      "sha256": "ee6edade097d6f93ef32231fdc307ae9bd836579f26edb0c5a9bbbbe780082a4",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.halloween.bone-a",
+      "sha256": "37245efb36a6fa6b1bcfba76de5421ef8e1106a049e34bec801653ffdfbfd74d",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.halloween.path-b",
+      "sha256": "b9da9fd813a52f184ca3fffe5c23be62fe5493cccca9c3447c8513083c35d8dc",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.halloween.plaque",
+      "sha256": "396587be64732d63edc2ea9f59e8de56f0d53a2861a0189946d63f9162211336",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.halloween.shrine",
+      "sha256": "4cd7821ac588f39a8b17b1562ddf62aff1e980864d22a1ee49357a97ddd3f6d0",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.halloween.grave-a",
+      "sha256": "2eb75c0a6118ace45f98226f0c9977cf75515fa0c6d2d5957e3372b842389d87",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.halloween.ribcage",
+      "sha256": "dabb5af135a5564702099c34ec8902ff318f49367d228c277587d8b24bec758d",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.halloween.floor-dirt",
+      "sha256": "533e2e89a30042b5609bbd94d4fd00089ff45525352fae360bf5581f1213cac1",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.halloween.gravestone",
+      "sha256": "6aa976aaaf8851fc69f56591d3b15819a278e93b844a113b1f029f8b08876122",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.halloween.candle-thin",
+      "sha256": "b465495fb9300ce1c0e665a68bba454b89604615face8365fffc93a0e1951d9c",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.halloween.gravemarker-b",
+      "sha256": "bdc46a8758283d51f9f41dcd9e0582ba57002ffad010c6c1d94b71a302c163a8",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kaykit.halloween.pumpkin-orange",
+      "sha256": "a6c36d9d51eb16118ce8ae6334239234257a3c6cb63c4f13b898da34c9639181",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.halloween.coffin-decorated",
+      "sha256": "c93b916195af653b4efbcad3c8e4efd9d13065e929d8aa224bd396c475233706",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.halloween.tree-dead-large-decorated",
+      "sha256": "53808f4bbd2403c2cdd38a4104fe65b21a69af2ff4c01eb9916a89c59a78e5db",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.halloween.bone-b",
+      "sha256": "965667af7bf4225aef669f891369f6c927e551a7ded369d821930eb0339f1b99",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kaykit.halloween.path-c",
+      "sha256": "3a4d86b74258004b22731b7622ea069a4e14131e6d4186ca99858dcfa036f236",
+      "evidenceSourceId": "kaykit-halloween-bits-20261214",
+      "evidenceSha256": "865c402e9e9f7f1b595864c521f80030bf5cbb62e9cd6c6b659aa4ac880fef15",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.rug-round",
+      "sha256": "c4cdc8f51ed2dbfb853b147521ed40e995307392fd3b19045b2203ea50f376db",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.bed-single",
+      "sha256": "ca00c63f9a12da3138d902b2f5f18e0360fb6e8a5ac42ccb4bc3f185724b65d1",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.chair-desk",
+      "sha256": "46406619186034cbe92b19b79a5f1a8e3f442a17a70a7524ef2c0ad0f35095c6",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.stairs-open",
+      "sha256": "cbfe1dc9fd66f1375f9c79ccff7069923655238fdf49c7c366653d17632453a5",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.plant-small3",
+      "sha256": "1aa38b1b22bd19fa4f9f3abd8c4cbf50da2d6fa721cf1f9aa4d80bb89b1bef94",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.table-coffee",
+      "sha256": "e38bea760fbd514efbb75528d09b4752c91af44677bbb97e6d4386c263525179",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.toilet-square",
+      "sha256": "f241e26a22b0d9512d8455f3e868124f8032710c83c5265a546c19c67ecdd4b9",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.computer-mouse",
+      "sha256": "d3ad1a923f0f7707ef367bb969eb94c9076e211c98c830ba52e133fadc5cdfc0",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.kitchen-bar-end",
+      "sha256": "410c6d83defe4ed248a8ec32f81553b56c8b610372d02ecf0e547e3f52cdc0a1",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.lamp-round-table",
+      "sha256": "75bb644caaa3da003b4fcad7a931722dd61cd2858aab70cf660021d5061fa1b2",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.pillow-blue-long",
+      "sha256": "b643f81a863595071b7907d3d0dcf5b1b0e3bb6ad8521db37778b2242ba46bbc",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.stool-bar-square",
+      "sha256": "a7e1099d64eb35416d4d8c9b16921ef12ae7c1c1e6fff5ea75f3ae19cc934a8b",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.wall-corner-rond",
+      "sha256": "33e87dd846335dca5fce8a0e242225bb97d4a7b47c3ae84df33ba97fe1da33bf",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.bench-cushion-low",
+      "sha256": "d1fac209eae2ea7393beefa4932dacb54d500e8f9932a1b17d2a842527df1b2c",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.television-modern",
+      "sha256": "d89519ad0a5f28b5b0dccb0d83209dccf610cda959578238dd21bbf9e219cfc6",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.cabinet-bed-drawer",
+      "sha256": "e3dfd2e120af3d4d29b66509e317452cd15bd3f57ac8945575462c582adc6de8",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.cardboard-box-open",
+      "sha256": "960da412564774c75e7b32f9af0100895e1edb877fc1e70dd34ee2422a2196d4",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.coat-rack-standing",
+      "sha256": "d8231c22dab63ceb9fc8678f6c8ceafc62afa8726b51a73b4ce349043d3cdc91",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.floor-corner-round",
+      "sha256": "d9d5392ecff520a263dd7e5b77e733da125f866002311ea65572731d90fb8990",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.lounge-chair-relax",
+      "sha256": "def698179e44de6cd17f4cfc2730273da54dd25458a29b079fbf4468abe5d98e",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.side-table-drawers",
+      "sha256": "911145653c11b103b2c2e84f3d019205d1886186015c3b52aceddc3801ae8fdf",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.bookcase-closed-doors",
+      "sha256": "ff33f535acdb1825c0e958a293642b39665adcae0b1317b650e83d2bb687f4e2",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.bathroom-cabinet-drawer",
+      "sha256": "f32d09c6dab20fe823d238310f75ce81f24e893a91c2078b12efd3f7fe6c6b10",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.pillow-long",
+      "sha256": "d8490ae920413fd04c85a2164ef384d67a1ca257f761dec1cc7f06fa2c027283",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.rug-rounded",
+      "sha256": "2ef5cc634bb1060a1a5774cfcaf6e11c235791c99d6b59da5fdbc09edfb95a68",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.wall-doorway",
+      "sha256": "a55be1da05aa80c74749d0c38bd093fa5e2b1eaf21cbc9a7c3a0e6fbcfbe38e2",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.bathroom-sink",
+      "sha256": "39d4f19608cab7e0fed52303b2c689f5f51fae1bad9b6913cb53d838875e797e",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.computer-screen",
+      "sha256": "5942cbad29a2d2b956619569926e81d50a4174403d592fece6556e57632dc643",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.kitchen-cabinet",
+      "sha256": "7238c57778935ae25db5e57e9f7af3ba7068c71b005ff7cfbff3b6f3b1a13200",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.stairs-open-single",
+      "sha256": "97172c18eff61b844cfa871da32b6c639230adf20901188f378926861e7610de",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.furniture.television-vintage",
+      "sha256": "eb144cc8fb1e7f761e3665226e4266c8868679421d21d6548f24d2abad7c67cf",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.furniture.lamp-square-ceiling",
+      "sha256": "57066be51583d83ae60071e8179af275189cb2911ecb9fc24953bb930c8bf118",
+      "evidenceSourceId": "kenney-furniture-kit-20261214",
+      "evidenceSha256": "1ad0c5b5b61a66dfc3a7e6bcac18251b3413173d9d54007a86ddbc86474c6e91",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.wall-half-modular",
+      "sha256": "54bd516c86551662aaa5761d7810298ca5517611a3d4f9bc64ad0fed8eae654c",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.siege-tower-demolished",
+      "sha256": "bdb4106d5dc78a6b045a21cf41745ef635e25cf11f9c3a9511593fffc85a4005",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.tower-hexagon-top-wood",
+      "sha256": "f094c8ef495f289163ba71ab58fc120900b22fa3dfd436c2d1b79172548f987f",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.wall-half",
+      "sha256": "f99ca8cdca3f953ac2fa33142d218105bcf2b2c33330262f02415130855aa34e",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.siege-tower",
+      "sha256": "f306bbb07e0839d704d163f41d4c99ac1e6669d24e388460cee0129d073faa17",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.tower-hexagon-top",
+      "sha256": "baedc97a84fcabee6c9134519bae04061103f8a245945e16089b15c6357f932d",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.tower-slant-roof",
+      "sha256": "e787a4514d924909d4e07c9a97cf8f27eb09f874baabe88fa7509d934cdbbbbb",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.wall-narrow-corner",
+      "sha256": "4d4610a0ed0dcfa907beebef45f63be208313cb8d1f0a1c031b2ee057ca42f06",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.siege-trebuchet-demolished",
+      "sha256": "d38ca88d1b795b272c96f9a333f58ecdbb7dc92496499890e708f4c198a971e2",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.siege-trebuchet",
+      "sha256": "964cc99fb3d6a8197811da82535e7bf54c0bdf2a24cdf52777833d1bbe07ecfe",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.wall-narrow-gate",
+      "sha256": "e5127c99dfb660143401f4492e46dabc6c3cb51e93c830fdba55840890c83a3d",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.tower-square-arch",
+      "sha256": "704e16f669b8a5ba7f74db4ef963f3eadb234c23871208e4ec874345d809f600",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.wall-narrow-stairs-rail",
+      "sha256": "00a5bdbec0fb7dbc877db39d97494367a3317378f273a1728e65cd5c3c1a2141",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.tower-square-base-border",
+      "sha256": "994495fcf57d86e5ff87290573b34740fa1161cfa58e5f5b767357ee63a83167",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.wall-narrow-stairs",
+      "sha256": "a46e4858be6da4640871d3da49aba350475303f8179ad7ba4a007e3711ed821d",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.tower-square-base-color",
+      "sha256": "96ee50ff8f61673f9b771432b86b81a6a9434ac9e8d60ffa9bfb3032d09a6c53",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.tower-square-base",
+      "sha256": "e1249f1dbfb1b4ac0bcc0f63d06b947baed4ffc24c88c56e989c9ba45aa4cb29",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.wall-narrow-wood-fence",
+      "sha256": "225d3d8fef46469c72ad3739a7e7d678592eeadd8b1464dee8e39e7e3c353f2c",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.wall-narrow-wood",
+      "sha256": "815835275c312d5f24706caf593a936e623841b5741f6699763cc4e793231a48",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.tower-square-mid-color",
+      "sha256": "a4996b9b4426d7f2dcf84507c3fe07267bc536683c2a2c57812111bc03c30367",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.wall-narrow",
+      "sha256": "a2e69c585aaf71008bf4fa3185a2a0d6074c7d7ba4b8018086fda65f3a552830",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.tower-square-mid-door",
+      "sha256": "f7a09ac54d32cb3c01a69d3cb7b0a5cee73062ccfc4241a3a22c68838079a556",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.wall-pillar",
+      "sha256": "33a835eef075e0aa9eee3bb71393c1db445a3ec6081d3837268ef4ab333f5c2b",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.tower-square-mid-open-simple",
+      "sha256": "70648dc0fafadeeeeb78b0aa3a1a66340976e498b965d0f37e84dae01af34085",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.wall-stud",
+      "sha256": "a157a556a84aedb5656a7aebd3c47fb891291867d3681938ac7a6893f261644b",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.castle.tower-square-mid-open",
+      "sha256": "bdb4fa453790bd3f55c2949a2e7db516ddc06b44fc4d91df12274164526981ed",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.wall-to-narrow",
+      "sha256": "0e500d6e35de2e7637c9dbc65c8bec61b50d8bf17c41560ebeb1c046b7f34f18",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.castle.tower-square-mid-windows",
+      "sha256": "a3320659db2161e0e4b649ad17705111eea35263b1042eaefbb4168ddb08f30e",
+      "evidenceSourceId": "kenney-castle-kit-20261214",
+      "evidenceSha256": "ed4a2caab4cd34678e1902b3e8bfa466e9a1fd39c2aacea693ed17651d7a51b7",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.craft-racer",
+      "sha256": "bce8cb3d037a67e151ea6b68bba5876f53f4c77dfd43892c1c72892d5ab1c5aa",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.rail-middle",
+      "sha256": "b878570f913e81e8eca95d4517fe2679a88e8b6e654fda262f281640bb995922",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.stairs-short",
+      "sha256": "ffc2ae1b8df143ee8afcba19c8079925db47e00d101fe1e834c9c8b46640ae54",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.rocket-fins-a",
+      "sha256": "656c530940f3a50a1ea9107a67452252ea6b00a8a3d24bbe84faed1f9f086e01",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.desk-chair-stool",
+      "sha256": "69c08bff6697b6cd373c2c18c1b638c2f88cf93fe02d2e2a62b598aff50f1cba",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.machine-generator",
+      "sha256": "98e8ac6aceada3b2483ed1eceb59bff7190ee774edac799350ccc11ad140f7f3",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.pipe-corner-round",
+      "sha256": "27a93f4c6069c21c577eac57415455b6ad04316267fb7bdcb8ae8cf7cf29cd40",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.hangar-round-glass",
+      "sha256": "6b6346d95b90b8c012880832cef3969a108ae2b153bef8e2106b27997e33d601",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.moonbase.structure-detailed",
+      "sha256": "e0bbdfca04b9e645f0b7feec5a7a5096dc6701b744b42103fe437db06b345a4b",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.monorail-track-slope",
+      "sha256": "f6e10b5621c9caf2cc7b04d8b7d822a5e92e0d0bf0f25e417b38a3cd6498dbcb",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.satellite-dish-large",
+      "sha256": "8fe696a37081a0a6f1c56ab867f447f33a498ef9f1daabb5aabc62b1ce09277e",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.corridor-corner-round",
+      "sha256": "7079e7f01d73dd108f698e8108b3b47f182c0e45c28494112409d0d62410091f",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.platform-corner-round",
+      "sha256": "316bd340cc72fc20cbcc9eb23be82cab9ff3fdedea2a6043339634f4a7c181a7",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.terrain-ramp-large-detailed",
+      "sha256": "0710913a3c40fedecc4e9e5e60f1474fee450567757107c8f7094b784d1f0cf2",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.moonbase.platform-end",
+      "sha256": "494396c97a1966944061ee6874fc05474457b132cbd47639f39b854281c51619",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.desk-computer",
+      "sha256": "a2a6c536db930352553d56833870956ec2790e8c6a71d4a2f93358cce36d12e3",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.rocket-fins-b",
+      "sha256": "61d9a66dc0665a91d3f12922566894b91a325a7642f9f31105ec825eeb2b4952",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.craft-speeder-a",
+      "sha256": "dc48652fa5c59088a5e3902abce7598199f32e0dcb8c91bac25e17bb8ce15876",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.moonbase.structure-diagonal",
+      "sha256": "f2770ef772687d364291c185c9a54adcf0b3396b2b2429d6c7061adfcf3ffa9a",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.terrain-road-corner",
+      "sha256": "514dc0b203df79c5e215c842bae75617e1d7d1268808fbfa2101d8965750ed3d",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.machine-generator-large",
+      "sha256": "bbfa33a2e7c7eff7d9ee12f64255249b7e2f5d4b2ada2d681aa35cf38ba599bc",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.monorail-track-straight",
+      "sha256": "0e56d1390dcc8767f0486a1e695208e082a803d3e5210fe8b094a1afdae3462b",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.pipe-corner-round-large",
+      "sha256": "bcdfd4e449fa94f1902b2e85d4f5a37bfe7e117361a9fcfa5983e684ab5d2693",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.corridor-corner-round-window",
+      "sha256": "fbed2f3cd4148df4ca273a8f3b42990151ffad79b61846cc6a440a6772fd0692",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.pipe-cross",
+      "sha256": "9550af4d18bd747fddfca37439c9b46264dd588b68401f3b3cbf9d41a878c33c",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.platform-high",
+      "sha256": "92e3285e7994d923ae3a3692eb8c3a72548691b5be148e845968d49a90c47103",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.rocket-fuel-a",
+      "sha256": "093c94f292a974d4765224d7704c948d4b33d8e7e891489d4c66eb4b0b263868",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.corridor-cross",
+      "sha256": "90240853cd0011cd1be261cca6080d72001d101f3bcd17ef37a21d3cdfc52d7e",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.craft-speeder-b",
+      "sha256": "146aa14e340bf3d1884d184fe58dc65d367a8a8974faa8a953b8680abc310314",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.machine-wireless",
+      "sha256": "9d49e70d51515bc38628fb0d6e43f4eda7f9cd5326882fd02e8815e61f2259d7",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.terrain-road-cross",
+      "sha256": "e021f216f0dc9171dc04b1ac0fa671526074d977eb746017d812bf0538f75bc9",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.desk-computer-corner",
+      "sha256": "e98f3547cebacede85a72b429f6326a8326d815adaabe6c4271ca02226bee4e1",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.monorail-track-support",
+      "sha256": "368af81dac43c6a678c855e17de2b20a7384e630d8ca1e1ef559a8dbe1c71cad",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.pipe-end",
+      "sha256": "a6aee974cca1cb8d5e7e2b2bb2233ef7b0fa43a4983798dfcd08ee6ae67bfffa",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.rocket-fuel-b",
+      "sha256": "50fc3cbf21b76235201b368b5b1186633edb8ef0a087fc05195dd446b0754a07",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.moonbase.platform-large",
+      "sha256": "aa1fba20818bc1d623953794146d9f9ff0e0f025463b013e325b373deb9be6c4",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.craft-speeder-c",
+      "sha256": "ed009e13d8ef649d26ec0215f20c2f600cc35dc4b52deea1cb8cfe5bd11ee084",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.moonbase.terrain-road-end",
+      "sha256": "9464131a2c825346fc427fb37f2e17aaa44b3a26e4090325b3dd69a67ace66f4",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.corridor-detailed",
+      "sha256": "676a58e8085f3c5766a9dda6ba521f06a48d2d431379745bbf608e04ae34fb4b",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.moonbase.desk-computer-screen",
+      "sha256": "3a7526fff69a29bd1c793cea34c2bf9d6a96dcc7ef0c7b3c1286f691b8835074",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.moonbase.machine-wireless-cable",
+      "sha256": "b38770b6d1a40e2afd8a5f535e6a962f07cf18a8345e9b940bf3843bcf938a6b",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.moonbase.monorail-track-support-corner",
+      "sha256": "8469cd6adb41a1f3a4d42e6c9358025e848aa05eb6f9412e669c1cb30fbfd2f9",
+      "evidenceSourceId": "kenney-space-kit-20261214",
+      "evidenceSha256": "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.pirate.patch-sand",
+      "sha256": "1f80d17b6a589b16f7cc764bb26e4473bb5ed1357b3a86782ca1177a5f4105fc",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.pirate.flag-pirate",
+      "sha256": "99d1fdb2c4a41204124dadcf6999374438a2026f8682fe0c9c48de70f7cf3cdf",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.rocks-sand-a",
+      "sha256": "303cd01acfefbf57f83216db3e003f0f0355d8d004cec6392f6a4ddbf3830854",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.castle-window",
+      "sha256": "d74e870d85ebe19486a556054c60486a38abbf644e2a596288ecd00e26a584d4",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.ship-pirate-small",
+      "sha256": "f99d72fd05c31b7e5c2e4e839f4ffbb41fa1cda35b579841f54960c5da9729b2",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.pirate.tower-complete-small",
+      "sha256": "aaae521c843936ee3d4e91f36fff6e94c1cd8d3c47e4cffc8073f03fcc39653a",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.palm-detailed-straight",
+      "sha256": "37c171ca129e3193a722aadb2b82aa6ac25af613bc918f2949956df29fa202fb",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.structure-platform-dock-small",
+      "sha256": "20f0ff5b26e23d3d5affb0bfc9f40db19f748de92b023ce274586a35d8682a94",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.pirate.ship-small",
+      "sha256": "365329c4dd3bb7348bf09c19343aa6d1337097e4356e6b2364a0535bbe578a9f",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.rocks-sand-b",
+      "sha256": "83656d3fcf6a78ce9cac006b30abb8e83b62e137bd355f50fd0704bdb53d2711",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.pirate.palm-straight",
+      "sha256": "09727a9a52582d599b81692802b5972b31b2c21b1e7306d0da28e25b87e5c4db",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.pirate.tower-middle-windows",
+      "sha256": "abbfa25ab9fc303ff51d6a26ec38dd60e59678eaaf84627377ec76193773aaf2",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.structure-platform-dock",
+      "sha256": "014634cc640bede03c804e3d440cc42903f5c09682c77051e45aa7871d006014",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.ship-wreck",
+      "sha256": "a039860d4b4e5a4cefbe8bc823ed7c845253a76aa071c30bca6ad1651f9d4523",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.rocks-sand-c",
+      "sha256": "89acd27c48d0f79491d9d541e93e820a8597c4a1fd72e9faa8ba850aaaece40b",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.pirate.tower-middle",
+      "sha256": "5701dc74060a260ccc3849d9a06b101d1e9bc3fdebdbee2aedc42dc8511edd86",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.pirate.structure-platform-small",
+      "sha256": "6905ad7bfc5ce69ac8077f3d60a1497be76bd0a7fbcf5a33d68318019f4e61df",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "reject",
+      "notes": "Withheld as a close decorative variant, same family state, or lower-priority basic component."
+    },
+    {
+      "id": "kenney.pirate.tower-roof",
+      "sha256": "b0cb48f597bf5237634ec63a754dd09f1e1f7a19ede6d59626ae771a3267c07a",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.structure-platform",
+      "sha256": "94d901c774898eabdf5a2f6d61c61205da38cf97d8de8f0c16407db94947c9f8",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    },
+    {
+      "id": "kenney.pirate.tower-top",
+      "sha256": "630b16a1f409a70a0b6cf41251e24f8fdff66e58676aef8c624be0e459332c8b",
+      "evidenceSourceId": "kenney-pirate-kit-20261214",
+      "evidenceSha256": "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+      "decision": "approve",
+      "notes": "Three views show a readable silhouette and a distinct set-dressing, terrain or assembly role."
+    }
+  ]
+}

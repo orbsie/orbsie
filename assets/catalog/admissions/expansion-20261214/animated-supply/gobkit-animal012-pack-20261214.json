@@ -1,0 +1,228 @@
+{
+  "sourcePageUrl": "https://gobkit.com/freebies",
+  "downloadUrl": "https://gobkit.com/freebies/animal012/gobkit-animal012-pack.zip",
+  "archiveSha256": "8a1d44da3b008a467c80f419999a2bfc546034b11101c78dd8bfb9f96c8bff75",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+  "sourceId": "gobkit-animal012-pack-20261214",
+  "namespace": "gobkit.animal012",
+  "modelRoot": ".",
+  "title": "Gobkit Free Animal Pack Vol.14",
+  "publisher": "Gobkit",
+  "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+  "version": "Publisher free API archive, checksum pinned",
+  "wholeRigScale": 0.2,
+  "downloadedAt": "2026-12-14",
+  "format": "original-glb",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "BabyGorilla.glb",
+      "id": "babygorilla",
+      "label": "Baby gorilla",
+      "summary": "Stylized baby gorilla with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Baby gorilla",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "gorilla"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "BlueSwan.glb",
+      "id": "blueswan",
+      "label": "Blue swan",
+      "summary": "Stylized blue swan with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Blue swan",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "swan"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Chimaera.glb",
+      "id": "chimaera",
+      "label": "Chimaera fish",
+      "summary": "Stylized chimaera fish with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Chimaera fish",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "fish"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "ElephantnoseFish.glb",
+      "id": "elephantnosefish",
+      "label": "Elephantnose fish",
+      "summary": "Stylized elephantnose fish with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Elephantnose fish",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "fish"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "GlassFrog.glb",
+      "id": "glassfrog",
+      "label": "Glass frog",
+      "summary": "Stylized glass frog with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Glass frog",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "frog"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "LargemouthBass.glb",
+      "id": "largemouthbass",
+      "label": "Largemouth bass",
+      "summary": "Stylized largemouth bass with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Largemouth bass",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "bass"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "PalominoHorse.glb",
+      "id": "palominohorse",
+      "label": "Palomino horse",
+      "summary": "Stylized palomino horse with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Palomino horse",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "horse"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Redhornedowl.glb",
+      "id": "redhornedowl",
+      "label": "Red horned owl",
+      "summary": "Stylized red horned owl with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Red horned owl",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "owl"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "WildBoar.glb",
+      "id": "wildboar",
+      "label": "Wild boar",
+      "summary": "Stylized wild boar with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Wild boar",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "boar"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    }
+  ]
+}

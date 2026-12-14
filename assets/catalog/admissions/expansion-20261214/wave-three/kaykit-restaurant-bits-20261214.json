@@ -1,0 +1,272 @@
+{
+  "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0/tree/153c8a7535b48237854cb54ff6890679f8c574d1",
+  "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Restaurant-Bits-1.0/zip/153c8a7535b48237854cb54ff6890679f8c574d1",
+  "archiveSha256": "5d2ebd136bfe116b78d5e931e0ceb14391fac3dee29e561d962b5fff90101d0a",
+  "licenseEntry": "KayKit-Restaurant-Bits-1.0-153c8a7535b48237854cb54ff6890679f8c574d1/addons/kaykit_restaurant_bits/Assets/LICENSE.txt",
+  "licenseSha256": "4da4ad3a3face68a71c11c8adc8e93017fdeb8fd67fcb0ca8286bd9c3dbbf674",
+  "sourceId": "kaykit-restaurant-bits-20261214",
+  "namespace": "kaykit.restaurant",
+  "title": "KayKit Restaurant Bits",
+  "publisher": "KayKit",
+  "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+  "version": "153c8a7535b48237854cb54ff6890679f8c574d1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "KayKit-Restaurant-Bits-1.0-153c8a7535b48237854cb54ff6890679f8c574d1/addons/kaykit_restaurant_bits/Assets/gltf",
+  "storage": "gcs",
+  "format": "external-gltf",
+  "atlas": "restaurantbits_texture.png",
+  "assets": [
+    {
+      "file": "wall",
+      "id": "wall",
+      "label": "Wall",
+      "summary": "Wall for a cozy diner kitchen.",
+      "tags": [
+        "Wall",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "knife",
+      "id": "knife",
+      "label": "Knife",
+      "summary": "Knife for a cozy diner kitchen.",
+      "tags": [
+        "Knife",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "door_A",
+      "id": "door-a",
+      "label": "Door a",
+      "summary": "Door a for a cozy diner kitchen.",
+      "tags": [
+        "Door a",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ketchup",
+      "id": "ketchup",
+      "label": "Ketchup",
+      "summary": "Ketchup for a cozy diner kitchen.",
+      "tags": [
+        "Ketchup",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pan_006",
+      "id": "pan-006",
+      "label": "Small handled saucepan",
+      "summary": "Small handled saucepan for a cozy diner kitchen.",
+      "tags": [
+        "Small handled saucepan",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pillar_A",
+      "id": "pillar-a",
+      "label": "Pillar a",
+      "summary": "Pillar a for a cozy diner kitchen.",
+      "tags": [
+        "Pillar a",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "towelrail",
+      "id": "towelrail",
+      "label": "Towelrail",
+      "summary": "Towelrail for a cozy diner kitchen.",
+      "tags": [
+        "Towelrail",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "table_round_A",
+      "id": "table-round-a",
+      "label": "Empty round orange diner table",
+      "summary": "Empty round orange diner table for a cozy diner kitchen.",
+      "tags": [
+        "Empty round orange diner table",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kitchentable_A",
+      "id": "kitchentable-a",
+      "label": "Stainless kitchen preparation bench",
+      "summary": "Stainless kitchen preparation bench for a cozy diner kitchen.",
+      "tags": [
+        "Stainless kitchen preparation bench",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kitchencabinet_corner",
+      "id": "kitchencabinet-corner",
+      "label": "Corner hanging kitchen cabinet",
+      "summary": "Corner hanging kitchen cabinet for a cozy diner kitchen.",
+      "tags": [
+        "Corner hanging kitchen cabinet",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pot_large",
+      "id": "pot-large",
+      "label": "Copper-colored cooking pot",
+      "summary": "Copper-colored cooking pot for a cozy diner kitchen.",
+      "tags": [
+        "Copper-colored cooking pot",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "crate_buns",
+      "id": "crate-buns",
+      "label": "Crate buns",
+      "summary": "Crate buns for a cozy diner kitchen.",
+      "tags": [
+        "Crate buns",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "food_ingredient_bun_bottom",
+      "id": "food-ingredient-bun-bottom",
+      "label": "Bun bottom",
+      "summary": "Bun bottom for a cozy diner kitchen.",
+      "tags": [
+        "Bun bottom",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kitchencounter_outercorner",
+      "id": "kitchencounter-outercorner",
+      "label": "Outer-corner kitchen counter",
+      "summary": "Outer-corner kitchen counter for a cozy diner kitchen.",
+      "tags": [
+        "Outer-corner kitchen counter",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "crate_cheese",
+      "id": "crate-cheese",
+      "label": "Crate cheese",
+      "summary": "Crate cheese for a cozy diner kitchen.",
+      "tags": [
+        "Crate cheese",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall_doorway",
+      "id": "wall-doorway",
+      "label": "Wall doorway",
+      "summary": "Wall doorway for a cozy diner kitchen.",
+      "tags": [
+        "Wall doorway",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "kitchencabinet_half",
+      "id": "kitchencabinet-half",
+      "label": "Half-height kitchen cupboard",
+      "summary": "Half-height kitchen cupboard for a cozy diner kitchen.",
+      "tags": [
+        "Half-height kitchen cupboard",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "food_ingredient_bun_top",
+      "id": "food-ingredient-bun-top",
+      "label": "Sesame bun top",
+      "summary": "Sesame bun top for a cozy diner kitchen.",
+      "tags": [
+        "Sesame bun top",
+        "diner",
+        "kitchen",
+        "restaurant",
+        "stylized"
+      ],
+      "collision": "box"
+    }
+  ]
+}

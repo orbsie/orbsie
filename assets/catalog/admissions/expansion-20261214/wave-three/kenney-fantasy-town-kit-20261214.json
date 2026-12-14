@@ -1,0 +1,398 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/fantasy-town-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f66616e746173792d746f776e2d6b6974",
+  "archiveSha256": "1a7530c09f4d2fa2cdee259876f089334f8b1f27fa86a0c4f54ef86cdd8676ef",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "fb8e4817197ef9f62215e95b4451a0f09c769c8e03e416e3a2ce108dfa6117e4",
+  "sourceId": "kenney-fantasy-town-kit-20261214",
+  "namespace": "kenney.fantasy-town",
+  "title": "Kenney Fantasy Town Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "overhang.glb",
+      "id": "overhang",
+      "label": "Timber roof overhang bracket",
+      "summary": "Timber roof overhang bracket for small fantasy villages.",
+      "tags": [
+        "Timber roof overhang bracket",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rock-large.glb",
+      "id": "rock-large",
+      "label": "Rock large",
+      "summary": "Rock large for small fantasy villages.",
+      "tags": [
+        "Rock large",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "planks-half.glb",
+      "id": "planks-half",
+      "label": "Half-width wood plank floor",
+      "summary": "Half-width wood plank floor for small fantasy villages.",
+      "tags": [
+        "Half-width wood plank floor",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "hedge-curved.glb",
+      "id": "hedge-curved",
+      "label": "Hedge curved",
+      "summary": "Hedge curved for small fantasy villages.",
+      "tags": [
+        "Hedge curved",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pillar-stone.glb",
+      "id": "pillar-stone",
+      "label": "Pillar stone",
+      "summary": "Pillar stone for small fantasy villages.",
+      "tags": [
+        "Pillar stone",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "road-corner-inner.glb",
+      "id": "road-corner-inner",
+      "label": "Road corner inner",
+      "summary": "Road corner inner for small fantasy villages.",
+      "tags": [
+        "Road corner inner",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "roof-corner-inner.glb",
+      "id": "roof-corner-inner",
+      "label": "Roof corner inner",
+      "summary": "Roof corner inner for small fantasy villages.",
+      "tags": [
+        "Roof corner inner",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stairs-full-corner-inner.glb",
+      "id": "stairs-full-corner-inner",
+      "label": "Stairs full corner inner",
+      "summary": "Stairs full corner inner for small fantasy villages.",
+      "tags": [
+        "Stairs full corner inner",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "fence.glb",
+      "id": "fence",
+      "label": "Fence",
+      "summary": "Fence for small fantasy villages.",
+      "tags": [
+        "Fence",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "planks.glb",
+      "id": "planks",
+      "label": "Planks",
+      "summary": "Planks for small fantasy villages.",
+      "tags": [
+        "Planks",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pillar-wood.glb",
+      "id": "pillar-wood",
+      "label": "Pillar wood",
+      "summary": "Pillar wood for small fantasy villages.",
+      "tags": [
+        "Pillar wood",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "road-corner.glb",
+      "id": "road-corner",
+      "label": "Road corner",
+      "summary": "Road corner for small fantasy villages.",
+      "tags": [
+        "Road corner",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-arch-top.glb",
+      "id": "wall-arch-top",
+      "label": "Stone arch upper half",
+      "summary": "Stone arch upper half for small fantasy villages.",
+      "tags": [
+        "Stone arch upper half",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roof-corner-round.glb",
+      "id": "roof-corner-round",
+      "label": "Roof corner round",
+      "summary": "Roof corner round for small fantasy villages.",
+      "tags": [
+        "Roof corner round",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stairs-full-corner-outer.glb",
+      "id": "stairs-full-corner-outer",
+      "label": "Stairs full corner outer",
+      "summary": "Stairs full corner outer for small fantasy villages.",
+      "tags": [
+        "Stairs full corner outer",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road-curb-end.glb",
+      "id": "road-curb-end",
+      "label": "Road curb end",
+      "summary": "Road curb end for small fantasy villages.",
+      "tags": [
+        "Road curb end",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "hedge.glb",
+      "id": "hedge",
+      "label": "Hedge",
+      "summary": "Hedge for small fantasy villages.",
+      "tags": [
+        "Hedge",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "road-edge.glb",
+      "id": "road-edge",
+      "label": "Road edge",
+      "summary": "Road edge for small fantasy villages.",
+      "tags": [
+        "Road edge",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-block.glb",
+      "id": "wall-block",
+      "label": "Wall block",
+      "summary": "Wall block for small fantasy villages.",
+      "tags": [
+        "Wall block",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs-stone-corner.glb",
+      "id": "stairs-stone-corner",
+      "label": "Stairs stone corner",
+      "summary": "Stairs stone corner for small fantasy villages.",
+      "tags": [
+        "Stairs stone corner",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "road.glb",
+      "id": "road",
+      "label": "Road",
+      "summary": "Road for small fantasy villages.",
+      "tags": [
+        "Road",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stairs-stone.glb",
+      "id": "stairs-stone",
+      "label": "Stairs stone",
+      "summary": "Stairs stone for small fantasy villages.",
+      "tags": [
+        "Stairs stone",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roof-gable-end.glb",
+      "id": "roof-gable-end",
+      "label": "Roof gable end",
+      "summary": "Roof gable end for small fantasy villages.",
+      "tags": [
+        "Roof gable end",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-corner-detail.glb",
+      "id": "wall-corner-detail",
+      "label": "Village wall corner connector",
+      "summary": "Village wall corner connector for small fantasy villages.",
+      "tags": [
+        "Village wall corner connector",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-corner-diagonal.glb",
+      "id": "wall-corner-diagonal",
+      "label": "Wall corner diagonal",
+      "summary": "Wall corner diagonal for small fantasy villages.",
+      "tags": [
+        "Wall corner diagonal",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "roof-high-corner-round.glb",
+      "id": "roof-high-corner-round",
+      "label": "Roof high corner round",
+      "summary": "Roof high corner round for small fantasy villages.",
+      "tags": [
+        "Roof high corner round",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stairs-wide-wood-handrail.glb",
+      "id": "stairs-wide-wood-handrail",
+      "label": "Stairs wide wood handrail",
+      "summary": "Stairs wide wood handrail for small fantasy villages.",
+      "tags": [
+        "Stairs wide wood handrail",
+        "village",
+        "fantasy",
+        "storybook",
+        "medieval"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

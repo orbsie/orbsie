@@ -1,0 +1,4838 @@
+{
+  "schemaVersion": 1,
+  "baseline": {
+    "sha256": "c3b4db47ba0c6fee44b70231539624ab4ba50e8374d886fc79aa9addfa84412a",
+    "activeSnapshot": "2026-12-01.realistic-props-c2",
+    "activeSnapshotSha256": "3810cfa3e6164f6935b31c2cba2501a04326fc737bdfd233d2251d64d41f7196",
+    "activeModels": 665,
+    "locallyShapeChecked": 665
+  },
+  "rendered": 126,
+  "visuallyApproved": 109,
+  "published": 0,
+  "packs": [
+    {
+      "source": {
+        "sourceId": "gobkit-animal-pack-20261214",
+        "title": "Gobkit Free Animal Pack Vol.1",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/animal/gobkit-animal-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-animal-pack-20261214-LICENSE.txt",
+          "textSha256": "35cc4eff0a101af258738d22ec2479b6bd4b17f3029eab69b6bd62702c57f217",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-animal-pack.zip",
+          "sha256": "464195cacd537c34c99dc15d6e250077975e475f22243a616caa0208b494e457",
+          "sizeBytes": 283643,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.002 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "9e1273b71f97367593fdc4178016863746f460b7c3cb67fbedd5594ffc0a1634",
+      "assets": [
+        {
+          "id": "gobkit.animal.anglerfish",
+          "sha256": "b0ebf7e73aac95888f943b2f516c45222011a419b09cea73fca32eaa5dc0c43d",
+          "sizeBytes": 86864,
+          "archiveEntry": "Anglerfish.glb",
+          "sourceFiles": [
+            {
+              "path": "Anglerfish.glb",
+              "sizeBytes": 91480,
+              "sha256": "5f5003ca86bef864ce369d7bf63d8a65d0951d9b77e2f2b23ea3662911faf145"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal.bat",
+          "sha256": "f13bc340bafb2f84c8dfebc5119267056f2707447670479e2bb55cff0c088d5c",
+          "sizeBytes": 92520,
+          "archiveEntry": "Bat.glb",
+          "sourceFiles": [
+            {
+              "path": "Bat.glb",
+              "sizeBytes": 97132,
+              "sha256": "4d40e65911b0344cc86f7f0efc41fcddc8621d7ac42732c61f47938e30d1f922"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal.corgi",
+          "sha256": "006a6087d8264bc8ffce1f22d3d6660461a6b4421cc568f7139902810d5eae0a",
+          "sizeBytes": 102728,
+          "archiveEntry": "Corgi.glb",
+          "sourceFiles": [
+            {
+              "path": "Corgi.glb",
+              "sizeBytes": 107344,
+              "sha256": "978926dbb2e45c968753ef359949ef35d27c09894439bb3195207b3e6f91cff0"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal.duck",
+          "sha256": "2552aff61106d95443d19c3a353ebad2d08235b64f7be8d7c16bc6857680e39c",
+          "sizeBytes": 99316,
+          "archiveEntry": "Duck.glb",
+          "sourceFiles": [
+            {
+              "path": "Duck.glb",
+              "sizeBytes": 103932,
+              "sha256": "0f29b191713f4159e453a9af4a36b34eba531eb6eb0778c96f36d4f0ebe4fe97"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal.hippo",
+          "sha256": "b308b54cf83262665a738c88936e953829969fe940e2358eb15c7cc447a84699",
+          "sizeBytes": 95516,
+          "archiveEntry": "Hippo.glb",
+          "sourceFiles": [
+            {
+              "path": "Hippo.glb",
+              "sizeBytes": 100132,
+              "sha256": "079875e036dd1384b801403553193e73901f6583dc18c07dc7235d74634ea777"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal.jellyfish",
+          "sha256": "183df6a6486f1c8d88df9248c6eedf1f57b1affabfa318f5e350ccef90398987",
+          "sizeBytes": 96196,
+          "archiveEntry": "Jellyfish.glb",
+          "sourceFiles": [
+            {
+              "path": "Jellyfish.glb",
+              "sizeBytes": 100812,
+              "sha256": "38eb78a3d7a2a31b2b77fbb86a62f162855a1f130fa9453387f92252b68eada3"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal.platypus",
+          "sha256": "c870add34e3a9355460039746b18146bdeb86142092773273a658e39b3ed5af9",
+          "sizeBytes": 103824,
+          "archiveEntry": "Platypus.glb",
+          "sourceFiles": [
+            {
+              "path": "Platypus.glb",
+              "sizeBytes": 108440,
+              "sha256": "c442f6a84ed017b73b12f3b39ee7b8369cbfc45ca1acc7546cb19e8836e37268"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal.red",
+          "sha256": "474a49edeb69931760504cbda46f8512a130b2d0784332437fa57c50d5a5c360",
+          "sizeBytes": 106304,
+          "archiveEntry": "Red.glb",
+          "sourceFiles": [
+            {
+              "path": "Red.glb",
+              "sizeBytes": 110920,
+              "sha256": "10c66b61bf953f4e708e58dcc3eea5613e11d4182e966b02d65c6ab7f536f1b9"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal.rhino",
+          "sha256": "b9bc79f7fc27edf779ee101cf65d8c25a5df334859fce7d2cf998eb8d7540191",
+          "sizeBytes": 99576,
+          "archiveEntry": "Rhino.glb",
+          "sourceFiles": [
+            {
+              "path": "Rhino.glb",
+              "sizeBytes": 104192,
+              "sha256": "ba8cf48f7664d9e0eae8d14ebc2a955c76507d2469166d724df00ba1b6e695a4"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal.shark",
+          "sha256": "6b8a32b2e6ce019fa53694c57f77ef5e6db03a37bef35a32c8f9c30517a6af71",
+          "sizeBytes": 90832,
+          "archiveEntry": "Shark.glb",
+          "sourceFiles": [
+            {
+              "path": "Shark.glb",
+              "sizeBytes": 95444,
+              "sha256": "ac57ef3ab9c718a5a0d0369754f66900c24e367694aaa4a8224f595ba82d2291"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-animal006-pack-20261214",
+        "title": "Gobkit Free Animal Pack Vol.4",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/animal006/gobkit-animal006-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-animal006-pack-20261214-LICENSE.txt",
+          "textSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-animal006-pack.zip",
+          "sha256": "348c344ac76532e0e15bb8f4b05ad6e730286d48f90fe237fee758a8a398ca1e",
+          "sizeBytes": 535967,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "39dc420a0fe14dcfee165afa3181cfb2278bff122c8764f7acf3757d62119a79",
+      "assets": [
+        {
+          "id": "gobkit.animal006.bluetang",
+          "sha256": "39b7cf230fe35bcdc647efab682771cff23f50c20ae073bb55f975bd31943a3e",
+          "sizeBytes": 97668,
+          "archiveEntry": "BlueTang.glb",
+          "sourceFiles": [
+            {
+              "path": "BlueTang.glb",
+              "sizeBytes": 97604,
+              "sha256": "d3a0027afdba931e3383166f8363caff4449f0cf4d929198547c823f752b4030"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal006.doe",
+          "sha256": "2b22578848270b2b6e0aff13ae81192ebefef00dd2ffb19f177cf8c3ed63549c",
+          "sizeBytes": 94812,
+          "archiveEntry": "Doe.glb",
+          "sourceFiles": [
+            {
+              "path": "Doe.glb",
+              "sizeBytes": 94748,
+              "sha256": "7883b74f80d6044f6867370cbff759310989f9c2562177af4d7283b7754ebe7c"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal006.elephant",
+          "sha256": "ac00988c0907bca75f4b9ed31498c78da9cf01118303842d1df819e165eb0b48",
+          "sizeBytes": 97424,
+          "archiveEntry": "Elephant.glb",
+          "sourceFiles": [
+            {
+              "path": "Elephant.glb",
+              "sizeBytes": 97360,
+              "sha256": "ab6303c398e9bfcf5d247aec008c307d67398dca86362ac3db6d63a78940a19c"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal006.fox",
+          "sha256": "f9e019076a05bd451698fa933c054eabc915a1d98030f740e4e89ecdec0cfb1b",
+          "sizeBytes": 95388,
+          "archiveEntry": "Fox.glb",
+          "sourceFiles": [
+            {
+              "path": "Fox.glb",
+              "sizeBytes": 95328,
+              "sha256": "6b21cee3fbfc1c84510b020d9bc75e69a4f6401e7715109f25fdcce4fe10f6bf"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal006.goose",
+          "sha256": "a2df0571ed8995b4a23d04c2db7940edd8a227656d09ad4a34ad14d8f4da9072",
+          "sizeBytes": 92084,
+          "archiveEntry": "Goose.glb",
+          "sourceFiles": [
+            {
+              "path": "Goose.glb",
+              "sizeBytes": 92020,
+              "sha256": "a49f32e0b987776d4c4d953e853e435eb1574c173595da71b79ae716a56bcadc"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal006.hare",
+          "sha256": "acf8a0d38ebb4b379b0f516e9b342c01d9aae465fed2f678b90fe7678dec2022",
+          "sizeBytes": 99904,
+          "archiveEntry": "Hare.glb",
+          "sourceFiles": [
+            {
+              "path": "Hare.glb",
+              "sizeBytes": 99840,
+              "sha256": "3342949e3b124441d4ac8a7bdffd93835c90752bfe0f3b7785a6cdd8f5b99cfb"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal006.hedgehog",
+          "sha256": "19320c21f980ef6606ecd6b0ebc1320f7ef854f3fe6cd7ca8f6c9e231185433b",
+          "sizeBytes": 102844,
+          "archiveEntry": "Hedgehog.glb",
+          "sourceFiles": [
+            {
+              "path": "Hedgehog.glb",
+              "sizeBytes": 102784,
+              "sha256": "85ee10753e0b23b23a5a0b4cab8e764865f664a4e0845fdc1c7f41912158fcb9"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal006.lion",
+          "sha256": "26ee8d4fea990355c3bc6f7f40e5679993b560aad8a83e17175853e25ddf042d",
+          "sizeBytes": 99388,
+          "archiveEntry": "Lion.glb",
+          "sourceFiles": [
+            {
+              "path": "Lion.glb",
+              "sizeBytes": 99328,
+              "sha256": "22f8b01f5b114857a6165fadc16fef38ae1e139fbd9c7abb0c95636fa4e2e06a"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal006.squirrel",
+          "sha256": "4e55e31f253418fb223229fa9ad0cf7d38ebb6d3bb882d5c11de3187dc2979a1",
+          "sizeBytes": 99476,
+          "archiveEntry": "Squirrel.glb",
+          "sourceFiles": [
+            {
+              "path": "Squirrel.glb",
+              "sizeBytes": 99416,
+              "sha256": "3ab524a913649fb08cc1fc264173a21ea04363f6f89d0d128eaaaa1ed714676f"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal006.zebra",
+          "sha256": "8b3b576f06ad0e746afb45f7d3ca030b6fde8be4fa6c7b04bb34ecb8bc0e947b",
+          "sizeBytes": 102576,
+          "archiveEntry": "Zebra.glb",
+          "sourceFiles": [
+            {
+              "path": "Zebra.glb",
+              "sizeBytes": 102516,
+              "sha256": "c4269bd53fbbb0d5a335af7ea8dcd31433e7cf7616b9d40b7354f67377742e33"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-animal007-pack-20261214",
+        "title": "Gobkit Free Animal Pack Vol.5",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/animal007/gobkit-animal007-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-animal007-pack-20261214-LICENSE.txt",
+          "textSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-animal007-pack.zip",
+          "sha256": "c7e57148db1c9b771c2978e3fa0cbbc521bbfcb5b22861bd3740e345ee043293",
+          "sizeBytes": 538086,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "b4e8ffa37235ac154a5197ba35da400995b7a6dd430ea742ba32a39517a67048",
+      "assets": [
+        {
+          "id": "gobkit.animal007.chick",
+          "sha256": "8c2dadc38087c3112527c79ea63a7a6cf7adf17e8b52a7953d38059f0fa400ee",
+          "sizeBytes": 90168,
+          "archiveEntry": "Chick.glb",
+          "sourceFiles": [
+            {
+              "path": "Chick.glb",
+              "sizeBytes": 90108,
+              "sha256": "c74b1e07f052eb4a75b959abe5691cdf937971c18bfc58fab36536a4abf7c090"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal007.dingo",
+          "sha256": "9378a30434e06c568d38ab7e4bda0c808a4ce2b936b37891c414ad1c92219d5d",
+          "sizeBytes": 93928,
+          "archiveEntry": "Dingo.glb",
+          "sourceFiles": [
+            {
+              "path": "Dingo.glb",
+              "sizeBytes": 93868,
+              "sha256": "75e8bfe22ecffe2a96dc032b6fa15b57a07c777826b5c6e939f649643e9046ce"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal007.koala",
+          "sha256": "0ce9109dd6727dd356336b4298b00fe77c5b6d9bb9866ddbbf6c6451dfc6a7a0",
+          "sizeBytes": 104780,
+          "archiveEntry": "Koala.glb",
+          "sourceFiles": [
+            {
+              "path": "Koala.glb",
+              "sizeBytes": 104716,
+              "sha256": "41e008751c798c662560fc0da4711c1beb8a69d9ac515a72cb812020448f7f6c"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal007.mole",
+          "sha256": "12d8a2f2596e89121406cdea62f1f644c7875ccf8b501ccec1f36147b14ce74a",
+          "sizeBytes": 99836,
+          "archiveEntry": "Mole.glb",
+          "sourceFiles": [
+            {
+              "path": "Mole.glb",
+              "sizeBytes": 99776,
+              "sha256": "d2abd76c175dc910a1b836cabe1cb18836ef3c41f7c331d0412cd0795668b0d8"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal007.narwhal",
+          "sha256": "be3c5ec722a79a87d9e392e98b66bd5f5c02407c744982b30b606a8a78c32af3",
+          "sizeBytes": 98984,
+          "archiveEntry": "Narwhal.glb",
+          "sourceFiles": [
+            {
+              "path": "Narwhal.glb",
+              "sizeBytes": 98924,
+              "sha256": "f3497a82d21198bc19be7dee07718d95bc9db29d6191d61cb51c8720cc7d9769"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal007.quail",
+          "sha256": "e84b685eb6c7da08adf8fbab5477686b06c3582d1427e5509ee17708702c3313",
+          "sizeBytes": 96568,
+          "archiveEntry": "Quail.glb",
+          "sourceFiles": [
+            {
+              "path": "Quail.glb",
+              "sizeBytes": 96504,
+              "sha256": "462d5980c6ae0ee922e5ddd20eacccda4ff08bdd1d5baf0d767085179b6feeb1"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal007.scorpion",
+          "sha256": "07a8542dfcbf24a79fdbe3641f49bf5dbcb278f27dbca56e8321aee559f095c7",
+          "sizeBytes": 104768,
+          "archiveEntry": "Scorpion.glb",
+          "sourceFiles": [
+            {
+              "path": "Scorpion.glb",
+              "sizeBytes": 104708,
+              "sha256": "6e50166b3efe1e95e714009125e332af89af575d5cadebfce40db08dac6eab0a"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal007.seaotter",
+          "sha256": "e100c5fd0b321aefe822cd944a74bc3bd40723dca69ff254089ff453d88bb796",
+          "sizeBytes": 102956,
+          "archiveEntry": "SeaOtter.glb",
+          "sourceFiles": [
+            {
+              "path": "SeaOtter.glb",
+              "sizeBytes": 102896,
+              "sha256": "27f54f879846af5ca48419da73a9e92e3b8c107b0cb0f0eabf8c89c99e99569f"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal007.seagull",
+          "sha256": "ca5b15809e912ddc8e3a3f310e5aa9e56f71fd0cec302b1ecce63da63da72200",
+          "sizeBytes": 90772,
+          "archiveEntry": "Seagull.glb",
+          "sourceFiles": [
+            {
+              "path": "Seagull.glb",
+              "sizeBytes": 90708,
+              "sha256": "2909080ed283b9c4eb4cde5d46743bd623cd26e37a868ba62a0db5ca1d591eab"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal007.tasmaniandevil",
+          "sha256": "bfcd95f165dd2de52e86570f257351620b33aae0638092879fd4e57f69c41e24",
+          "sizeBytes": 100452,
+          "archiveEntry": "TasmanianDevil.glb",
+          "sourceFiles": [
+            {
+              "path": "TasmanianDevil.glb",
+              "sizeBytes": 100388,
+              "sha256": "e02ec4e264812692c86528cb36e1d6c2fbb3447aefea184b279f834f40f1b67a"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-animal008-pack-20261214",
+        "title": "Gobkit Free Animal Pack Vol.6",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/animal008/gobkit-animal008-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-animal008-pack-20261214-LICENSE.txt",
+          "textSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-animal008-pack.zip",
+          "sha256": "3231d945120cd6103bb41064e0787af5b11bf7a0a0e22fe048a4afa9ba286a58",
+          "sizeBytes": 544847,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "0b0a6f09fa0b7c040e8456dacb098cd11587ac7c0564ca9d8cf59be5683014fc",
+      "assets": [
+        {
+          "id": "gobkit.animal008.aye-aye",
+          "sha256": "1fc82f62392df93784ed826d50741c3e333ae25dc954620944732b5ce70b8fda",
+          "sizeBytes": 107072,
+          "archiveEntry": "Aye-aye.glb",
+          "sourceFiles": [
+            {
+              "path": "Aye-aye.glb",
+              "sizeBytes": 107008,
+              "sha256": "122846b64fffd8a9b925d3a2385685ce2a5bc99a6a3fbbfcd9608f274a7a1c3b"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal008.beaver",
+          "sha256": "4dba8a2638c231052e7a062e25e33b391839e4b305f54c8214159e8b74e33c8f",
+          "sizeBytes": 101748,
+          "archiveEntry": "Beaver.glb",
+          "sourceFiles": [
+            {
+              "path": "Beaver.glb",
+              "sizeBytes": 101684,
+              "sha256": "72fed180b8a909ee24bc17751ac427a7de76e232a997f1cc8bd5ba1870d9b986"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal008.chihuahua",
+          "sha256": "503e2162a1becad130d0155c8f277a99b15b993413d40c92337d2632be3c4346",
+          "sizeBytes": 95968,
+          "archiveEntry": "Chihuahua.glb",
+          "sourceFiles": [
+            {
+              "path": "Chihuahua.glb",
+              "sizeBytes": 95908,
+              "sha256": "cb7cad58fb2fa6a528be18a34927fba300f158d95ecc549d0db864942b3aeb58"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal008.chinchilla",
+          "sha256": "2f3f790e802c5645387d37245657151119829f560aba85f4e7f7ea5c59377936",
+          "sizeBytes": 100448,
+          "archiveEntry": "Chinchilla.glb",
+          "sourceFiles": [
+            {
+              "path": "Chinchilla.glb",
+              "sizeBytes": 100388,
+              "sha256": "b8570a48a444f42de9881ca9becac3c19a353263246ca861273e4fd94af4e110"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal008.hoopoe",
+          "sha256": "497db6b6d5b5bc72bfa542504dfcd5622eaf431d82eddde7bdb4169553bf6acc",
+          "sizeBytes": 101064,
+          "archiveEntry": "Hoopoe.glb",
+          "sourceFiles": [
+            {
+              "path": "Hoopoe.glb",
+              "sizeBytes": 101004,
+              "sha256": "73046e1528675bf8094e22823d95c3cc8d48e2b9a0f2313d628d535730435935"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal008.manatee",
+          "sha256": "3b49810e97c0fd31922bb7f836c967b5e2c6e6b140a227507a5d6b2e7de13962",
+          "sizeBytes": 92252,
+          "archiveEntry": "Manatee.glb",
+          "sourceFiles": [
+            {
+              "path": "Manatee.glb",
+              "sizeBytes": 92192,
+              "sha256": "ca6b72eae8c3c18849589ab266b8178843fb43a862ed482d9073ebd18a54ee82"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal008.parrotfish",
+          "sha256": "6a0f85aaa4471104b0817f1d542a8aba4cebf130ad891a59dd252bde0640c9b8",
+          "sizeBytes": 99740,
+          "archiveEntry": "Parrotfish.glb",
+          "sourceFiles": [
+            {
+              "path": "Parrotfish.glb",
+              "sizeBytes": 99680,
+              "sha256": "ac22a6e6af4416da81aac6b3be5a0ce7dbabaaebedb4d65370b8fe37bf0b5751"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal008.proboscismonkey",
+          "sha256": "830a37e6def4c989e2797eb5a97f2d6c030e7ac632bdabebff0923263f78022e",
+          "sizeBytes": 102820,
+          "archiveEntry": "Proboscismonkey.glb",
+          "sourceFiles": [
+            {
+              "path": "Proboscismonkey.glb",
+              "sizeBytes": 102756,
+              "sha256": "cd5a496dcfb128e8009c0ae9693f617d000a56dcdd48db1ad7b92e8185311bcb"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal008.sawfish",
+          "sha256": "a6673aec8b2cdb120a2b8157e37bc0fd3bc868655daa329eec05e0a669b8e53f",
+          "sizeBytes": 94120,
+          "archiveEntry": "Sawfish.glb",
+          "sourceFiles": [
+            {
+              "path": "Sawfish.glb",
+              "sizeBytes": 94056,
+              "sha256": "bba881b21ab190298a825843c63316511131589c98a4d3dd7947a8c0ec1408e0"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal008.tiger",
+          "sha256": "552c021568831bf24f4aa9eca85f5cd07f63af64cbfc4919e48879bb93cc2035",
+          "sizeBytes": 106876,
+          "archiveEntry": "Tiger.glb",
+          "sourceFiles": [
+            {
+              "path": "Tiger.glb",
+              "sizeBytes": 106812,
+              "sha256": "1d6920ffae3cc64a655f41bdeaa9a978532e32018f02abc2a9d051dd6d548976"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-animal009-pack-20261214",
+        "title": "Gobkit Free Animal Pack Vol.7",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/animal009/gobkit-animal009-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-animal009-pack-20261214-LICENSE.txt",
+          "textSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-animal009-pack.zip",
+          "sha256": "ba5ec5ad1c3a3476af13b20ab94da209cb75a5adde164da6b88eef5ec4f3fc55",
+          "sizeBytes": 510749,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "6aaa3f2681ed38d07200d1c51a85697e578173a41fdc0a005fdc05ab845654ad",
+      "assets": [
+        {
+          "id": "gobkit.animal009.archerfish",
+          "sha256": "f8dd5974ca0d62674c6b06145430afe5705f1649e7115ad5aec23ffdc3287add",
+          "sizeBytes": 96412,
+          "archiveEntry": "Archerfish.glb",
+          "sourceFiles": [
+            {
+              "path": "Archerfish.glb",
+              "sizeBytes": 96348,
+              "sha256": "c73f927336d1f22b3b9c1d67cf159e3712fe9fd647ac113e5ded7765e9dfd062"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal009.bird-of-paradise",
+          "sha256": "a5de276c73fb5c2714b40c0d7d1805714f9d95c77417598ff3088e08261d0721",
+          "sizeBytes": 92508,
+          "archiveEntry": "Bird-of-paradise.glb",
+          "sourceFiles": [
+            {
+              "path": "Bird-of-paradise.glb",
+              "sizeBytes": 92448,
+              "sha256": "5bd89ba175009a03f1db677cc92c3cb87fbf22d66a48baf85a95f2a353c2f9ac"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal009.brahmachicken",
+          "sha256": "8f56dadb9e7ae4ae23c2a8da6e58e4f7e198c92e7e3bc60ac3cefffb57b1db59",
+          "sizeBytes": 97800,
+          "archiveEntry": "BrahmaChicken.glb",
+          "sourceFiles": [
+            {
+              "path": "BrahmaChicken.glb",
+              "sizeBytes": 97740,
+              "sha256": "f3c0932ef9b3aa3dca7ff29eff5470b7ba85fba5eafa83c54b555a7ecfd18763"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal009.eland",
+          "sha256": "5de668f9dc5f797bd7a9327a152cb66e2b37bace05567214381abff55ec56d9c",
+          "sizeBytes": 101280,
+          "archiveEntry": "Eland.glb",
+          "sourceFiles": [
+            {
+              "path": "Eland.glb",
+              "sizeBytes": 101220,
+              "sha256": "87db2363912a5542b2bf38c89186ca4958f3ed89f3a163e949fb715da170e9b0"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal009.kingfisher",
+          "sha256": "19fd0fd21bea464fc27e1122749a890d5ab2dbec6d84825735c492b972813e6b",
+          "sizeBytes": 89380,
+          "archiveEntry": "Kingfisher.glb",
+          "sourceFiles": [
+            {
+              "path": "Kingfisher.glb",
+              "sizeBytes": 89316,
+              "sha256": "7f68024c0286f73e701a4b77d909f6b62b681de7130bb0919fba3c1ec0fb2439"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal009.moorishidol",
+          "sha256": "b130977f098a6158ff28dd19798c078397be168375636f3ea5f987129bfbec49",
+          "sizeBytes": 93140,
+          "archiveEntry": "Moorishidol.glb",
+          "sourceFiles": [
+            {
+              "path": "Moorishidol.glb",
+              "sizeBytes": 93076,
+              "sha256": "b9ae3ef17f438f15ee59674ae4c1472dba1bea23d9b6439140fe9db5d6027194"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal009.poitoudonkey",
+          "sha256": "c8374a7956f5c2960077dfb66135d69e0db91dad0908118e4ad38fd46290fae2",
+          "sizeBytes": 98764,
+          "archiveEntry": "Poitoudonkey.glb",
+          "sourceFiles": [
+            {
+              "path": "Poitoudonkey.glb",
+              "sizeBytes": 98704,
+              "sha256": "15d10f28b78e2ed9cdecd24640eccae2b7fbf9c3486248d26dbfb624add43e83"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal009.tarsier",
+          "sha256": "3de1ded5b49235cd5803716527552b56ff5df547e540d3c3a0506c78cd925d18",
+          "sizeBytes": 100816,
+          "archiveEntry": "Tarsier.glb",
+          "sourceFiles": [
+            {
+              "path": "Tarsier.glb",
+              "sizeBytes": 100756,
+              "sha256": "029d7903f245c4a2d9667dad7fd8f3855c5e50e14f1cc2e11c99ead5872eacd2"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-animal011-pack-20261214",
+        "title": "Gobkit Free Animal Pack Vol.11",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/animal011/gobkit-animal011-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-animal011-pack-20261214-LICENSE.txt",
+          "textSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-animal011-pack.zip",
+          "sha256": "92a61b12706f2bbbc7449ad056dd919b9282584ad7f7f2ece8f24d09304d8d93",
+          "sizeBytes": 508852,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "a784043dadb1b30d9bf23cd03143c8f60b198c6fba62fd1631c6a4b0bf41eb44",
+      "assets": [
+        {
+          "id": "gobkit.animal011.budgie",
+          "sha256": "46b1de35766d779b4b0a97d176109cfe4a6216cc070228a15a5cf3b24feab21e",
+          "sizeBytes": 102132,
+          "archiveEntry": "Budgie.glb",
+          "sourceFiles": [
+            {
+              "path": "Budgie.glb",
+              "sizeBytes": 102072,
+              "sha256": "2f9ad7099ab162add0fe2b2cde0358c30cf7bc331e11c80f342ff7b1be4e018f"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal011.gruntsculpin",
+          "sha256": "f78f4c55d29e613f8893af635e14a6598c79b43b514f978ce5379682acea47d4",
+          "sizeBytes": 89972,
+          "archiveEntry": "GruntSculpin.glb",
+          "sourceFiles": [
+            {
+              "path": "GruntSculpin.glb",
+              "sizeBytes": 89908,
+              "sha256": "5e1e4d27db916bb20f296712b81eb652011990fab43e1ae277bfe226121bb926"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal011.mouflon",
+          "sha256": "794c4d544a37b4a42e4e9d8473659d027501b8d2bdd92216a9da0aaa92e15d7d",
+          "sizeBytes": 96436,
+          "archiveEntry": "Mouflon.glb",
+          "sourceFiles": [
+            {
+              "path": "Mouflon.glb",
+              "sizeBytes": 96376,
+              "sha256": "9fc20e6430b0bb6a9caa643bbf8ed08b9989961890d340208cb993f5f76640cb"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal011.razorbill",
+          "sha256": "b37a2a4e4498abe566338051f62a3e9ff0a7ad842c0108605512a758c4015785",
+          "sizeBytes": 91164,
+          "archiveEntry": "Razorbill.glb",
+          "sourceFiles": [
+            {
+              "path": "Razorbill.glb",
+              "sizeBytes": 91104,
+              "sha256": "b5e24500451e0aa937c376f8162a796319c29bdb68725cf34d7ba8982957ea11"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal011.skulldeer",
+          "sha256": "405785a98eb37f4389f3c7da2b1e157e07e44bdbfbb911bd083afc64fc529dc7",
+          "sizeBytes": 98460,
+          "archiveEntry": "SkullDeer.glb",
+          "sourceFiles": [
+            {
+              "path": "SkullDeer.glb",
+              "sizeBytes": 98396,
+              "sha256": "1f841a577c4e338b145f6072ee6f5d088deecbfec0d79589b2253bc5d9dd9ad6"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal011.sturgeon",
+          "sha256": "ba736aa65326d8ce54689a500290deede73d67020b2099008e06204da728ba0d",
+          "sizeBytes": 89604,
+          "archiveEntry": "Sturgeon.glb",
+          "sourceFiles": [
+            {
+              "path": "Sturgeon.glb",
+              "sizeBytes": 89540,
+              "sha256": "1ff96e99786051d2edd4a94b893fbf120db0582f5aeb620d3946d24bf569b338"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal011.sweetlips",
+          "sha256": "42f2eafb548d6623b078e47380b83133ec1f965d0af669f26e4b24a36555dc8e",
+          "sizeBytes": 100324,
+          "archiveEntry": "Sweetlips.glb",
+          "sourceFiles": [
+            {
+              "path": "Sweetlips.glb",
+              "sizeBytes": 100264,
+              "sha256": "7f578c3b5ff1b0ecace4d6ca08f2c463a7f4333acf02b6e0989bcf38012d9297"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-animal012-pack-20261214",
+        "title": "Gobkit Free Animal Pack Vol.14",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/animal012/gobkit-animal012-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-animal012-pack-20261214-LICENSE.txt",
+          "textSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-animal012-pack.zip",
+          "sha256": "8a1d44da3b008a467c80f419999a2bfc546034b11101c78dd8bfb9f96c8bff75",
+          "sizeBytes": 508291,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "b72588eeab0a61bd1586cdb73f2994b4e982d7b6560fabf0f1494052e7a1199a",
+      "assets": [
+        {
+          "id": "gobkit.animal012.babygorilla",
+          "sha256": "295af9b7323aa2079fa871650ae64f88b10ab3d2b40f7c3954cb384d5567be87",
+          "sizeBytes": 99604,
+          "archiveEntry": "BabyGorilla.glb",
+          "sourceFiles": [
+            {
+              "path": "BabyGorilla.glb",
+              "sizeBytes": 99540,
+              "sha256": "d44aacd0fb64e28328ada3b2d72953eb34347367ca166fb6363f3e34d6b8fee9"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal012.blueswan",
+          "sha256": "c5257d725085f1e78a6e04041f2055812408670ee31137e7bcd33acd3d75a59c",
+          "sizeBytes": 88036,
+          "archiveEntry": "BlueSwan.glb",
+          "sourceFiles": [
+            {
+              "path": "BlueSwan.glb",
+              "sizeBytes": 87976,
+              "sha256": "df99854b441ed41b63f0a87506fb123e4e93f4d322f621fe2458dc80bbdef609"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal012.chimaera",
+          "sha256": "83b314afcabb10aa13a4f9d9b7fb615dc6d9b7cf02ec8e1b25f8a6f172c56ac3",
+          "sizeBytes": 87752,
+          "archiveEntry": "Chimaera.glb",
+          "sourceFiles": [
+            {
+              "path": "Chimaera.glb",
+              "sizeBytes": 87688,
+              "sha256": "ad556d3887ed3efff463b578993438b20a7f91e067f03c1356f62162007552bc"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal012.elephantnosefish",
+          "sha256": "5144ecfcba2255540aa0b31fdeac6bf51b0c0f908682894ab24f7a2dab91a69f",
+          "sizeBytes": 94248,
+          "archiveEntry": "ElephantnoseFish.glb",
+          "sourceFiles": [
+            {
+              "path": "ElephantnoseFish.glb",
+              "sizeBytes": 94184,
+              "sha256": "5f4c39a429af31afb53a8e345f944679a4f7188a31d88f99b4dbe821feb87d70"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal012.glassfrog",
+          "sha256": "c4fb0d976ca976939705b82441ab43da14931fc6252ee3397c4676fa230e9daf",
+          "sizeBytes": 103824,
+          "archiveEntry": "GlassFrog.glb",
+          "sourceFiles": [
+            {
+              "path": "GlassFrog.glb",
+              "sizeBytes": 103764,
+              "sha256": "ded352cbd3b03417549070c23ef6339b4b4e840a05def62e2f3d7839f19fb8d0"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal012.largemouthbass",
+          "sha256": "b25a7c39464776dcda7ae50d0fa619e576fb1a214d0f64b481a610426fe775e2",
+          "sizeBytes": 99452,
+          "archiveEntry": "LargemouthBass.glb",
+          "sourceFiles": [
+            {
+              "path": "LargemouthBass.glb",
+              "sizeBytes": 99388,
+              "sha256": "8313ee3ec672e0134e4aaa4622b8462c6190612c8c6dec91e0a6e2f6fa09d8fa"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal012.palominohorse",
+          "sha256": "be82307815c106d5b75a703418a53dc20761dbce8aa7433e4d6d6039d0605d81",
+          "sizeBytes": 93336,
+          "archiveEntry": "PalominoHorse.glb",
+          "sourceFiles": [
+            {
+              "path": "PalominoHorse.glb",
+              "sizeBytes": 93272,
+              "sha256": "f23381582c1b0a3e22e3b17bc5104109fa8486f9dad370fe4ce5076ba82dd556"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal012.redhornedowl",
+          "sha256": "3d666054641024567b4ee09921fa7899244ab00850096cc33d9e645c51ba6713",
+          "sizeBytes": 102656,
+          "archiveEntry": "Redhornedowl.glb",
+          "sourceFiles": [
+            {
+              "path": "Redhornedowl.glb",
+              "sizeBytes": 102592,
+              "sha256": "6114ee21c68735340b22af10dc09e855c65a38289af47411dcbaeaf2c0b811be"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal012.wildboar",
+          "sha256": "3a67f52bf493b7a3961941bdfd50f318964bc32a0a2281a1deaeb845c4ca476e",
+          "sizeBytes": 93372,
+          "archiveEntry": "WildBoar.glb",
+          "sourceFiles": [
+            {
+              "path": "WildBoar.glb",
+              "sizeBytes": 93308,
+              "sha256": "a2bf485c651904604b1f1763b8d0eaa3e41f03879f0c887ae52915641961879e"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-animal013-pack-20261214",
+        "title": "Gobkit Free Animal Pack Vol.15",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/animal013/gobkit-animal013-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-animal013-pack-20261214-LICENSE.txt",
+          "textSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-animal013-pack.zip",
+          "sha256": "077dc5bda43e6050a35c5efda08b8918b07d8b491cb70053bfaa7d1ca4e02868",
+          "sizeBytes": 501174,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "d36fcdb79fa7f3a6ab6f301dd02ddb9049babcbebebee314b0659b5a9d158d1e",
+      "assets": [
+        {
+          "id": "gobkit.animal013.barnowl",
+          "sha256": "9bc5c2d1197cbcc5319a55d7538f6cbaeaae58671e048390f52d5ec2367725b2",
+          "sizeBytes": 91848,
+          "archiveEntry": "BarnOwl.glb",
+          "sourceFiles": [
+            {
+              "path": "BarnOwl.glb",
+              "sizeBytes": 91784,
+              "sha256": "6219f98a1582cba03bcfa45cdd9971c8e740a56eb2d4c7f873a8a10f28796fdb"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal013.frigatebird",
+          "sha256": "167629a4083dee160914ca1421b05950e97605dca6b72670e0d7606b805cf88b",
+          "sizeBytes": 87792,
+          "archiveEntry": "Frigatebird.glb",
+          "sourceFiles": [
+            {
+              "path": "Frigatebird.glb",
+              "sizeBytes": 87732,
+              "sha256": "0d95d90b08ad9cc88dbe90556044d76a2c339a9269e878013ebf6fcbc2c51d36"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal013.goldenpheasant",
+          "sha256": "e3d5a9edf2f3fd614fad58677dc1633c9f2c4c1f33a55bd89f4e1a269ea4e363",
+          "sizeBytes": 97476,
+          "archiveEntry": "Goldenpheasant.glb",
+          "sourceFiles": [
+            {
+              "path": "Goldenpheasant.glb",
+              "sizeBytes": 97412,
+              "sha256": "d016532dd43a20425bb3d70a69ed02adf8495648bf906162936820d305f8bd4b"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal013.greathornbill",
+          "sha256": "bab060fe0041dd6be2518781ac554848800e83d5a8fabf653da601843d05506f",
+          "sizeBytes": 90588,
+          "archiveEntry": "Greathornbill.glb",
+          "sourceFiles": [
+            {
+              "path": "Greathornbill.glb",
+              "sizeBytes": 90524,
+              "sha256": "dfb68bc9967db33e989cb47234555ba0d9b23c869ef6b480263ef64ec8375d70"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal013.ostrich",
+          "sha256": "9ac45543f979ab3ebfa00a4f8c86a2f9b745eecb8bdf60f53c8e5ff702cef584",
+          "sizeBytes": 93904,
+          "archiveEntry": "Ostrich.glb",
+          "sourceFiles": [
+            {
+              "path": "Ostrich.glb",
+              "sizeBytes": 93840,
+              "sha256": "f60b191eac5b627bc4fb812434cf39acd9ee8130021c1f81a55c57fbd5372c4c"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal013.pigeon",
+          "sha256": "acb80d58b1a67a7732f77edd1eefa3808a08f1730e963ff182d38c41042c7932",
+          "sizeBytes": 92832,
+          "archiveEntry": "Pigeon.glb",
+          "sourceFiles": [
+            {
+              "path": "Pigeon.glb",
+              "sizeBytes": 92768,
+              "sha256": "69e6e834f8d711b3693d3d21a311779a8257a771b43aa2ac99632b798c40c3be"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal013.puffin",
+          "sha256": "9ea4213d0122a899a250d740e3da84b0b43993308c87fbdca911bedfa3503671",
+          "sizeBytes": 90912,
+          "archiveEntry": "Puffin.glb",
+          "sourceFiles": [
+            {
+              "path": "Puffin.glb",
+              "sizeBytes": 90848,
+              "sha256": "b2e80ab8c4ce8c2fea06cf94e5b50f7b031b936101176075f2e03ebd84381517"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animal013.turaco",
+          "sha256": "f0d58f3b017a3003cedbfd25fde7a1c35fca67dbc22afa79dccf37bdb5693e90",
+          "sizeBytes": 98188,
+          "archiveEntry": "Turaco.glb",
+          "sourceFiles": [
+            {
+              "path": "Turaco.glb",
+              "sizeBytes": 98128,
+              "sha256": "2f6dcda1f03641bf7d9e1abe359e71302317032f425744595754b0af2ed5e527"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-animalb-pack-20261214",
+        "title": "Gobkit Free Animal Pack Vol. 2",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/animalB/gobkit-animalB-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-animalb-pack-20261214-LICENSE.txt",
+          "textSha256": "2cc1ee106e8214cd1b7ab82dc2f447d79a040c767266b9360bddd74eaba54ff6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-animalB-pack.zip",
+          "sha256": "a5d73ab6621b7526caf16ea33f65d76a53071278be63d5bae3f68f5204a68bc5",
+          "sizeBytes": 685104,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "18e2ac90656184ff029d321ea40a84caed2fafe9e5bf1ce7ad734fec50c9f973",
+      "assets": [
+        {
+          "id": "gobkit.animalb.bee",
+          "sha256": "7e91ea64305e397c7cd8ecbc144b6d6d7ca9186dd40bd2367adda169d7f49fc6",
+          "sizeBytes": 154724,
+          "archiveEntry": "Bee.glb",
+          "sourceFiles": [
+            {
+              "path": "Bee.glb",
+              "sizeBytes": 157304,
+              "sha256": "0e70e2dc8303bf05cf92649486c376a8bd2a9b833fcbef690f7f9742d6e43bba"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animalb.blue",
+          "sha256": "ad387bd90da312dc379eefabc0b4bf29465b32849a26df5062557bf8cb73fa86",
+          "sizeBytes": 162740,
+          "archiveEntry": "Blue.glb",
+          "sourceFiles": [
+            {
+              "path": "Blue.glb",
+              "sizeBytes": 165316,
+              "sha256": "30ef6af5fdcfb179a7b0ca2066427e0759599bb0c006f621a0bc117545ce2634"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animalb.fugu",
+          "sha256": "66e6c1fb72ceb1954435bae3864b2d8009863e32acce8bdc98f9519e35b1be3c",
+          "sizeBytes": 150152,
+          "archiveEntry": "Fugu.glb",
+          "sourceFiles": [
+            {
+              "path": "Fugu.glb",
+              "sizeBytes": 152732,
+              "sha256": "f31ddfcafd898c349a0c626b26594c5a51e9043982af36aaade81ce1f06f8693"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animalb.goat",
+          "sha256": "8f52e1bc9392d6cc55509677d5a9465aa00d78b8d50dc424cce3bf2e77f10017",
+          "sizeBytes": 163876,
+          "archiveEntry": "Goat.glb",
+          "sourceFiles": [
+            {
+              "path": "Goat.glb",
+              "sizeBytes": 166456,
+              "sha256": "daa55a55b96ced4d499986ad128704a80c6fb6122f54f2ca107787152bf12257"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animalb.marmot",
+          "sha256": "f8c3f8451b5714bdc21e17dc842afd78e657298bcef4bb34fc42cf8cef186f4a",
+          "sizeBytes": 163728,
+          "archiveEntry": "Marmot.glb",
+          "sourceFiles": [
+            {
+              "path": "Marmot.glb",
+              "sizeBytes": 166312,
+              "sha256": "4bb64158812f99fe3a1d66541cba981466d31b154b51135aeabbf5e4390601ff"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animalb.rat",
+          "sha256": "1a8d2b6c1bf0ebf2025dab64899c037cd62f9089c1378a8b78ec6640e1311078",
+          "sizeBytes": 152928,
+          "archiveEntry": "Rat.glb",
+          "sourceFiles": [
+            {
+              "path": "Rat.glb",
+              "sizeBytes": 155504,
+              "sha256": "2c85ec8c6a49a27a2f659a67658376bd50bce04bc344a3d71784ad919ac7a4d1"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animalb.seal",
+          "sha256": "e7ec63144b01b4981c975a53ed46ac13e056c35ad20272d1390c32d2ec76510b",
+          "sizeBytes": 163552,
+          "archiveEntry": "Seal.glb",
+          "sourceFiles": [
+            {
+              "path": "Seal.glb",
+              "sizeBytes": 166136,
+              "sha256": "31932775cd439c4fd6146792c2d0c30712c5669714c283a9237d66bf9ed02cb4"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.animalb.whale",
+          "sha256": "b08ebf6ee177886b174b20a0b3fe1cad196e831c68462691c9945800228759be",
+          "sizeBytes": 149248,
+          "archiveEntry": "Whale.glb",
+          "sourceFiles": [
+            {
+              "path": "Whale.glb",
+              "sizeBytes": 151824,
+              "sha256": "af3cbb567e64dfd41731a3325c9a13321513bd92e0b36078766d4e3934ffd6f7"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-birds-pack-20261214",
+        "title": "Gobkit Free Bird Pack",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/birds/gobkit-birds-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-birds-pack-20261214-LICENSE.txt",
+          "textSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-birds-pack.zip",
+          "sha256": "7cf64f45a8c155918859c207773e4b53ef99103b9c4ebd32242c8400c3903cef",
+          "sizeBytes": 485964,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "c8afaeb6ad058dcb7fa1d1e8b9bfb5f704fdd135aaf67bc9bbe5bb4b64bb38fa",
+      "assets": [
+        {
+          "id": "gobkit.birds.eagle",
+          "sha256": "e6f17b234681aae08c4a890edc14902103fe674c285922eab779b7d72a1502fa",
+          "sizeBytes": 90632,
+          "archiveEntry": "Eagle.glb",
+          "sourceFiles": [
+            {
+              "path": "Eagle.glb",
+              "sizeBytes": 90572,
+              "sha256": "38b06f195c40ff6257f804ca3d09076f7a207a5e864d4262f02908352f8f1d4b"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.birds.flamingo",
+          "sha256": "67f1161a31db27eac8b1d01f1388fa16734f030a7e1f83ac3bc8d4b6e8b7721a",
+          "sizeBytes": 89400,
+          "archiveEntry": "Flamingo.glb",
+          "sourceFiles": [
+            {
+              "path": "Flamingo.glb",
+              "sizeBytes": 89336,
+              "sha256": "15ca99527b87af6d3e13ddbe9b026b6ac0607f56ab14bf37d0e7ca36e69d1180"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.birds.hummingbird",
+          "sha256": "013e4302d3d648cb4b4f71267e6791ecac0b10ecee04d0cbed740b2b379f55f6",
+          "sizeBytes": 83812,
+          "archiveEntry": "Hummingbird.glb",
+          "sourceFiles": [
+            {
+              "path": "Hummingbird.glb",
+              "sizeBytes": 83752,
+              "sha256": "c080be83036f5ee91d22ea523e683a72ee994d57090534412bb13e1b46753e01"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.birds.kiwi",
+          "sha256": "ab03f79f6065533f2f13e009ca48eccadd8cd59382ecc4877f4cc3216169e522",
+          "sizeBytes": 90700,
+          "archiveEntry": "Kiwi.glb",
+          "sourceFiles": [
+            {
+              "path": "Kiwi.glb",
+              "sizeBytes": 90640,
+              "sha256": "3c7a6995bd6629f0fece30b839c0bb249564b2ae97fab7970a92ff5a656455b1"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.birds.macaw",
+          "sha256": "2c540a246261fdc872338e37076aa7e383776c79b2b54b7e43e3825b655a23aa",
+          "sizeBytes": 92716,
+          "archiveEntry": "Macaw.glb",
+          "sourceFiles": [
+            {
+              "path": "Macaw.glb",
+              "sizeBytes": 92652,
+              "sha256": "4a8584e5d3ab846a316cbe4f7ef542e1e737cc3fbbe5027b23324d8abdcdbdf9"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.birds.peacock",
+          "sha256": "fee9501102342fc020de97985169feec126d4d478d5ce538375929aad4be148b",
+          "sizeBytes": 100564,
+          "archiveEntry": "Peacock.glb",
+          "sourceFiles": [
+            {
+              "path": "Peacock.glb",
+              "sizeBytes": 100504,
+              "sha256": "c9b62944ea3f58cadff953ccbe2af7399de79bdae9422969af4e456bcdcf4cd6"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.birds.pelican",
+          "sha256": "7760264c41f18c8ae416a96f4e7662c85550deb1db08944338a6e83eb97d153e",
+          "sizeBytes": 88748,
+          "archiveEntry": "Pelican.glb",
+          "sourceFiles": [
+            {
+              "path": "Pelican.glb",
+              "sizeBytes": 88688,
+              "sha256": "3e2395c2303334305cc5c6ef551ce954808d3037e12cc0e85ced4f82b2eadbfd"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.birds.penguin",
+          "sha256": "bb63a584c17436750d4c1699969b633c459b99408f01fa9ea7b20d5ac84fffd5",
+          "sizeBytes": 89552,
+          "archiveEntry": "Penguin.glb",
+          "sourceFiles": [
+            {
+              "path": "Penguin.glb",
+              "sizeBytes": 89488,
+              "sha256": "1148c57f2332029904e6f7fb44f40c155ab7133345c0d3f7edd2e648ce2567de"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.birds.rooster",
+          "sha256": "5e33d1d10a2c2fbebc51813d5070e008fe9cde85cd34578226c22ec8996a1840",
+          "sizeBytes": 94856,
+          "archiveEntry": "Rooster.glb",
+          "sourceFiles": [
+            {
+              "path": "Rooster.glb",
+              "sizeBytes": 94792,
+              "sha256": "9c8a1c07418653dc0f1ede704934c9ef89a0735c1ed44ec755a97aae0c15e9a6"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.birds.toucan",
+          "sha256": "b7703e75511fd8874e51e421d1d685b6e57fb9f960510f3b2f9d6a21f09624f1",
+          "sizeBytes": 89856,
+          "archiveEntry": "Toucan.glb",
+          "sourceFiles": [
+            {
+              "path": "Toucan.glb",
+              "sizeBytes": 89796,
+              "sha256": "4e1b93cc5a4d8de964a47b37629f198da9356b7c78faa285c4a9ee9d816ba621"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-dino-pack-20261214",
+        "title": "Gobkit Free Dinosaur Pack",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/dino/gobkit-dino-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-dino-pack-20261214-LICENSE.txt",
+          "textSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-dino-pack.zip",
+          "sha256": "b950716a36d27b10f0b1b1bb2c79251b4e406e1d230d7e73bda39a8c64156253",
+          "sizeBytes": 815031,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.25 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "390bad196161a728a0728bb2c9de69b7877f0ae56d430795ee73af1ba0e17ecf",
+      "assets": [
+        {
+          "id": "gobkit.dino.ankylosaurus",
+          "sha256": "117dd0f2c4ebef41e7f323e03c69ce41e308b2c625d785c312ff7d8835e18dfa",
+          "sizeBytes": 157684,
+          "archiveEntry": "Ankylosaurus.glb",
+          "sourceFiles": [
+            {
+              "path": "Ankylosaurus.glb",
+              "sizeBytes": 159888,
+              "sha256": "79ef29e543eee712b516b6b1d78af5f706f95b1a2e21e5d00d7903f2d7443504"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.dino.carnotaurus",
+          "sha256": "287ec1167a16b4e974dc0d390dcc2fd0912626a4673ded50232368580cf40606",
+          "sizeBytes": 159392,
+          "archiveEntry": "Carnotaurus.glb",
+          "sourceFiles": [
+            {
+              "path": "Carnotaurus.glb",
+              "sizeBytes": 161492,
+              "sha256": "df1473fa765e50b13f862a705abba98112b6afb2b25531eb117b7bd4dccc210c"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.dino.oviraptor",
+          "sha256": "b161ec9da05382df105ebf9172806378e070a11ba4b218a09974315c7a3cb228",
+          "sizeBytes": 185144,
+          "archiveEntry": "Oviraptor.glb",
+          "sourceFiles": [
+            {
+              "path": "Oviraptor.glb",
+              "sizeBytes": 187240,
+              "sha256": "cd7ee0415ea1d67a71b08a5e289842210a71708dae17e55341ac34e1ef27ea42"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.dino.pachycephalosaurus",
+          "sha256": "038f60f059996e6e71b9b942e8900c841561cc9061f733822456ff5ef4da6774",
+          "sizeBytes": 157024,
+          "archiveEntry": "Pachycephalosaurus.glb",
+          "sourceFiles": [
+            {
+              "path": "Pachycephalosaurus.glb",
+              "sizeBytes": 159124,
+              "sha256": "b8b048f6d2eb644b2f4c454475e8f75742299dff79f88482e1e88b7981f07bd5"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.dino.plesiosaurus",
+          "sha256": "ce3d546efb3dcd081b514efeee454f37c87deab0e20d16572432761b93448617",
+          "sizeBytes": 155344,
+          "archiveEntry": "Plesiosaurus.glb",
+          "sourceFiles": [
+            {
+              "path": "Plesiosaurus.glb",
+              "sizeBytes": 157448,
+              "sha256": "a1b44ffeff4aab004b274a2e270199a1eacf0e386ef6b3163a5e16dba1eb9c97"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.dino.pterodactylus",
+          "sha256": "42acca1f40b20f7f9675b9919cac956366f6e1810dc5106c4a3274eccafe350f",
+          "sizeBytes": 188684,
+          "archiveEntry": "Pterodactylus.glb",
+          "sourceFiles": [
+            {
+              "path": "Pterodactylus.glb",
+              "sizeBytes": 190892,
+              "sha256": "7a03b8cd382b79a31190ef9069c885db6393d6618abfc9240adb3bd1e1dd6e34"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.dino.spinosaurus",
+          "sha256": "9d16724a5759edf1ffde672fed95f41af90dacda97f85d6435e9d26ec390d4e8",
+          "sizeBytes": 156664,
+          "archiveEntry": "Spinosaurus.glb",
+          "sourceFiles": [
+            {
+              "path": "Spinosaurus.glb",
+              "sizeBytes": 158764,
+              "sha256": "b6ee3c2bd082bd7e71534230f7afb352eb1e3656c8360a2cd5d36d6456f06a1e"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.dino.stegosaurus",
+          "sha256": "5ad3c037edadf700dbb97bb14b469b063859276c3b32abe08345ee7348706e7f",
+          "sizeBytes": 168736,
+          "archiveEntry": "Stegosaurus.glb",
+          "sourceFiles": [
+            {
+              "path": "Stegosaurus.glb",
+              "sizeBytes": 170836,
+              "sha256": "d63f73fa9805cb3a43dbb855b5e01703e4c141b3571816f4f03fc2c24cebe48c"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.dino.trex",
+          "sha256": "899d71cb521bc0de99eea33f3b4a5704e3c5aaab1251bae48d76d7cb778735f2",
+          "sizeBytes": 152992,
+          "archiveEntry": "Trex.glb",
+          "sourceFiles": [
+            {
+              "path": "Trex.glb",
+              "sizeBytes": 155092,
+              "sha256": "a00b797d39c5371d72f477c5017648c801748243c5952ee49470b55294efc0e8"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.dino.triceratops",
+          "sha256": "3c69277db89a545de3b7d716d75c97e724705dd72e3b6455ede5db14929c499e",
+          "sizeBytes": 162984,
+          "archiveEntry": "Triceratops.glb",
+          "sourceFiles": [
+            {
+              "path": "Triceratops.glb",
+              "sizeBytes": 165084,
+              "sha256": "4b2c2460f7d563ed4204d7801a64ce75a0475405257410df6fb3fbc4ac329d42"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "gobkit-farm-pack-20261214",
+        "title": "Gobkit Free Animal Pack Vol.3",
+        "publisher": "Gobkit",
+        "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "downloadUrl": "https://gobkit.com/freebies/animal005/gobkit-farm-pack.zip",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/gobkit-farm-pack-20261214-LICENSE.txt",
+          "textSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "Publisher free API archive, checksum pinned",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "gobkit-farm-pack.zip",
+          "sha256": "b0175a2ae6bd371e0e5238fe10513c501d3766bd8b351f865f1f2786f80f3896",
+          "sizeBytes": 552648,
+          "storedInRepository": false,
+          "entryRoot": "./"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers. The complete scene rig was uniformly rescaled by \u00d70.2 for the catalog. The same scene-root transform applies to its animation."
+      },
+      "manifestSha256": "5429f45f78665b9fc46c870a7d6aab0ba0ebbd20d03afa0e6e5db8a89924d2d4",
+      "assets": [
+        {
+          "id": "gobkit.farm.highlandcow",
+          "sha256": "ae0e83bf40bb67274ca63ceb0ad0dca9d164f4cede4790b20c437dc36b88638e",
+          "sizeBytes": 103680,
+          "archiveEntry": "HighlandCow.glb",
+          "sourceFiles": [
+            {
+              "path": "HighlandCow.glb",
+              "sizeBytes": 103616,
+              "sha256": "f96d28080bf8aaaf2bbaaed93af64096a5855979c9e1a633b725d29f97b31d4a"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.farm.holsteincow",
+          "sha256": "d9e4938b5265836212ece95afb3813017e883aeab9150b04c66c1d1460c9084f",
+          "sizeBytes": 102992,
+          "archiveEntry": "HolsteinCow.glb",
+          "sourceFiles": [
+            {
+              "path": "HolsteinCow.glb",
+              "sizeBytes": 102928,
+              "sha256": "5221359c54190401ecfae58e44049b10401db58d104f9158476f3b6600660e65"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.farm.pig",
+          "sha256": "328a0afbf291a693b6d326b314a268189d0cd13170961c16508959d5958af40e",
+          "sizeBytes": 95956,
+          "archiveEntry": "Pig.glb",
+          "sourceFiles": [
+            {
+              "path": "Pig.glb",
+              "sizeBytes": 95892,
+              "sha256": "3f6e197ac5f1838b55b4dfd61410e05904683a5fa650cdada8cd84554a8d60c2"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "gobkit.farm.sheep",
+          "sha256": "184b1e79a69fc1f7a334302b7e184e31ff93b84219a62d566c34245ddac50953",
+          "sizeBytes": 107480,
+          "archiveEntry": "Sheep.glb",
+          "sourceFiles": [
+            {
+              "path": "Sheep.glb",
+              "sizeBytes": 107420,
+              "sha256": "1abb8e37f9c6323c3ad39780d1671eb071c4670df6dc5d7e5389902a96d4c21e"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "idle",
+                "durationSeconds": 1.2083333730697632
+              },
+              {
+                "id": "clip-1",
+                "name": "walk",
+                "durationSeconds": 1.2083334922790527
+              },
+              {
+                "id": "clip-2",
+                "name": "attack",
+                "durationSeconds": 1.2083332538604736
+              },
+              {
+                "id": "clip-3",
+                "name": "dead",
+                "durationSeconds": 1.2083332538604736
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "kaykit-adventurers-animation-20261214",
+        "title": "KayKit Adventurers",
+        "publisher": "KayKit",
+        "authorAttribution": "Kay Lousberg (www.kaylousberg.com)",
+        "sourcePageUrl": "https://github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/tree/672074b73ba276876a19e8816ecdc5241817ab47",
+        "downloadUrl": "https://codeload.github.com/KayKit-Game-Assets/KayKit-Character-Pack-Adventures-1.0/zip/672074b73ba276876a19e8816ecdc5241817ab47",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/kaykit-adventurers-animation-20261214-LICENSE.txt",
+          "textSha256": "ae322141814056dda0deea7540d74c41d87aee1da319977cd1bd84ee5a923629",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "672074b73ba276876a19e8816ecdc5241817ab47",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "kaykit-character-pack-adventures-672074b7.zip",
+          "sha256": "00777a7b9811a7c7f8dd3fda4e56604f6a93b33673d64557153f354d677b47af",
+          "sizeBytes": 6147593,
+          "storedInRepository": false,
+          "entryRoot": "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/"
+        },
+        "notes": "Source mesh data and transforms are unchanged. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers."
+      },
+      "manifestSha256": "171c744ea4e0a419a0fd1a7961bbb8db5e904f191874dde581882020386ec04f",
+      "assets": [
+        {
+          "id": "kaykit.adventurers.barbarian",
+          "sha256": "e955763a174b64f8cbf9561b6b3974a5256776e97e8f582e10d550f6f944d4a4",
+          "sizeBytes": 458248,
+          "archiveEntry": "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Barbarian.glb",
+          "sourceFiles": [
+            {
+              "path": "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Barbarian.glb",
+              "sizeBytes": 3613268,
+              "sha256": "cefc311a0e10c7858b6141f5ada7e33268727564fb8ac1347aab97d000669cc6"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "Idle",
+                "durationSeconds": 1.0666667222976685
+              },
+              {
+                "id": "clip-1",
+                "name": "Walking_A",
+                "durationSeconds": 1.0666667222976685
+              },
+              {
+                "id": "clip-2",
+                "name": "Running_A",
+                "durationSeconds": 0.800000011920929
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "kaykit.adventurers.knight",
+          "sha256": "aa7e95aa557485ecb6824158a690651487ddcbb1ddf87eecc1d478897961e6d1",
+          "sizeBytes": 504168,
+          "archiveEntry": "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb",
+          "sourceFiles": [
+            {
+              "path": "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Knight.glb",
+              "sizeBytes": 3659532,
+              "sha256": "60428e3abc09ba83e595d256e3af8c5c976b46cdae599f0802fc82b4a3445168"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "Idle",
+                "durationSeconds": 1.0666667222976685
+              },
+              {
+                "id": "clip-1",
+                "name": "Walking_A",
+                "durationSeconds": 1.0666667222976685
+              },
+              {
+                "id": "clip-2",
+                "name": "Running_A",
+                "durationSeconds": 0.800000011920929
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "kaykit.adventurers.mage",
+          "sha256": "9dc16f63b3c0c2a66dca232216e69730e85ffd8846212c34ba2659061e8caa95",
+          "sizeBytes": 434672,
+          "archiveEntry": "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Mage.glb",
+          "sourceFiles": [
+            {
+              "path": "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Mage.glb",
+              "sizeBytes": 3589240,
+              "sha256": "cf898585da33fab50c724d31605fb931eb2912e6d2280092141e98ca81ad507d"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "Idle",
+                "durationSeconds": 1.0666667222976685
+              },
+              {
+                "id": "clip-1",
+                "name": "Walking_A",
+                "durationSeconds": 1.0666667222976685
+              },
+              {
+                "id": "clip-2",
+                "name": "Running_A",
+                "durationSeconds": 0.800000011920929
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        },
+        {
+          "id": "kaykit.adventurers.rogue-hooded",
+          "sha256": "3d886b8edd1b2d6f7fded56adfcd491d327e29282b11718100b06f915ae74fe5",
+          "sizeBytes": 442816,
+          "archiveEntry": "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue_Hooded.glb",
+          "sourceFiles": [
+            {
+              "path": "KayKit-Character-Pack-Adventures-1.0-672074b73ba276876a19e8816ecdc5241817ab47/addons/kaykit_character_pack_adventures/Characters/gltf/Rogue_Hooded.glb",
+              "sizeBytes": 3597652,
+              "sha256": "93e6e25213009952276d9cf34f5d96a243767334c66f280db0433ddfabb91545"
+            }
+          ],
+          "runtimeProfile": {
+            "schemaVersion": "orbsie.catalog-articulation/v1",
+            "kind": "skinned",
+            "clips": [
+              {
+                "id": "clip-0",
+                "name": "Idle",
+                "durationSeconds": 1.0666667222976685
+              },
+              {
+                "id": "clip-1",
+                "name": "Walking_A",
+                "durationSeconds": 1.0666667222976685
+              },
+              {
+                "id": "clip-2",
+                "name": "Running_A",
+                "durationSeconds": 0.800000011920929
+              }
+            ],
+            "defaultClip": "clip-0"
+          }
+        }
+      ]
+    },
+    {
+      "source": {
+        "sourceId": "poly-haven-moon-rock-01",
+        "title": "Poly Haven Moon Rock 01",
+        "publisher": "Poly Haven",
+        "authorAttribution": "Greg Zaal (Photography), Rico Cilliers (Photography), Jenelle van Heerden (Processing), Dario Barresi (Processing)",
+        "sourcePageUrl": "https://polyhaven.com/a/moon_rock_01",
+        "downloadUrl": "https://dl.polyhaven.org/file/ph-assets/Models/gltf/1k/moon_rock_01/moon_rock_01_1k.gltf",
+        "license": {
+          "spdx": "CC0-1.0",
+          "name": "Creative Commons Zero 1.0 Universal",
+          "url": "https://creativecommons.org/publicdomain/zero/1.0/",
+          "textFile": "assets/catalog/licenses/poly-haven-moon-rock-01-LICENSE.txt",
+          "textSha256": "a2010f343487d3f7618affe54f789f5487602331c0a8d03f49e9a7c547cf0499",
+          "storage": "gcs",
+          "commercialUse": true,
+          "redistribution": true,
+          "attributionRequired": false,
+          "attributionRecommended": true
+        },
+        "version": "1K glTF, files aeafdd7205404cd16f9db4c4c6c767b2dce3634f",
+        "downloadedAt": "2026-12-14",
+        "archive": {
+          "fileName": "poly-haven-moon-rock-01-04acb0c7.zip",
+          "sha256": "04acb0c77e02bf6d6eb7fb039b8f54d29a2203ea9904b315cdb441fd086152a1",
+          "sizeBytes": 1616405,
+          "storedInRepository": false,
+          "entryRoot": "source/"
+        },
+        "notes": "Static glTF 2.0 mesh buffers and transforms are preserved. Embedded base-color JPEG uses a maximum 512px edge. The normal and packed metallic-roughness maps use opaque lossless PNG at a maximum 256px edge. AO shares the packed texture when present."
+      },
+      "manifestSha256": "fabde38d74e82b9cff99bac19a1164fd331a383a1fb2834bf556e5d1f8e5a552",
+      "assets": [
+        {
+          "id": "polyhaven.realistic.moon-rock-01",
+          "sha256": "3b20b31b877510f7ea4693cbedb3f8ddc02cad8f816f18ba903026b0c97b89db",
+          "sizeBytes": 660776,
+          "archiveEntry": "source/model.gltf",
+          "sourceFiles": [
+            {
+              "path": "source/model.gltf",
+              "sizeBytes": 7088,
+              "sha256": "004cc353fa0c29572a9ba40535f3716c297466fdf2c650d36deaf9e27eed5ce7"
+            },
+            {
+              "path": "source/moon_rock_01.bin",
+              "sizeBytes": 448168,
+              "sha256": "c6671327046efd27ab1a97c4c716412f209a063184e65f0376e3be6583e8f52a"
+            },
+            {
+              "path": "source/textures/moon_rock_01_nor_gl_1k.jpg",
+              "sizeBytes": 645714,
+              "sha256": "0b58d5009e7b317698eaff224bcf01c912c11ffc52203a728940e5e46a7494e9"
+            },
+            {
+              "path": "source/textures/moon_rock_01_diff_1k.jpg",
+              "sizeBytes": 276354,
+              "sha256": "1cdcb7dea183431326751abc03d30f89f1c51e99ce5b851401d51bd38f606c0b"
+            },
+            {
+              "path": "source/textures/moon_rock_01_arm_1k.jpg",
+              "sizeBytes": 330395,
+              "sha256": "168cbef24f61a6602068d634f858a297bfa7b3675a43be6230e0daf2e8953cf9"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

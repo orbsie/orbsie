@@ -1,0 +1,320 @@
+{
+  "schemaVersion": 1,
+  "gobkitSourceApi": {
+    "url": "https://gobkit.com/api/free",
+    "cc0PageUrl": "https://gobkit.com/freebies",
+    "apiSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+    "listedModels": 453,
+    "listedAnimatedGlbs": 412,
+    "downloadedArchivePins": [
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/animal/gobkit-animal-pack.zip",
+        "title": "Gobkit Free Animal Pack Vol.1",
+        "count": 10,
+        "archiveFileName": "gobkit-animal-pack.zip",
+        "archiveSizeBytes": 283643,
+        "archiveSha256": "464195cacd537c34c99dc15d6e250077975e475f22243a616caa0208b494e457",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "35cc4eff0a101af258738d22ec2479b6bd4b17f3029eab69b6bd62702c57f217"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/animal006/gobkit-animal006-pack.zip",
+        "title": "Gobkit Free Animal Pack Vol.4",
+        "count": 10,
+        "archiveFileName": "gobkit-animal006-pack.zip",
+        "archiveSizeBytes": 535967,
+        "archiveSha256": "348c344ac76532e0e15bb8f4b05ad6e730286d48f90fe237fee758a8a398ca1e",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/animal007/gobkit-animal007-pack.zip",
+        "title": "Gobkit Free Animal Pack Vol.5",
+        "count": 10,
+        "archiveFileName": "gobkit-animal007-pack.zip",
+        "archiveSizeBytes": 538086,
+        "archiveSha256": "c7e57148db1c9b771c2978e3fa0cbbc521bbfcb5b22861bd3740e345ee043293",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/animal008/gobkit-animal008-pack.zip",
+        "title": "Gobkit Free Animal Pack Vol.6",
+        "count": 10,
+        "archiveFileName": "gobkit-animal008-pack.zip",
+        "archiveSizeBytes": 544847,
+        "archiveSha256": "3231d945120cd6103bb41064e0787af5b11bf7a0a0e22fe048a4afa9ba286a58",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/animal009/gobkit-animal009-pack.zip",
+        "title": "Gobkit Free Animal Pack Vol.7",
+        "count": 10,
+        "archiveFileName": "gobkit-animal009-pack.zip",
+        "archiveSizeBytes": 510749,
+        "archiveSha256": "ba5ec5ad1c3a3476af13b20ab94da209cb75a5adde164da6b88eef5ec4f3fc55",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/animal011/gobkit-animal011-pack.zip",
+        "title": "Gobkit Free Animal Pack Vol.11",
+        "count": 10,
+        "archiveFileName": "gobkit-animal011-pack.zip",
+        "archiveSizeBytes": 508852,
+        "archiveSha256": "92a61b12706f2bbbc7449ad056dd919b9282584ad7f7f2ece8f24d09304d8d93",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/animal012/gobkit-animal012-pack.zip",
+        "title": "Gobkit Free Animal Pack Vol.14",
+        "count": 10,
+        "archiveFileName": "gobkit-animal012-pack.zip",
+        "archiveSizeBytes": 508291,
+        "archiveSha256": "8a1d44da3b008a467c80f419999a2bfc546034b11101c78dd8bfb9f96c8bff75",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/animal013/gobkit-animal013-pack.zip",
+        "title": "Gobkit Free Animal Pack Vol.15",
+        "count": 10,
+        "archiveFileName": "gobkit-animal013-pack.zip",
+        "archiveSizeBytes": 501174,
+        "archiveSha256": "077dc5bda43e6050a35c5efda08b8918b07d8b491cb70053bfaa7d1ca4e02868",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/animalB/gobkit-animalB-pack.zip",
+        "title": "Gobkit Free Animal Pack Vol. 2",
+        "count": 10,
+        "archiveFileName": "gobkit-animalB-pack.zip",
+        "archiveSizeBytes": 685104,
+        "archiveSha256": "a5d73ab6621b7526caf16ea33f65d76a53071278be63d5bae3f68f5204a68bc5",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "2cc1ee106e8214cd1b7ab82dc2f447d79a040c767266b9360bddd74eaba54ff6"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/birds/gobkit-birds-pack.zip",
+        "title": "Gobkit Free Bird Pack",
+        "count": 10,
+        "archiveFileName": "gobkit-birds-pack.zip",
+        "archiveSizeBytes": 485964,
+        "archiveSha256": "7cf64f45a8c155918859c207773e4b53ef99103b9c4ebd32242c8400c3903cef",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/dino/gobkit-dino-pack.zip",
+        "title": "Gobkit Free Dinosaur Pack",
+        "count": 10,
+        "archiveFileName": "gobkit-dino-pack.zip",
+        "archiveSizeBytes": 815031,
+        "archiveSha256": "b950716a36d27b10f0b1b1bb2c79251b4e406e1d230d7e73bda39a8c64156253",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6"
+      },
+      {
+        "sourcePageUrl": "https://gobkit.com/freebies",
+        "manifestUrl": "https://gobkit.com/api/free",
+        "apiManifestSha256": "4c45938a3e1b18b4e6095198919d1dbb20256a059307b09d7593086d78bf3676",
+        "downloadUrl": "https://gobkit.com/freebies/animal005/gobkit-farm-pack.zip",
+        "title": "Gobkit Free Animal Pack Vol.3",
+        "count": 10,
+        "archiveFileName": "gobkit-farm-pack.zip",
+        "archiveSizeBytes": 552648,
+        "archiveSha256": "b0175a2ae6bd371e0e5238fe10513c501d3766bd8b351f865f1f2786f80f3896",
+        "licenseEntry": "LICENSE.txt",
+        "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6"
+      }
+    ],
+    "technicalCompatible": 120,
+    "normalizedLongestExtentMeters": [
+      0.7814818906242078,
+      2.5674610528000734
+    ],
+    "locallyVisuallyApproved": 104
+  },
+  "separateKenneySupply": {
+    "archives": [
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/coaster-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f636f61737465722d6b6974",
+        "archiveFileName": "kenney-coaster-kit.zip",
+        "archiveSizeBytes": 6697401,
+        "archiveSha256": "7723d02e3ea822371e12e14722e72d572fdb0384c1379c1469e0598a371f5c7a",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "d762110e094924c157772570d034e6dc57d0cebf24663458dbb74e8c9958241a",
+        "glbMembers": 183
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/factory-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f666163746f72792d6b6974",
+        "archiveFileName": "kenney-factory-kit.zip",
+        "archiveSizeBytes": 4511890,
+        "archiveSha256": "7e31fb2308e90304672bd15cd18fa9d9f02c03731a8cbc57a8e3e1c181dfb0a7",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "61e86565dd297e143ad631594980eda0a17fc81a4cd7c6d71acf2f5e0cad30b6",
+        "glbMembers": 143
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/holiday-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f686f6c696461792d6b6974",
+        "archiveFileName": "kenney-holiday-kit.zip",
+        "archiveSizeBytes": 4482244,
+        "archiveSha256": "fde4d514d7297388d98058e8933ff614e071886f7ce57f9aea4b00d7698dd769",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "6010f677d95f3ab7935faf873d8f4eb96ad1e5f02fd0e4659c9d92852b768d6a",
+        "glbMembers": 99
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/train-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f747261696e2d6b6974",
+        "archiveFileName": "kenney-train-kit.zip",
+        "archiveSizeBytes": 5266588,
+        "archiveSha256": "cf50d77e8cbacbf38dd50826d4bce5392db8e4f67373d3c4e583b0ed0e474475",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "8ad3a0453dc1416d54e9af692dafe875a24069d577fe64edb193d3c8d868881a",
+        "glbMembers": 103
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/toy-car-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f746f792d6361722d6b6974",
+        "archiveFileName": "kenney-toy-car-kit.zip",
+        "archiveSizeBytes": 5245353,
+        "archiveSha256": "26c11bbb77102b8dd00cdaf7b2c7ab692416d750dd064de886d809acec346782",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "2406ba62730af7633689439c1e3e913b93e54eada8e73da415003a2bb96b099e",
+        "glbMembers": 157
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/modular-buildings",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f6d6f64756c61722d6275696c64696e6773",
+        "archiveFileName": "kenney-modular-buildings.zip",
+        "archiveSizeBytes": 1825490,
+        "archiveSha256": "47e1614686b4c0fe55190e88b22ff2b8b10935edf61f37f478a9b6a99477edc6",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "84002607f647b608c2861d8413bd9136a36d4063d74bf1af79347e3a012abeb5",
+        "glbMembers": 108
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/space-station-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f73706163652d73746174696f6e2d6b6974",
+        "archiveFileName": "kenney-space-station-kit.zip",
+        "archiveSizeBytes": 1835875,
+        "archiveSha256": "215e79bd5415cff93665183390f0343ed9acf87780306331013b78520170c6d8",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "e8de83b5cb2f01810e32f07691cb1dcf9494dc4a7f8cce0ec8175dfb8c5d98d9",
+        "glbMembers": 97
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/survival-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f737572766976616c2d6b6974",
+        "archiveFileName": "kenney-survival-kit.zip",
+        "archiveSizeBytes": 1948174,
+        "archiveSha256": "c3586341b5932c87eb43d75d915434f47daed168b17ed36a03e8ca9977c7443e",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "62c8356876481204fa4d40dc59183dfed777adf987d7f2a1390fffe8a699f3ff",
+        "glbMembers": 80
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/mini-arena",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f6d696e692d6172656e61",
+        "archiveFileName": "kenney-mini-arena.zip",
+        "archiveSizeBytes": 731420,
+        "archiveSha256": "514760c2bc2457027451534a0b06a23f98beece166fb11ed2321226276b83c2c",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "f90537c9edc22b1e4cb65ae43ae9d784b2479a614b4bf75a7ea796822fe288e0",
+        "glbMembers": 22
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/city-kit-commercial",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f636974792d6b69742d636f6d6d65726369616c",
+        "archiveFileName": "kenney-city-kit-commercial.zip",
+        "archiveSizeBytes": 4096974,
+        "archiveSha256": "f8b09b081c2bb88bcc126e2dec1cb40fd0dad7e7e591b6c26aaefe96fb35276b",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "c38cee408d022e57e44e49f1cd655c2fe0dc881a07b881276b795215cdc0de69",
+        "glbMembers": 41
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/city-kit-industrial",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f636974792d6b69742d696e647573747269616c",
+        "archiveFileName": "kenney-city-kit-industrial.zip",
+        "archiveSizeBytes": 5045077,
+        "archiveSha256": "5b381164e5760f3830a2dbee43b972deee38b2a695d091b56e238ab2910c96d2",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "60a8c5c31191256ec9779dc18745dea6d69c46f4b29703459ce064c1765a59ea",
+        "glbMembers": 37
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/racing-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f726163696e672d6b6974",
+        "archiveFileName": "kenney-racing-kit.zip",
+        "archiveSizeBytes": 6082755,
+        "archiveSha256": "8a71ea16219315a01d00d5a90c4f6b5c090faddbc56d80ecf727e2b3b853c6c0",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "905627df4313a9eb7fa9337129e572979ef51cc3857c8d2942e57ae84736096c",
+        "glbMembers": 112
+      },
+      {
+        "pack": "retro-medieval-kit",
+        "error": "HTTP Error 404: Not Found"
+      },
+      {
+        "sourcePageUrl": "https://kenney.nl/assets/retro-urban-kit",
+        "downloadUrl": "https://kenney.nl/download-link/6173736574732f726574726f2d757262616e2d6b6974",
+        "archiveFileName": "kenney-retro-urban-kit.zip",
+        "archiveSizeBytes": 2161463,
+        "archiveSha256": "19201cbcb0d90080dfc33b54f5b4be2089de927c2a23274180798e7166d6b6ca",
+        "licenseEntry": "License.txt",
+        "licenseSha256": "83d0de4f34000323da12cf54bc542dbc24ba48cfad101510dccddaa69483ebeb",
+        "glbMembers": 124
+      }
+    ],
+    "sourceModelFiles": 1306,
+    "scope": "Source acquisition only for these archives as a group; compatible and visual counts are measured separately."
+  },
+  "kaykitAdventurers": {
+    "technicallyCompatible": 5,
+    "locallyVisuallyApproved": 4,
+    "withheld": "The alternate rogue outfit is counted in the same model family."
+  },
+  "modernQuaterniusPolicy": "Later releases can use Quaternius Asset License terms that restrict standalone redistribution. Continue to require asset-specific CC0 terms and matching license bytes."
+}

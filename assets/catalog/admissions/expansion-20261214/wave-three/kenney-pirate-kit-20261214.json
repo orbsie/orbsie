@@ -1,0 +1,188 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/pirate-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f7069726174652d6b6974",
+  "archiveSha256": "667ed2caf92954ddb98f7b7cede831fe99ab75063c26b25e23d32715bee9c943",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "5e99246a5a65fa3420a1a1c7a8616f096202c78866f73d7aacfe73c0aab0ca36",
+  "sourceId": "kenney-pirate-kit-20261214",
+  "namespace": "kenney.pirate",
+  "title": "Kenney Pirate Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "flag-pirate.glb",
+      "id": "flag-pirate",
+      "label": "Flag pirate",
+      "summary": "Flag pirate for harbor and coastal scenes.",
+      "tags": [
+        "Flag pirate",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "rocks-sand-a.glb",
+      "id": "rocks-sand-a",
+      "label": "Rocks sand a",
+      "summary": "Rocks sand a for harbor and coastal scenes.",
+      "tags": [
+        "Rocks sand a",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "castle-window.glb",
+      "id": "castle-window",
+      "label": "Coastal fortress window wall",
+      "summary": "Coastal fortress window wall for harbor and coastal scenes.",
+      "tags": [
+        "Coastal fortress window wall",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-complete-small.glb",
+      "id": "tower-complete-small",
+      "label": "Short crenellated coastal watchtower",
+      "summary": "Short crenellated coastal watchtower for harbor and coastal scenes.",
+      "tags": [
+        "Short crenellated coastal watchtower",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "palm-detailed-straight.glb",
+      "id": "palm-detailed-straight",
+      "label": "Palm detailed straight",
+      "summary": "Palm detailed straight for harbor and coastal scenes.",
+      "tags": [
+        "Palm detailed straight",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "ship-small.glb",
+      "id": "ship-small",
+      "label": "Small white-sailed boat",
+      "summary": "Small white-sailed boat for harbor and coastal scenes.",
+      "tags": [
+        "Small white-sailed boat",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tower-middle-windows.glb",
+      "id": "tower-middle-windows",
+      "label": "Round fortress tower window band",
+      "summary": "Round fortress tower window band for harbor and coastal scenes.",
+      "tags": [
+        "Round fortress tower window band",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "structure-platform-dock.glb",
+      "id": "structure-platform-dock",
+      "label": "Wooden dock platform with rails",
+      "summary": "Wooden dock platform with rails for harbor and coastal scenes.",
+      "tags": [
+        "Wooden dock platform with rails",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ship-wreck.glb",
+      "id": "ship-wreck",
+      "label": "Wrecked wooden sailboat",
+      "summary": "Wrecked wooden sailboat for harbor and coastal scenes.",
+      "tags": [
+        "Wrecked wooden sailboat",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tower-roof.glb",
+      "id": "tower-roof",
+      "label": "Blue pointed tower roof",
+      "summary": "Blue pointed tower roof for harbor and coastal scenes.",
+      "tags": [
+        "Blue pointed tower roof",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "structure-platform.glb",
+      "id": "structure-platform",
+      "label": "Open timber harbor deck",
+      "summary": "Open timber harbor deck for harbor and coastal scenes.",
+      "tags": [
+        "Open timber harbor deck",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-top.glb",
+      "id": "tower-top",
+      "label": "Round crenellated tower crown",
+      "summary": "Round crenellated tower crown for harbor and coastal scenes.",
+      "tags": [
+        "Round crenellated tower crown",
+        "pirate",
+        "harbor",
+        "coastal",
+        "low poly"
+      ],
+      "collision": "box"
+    }
+  ]
+}

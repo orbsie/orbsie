@@ -1,0 +1,258 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/castle-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f636173746c652d6b6974",
+  "archiveSha256": "921f3f73927bb23106cae34bc21d5ab4b033a9fc120475e96f714a406e3169df",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "aac944f18106b3a3e29c6fdeec02523d4cab4c735abc01f5a8fa88a79ae173ef",
+  "sourceId": "kenney-castle-kit-20261214",
+  "namespace": "kenney.castle",
+  "title": "Kenney Castle Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLB format",
+  "storage": "gcs",
+  "format": "external-glb",
+  "atlas": "Textures/colormap.png",
+  "assets": [
+    {
+      "file": "wall-half-modular.glb",
+      "id": "wall-half-modular",
+      "label": "Wall half modular",
+      "summary": "Wall half modular for medieval fortifications.",
+      "tags": [
+        "Wall half modular",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-hexagon-top-wood.glb",
+      "id": "tower-hexagon-top-wood",
+      "label": "Timber hexagonal lookout parapet",
+      "summary": "Timber hexagonal lookout parapet for medieval fortifications.",
+      "tags": [
+        "Timber hexagonal lookout parapet",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "siege-tower.glb",
+      "id": "siege-tower",
+      "label": "Siege tower",
+      "summary": "Siege tower for medieval fortifications.",
+      "tags": [
+        "Siege tower",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tower-hexagon-top.glb",
+      "id": "tower-hexagon-top",
+      "label": "Stone hexagonal tower crown",
+      "summary": "Stone hexagonal tower crown for medieval fortifications.",
+      "tags": [
+        "Stone hexagonal tower crown",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "tower-slant-roof.glb",
+      "id": "tower-slant-roof",
+      "label": "Blue slanted lookout roof",
+      "summary": "Blue slanted lookout roof for medieval fortifications.",
+      "tags": [
+        "Blue slanted lookout roof",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-narrow-corner.glb",
+      "id": "wall-narrow-corner",
+      "label": "Wall narrow corner",
+      "summary": "Wall narrow corner for medieval fortifications.",
+      "tags": [
+        "Wall narrow corner",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "siege-trebuchet.glb",
+      "id": "siege-trebuchet",
+      "label": "Siege trebuchet",
+      "summary": "Siege trebuchet for medieval fortifications.",
+      "tags": [
+        "Siege trebuchet",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-narrow-gate.glb",
+      "id": "wall-narrow-gate",
+      "label": "Wall narrow gate",
+      "summary": "Wall narrow gate for medieval fortifications.",
+      "tags": [
+        "Wall narrow gate",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-square-arch.glb",
+      "id": "tower-square-arch",
+      "label": "Square tower arch base",
+      "summary": "Square tower arch base for medieval fortifications.",
+      "tags": [
+        "Square tower arch base",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-narrow-stairs-rail.glb",
+      "id": "wall-narrow-stairs-rail",
+      "label": "Narrow castle stair wall with rails",
+      "summary": "Narrow castle stair wall with rails for medieval fortifications.",
+      "tags": [
+        "Narrow castle stair wall with rails",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-square-base.glb",
+      "id": "tower-square-base",
+      "label": "Tower square base",
+      "summary": "Tower square base for medieval fortifications.",
+      "tags": [
+        "Tower square base",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-narrow-wood-fence.glb",
+      "id": "wall-narrow-wood-fence",
+      "label": "Wall narrow wood fence",
+      "summary": "Wall narrow wood fence for medieval fortifications.",
+      "tags": [
+        "Wall narrow wood fence",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-square-mid-door.glb",
+      "id": "tower-square-mid-door",
+      "label": "Tower square mid door",
+      "summary": "Tower square mid door for medieval fortifications.",
+      "tags": [
+        "Tower square mid door",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "wall-pillar.glb",
+      "id": "wall-pillar",
+      "label": "Wall pillar",
+      "summary": "Wall pillar for medieval fortifications.",
+      "tags": [
+        "Wall pillar",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-square-mid-open.glb",
+      "id": "tower-square-mid-open",
+      "label": "Timber tower frame",
+      "summary": "Timber tower frame for medieval fortifications.",
+      "tags": [
+        "Timber tower frame",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wall-to-narrow.glb",
+      "id": "wall-to-narrow",
+      "label": "Wall to narrow",
+      "summary": "Wall to narrow for medieval fortifications.",
+      "tags": [
+        "Wall to narrow",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tower-square-mid-windows.glb",
+      "id": "tower-square-mid-windows",
+      "label": "Tower floor with slit windows",
+      "summary": "Tower floor with slit windows for medieval fortifications.",
+      "tags": [
+        "Tower floor with slit windows",
+        "castle",
+        "fortress",
+        "medieval",
+        "stylized"
+      ],
+      "collision": "visual-only"
+    }
+  ]
+}

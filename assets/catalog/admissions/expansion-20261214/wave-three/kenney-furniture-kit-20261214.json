@@ -1,0 +1,327 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/furniture-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6675726e69747572652d6b6974",
+  "archiveSha256": "e67652d0932cee41683f74711c03d3e192a2af9979ef8e6b237711f5482d46b0",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "bc0de1a0742cb490f9ed4bae0bd284286ebb27e23149b9917c7d8c0d590b8b29",
+  "sourceId": "kenney-furniture-kit-20261214",
+  "namespace": "kenney.furniture",
+  "title": "Kenney Furniture Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLTF format",
+  "storage": "gcs",
+  "format": "original-glb",
+  "assets": [
+    {
+      "file": "rugRound.glb",
+      "id": "rug-round",
+      "label": "Rug round",
+      "summary": "Rug round for a furnished low-poly interior.",
+      "tags": [
+        "Rug round",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bedSingle.glb",
+      "id": "bed-single",
+      "label": "Bed single",
+      "summary": "Bed single for a furnished low-poly interior.",
+      "tags": [
+        "Bed single",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "chairDesk.glb",
+      "id": "chair-desk",
+      "label": "Pink rolling desk chair",
+      "summary": "Pink rolling desk chair for a furnished low-poly interior.",
+      "tags": [
+        "Pink rolling desk chair",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stairsOpen.glb",
+      "id": "stairs-open",
+      "label": "Stairs open",
+      "summary": "Stairs open for a furnished low-poly interior.",
+      "tags": [
+        "Stairs open",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "tableCoffee.glb",
+      "id": "table-coffee",
+      "label": "Table coffee",
+      "summary": "Table coffee for a furnished low-poly interior.",
+      "tags": [
+        "Table coffee",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "computerMouse.glb",
+      "id": "computer-mouse",
+      "label": "Gray computer mouse",
+      "summary": "Gray computer mouse for a furnished low-poly interior.",
+      "tags": [
+        "Gray computer mouse",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kitchenBarEnd.glb",
+      "id": "kitchen-bar-end",
+      "label": "Kitchen bar end",
+      "summary": "Kitchen bar end for a furnished low-poly interior.",
+      "tags": [
+        "Kitchen bar end",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "lampRoundTable.glb",
+      "id": "lamp-round-table",
+      "label": "Round-shade table lamp",
+      "summary": "Round-shade table lamp for a furnished low-poly interior.",
+      "tags": [
+        "Round-shade table lamp",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wallCornerRond.glb",
+      "id": "wall-corner-rond",
+      "label": "Wall corner rond",
+      "summary": "Wall corner rond for a furnished low-poly interior.",
+      "tags": [
+        "Wall corner rond",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "televisionModern.glb",
+      "id": "television-modern",
+      "label": "Thin flat-screen television",
+      "summary": "Thin flat-screen television for a furnished low-poly interior.",
+      "tags": [
+        "Thin flat-screen television",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cabinetBedDrawer.glb",
+      "id": "cabinet-bed-drawer",
+      "label": "Bedside cabinet with drawer",
+      "summary": "Bedside cabinet with drawer for a furnished low-poly interior.",
+      "tags": [
+        "Bedside cabinet with drawer",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "cardboardBoxOpen.glb",
+      "id": "cardboard-box-open",
+      "label": "Cardboard box open",
+      "summary": "Cardboard box open for a furnished low-poly interior.",
+      "tags": [
+        "Cardboard box open",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "coatRackStanding.glb",
+      "id": "coat-rack-standing",
+      "label": "Freestanding wooden coat rack",
+      "summary": "Freestanding wooden coat rack for a furnished low-poly interior.",
+      "tags": [
+        "Freestanding wooden coat rack",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "loungeChairRelax.glb",
+      "id": "lounge-chair-relax",
+      "label": "Lounge chair relax",
+      "summary": "Lounge chair relax for a furnished low-poly interior.",
+      "tags": [
+        "Lounge chair relax",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "sideTableDrawers.glb",
+      "id": "side-table-drawers",
+      "label": "Side table drawers",
+      "summary": "Side table drawers for a furnished low-poly interior.",
+      "tags": [
+        "Side table drawers",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "bookcaseClosedDoors.glb",
+      "id": "bookcase-closed-doors",
+      "label": "Closed wooden storage bookcase",
+      "summary": "Closed wooden storage bookcase for a furnished low-poly interior.",
+      "tags": [
+        "Closed wooden storage bookcase",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "bathroomCabinetDrawer.glb",
+      "id": "bathroom-cabinet-drawer",
+      "label": "Bathroom cabinet drawer",
+      "summary": "Bathroom cabinet drawer for a furnished low-poly interior.",
+      "tags": [
+        "Bathroom cabinet drawer",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "wallDoorway.glb",
+      "id": "wall-doorway",
+      "label": "Wall doorway",
+      "summary": "Wall doorway for a furnished low-poly interior.",
+      "tags": [
+        "Wall doorway",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "bathroomSink.glb",
+      "id": "bathroom-sink",
+      "label": "Bathroom sink",
+      "summary": "Bathroom sink for a furnished low-poly interior.",
+      "tags": [
+        "Bathroom sink",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "kitchenCabinet.glb",
+      "id": "kitchen-cabinet",
+      "label": "Kitchen cabinet",
+      "summary": "Kitchen cabinet for a furnished low-poly interior.",
+      "tags": [
+        "Kitchen cabinet",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "televisionVintage.glb",
+      "id": "television-vintage",
+      "label": "Boxed vintage television",
+      "summary": "Boxed vintage television for a furnished low-poly interior.",
+      "tags": [
+        "Boxed vintage television",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "lampSquareCeiling.glb",
+      "id": "lamp-square-ceiling",
+      "label": "Square ceiling pendant lamp",
+      "summary": "Square ceiling pendant lamp for a furnished low-poly interior.",
+      "tags": [
+        "Square ceiling pendant lamp",
+        "furniture",
+        "cozy",
+        "interior",
+        "low poly"
+      ],
+      "collision": "box"
+    }
+  ]
+}

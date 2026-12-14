@@ -1,0 +1,182 @@
+{
+  "sourcePageUrl": "https://gobkit.com/freebies",
+  "downloadUrl": "https://gobkit.com/freebies/animal011/gobkit-animal011-pack.zip",
+  "archiveSha256": "92a61b12706f2bbbc7449ad056dd919b9282584ad7f7f2ece8f24d09304d8d93",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+  "sourceId": "gobkit-animal011-pack-20261214",
+  "namespace": "gobkit.animal011",
+  "modelRoot": ".",
+  "title": "Gobkit Free Animal Pack Vol.11",
+  "publisher": "Gobkit",
+  "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+  "version": "Publisher free API archive, checksum pinned",
+  "wholeRigScale": 0.2,
+  "downloadedAt": "2026-12-14",
+  "format": "original-glb",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "Budgie.glb",
+      "id": "budgie",
+      "label": "Budgie",
+      "summary": "Stylized budgie with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Budgie",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "budgie"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "GruntSculpin.glb",
+      "id": "gruntsculpin",
+      "label": "Grunt sculpin",
+      "summary": "Stylized grunt sculpin with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Grunt sculpin",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "sculpin"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Mouflon.glb",
+      "id": "mouflon",
+      "label": "Mouflon",
+      "summary": "Stylized mouflon with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Mouflon",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "mouflon"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Razorbill.glb",
+      "id": "razorbill",
+      "label": "Razorbill",
+      "summary": "Stylized razorbill with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Razorbill",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "razorbill"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "SkullDeer.glb",
+      "id": "skulldeer",
+      "label": "Skull-faced deer",
+      "summary": "Stylized skull-faced deer with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Skull-faced deer",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "forest and wildlife",
+        "animated animal",
+        "deer"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Sturgeon.glb",
+      "id": "sturgeon",
+      "label": "Sturgeon",
+      "summary": "Stylized sturgeon with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Sturgeon",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "sturgeon"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Sweetlips.glb",
+      "id": "sweetlips",
+      "label": "Sweetlips",
+      "summary": "Stylized sweetlips with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Sweetlips",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "sweetlips"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    }
+  ]
+}

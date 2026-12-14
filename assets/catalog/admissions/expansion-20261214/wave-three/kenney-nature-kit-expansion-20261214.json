@@ -1,0 +1,579 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/nature-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f6e61747572652d6b6974",
+  "archiveSha256": "fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "cb96b75e3560ac78d7a53ce6f083f4cdb5c53faea6141b62d63458dcfe1e4b9d",
+  "sourceId": "kenney-nature-kit-expansion-20261214",
+  "namespace": "kenney.nature",
+  "title": "Kenney Nature Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.1",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLTF format",
+  "storage": "gcs",
+  "format": "original-glb",
+  "assets": [
+    {
+      "file": "log.glb",
+      "id": "log",
+      "label": "Log",
+      "summary": "Log for faceted woodland and waterways.",
+      "tags": [
+        "Log",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "sign.glb",
+      "id": "sign",
+      "label": "Sign",
+      "summary": "Sign for faceted woodland and waterways.",
+      "tags": [
+        "Sign",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "grass.glb",
+      "id": "grass",
+      "label": "Grass",
+      "summary": "Grass for faceted woodland and waterways.",
+      "tags": [
+        "Grass",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "bed_floor.glb",
+      "id": "bed-floor",
+      "label": "Turquoise ground bedroll",
+      "summary": "Turquoise ground bedroll for faceted woodland and waterways.",
+      "tags": [
+        "Turquoise ground bedroll",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pot_large.glb",
+      "id": "pot-large",
+      "label": "Wide shallow terracotta planter",
+      "summary": "Wide shallow terracotta planter for faceted woodland and waterways.",
+      "tags": [
+        "Wide shallow terracotta planter",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "crop_melon.glb",
+      "id": "crop-melon",
+      "label": "Crop melon",
+      "summary": "Crop melon for faceted woodland and waterways.",
+      "tags": [
+        "Crop melon",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "fence_bend.glb",
+      "id": "fence-bend",
+      "label": "Fence bend",
+      "summary": "Fence bend for faceted woodland and waterways.",
+      "tags": [
+        "Fence bend",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "path_stone.glb",
+      "id": "path-stone",
+      "label": "Path stone",
+      "summary": "Path stone for faceted woodland and waterways.",
+      "tags": [
+        "Path stone",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "statue_block.glb",
+      "id": "statue-block",
+      "label": "Carved square stone pedestal",
+      "summary": "Carved square stone pedestal for faceted woodland and waterways.",
+      "tags": [
+        "Carved square stone pedestal",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "campfire_logs.glb",
+      "id": "campfire-logs",
+      "label": "Campfire logs",
+      "summary": "Campfire logs for faceted woodland and waterways.",
+      "tags": [
+        "Campfire logs",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "platform_beach.glb",
+      "id": "platform-beach",
+      "label": "Platform beach",
+      "summary": "Platform beach for faceted woodland and waterways.",
+      "tags": [
+        "Platform beach",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ground_pathBend.glb",
+      "id": "ground-path-bend",
+      "label": "Ground path bend",
+      "summary": "Ground path bend for faceted woodland and waterways.",
+      "tags": [
+        "Ground path bend",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "bridge_center_stone.glb",
+      "id": "bridge-center-stone",
+      "label": "Straight stone bridge span",
+      "summary": "Straight stone bridge span for faceted woodland and waterways.",
+      "tags": [
+        "Straight stone bridge span",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cliff_blockCave_rock.glb",
+      "id": "cliff-block-cave-rock",
+      "label": "Cliff block cave rock",
+      "summary": "Cliff block cave rock for faceted woodland and waterways.",
+      "tags": [
+        "Cliff block cave rock",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "log_large.glb",
+      "id": "log-large",
+      "label": "Split timber log",
+      "summary": "Split timber log for faceted woodland and waterways.",
+      "tags": [
+        "Split timber log",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pot_small.glb",
+      "id": "pot-small",
+      "label": "Deep terracotta flowerpot",
+      "summary": "Deep terracotta flowerpot for faceted woodland and waterways.",
+      "tags": [
+        "Deep terracotta flowerpot",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "crop_turnip.glb",
+      "id": "crop-turnip",
+      "label": "Crop turnip",
+      "summary": "Crop turnip for faceted woodland and waterways.",
+      "tags": [
+        "Crop turnip",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "campfire_planks.glb",
+      "id": "campfire-planks",
+      "label": "Campfire planks",
+      "summary": "Campfire planks for faceted woodland and waterways.",
+      "tags": [
+        "Campfire planks",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "path_stoneCorner.glb",
+      "id": "path-stone-corner",
+      "label": "Path stone corner",
+      "summary": "Path stone corner for faceted woodland and waterways.",
+      "tags": [
+        "Path stone corner",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "crops_bambooStageB.glb",
+      "id": "crops-bamboo-stage-b",
+      "label": "Mature bamboo crop",
+      "summary": "Mature bamboo crop for faceted woodland and waterways.",
+      "tags": [
+        "Mature bamboo crop",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "cliff_blockDiagonal_rock.glb",
+      "id": "cliff-block-diagonal-rock",
+      "label": "Diagonal turf cliff tile",
+      "summary": "Diagonal turf cliff tile for faceted woodland and waterways.",
+      "tags": [
+        "Diagonal turf cliff tile",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "statue_ring.glb",
+      "id": "statue-ring",
+      "label": "Stone ring monument",
+      "summary": "Stone ring monument for faceted woodland and waterways.",
+      "tags": [
+        "Stone ring monument",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "stump_square.glb",
+      "id": "stump-square",
+      "label": "Stump square",
+      "summary": "Stump square for faceted woodland and waterways.",
+      "tags": [
+        "Stump square",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "path_stoneEnd.glb",
+      "id": "path-stone-end",
+      "label": "Path stone end",
+      "summary": "Path stone end for faceted woodland and waterways.",
+      "tags": [
+        "Path stone end",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "ground_pathCorner.glb",
+      "id": "ground-path-corner",
+      "label": "Ground path corner",
+      "summary": "Ground path corner for faceted woodland and waterways.",
+      "tags": [
+        "Ground path corner",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "fence_planksDouble.glb",
+      "id": "fence-planks-double",
+      "label": "Fence planks double",
+      "summary": "Fence planks double for faceted woodland and waterways.",
+      "tags": [
+        "Fence planks double",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cliff_blockHalf_rock.glb",
+      "id": "cliff-block-half-rock",
+      "label": "Half-depth turf cliff block",
+      "summary": "Half-depth turf cliff block for faceted woodland and waterways.",
+      "tags": [
+        "Half-depth turf cliff block",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "bridge_center_woodRound.glb",
+      "id": "bridge-center-wood-round",
+      "label": "Curved timber bridge span",
+      "summary": "Curved timber bridge span for faceted woodland and waterways.",
+      "tags": [
+        "Curved timber bridge span",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "plant_bushLargeTriangle.glb",
+      "id": "plant-bush-large-triangle",
+      "label": "Plant bush large triangle",
+      "summary": "Plant bush large triangle for faceted woodland and waterways.",
+      "tags": [
+        "Plant bush large triangle",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "none"
+    },
+    {
+      "file": "path_wood.glb",
+      "id": "path-wood",
+      "label": "Path wood",
+      "summary": "Path wood for faceted woodland and waterways.",
+      "tags": [
+        "Path wood",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "fence_simple.glb",
+      "id": "fence-simple",
+      "label": "Fence simple",
+      "summary": "Fence simple for faceted woodland and waterways.",
+      "tags": [
+        "Fence simple",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "bridge_side_stone.glb",
+      "id": "bridge-side-stone",
+      "label": "Straight stone bridge side cap",
+      "summary": "Straight stone bridge side cap for faceted woodland and waterways.",
+      "tags": [
+        "Straight stone bridge side cap",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ground_pathCornerSmall.glb",
+      "id": "ground-path-corner-small",
+      "label": "Ground path corner small",
+      "summary": "Ground path corner small for faceted woodland and waterways.",
+      "tags": [
+        "Ground path corner small",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "cliff_blockSlopeHalfWalls_rock.glb",
+      "id": "cliff-block-slope-half-walls-rock",
+      "label": "Cliff block slope half walls rock",
+      "summary": "Cliff block slope half walls rock for faceted woodland and waterways.",
+      "tags": [
+        "Cliff block slope half walls rock",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "ground_pathEnd.glb",
+      "id": "ground-path-end",
+      "label": "Ground path end",
+      "summary": "Ground path end for faceted woodland and waterways.",
+      "tags": [
+        "Ground path end",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "path_woodCorner.glb",
+      "id": "path-wood-corner",
+      "label": "Path wood corner",
+      "summary": "Path wood corner for faceted woodland and waterways.",
+      "tags": [
+        "Path wood corner",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "bridge_side_stoneRound.glb",
+      "id": "bridge-side-stone-round",
+      "label": "Rounded stone bridge side cap",
+      "summary": "Rounded stone bridge side cap for faceted woodland and waterways.",
+      "tags": [
+        "Rounded stone bridge side cap",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "cliff_blockSlopeWalls_rock.glb",
+      "id": "cliff-block-slope-walls-rock",
+      "label": "Cliff block slope walls rock",
+      "summary": "Cliff block slope walls rock for faceted woodland and waterways.",
+      "tags": [
+        "Cliff block slope walls rock",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "path_woodEnd.glb",
+      "id": "path-wood-end",
+      "label": "Path wood end",
+      "summary": "Path wood end for faceted woodland and waterways.",
+      "tags": [
+        "Path wood end",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "plant_flatTall.glb",
+      "id": "plant-flat-tall",
+      "label": "Plant flat tall",
+      "summary": "Plant flat tall for faceted woodland and waterways.",
+      "tags": [
+        "Plant flat tall",
+        "forest",
+        "nature",
+        "storybook",
+        "low poly"
+      ],
+      "collision": "box"
+    }
+  ]
+}

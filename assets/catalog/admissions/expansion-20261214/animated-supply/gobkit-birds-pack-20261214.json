@@ -1,0 +1,251 @@
+{
+  "sourcePageUrl": "https://gobkit.com/freebies",
+  "downloadUrl": "https://gobkit.com/freebies/birds/gobkit-birds-pack.zip",
+  "archiveSha256": "7cf64f45a8c155918859c207773e4b53ef99103b9c4ebd32242c8400c3903cef",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+  "sourceId": "gobkit-birds-pack-20261214",
+  "namespace": "gobkit.birds",
+  "modelRoot": ".",
+  "title": "Gobkit Free Bird Pack",
+  "publisher": "Gobkit",
+  "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+  "version": "Publisher free API archive, checksum pinned",
+  "wholeRigScale": 0.2,
+  "downloadedAt": "2026-12-14",
+  "format": "original-glb",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "Eagle.glb",
+      "id": "eagle",
+      "label": "Eagle",
+      "summary": "Stylized eagle with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Eagle",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "eagle"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Flamingo.glb",
+      "id": "flamingo",
+      "label": "Flamingo",
+      "summary": "Stylized flamingo with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Flamingo",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "flamingo"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Hummingbird.glb",
+      "id": "hummingbird",
+      "label": "Hummingbird",
+      "summary": "Stylized hummingbird with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Hummingbird",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "hummingbird"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Kiwi.glb",
+      "id": "kiwi",
+      "label": "Kiwi",
+      "summary": "Stylized kiwi with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Kiwi",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "kiwi"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Macaw.glb",
+      "id": "macaw",
+      "label": "Macaw",
+      "summary": "Stylized macaw with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Macaw",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "macaw"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Peacock.glb",
+      "id": "peacock",
+      "label": "Peacock",
+      "summary": "Stylized peacock with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Peacock",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "peacock"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Pelican.glb",
+      "id": "pelican",
+      "label": "Pelican",
+      "summary": "Stylized pelican with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Pelican",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "pelican"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Penguin.glb",
+      "id": "penguin",
+      "label": "Penguin",
+      "summary": "Stylized penguin with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Penguin",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "penguin"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Rooster.glb",
+      "id": "rooster",
+      "label": "Rooster",
+      "summary": "Stylized rooster with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Rooster",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "rooster"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Toucan.glb",
+      "id": "toucan",
+      "label": "Toucan",
+      "summary": "Stylized toucan with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Toucan",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "toucan"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    }
+  ]
+}

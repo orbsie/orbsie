@@ -1,0 +1,113 @@
+{
+  "sourcePageUrl": "https://gobkit.com/freebies",
+  "downloadUrl": "https://gobkit.com/freebies/animal005/gobkit-farm-pack.zip",
+  "archiveSha256": "b0175a2ae6bd371e0e5238fe10513c501d3766bd8b351f865f1f2786f80f3896",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+  "sourceId": "gobkit-farm-pack-20261214",
+  "namespace": "gobkit.farm",
+  "modelRoot": ".",
+  "title": "Gobkit Free Animal Pack Vol.3",
+  "publisher": "Gobkit",
+  "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+  "version": "Publisher free API archive, checksum pinned",
+  "wholeRigScale": 0.2,
+  "downloadedAt": "2026-12-14",
+  "format": "original-glb",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "HighlandCow.glb",
+      "id": "highlandcow",
+      "label": "Highland cow",
+      "summary": "Stylized highland cow with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Highland cow",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "farm animals",
+        "animated animal",
+        "cow"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "HolsteinCow.glb",
+      "id": "holsteincow",
+      "label": "Holstein cow",
+      "summary": "Stylized holstein cow with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Holstein cow",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "farm animals",
+        "animated animal",
+        "cow"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Pig.glb",
+      "id": "pig",
+      "label": "Pig",
+      "summary": "Stylized pig with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Pig",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "farm animals",
+        "animated animal",
+        "pig"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Sheep.glb",
+      "id": "sheep",
+      "label": "Sheep",
+      "summary": "Stylized sheep with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Sheep",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "farm animals",
+        "animated animal",
+        "sheep"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    }
+  ]
+}

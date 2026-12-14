@@ -1,0 +1,495 @@
+{
+  "sourcePageUrl": "https://kenney.nl/assets/space-kit",
+  "downloadUrl": "https://kenney.nl/download-link/6173736574732f73706163652d6b6974",
+  "archiveSha256": "d5d7cdf2635ed5a43a9187deaf409b6f47484e402321128341d3c3698e9ef4d9",
+  "licenseEntry": "License.txt",
+  "licenseSha256": "bd4e050e69d41351282c4d53f943cd4d80a80b968593e60653ba5292637941b7",
+  "sourceId": "kenney-space-kit-20261214",
+  "namespace": "kenney.moonbase",
+  "title": "Kenney Space Kit",
+  "publisher": "Kenney",
+  "authorAttribution": "Kenney (www.kenney.nl)",
+  "version": "2.0",
+  "downloadedAt": "2026-12-14",
+  "modelRoot": "Models/GLTF format",
+  "storage": "gcs",
+  "format": "original-glb",
+  "assets": [
+    {
+      "file": "craft_racer.glb",
+      "id": "craft-racer",
+      "label": "Yellow lunar racing craft",
+      "summary": "Yellow lunar racing craft for a compact lunar outpost.",
+      "tags": [
+        "Yellow lunar racing craft",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rail_middle.glb",
+      "id": "rail-middle",
+      "label": "Rail middle",
+      "summary": "Rail middle for a compact lunar outpost.",
+      "tags": [
+        "Rail middle",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "stairs_short.glb",
+      "id": "stairs-short",
+      "label": "Stairs short",
+      "summary": "Stairs short for a compact lunar outpost.",
+      "tags": [
+        "Stairs short",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "rocket_finsA.glb",
+      "id": "rocket-fins-a",
+      "label": "Rocket fins a",
+      "summary": "Rocket fins a for a compact lunar outpost.",
+      "tags": [
+        "Rocket fins a",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "desk_chairStool.glb",
+      "id": "desk-chair-stool",
+      "label": "Desk chair stool",
+      "summary": "Desk chair stool for a compact lunar outpost.",
+      "tags": [
+        "Desk chair stool",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "machine_generator.glb",
+      "id": "machine-generator",
+      "label": "Piped yellow generator",
+      "summary": "Piped yellow generator for a compact lunar outpost.",
+      "tags": [
+        "Piped yellow generator",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "pipe_cornerRound.glb",
+      "id": "pipe-corner-round",
+      "label": "Pipe corner round",
+      "summary": "Pipe corner round for a compact lunar outpost.",
+      "tags": [
+        "Pipe corner round",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "structure_detailed.glb",
+      "id": "structure-detailed",
+      "label": "Structure detailed",
+      "summary": "Structure detailed for a compact lunar outpost.",
+      "tags": [
+        "Structure detailed",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "monorail_trackSlope.glb",
+      "id": "monorail-track-slope",
+      "label": "Monorail track slope",
+      "summary": "Monorail track slope for a compact lunar outpost.",
+      "tags": [
+        "Monorail track slope",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "satelliteDish_large.glb",
+      "id": "satellite-dish-large",
+      "label": "Tall satellite dish",
+      "summary": "Tall satellite dish for a compact lunar outpost.",
+      "tags": [
+        "Tall satellite dish",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor_cornerRound.glb",
+      "id": "corridor-corner-round",
+      "label": "Corridor corner round",
+      "summary": "Corridor corner round for a compact lunar outpost.",
+      "tags": [
+        "Corridor corner round",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "platform_cornerRound.glb",
+      "id": "platform-corner-round",
+      "label": "Platform corner round",
+      "summary": "Platform corner round for a compact lunar outpost.",
+      "tags": [
+        "Platform corner round",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "platform_end.glb",
+      "id": "platform-end",
+      "label": "Platform end",
+      "summary": "Platform end for a compact lunar outpost.",
+      "tags": [
+        "Platform end",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "desk_computer.glb",
+      "id": "desk-computer",
+      "label": "Straight gray control console",
+      "summary": "Straight gray control console for a compact lunar outpost.",
+      "tags": [
+        "Straight gray control console",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "rocket_finsB.glb",
+      "id": "rocket-fins-b",
+      "label": "Rocket fins b",
+      "summary": "Rocket fins b for a compact lunar outpost.",
+      "tags": [
+        "Rocket fins b",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "structure_diagonal.glb",
+      "id": "structure-diagonal",
+      "label": "Structure diagonal",
+      "summary": "Structure diagonal for a compact lunar outpost.",
+      "tags": [
+        "Structure diagonal",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "terrain_roadCorner.glb",
+      "id": "terrain-road-corner",
+      "label": "Terrain road corner",
+      "summary": "Terrain road corner for a compact lunar outpost.",
+      "tags": [
+        "Terrain road corner",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "machine_generatorLarge.glb",
+      "id": "machine-generator-large",
+      "label": "Wide lunar power generator",
+      "summary": "Wide lunar power generator for a compact lunar outpost.",
+      "tags": [
+        "Wide lunar power generator",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "monorail_trackStraight.glb",
+      "id": "monorail-track-straight",
+      "label": "Monorail track straight",
+      "summary": "Monorail track straight for a compact lunar outpost.",
+      "tags": [
+        "Monorail track straight",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "pipe_cornerRoundLarge.glb",
+      "id": "pipe-corner-round-large",
+      "label": "Pipe corner round large",
+      "summary": "Pipe corner round large for a compact lunar outpost.",
+      "tags": [
+        "Pipe corner round large",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor_cornerRoundWindow.glb",
+      "id": "corridor-corner-round-window",
+      "label": "Curved lunar corridor with window band",
+      "summary": "Curved lunar corridor with window band for a compact lunar outpost.",
+      "tags": [
+        "Curved lunar corridor with window band",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "pipe_cross.glb",
+      "id": "pipe-cross",
+      "label": "Pipe cross",
+      "summary": "Pipe cross for a compact lunar outpost.",
+      "tags": [
+        "Pipe cross",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "platform_high.glb",
+      "id": "platform-high",
+      "label": "Platform high",
+      "summary": "Platform high for a compact lunar outpost.",
+      "tags": [
+        "Platform high",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "rocket_fuelA.glb",
+      "id": "rocket-fuel-a",
+      "label": "Rocket fuel a",
+      "summary": "Rocket fuel a for a compact lunar outpost.",
+      "tags": [
+        "Rocket fuel a",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "corridor_cross.glb",
+      "id": "corridor-cross",
+      "label": "Four-way lunar corridor",
+      "summary": "Four-way lunar corridor for a compact lunar outpost.",
+      "tags": [
+        "Four-way lunar corridor",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "craft_speederB.glb",
+      "id": "craft-speeder-b",
+      "label": "Compact open lunar speeder",
+      "summary": "Compact open lunar speeder for a compact lunar outpost.",
+      "tags": [
+        "Compact open lunar speeder",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "machine_wireless.glb",
+      "id": "machine-wireless",
+      "label": "Wireless antenna station",
+      "summary": "Wireless antenna station for a compact lunar outpost.",
+      "tags": [
+        "Wireless antenna station",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "terrain_roadCross.glb",
+      "id": "terrain-road-cross",
+      "label": "Terrain road cross",
+      "summary": "Terrain road cross for a compact lunar outpost.",
+      "tags": [
+        "Terrain road cross",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "desk_computerCorner.glb",
+      "id": "desk-computer-corner",
+      "label": "Corner gray control console",
+      "summary": "Corner gray control console for a compact lunar outpost.",
+      "tags": [
+        "Corner gray control console",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "monorail_trackSupport.glb",
+      "id": "monorail-track-support",
+      "label": "Monorail track support",
+      "summary": "Monorail track support for a compact lunar outpost.",
+      "tags": [
+        "Monorail track support",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "pipe_end.glb",
+      "id": "pipe-end",
+      "label": "Pipe end",
+      "summary": "Pipe end for a compact lunar outpost.",
+      "tags": [
+        "Pipe end",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    },
+    {
+      "file": "platform_large.glb",
+      "id": "platform-large",
+      "label": "Platform large",
+      "summary": "Platform large for a compact lunar outpost.",
+      "tags": [
+        "Platform large",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "visual-only"
+    },
+    {
+      "file": "terrain_roadEnd.glb",
+      "id": "terrain-road-end",
+      "label": "Terrain road end",
+      "summary": "Terrain road end for a compact lunar outpost.",
+      "tags": [
+        "Terrain road end",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "platform"
+    },
+    {
+      "file": "desk_computerScreen.glb",
+      "id": "desk-computer-screen",
+      "label": "Gray control console with display",
+      "summary": "Gray control console with display for a compact lunar outpost.",
+      "tags": [
+        "Gray control console with display",
+        "moonbase",
+        "space exploration",
+        "sci-fi",
+        "low poly"
+      ],
+      "collision": "box"
+    }
+  ]
+}

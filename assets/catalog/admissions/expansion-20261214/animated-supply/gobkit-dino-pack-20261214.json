@@ -1,0 +1,251 @@
+{
+  "sourcePageUrl": "https://gobkit.com/freebies",
+  "downloadUrl": "https://gobkit.com/freebies/dino/gobkit-dino-pack.zip",
+  "archiveSha256": "b950716a36d27b10f0b1b1bb2c79251b4e406e1d230d7e73bda39a8c64156253",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+  "sourceId": "gobkit-dino-pack-20261214",
+  "namespace": "gobkit.dino",
+  "modelRoot": ".",
+  "title": "Gobkit Free Dinosaur Pack",
+  "publisher": "Gobkit",
+  "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+  "version": "Publisher free API archive, checksum pinned",
+  "wholeRigScale": 0.25,
+  "downloadedAt": "2026-12-14",
+  "format": "original-glb",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "Ankylosaurus.glb",
+      "id": "ankylosaurus",
+      "label": "Ankylosaurus",
+      "summary": "Stylized ankylosaurus with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Ankylosaurus",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "prehistoric wildlife",
+        "animated animal",
+        "ankylosaurus"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Carnotaurus.glb",
+      "id": "carnotaurus",
+      "label": "Carnotaurus",
+      "summary": "Stylized carnotaurus with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Carnotaurus",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "prehistoric wildlife",
+        "animated animal",
+        "carnotaurus"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Oviraptor.glb",
+      "id": "oviraptor",
+      "label": "Oviraptor",
+      "summary": "Stylized oviraptor with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Oviraptor",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "prehistoric wildlife",
+        "animated animal",
+        "oviraptor"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Pachycephalosaurus.glb",
+      "id": "pachycephalosaurus",
+      "label": "Pachycephalosaurus",
+      "summary": "Stylized pachycephalosaurus with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Pachycephalosaurus",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "prehistoric wildlife",
+        "animated animal",
+        "pachycephalosaurus"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Plesiosaurus.glb",
+      "id": "plesiosaurus",
+      "label": "Plesiosaurus",
+      "summary": "Stylized plesiosaurus with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Plesiosaurus",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "underwater wildlife",
+        "animated animal",
+        "plesiosaurus"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Pterodactylus.glb",
+      "id": "pterodactylus",
+      "label": "Pterodactylus",
+      "summary": "Stylized pterodactylus with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Pterodactylus",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "prehistoric wildlife",
+        "animated animal",
+        "pterodactylus"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Spinosaurus.glb",
+      "id": "spinosaurus",
+      "label": "Spinosaurus",
+      "summary": "Stylized spinosaurus with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Spinosaurus",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "prehistoric wildlife",
+        "animated animal",
+        "spinosaurus"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Stegosaurus.glb",
+      "id": "stegosaurus",
+      "label": "Stegosaurus",
+      "summary": "Stylized stegosaurus with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Stegosaurus",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "prehistoric wildlife",
+        "animated animal",
+        "stegosaurus"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Trex.glb",
+      "id": "trex",
+      "label": "Tyrannosaurus rex",
+      "summary": "Stylized tyrannosaurus rex with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Tyrannosaurus rex",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "prehistoric wildlife",
+        "animated animal",
+        "rex"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Triceratops.glb",
+      "id": "triceratops",
+      "label": "Triceratops",
+      "summary": "Stylized triceratops with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Triceratops",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "prehistoric wildlife",
+        "animated animal",
+        "triceratops"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,205 @@
+{
+  "sourcePageUrl": "https://gobkit.com/freebies",
+  "downloadUrl": "https://gobkit.com/freebies/animal013/gobkit-animal013-pack.zip",
+  "archiveSha256": "077dc5bda43e6050a35c5efda08b8918b07d8b491cb70053bfaa7d1ca4e02868",
+  "licenseEntry": "LICENSE.txt",
+  "licenseSha256": "52deb142b4d1ea19bd12359d71fdc8276ea2fe01f221c8fc282e940948f5aee6",
+  "sourceId": "gobkit-animal013-pack-20261214",
+  "namespace": "gobkit.animal013",
+  "modelRoot": ".",
+  "title": "Gobkit Free Animal Pack Vol.15",
+  "publisher": "Gobkit",
+  "authorAttribution": "Gobkit (Alsomind Tech Co., Ltd.)",
+  "version": "Publisher free API archive, checksum pinned",
+  "wholeRigScale": 0.2,
+  "downloadedAt": "2026-12-14",
+  "format": "original-glb",
+  "storage": "gcs",
+  "runtimeProfile": "orbsie.catalog-articulation/v1",
+  "assets": [
+    {
+      "file": "BarnOwl.glb",
+      "id": "barnowl",
+      "label": "Barn owl",
+      "summary": "Stylized barn owl with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Barn owl",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "owl"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Frigatebird.glb",
+      "id": "frigatebird",
+      "label": "Frigatebird",
+      "summary": "Stylized frigatebird with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Frigatebird",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "frigatebird"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Goldenpheasant.glb",
+      "id": "goldenpheasant",
+      "label": "Goldenpheasant",
+      "summary": "Stylized goldenpheasant with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Goldenpheasant",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "goldenpheasant"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Greathornbill.glb",
+      "id": "greathornbill",
+      "label": "Great hornbill",
+      "summary": "Stylized great hornbill with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Great hornbill",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "hornbill"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Ostrich.glb",
+      "id": "ostrich",
+      "label": "Ostrich",
+      "summary": "Stylized ostrich with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Ostrich",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "ostrich"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Pigeon.glb",
+      "id": "pigeon",
+      "label": "Pigeon",
+      "summary": "Stylized pigeon with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Pigeon",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "pigeon"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Puffin.glb",
+      "id": "puffin",
+      "label": "Puffin",
+      "summary": "Stylized puffin with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Puffin",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "puffin"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    },
+    {
+      "file": "Turaco.glb",
+      "id": "turaco",
+      "label": "Turaco",
+      "summary": "Stylized turaco with the publisher\u2019s named skeletal animation clips.",
+      "tags": [
+        "Turaco",
+        "stylized",
+        "low poly",
+        "animated creature",
+        "birds and wildlife",
+        "animated animal",
+        "turaco"
+      ],
+      "collision": "none",
+      "defaultClip": "clip-0",
+      "clipNames": [
+        "idle",
+        "walk",
+        "attack",
+        "dead"
+      ]
+    }
+  ]
+}
