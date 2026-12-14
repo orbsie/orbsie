@@ -1,0 +1,3600 @@
+{
+  "schemaVersion": "orbsie.catalog-quality-benchmark/v1",
+  "profiles": {
+    "mobile": {
+      "device": "Google Pixel 8a",
+      "browser": "Chrome for Android",
+      "assetProfile": "mobile",
+      "input": "touch",
+      "targetFps": 30
+    },
+    "standard": {
+      "device": "Lenovo ThinkPad T14 Gen 4 AMD (Ryzen 7 PRO 7840U)",
+      "browser": "Chrome",
+      "assetProfile": "standard",
+      "input": "keyboard and pointer",
+      "targetFps": 60
+    },
+    "hero": {
+      "device": "Lenovo ThinkPad T14 Gen 4 AMD (Ryzen 7 PRO 7840U)",
+      "browser": "Chrome",
+      "assetProfile": "hero",
+      "input": "keyboard and pointer",
+      "targetFps": 60
+    }
+  },
+  "fixed": [
+    {
+      "id": "game-01-maze",
+      "journey": "game",
+      "targetProfile": "mobile",
+      "prompt": "Build a complete first-person 3D hedge-maze game. Start at a marked entrance, find three distinct brass keys in separate branches, and escape through a shut stone gate. A countdown causes a loss, and both win and loss screens offer a clean restart. Make walls solid and support touch as well as keyboard controls.",
+      "requiredRoles": [
+        {
+          "id": "entrance",
+          "expected": "marked spawn entrance"
+        },
+        {
+          "id": "hedges",
+          "expected": "solid three-dimensional maze with branches and dead ends"
+        },
+        {
+          "id": "keys",
+          "expected": "three separately reachable brass keys"
+        },
+        {
+          "id": "gate",
+          "expected": "exit gate and threshold"
+        },
+        {
+          "id": "hud",
+          "expected": "key count, countdown, result and restart controls"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Walk into a hedge then reach a dead end",
+          "expected": "Walls block movement and the branch can be retraced"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Reach the gate with two keys, collect the third, then cross the exit",
+          "expected": "The gate blocks two keys and a full run wins at three"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Let time expire and restart from each result",
+          "expected": "Loss occurs at zero and both restarts restore timer, gate and keys"
+        }
+      ],
+      "followUp": {
+        "request": "Add a five-second warning chime and change just the exit arch stone to pale blue.",
+        "changeChecks": [
+          "A chime plays once when five seconds remain",
+          "Only the exit arch stone turns pale blue"
+        ],
+        "preservationChecks": [
+          "Maze layout, collision and key positions match the first revision",
+          "Two-key block, win, loss and restart still work"
+        ]
+      },
+      "aestheticReview": [
+        "Hallways and dead ends read at eye height",
+        "Keys stand out against layered foliage without looking oversized"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-02-crystal-bounce",
+      "journey": "game",
+      "targetProfile": "mobile",
+      "prompt": "Make a floating-island platform game where I bounce from moving mushroom platforms, collect five turquoise crystals and enter a ring portal to win. Falling sends me to a loss screen. Include a readable score and instant fresh restart from either result.",
+      "requiredRoles": [
+        {
+          "id": "islands",
+          "expected": "separated floating terrain and spawn"
+        },
+        {
+          "id": "mushrooms",
+          "expected": "moving, bouncy mushroom platforms"
+        },
+        {
+          "id": "crystals",
+          "expected": "five turquoise pickups"
+        },
+        {
+          "id": "portal",
+          "expected": "ring exit locked until five crystals"
+        },
+        {
+          "id": "hud",
+          "expected": "score, result and restart"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Land on a moving mushroom",
+          "expected": "The character visibly bounces while the platform moves"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Collect five and enter the portal",
+          "expected": "Each counts once and entering after five wins"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Fall and restart",
+          "expected": "Loss is visible and restart restores all five pickups"
+        }
+      ],
+      "followUp": {
+        "request": "Make only the central mushroom's cap coral and slow its sideways travel by half.",
+        "changeChecks": [
+          "Central cap is coral",
+          "Measured travel cycle is twice as long over the same path"
+        ],
+        "preservationChecks": [
+          "Five crystal IDs, route and portal lock are stable",
+          "Bounce impulse, other platform phases and restart behavior remain observable"
+        ]
+      },
+      "aestheticReview": [
+        "Platforms read clearly against the sky",
+        "Mushroom cap hue changes leave the stem and gills legible"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-03-lantern-delivery",
+      "journey": "game",
+      "targetProfile": "standard",
+      "prompt": "Make a dusk village delivery game. Carry a lit lantern to three numbered doorstep brackets, put it down at each bracket to stamp a delivery card, pick it back up, and return to the lit town clock to finish. Add a simple clear route and a restart.",
+      "requiredRoles": [
+        {
+          "id": "courier",
+          "expected": "player with a stable hand grip"
+        },
+        {
+          "id": "lantern",
+          "expected": "portable light with visible warm pool"
+        },
+        {
+          "id": "brackets",
+          "expected": "three ordered doorstep mounts"
+        },
+        {
+          "id": "clock",
+          "expected": "start and finish landmark"
+        },
+        {
+          "id": "card",
+          "expected": "delivery progress and restart controls"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Pick up, walk and mount the lantern",
+          "expected": "The light follows the hand and then stays at the bracket"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Visit a doorstep out of order and complete all three in order",
+          "expected": "Only valid deposits count and the clock completes the route"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Restart after the delivery",
+          "expected": "All stops, light and card reset"
+        }
+      ],
+      "followUp": {
+        "request": "Make the second doorstep awning striped red and cream.",
+        "changeChecks": ["Only the second awning shows red and cream stripes"],
+        "preservationChecks": [
+          "Bracket order and positions, lantern hand attachment and light behavior persist",
+          "Return-to-clock result and restart are unchanged"
+        ]
+      },
+      "aestheticReview": [
+        "The clock and doors give usable wayfinding in dusk light",
+        "Hand-held lantern stays aligned while moving"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-04-farm-crates",
+      "journey": "game",
+      "targetProfile": "mobile",
+      "prompt": "Make a compact harvest game on a farm. Gather four pumpkins from two rows, carry each to the delivery crate under the barn awning, and win when all four are inside. A broad gate opens with a latch and blocks me when closed.",
+      "requiredRoles": [
+        {
+          "id": "rows",
+          "expected": "two readable tilled beds with paths"
+        },
+        {
+          "id": "pumpkins",
+          "expected": "four individual carryable pumpkins"
+        },
+        {
+          "id": "crate",
+          "expected": "wide receiving crate"
+        },
+        {
+          "id": "gate",
+          "expected": "latched hinged gate and passage"
+        },
+        {
+          "id": "barn",
+          "expected": "weathered awning and delivery landmark"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Try walking through the closed gate, unlatch and walk through",
+          "expected": "Gate blocks and then clears the same route"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Carry and deposit four pumpkins",
+          "expected": "Pumpkins move with the player, each deposit counts once, and the fourth wins"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Restart",
+          "expected": "Pumpkins and gate start in their original states"
+        }
+      ],
+      "followUp": {
+        "request": "Make the crate's front slat cobalt blue so I can see it from the far row.",
+        "changeChecks": [
+          "Front slat alone is cobalt blue and visible from the far row"
+        ],
+        "preservationChecks": [
+          "Crate transform, collision trigger and four deposits retain behavior",
+          "Gate latch, pumpkin locations and barn awning persist"
+        ]
+      },
+      "aestheticReview": [
+        "Warm produce contrasts with dark soil",
+        "Paths, crate opening and hinge are obvious at touch-camera height"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-05-orbital-repair",
+      "journey": "game",
+      "targetProfile": "standard",
+      "prompt": "Build a small space station repair game. Carry two colored power cells to matching control consoles in two modules. Open a pressure door from either side, light both consoles and walk to the amber rescue beacon for a success screen.",
+      "requiredRoles": [
+        {
+          "id": "modules",
+          "expected": "two visually distinct walkable modules"
+        },
+        {
+          "id": "cells",
+          "expected": "two differentiated portable power cells"
+        },
+        {
+          "id": "consoles",
+          "expected": "matching colored sockets and lamps"
+        },
+        {
+          "id": "door",
+          "expected": "pressure door with two-side controls and collision"
+        },
+        {
+          "id": "beacon",
+          "expected": "amber finish landmark and success UI"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Try inserting a cell in the wrong console, then the matching one",
+          "expected": "Wrong insert does not count and the right console visibly powers up"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Open the door from each side and cross",
+          "expected": "Door motion frees a passable opening"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Activate both consoles then reach the beacon",
+          "expected": "A success screen appears only after both activations"
+        }
+      ],
+      "followUp": {
+        "request": "Change the blue-cell console's panel casing to white, keeping its blue socket and light.",
+        "changeChecks": [
+          "Only the blue console's casing is white",
+          "Its socket and active lamp stay blue"
+        ],
+        "preservationChecks": [
+          "Cell IDs, matching logic and door traversal persist",
+          "The beacon still requires both activations"
+        ]
+      },
+      "aestheticReview": [
+        "Module silhouettes are recognizable from the door",
+        "Powered lamps and unpowered sockets differ in close and gameplay views"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-06-ferry-checkpoints",
+      "journey": "game",
+      "targetProfile": "mobile",
+      "prompt": "Make a sheltered harbor time trial. Drive a small ferry through four numbered buoy gates in order and return to the pier before time runs out. Give clear throttle, steer, next-gate and restart controls on touch screens.",
+      "requiredRoles": [
+        {
+          "id": "ferry",
+          "expected": "drivable small ferry with visible bow"
+        },
+        {
+          "id": "gates",
+          "expected": "four two-buoy checkpoints with numbers"
+        },
+        {
+          "id": "pier",
+          "expected": "start and finish docking landmark"
+        },
+        {
+          "id": "water",
+          "expected": "navigable basin and solid shoreline"
+        },
+        {
+          "id": "hud",
+          "expected": "touch steering, throttle, timer and restart"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Steer and throttle from the pier",
+          "expected": "Boat translates and turns with bow heading"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Cross gate two first then take the ordered course",
+          "expected": "Only the correct gates advance and the pier completes the ordered route"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Run out of time and restart",
+          "expected": "The loss result appears and progress resets to gate one"
+        }
+      ],
+      "followUp": {
+        "request": "Move the third gate closer to the lighthouse without widening it or changing its index.",
+        "changeChecks": [
+          "Both gate-three buoys move together closer to the lighthouse",
+          "Measured span and index stay equal"
+        ],
+        "preservationChecks": [
+          "Gates one, two and four and ferry controls are unchanged",
+          "Gate-three detection follows its visuals and both results work"
+        ]
+      },
+      "aestheticReview": [
+        "Buoys remain distinguishable on moving water",
+        "The ferry bow and next target are recognizable on a small screen"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-07-vault-plates",
+      "journey": "game",
+      "targetProfile": "standard",
+      "prompt": "Make a three-room stone vault puzzle. Push or carry two cubes onto two distinct floor plates to open the last door. Moving a cube off should visibly close the door. Reach the treasure plinth to win and add a reset that prevents a trapped puzzle.",
+      "requiredRoles": [
+        {
+          "id": "rooms",
+          "expected": "three stone rooms and thresholds"
+        },
+        {
+          "id": "cubes",
+          "expected": "two movable weighted cubes"
+        },
+        {
+          "id": "plates",
+          "expected": "two floor plates with pressed positions"
+        },
+        {
+          "id": "door",
+          "expected": "final animated door and collision"
+        },
+        {
+          "id": "plinth",
+          "expected": "treasure and completion trigger"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Place one cube then both cubes",
+          "expected": "One plate alone does not open the door and both plates open it"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Remove one cube",
+          "expected": "The door closes and collision blocks the empty passage"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Solve then reset",
+          "expected": "Treasure completes the puzzle and all pieces return to usable start positions"
+        }
+      ],
+      "followUp": {
+        "request": "Engrave a sun on the first plate and a moon on the second.",
+        "changeChecks": [
+          "The first and second plates visibly show the requested separate motifs"
+        ],
+        "preservationChecks": [
+          "Both plate locations, hit regions and cube IDs persist",
+          "Door state, victory and reset still follow plate occupancy"
+        ]
+      },
+      "aestheticReview": [
+        "Readable plate edges and carving at play distance",
+        "Door and stone sizes stay consistent across rooms"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-08-conveyor-sort",
+      "journey": "game",
+      "targetProfile": "standard",
+      "prompt": "Build a toy factory sorting game. A short conveyor brings six red and blue boxes. Tap a switch to route each box to the matching bin. Show correct and incorrect deliveries, then let me restart the same sequence.",
+      "requiredRoles": [
+        {
+          "id": "belt",
+          "expected": "moving and legible conveyor"
+        },
+        {
+          "id": "diverter",
+          "expected": "switch-controlled junction with two routes"
+        },
+        {
+          "id": "boxes",
+          "expected": "six red and blue packages"
+        },
+        {
+          "id": "bins",
+          "expected": "visibly labeled red and blue bins"
+        },
+        {
+          "id": "hud",
+          "expected": "correct/incorrect counts, finish and restart"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Flip the switch before a box reaches the fork",
+          "expected": "Junction pose and that box's destination change"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Misroute a box and route the next correctly",
+          "expected": "The corresponding separate counters increment once"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Finish six and restart",
+          "expected": "Results appear, and the initial sequence and counters reset"
+        }
+      ],
+      "followUp": {
+        "request": "Change the switch handle from a ball to a tall yellow paddle.",
+        "changeChecks": ["The grip silhouette becomes a tall yellow paddle"],
+        "preservationChecks": [
+          "Switch ID, on/off hit area and route outputs survive the grip edit",
+          "Conveyor timing, color sequence and score increments stay consistent"
+        ]
+      },
+      "aestheticReview": [
+        "Mechanism has readable motion and contact",
+        "Packages track with the belt and bins without jumps or clipping"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-09-frog-pond",
+      "journey": "game",
+      "targetProfile": "mobile",
+      "prompt": "Create a pond crossing game where a small frog hops between lily pads, catches three midges and reaches a reed-ringed landing. A watery miss is a loss, and replay resets the pond. Give a touch control big enough for each hop.",
+      "requiredRoles": [
+        {
+          "id": "frog",
+          "expected": "frog character with visible hop pose"
+        },
+        {
+          "id": "pads",
+          "expected": "standable lily pad route across pond"
+        },
+        {
+          "id": "midges",
+          "expected": "three collectible midges"
+        },
+        {
+          "id": "landing",
+          "expected": "finish platform ringed with reeds"
+        },
+        {
+          "id": "hud",
+          "expected": "hops, count, loss/win and replay"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Hop from pad to pad then intentionally miss",
+          "expected": "The frog lands on pads and a water miss triggers loss"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Catch three midges then land at the reeds",
+          "expected": "All three are counted once and the landing wins"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Replay after either result",
+          "expected": "Frog and midges return to the initial pond layout"
+        }
+      ],
+      "followUp": {
+        "request": "Make the final landing reeds taller and add three purple flower tips.",
+        "changeChecks": [
+          "Final reeds rise above their original top",
+          "Exactly three purple tips are visible"
+        ],
+        "preservationChecks": [
+          "Landing collider and completion trigger are unaltered",
+          "Hop distance, playable pad layout and pickup positions stay the same"
+        ]
+      },
+      "aestheticReview": [
+        "Frog arc reads against the water",
+        "Pad edges and landing are distinct at phone scale"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-10-rail-junction",
+      "journey": "game",
+      "targetProfile": "standard",
+      "prompt": "Make an overhead miniature railway puzzle. Toggle two track points to guide a battery wagon from a shed through a charging bay and into a blue depot. The wrong siding lights a signal and lets me reset the puzzle.",
+      "requiredRoles": [
+        {
+          "id": "track",
+          "expected": "visibly connected route with two branching points"
+        },
+        {
+          "id": "wagon",
+          "expected": "moving battery wagon with wheels"
+        },
+        {
+          "id": "points",
+          "expected": "two operable track points and clear state"
+        },
+        {
+          "id": "bay",
+          "expected": "charging bay and visible energy pickup"
+        },
+        {
+          "id": "depot",
+          "expected": "blue destination plus wrong siding signal"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Toggle each point before the wagon reaches it",
+          "expected": "Blade pose changes and the wagon follows the chosen rails"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Route to the wrong siding and reset",
+          "expected": "Wrong siding signal lights and reset restores the starting track state"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Charge then enter the blue depot",
+          "expected": "The wagon changes charge state and the depot finishes the puzzle"
+        }
+      ],
+      "followUp": {
+        "request": "Replace only the shed model with a small brick engine shed at the same place.",
+        "changeChecks": [
+          "A brick engine shed replaces the original and stays aligned with the departure track"
+        ],
+        "preservationChecks": [
+          "Shed identity and world transform remain stable",
+          "Point switches, route coordinates and both endings still work"
+        ]
+      },
+      "aestheticReview": [
+        "Rails meet at actual wheel paths",
+        "The camera clearly shows both point states and signal color"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-11-tidepool-cleanup",
+      "journey": "game",
+      "targetProfile": "mobile",
+      "prompt": "Create a tidepool rescue game. Find and pick up four pieces of litter around three shallow pools, drop them in the sorting basket and return to the crab ranger. Include a branching rock path, a flag at each cleaned pool and a fresh replay.",
+      "requiredRoles": [
+        {
+          "id": "pools",
+          "expected": "three distinct tidepools with traversable rock paths"
+        },
+        {
+          "id": "litter",
+          "expected": "four identifiable pickable pieces"
+        },
+        {
+          "id": "basket",
+          "expected": "collection basket with count trigger"
+        },
+        {
+          "id": "ranger",
+          "expected": "small crab character and return marker"
+        },
+        {
+          "id": "flags",
+          "expected": "cleanup flags and replay control"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Pick up and drop each piece",
+          "expected": "Pieces move with the player and basket count increases once per piece"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Return to the ranger early, then after four deposits",
+          "expected": "Early return gives progress and final return completes"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Replay",
+          "expected": "Litter and flags return to their original states"
+        }
+      ],
+      "followUp": {
+        "request": "Turn the ranger's cap mint green, leaving its shell salmon.",
+        "changeChecks": ["Only the crab ranger's cap becomes mint green"],
+        "preservationChecks": [
+          "Crab return trigger and shell appearance persist",
+          "Basket count, four litter placements and replay are retained"
+        ]
+      },
+      "aestheticReview": [
+        "Rock routes are readable amid reflective pools",
+        "Litter is recognizable without overwhelming the setting"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-12-observatory-orbits",
+      "journey": "game",
+      "targetProfile": "standard",
+      "prompt": "Build an observatory alignment puzzle. Rotate three brass planet rings independently until the moon symbols line up, then open the ceiling iris to reveal a constellation. Include an obvious failed alignment response and a reset.",
+      "requiredRoles": [
+        {
+          "id": "rings",
+          "expected": "three separately rotating brass rings"
+        },
+        {
+          "id": "symbols",
+          "expected": "moon alignment indicators on rings"
+        },
+        {
+          "id": "iris",
+          "expected": "paneled ceiling shutter with separate control"
+        },
+        {
+          "id": "stars",
+          "expected": "visible constellation behind the iris"
+        },
+        {
+          "id": "controls",
+          "expected": "feedback and reset control"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Turn ring two and try the iris while misaligned",
+          "expected": "Only ring two moves and the iris reports the failed alignment"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Line up all three and use the iris",
+          "expected": "Aperture opens and a recognizable constellation appears"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Reset",
+          "expected": "Ring angles, shutter and feedback return to start"
+        }
+      ],
+      "followUp": {
+        "request": "Make the outer ring darker bronze without changing its moon symbol.",
+        "changeChecks": [
+          "Only the outer ring body turns dark bronze",
+          "Outer moon symbol keeps its original material"
+        ],
+        "preservationChecks": [
+          "Each ring turns about the existing pivot with existing step size",
+          "The same combination and reset still work"
+        ]
+      },
+      "aestheticReview": [
+        "Circular details are concentric and individually readable",
+        "Opening iris changes the scene lighting and star visibility coherently"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-13-library-return",
+      "journey": "game",
+      "targetProfile": "mobile",
+      "prompt": "Create a quiet library return game. Find three librarian tags, then carry three matching colored books from a trolley to clearly marked shelf slots. A good match lights a lamp above the slot. Ring the desk bell after all three to finish.",
+      "requiredRoles": [
+        {
+          "id": "tags",
+          "expected": "three discoverable borrowing tags"
+        },
+        {
+          "id": "books",
+          "expected": "three distinctly colored books"
+        },
+        {
+          "id": "shelves",
+          "expected": "three labeled slots with single lamps"
+        },
+        {
+          "id": "trolley",
+          "expected": "start prop with book placements"
+        },
+        {
+          "id": "desk",
+          "expected": "bell and completion feedback"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Try a book in the wrong slot then the right slot",
+          "expected": "Wrong slot leaves the book available and right slot lights only its lamp"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Ring the bell before and after three matches",
+          "expected": "It completes only after three correct slots"
+        }
+      ],
+      "followUp": {
+        "request": "Change the trolley side panels to lighter oak without moving any books.",
+        "changeChecks": [
+          "Trolley side panels visibly become lighter oak and all books stay put"
+        ],
+        "preservationChecks": [
+          "Trolley ID and shelf slot locations stay stable",
+          "Book/tag matching, lights and bell logic still work"
+        ]
+      },
+      "aestheticReview": [
+        "Labels and book colors work at standing distance",
+        "Soft pool lighting helps separate interaction targets"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "game-14-cliff-glider",
+      "journey": "game",
+      "targetProfile": "standard",
+      "prompt": "Make a short third-person glider course. Start on a windy cliff, steer through four hoop gates over a ravine and land at a fabric windsock on a grass shelf. Missing the shelf gives a loss and both endings support replay.",
+      "requiredRoles": [
+        {
+          "id": "glider",
+          "expected": "steerable wing and pilot viewpoint"
+        },
+        {
+          "id": "cliff",
+          "expected": "starting ledge and traversable air route"
+        },
+        {
+          "id": "hoops",
+          "expected": "four ordered route hoops"
+        },
+        {
+          "id": "shelf",
+          "expected": "safe landing zone with windsock"
+        },
+        {
+          "id": "feedback",
+          "expected": "gate progress and win/loss replay"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Steer through the hoops without landing",
+          "expected": "The glider banks and ordered progress advances"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Land with four gates, then replay and miss the shelf",
+          "expected": "The first run wins and the second visibly loses"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Replay from each ending",
+          "expected": "Launch position and gate progress reset"
+        }
+      ],
+      "followUp": {
+        "request": "Change the left wing fabric to two navy diagonal stripes.",
+        "changeChecks": [
+          "Two navy diagonal stripes appear only on the left wing"
+        ],
+        "preservationChecks": [
+          "Glider handling and cockpit aim stay identical",
+          "Hoop route, shelf trigger and result reset still work"
+        ]
+      },
+      "aestheticReview": [
+        "Wing banking is visible and smooth",
+        "Ravine depth and safe shelf are clear at speed"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-01-prince-night-switch",
+      "journey": "world",
+      "targetProfile": "mobile",
+      "prompt": "Create a Little Prince-inspired storybook world at night, with your own character design. Walk all the way around a small spherical planet with the ground under my feet and the horizon rolling naturally. Include an articulated young stargazer wearing a blue coat and red scarf, a rose under a bell jar, a hand-held lantern and a separate post lamp with a clickable switch. The post lamp must cast a visible pool onto the ground, and it must turn off again on the next click.",
+      "requiredRoles": [
+        {
+          "id": "planet",
+          "expected": "walkable detailed spherical planet with surface-aligned anchors"
+        },
+        {
+          "id": "stargazer",
+          "expected": "original articulated character with coat and scarf"
+        },
+        {
+          "id": "rose",
+          "expected": "rose and bell-jar garden landmark"
+        },
+        {
+          "id": "hand-lantern",
+          "expected": "lantern attached to the moving hand"
+        },
+        {
+          "id": "post-lamp",
+          "expected": "post lamp with reachable switch, emission and ground-light pool"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Walk across the top, side and lower hemisphere then return to the rose",
+          "expected": "Player stays surface upright and planted with readable movement and camera"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Click the switch twice, recording the lamp and its ground patch",
+          "expected": "The first click visibly lights the patch and fixture, and the second restores darkness"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Walk or turn while holding the hand lantern",
+          "expected": "Lantern and its light follow the visible hand without sliding or detaching"
+        }
+      ],
+      "followUp": {
+        "request": "Make only the scarf a longer marigold scarf and make the post lamp's light slightly warmer when switched on.",
+        "changeChecks": [
+          "Scarf becomes marigold and visibly longer",
+          "On-state ground patch becomes warmer in the same lighting comparison"
+        ],
+        "preservationChecks": [
+          "Planet radius, rose placement, character identity and hand-lantern grip stay stable",
+          "Both switch transitions and full surface traversal still work"
+        ]
+      },
+      "aestheticReview": [
+        "Round planet silhouette and miniature sense of scale",
+        "Scarf movement and hand grip feel natural",
+        "Lamp pool changes visibly but leaves a readable dark scene"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-02-forest-exploration",
+      "journey": "world",
+      "targetProfile": "mobile",
+      "prompt": "Make a forest exploration world with a walkable fork between a birch grove and a dark conifer stand. Cross a log bridge, find an amber mushroom clearing and watch a deer walk between two trees. Use layered vegetation and a clear footpath.",
+      "requiredRoles": [
+        {
+          "id": "birch",
+          "expected": "easily distinguished birch grove"
+        },
+        {
+          "id": "conifers",
+          "expected": "dark, taller conifer stands"
+        },
+        {
+          "id": "bridge",
+          "expected": "walkable log bridge over a visible creek"
+        },
+        {
+          "id": "clearing",
+          "expected": "discoverable amber mushroom clearing"
+        },
+        {
+          "id": "deer",
+          "expected": "animated deer with two-tree walking route"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Follow both forks then walk across the bridge",
+          "expected": "Both branches remain navigable and the bridge supports the player"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Watch the deer complete a walking segment",
+          "expected": "It advances along its route with coordinated leg movement"
+        }
+      ],
+      "followUp": {
+        "request": "Make just the mushrooms in the clearing a cool lavender and leave their glow subtle.",
+        "changeChecks": [
+          "Clearing mushroom caps become lavender",
+          "Their local contrast remains readable with low-intensity glow"
+        ],
+        "preservationChecks": [
+          "Bridge alignment, path and tree layout stay stable",
+          "Deer still walks its previous route"
+        ]
+      },
+      "aestheticReview": [
+        "Birch and conifer silhouettes remain distinct through foliage",
+        "Terrain and footpath stay readable from eye height"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-03-working-kitchen",
+      "journey": "world",
+      "targetProfile": "standard",
+      "prompt": "Build a cozy working kitchen at dawn with oak counters, a kettle and a skillet, a cutting board with an onion, and a warm pendant over the workbench. Click a cupboard to open its hinged door and see a plate inside. Use a wall switch to turn the pendant on and off.",
+      "requiredRoles": [
+        {
+          "id": "counter",
+          "expected": "oak workbench and functional-height counter"
+        },
+        {
+          "id": "cookware",
+          "expected": "recognizable kettle and skillet"
+        },
+        {
+          "id": "prep",
+          "expected": "cutting board with onion"
+        },
+        {
+          "id": "cupboard",
+          "expected": "hinged cupboard and one visible plate on a shelf"
+        },
+        {
+          "id": "pendant",
+          "expected": "warm hanging lamp, switch and light pool"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Click cupboard door twice",
+          "expected": "Door swings both ways about its hinge and reveals then hides the plate"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Click the pendant switch twice",
+          "expected": "The fixture and counter illumination change together in both directions"
+        }
+      ],
+      "followUp": {
+        "request": "Make just the cupboard door fronts muted sage green.",
+        "changeChecks": [
+          "Door-front material becomes muted sage green with cabinet interiors still recognizable"
+        ],
+        "preservationChecks": [
+          "Door hinges, plate placement, kettle, pan and cutting board retain IDs and transforms",
+          "Light toggle and door motion still work"
+        ]
+      },
+      "aestheticReview": [
+        "Ceramic, metal and wood read as distinct materials",
+        "Opening and lighting states are plainly visible at kitchen scale"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-04-desert-ruin",
+      "journey": "world",
+      "targetProfile": "standard",
+      "prompt": "Create a sunlit sandstone ruin in a small desert basin. Explore a shaded colonnade, pass through a broken arch and turn a stone wheel to raise a low gate leading to a blue-tile courtyard.",
+      "requiredRoles": [
+        {
+          "id": "colonnade",
+          "expected": "shaded row of sandstone columns"
+        },
+        {
+          "id": "arch",
+          "expected": "broken but traversable archway"
+        },
+        {
+          "id": "wheel",
+          "expected": "interactable stone wheel with visible rotation"
+        },
+        {
+          "id": "gate",
+          "expected": "lifting gate with matched collision"
+        },
+        {
+          "id": "courtyard",
+          "expected": "blue-tile courtyard with walkable floor"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Walk under the arch, then into the shut gate",
+          "expected": "Broken arch is traversable and the gate blocks"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Turn the wheel and cross",
+          "expected": "Wheel rotates, gate rises and courtyard is reachable"
+        }
+      ],
+      "followUp": {
+        "request": "Replace the courtyard tile pattern with a simpler blue diamond mosaic.",
+        "changeChecks": [
+          "The courtyard surface changes to a blue diamond mosaic"
+        ],
+        "preservationChecks": [
+          "Wheel angle travel, gate end heights and collision stay consistent",
+          "Arch and column geometry, coordinates and lighting stay stable"
+        ]
+      },
+      "aestheticReview": [
+        "Sandstone mass and weathering feel coherent",
+        "Shaded corridor and saturated courtyard are distinct focal spaces"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-05-underwater-lab",
+      "journey": "world",
+      "targetProfile": "standard",
+      "prompt": "Build a walkable underwater observation lab with an airlock, a diffuse blue sea outside, kelp and a school of small fish beyond a viewing window. Use a control wheel to open the inner airlock door and a console button to switch a beacon outside.",
+      "requiredRoles": [
+        {
+          "id": "lab",
+          "expected": "dry interior with visible sea through observation window"
+        },
+        {
+          "id": "airlock",
+          "expected": "controllable inner door with handwheel"
+        },
+        {
+          "id": "kelp",
+          "expected": "legible upright kelp silhouettes"
+        },
+        {
+          "id": "fish",
+          "expected": "visibly moving coordinated school"
+        },
+        {
+          "id": "beacon",
+          "expected": "external beacon and indoor switch console"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Use the wheel, then walk through the opened doorway",
+          "expected": "Door motion clears a genuine passage"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Toggle the beacon twice from the console",
+          "expected": "Beacon light visibly changes beyond the window"
+        },
+        {
+          "id": "interaction-3",
+          "action": "Observe the fish for a full pass",
+          "expected": "Several fish move coherently past the kelp"
+        }
+      ],
+      "followUp": {
+        "request": "Change the control wheel to brushed brass.",
+        "changeChecks": ["Wheel reads as brushed brass in interior light"],
+        "preservationChecks": [
+          "Wheel pivot, hit area and airlock motion survive",
+          "Beacon changes, fish path and view through glass remain intact"
+        ]
+      },
+      "aestheticReview": [
+        "Window separates a clean interior from depth outside",
+        "Kelp silhouettes and fish motion read through blue attenuation"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-06-village-market",
+      "journey": "world",
+      "targetProfile": "mobile",
+      "prompt": "Make a compact village market with three different canopy stalls, bread in one, pumpkins in another and ceramic bowls in the third. Open and close the gate to a raised well square. Walk between the stalls without snagging on their fabrics.",
+      "requiredRoles": [
+        {
+          "id": "bread-stall",
+          "expected": "canopy stall with bread"
+        },
+        {
+          "id": "produce-stall",
+          "expected": "canopy stall with pumpkins"
+        },
+        {
+          "id": "pottery-stall",
+          "expected": "canopy stall with bowls"
+        },
+        {
+          "id": "well",
+          "expected": "raised well square and a visible path onto it"
+        },
+        {
+          "id": "gate",
+          "expected": "operable pedestrian gate with real collision"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Walk from all three stalls to the gate",
+          "expected": "Paths and canopy are navigable"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Open, cross and reclose the gate",
+          "expected": "Gate motion matches changes in passage collision"
+        }
+      ],
+      "followUp": {
+        "request": "Make the pottery canopy a blue and white checker and add no new merchandise.",
+        "changeChecks": [
+          "Only the pottery canopy changes to a blue-white checker"
+        ],
+        "preservationChecks": [
+          "Merchandise IDs, stall placement and route widths are stable",
+          "Gate latch, square access and stall clearance persist"
+        ]
+      },
+      "aestheticReview": [
+        "Each stall has a distinct readable silhouette and wares",
+        "Fabric height and door scale suit a pedestrian view"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-07-moon-base",
+      "journey": "world",
+      "targetProfile": "standard",
+      "prompt": "Create a moon-base overlook with a low research habitat, a landing pad and a small seated rover. Open the habitat hatch and walk out to the pad, then sit in the rover and drive gently around two survey flags.",
+      "requiredRoles": [
+        {
+          "id": "habitat",
+          "expected": "walkable base with interior and hatch"
+        },
+        {
+          "id": "pad",
+          "expected": "marked landing pad with wayfinding"
+        },
+        {
+          "id": "rover",
+          "expected": "steerable rover with wheels and seat mount"
+        },
+        {
+          "id": "flags",
+          "expected": "two separate survey poles"
+        },
+        {
+          "id": "terrain",
+          "expected": "traversable low-gravity lunar overlook"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Use the habitat hatch and traverse it",
+          "expected": "Hatch motion clears the opening"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Enter the seat, drive around both flags and dismount",
+          "expected": "Camera and avatar follow the rover, then return to foot controls"
+        }
+      ],
+      "followUp": {
+        "request": "Paint only the rover's front fenders orange.",
+        "changeChecks": [
+          "Front fenders turn orange and body, wheels and seat retain materials"
+        ],
+        "preservationChecks": [
+          "Vehicle mount and wheel behavior survive the edit",
+          "Survey flags, habitat hatch and route stay stable"
+        ]
+      },
+      "aestheticReview": [
+        "Wheel scale and shadow contact read correctly",
+        "Habitat and flags provide clear distance cues against wide terrain"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-08-rooftop-garden",
+      "journey": "world",
+      "targetProfile": "mobile",
+      "prompt": "Build an evening rooftop garden over a small street grid. Explore paved paths between beds with leafy plants, open a little greenhouse door and turn a watering valve to show sprinklers running over two beds.",
+      "requiredRoles": [
+        {
+          "id": "beds",
+          "expected": "raised planters with layered plants"
+        },
+        {
+          "id": "paths",
+          "expected": "walkable roof routes with safe railings"
+        },
+        {
+          "id": "greenhouse",
+          "expected": "structure with opening entry"
+        },
+        {
+          "id": "valve",
+          "expected": "switchable valve with visible active state"
+        },
+        {
+          "id": "sprinklers",
+          "expected": "two beds with visible water activity"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Open the greenhouse and enter",
+          "expected": "Door clears enough space to walk inside"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Turn the watering valve on and off",
+          "expected": "Sprinklers visibly run above both beds and then stop"
+        }
+      ],
+      "followUp": {
+        "request": "Add a pale yellow blossom cluster to the north planter only.",
+        "changeChecks": ["Pale yellow flowers appear in the north planter"],
+        "preservationChecks": [
+          "All planter IDs and path boundaries remain stable",
+          "Water reaches the same two beds and greenhouse remains traversable"
+        ]
+      },
+      "aestheticReview": [
+        "Plants have readable scale and layered silhouettes",
+        "Evening highlight separates sprinklers from foliage"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-09-mountain-station",
+      "journey": "world",
+      "targetProfile": "standard",
+      "prompt": "Make a mountain trail leading to a compact cable-car station. Watch its car travel between two supports. Ring a hand bell and turn on a snow-covered cabin's window light using a separate control.",
+      "requiredRoles": [
+        {
+          "id": "trail",
+          "expected": "continuous angled walking trail"
+        },
+        {
+          "id": "station",
+          "expected": "terminus structure and visible cable infrastructure"
+        },
+        {
+          "id": "car",
+          "expected": "suspended car following the cable"
+        },
+        {
+          "id": "bell",
+          "expected": "hand bell with user-triggered swing or sound"
+        },
+        {
+          "id": "cabin",
+          "expected": "snowy cabin with separately controllable window light"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Observe the car between its two supports",
+          "expected": "Car remains attached to the cable with continuous movement"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Operate the bell then switch the cabin light twice",
+          "expected": "Bell reacts once and cabin light toggles independently"
+        }
+      ],
+      "followUp": {
+        "request": "Change the cable car body to dark red while keeping its glasses and motion.",
+        "changeChecks": [
+          "Car body turns dark red with glazing visually unchanged"
+        ],
+        "preservationChecks": [
+          "Cable path, car attachment and two supports persist",
+          "Bell and cabin light still respond independently"
+        ]
+      },
+      "aestheticReview": [
+        "Muted snow tonal range keeps structures readable",
+        "Car feels suspended and scaled to its station"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-10-archive",
+      "journey": "world",
+      "targetProfile": "standard",
+      "prompt": "Create an Art Deco archive with a semicircular reading desk, stacks of books, tall windows and a closed relief door behind a rolling ladder. Slide the ladder aside and swing the door open to explore the small map room.",
+      "requiredRoles": [
+        {
+          "id": "desk",
+          "expected": "semicircular Deco reading desk"
+        },
+        {
+          "id": "stacks",
+          "expected": "rows of books with walkable aisles"
+        },
+        {
+          "id": "windows",
+          "expected": "tall window silhouettes and directional light"
+        },
+        {
+          "id": "ladder",
+          "expected": "rolling ladder with clear range of motion"
+        },
+        {
+          "id": "door",
+          "expected": "relief door leading to walkable map room"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Attempt doorway passage before clearing the ladder, then slide it aside",
+          "expected": "Movement clears access with visible positional change"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Swing the door, enter and close it",
+          "expected": "Door pivots plausibly and changes collision"
+        }
+      ],
+      "followUp": {
+        "request": "Make the map-room ceiling deep teal, preserving the brass frame of the door.",
+        "changeChecks": ["Map-room ceiling alone becomes deep teal"],
+        "preservationChecks": [
+          "Brass frame, ladder path and door swing stay stable",
+          "Aisles, desk placement and map room entry retain behavior"
+        ]
+      },
+      "aestheticReview": [
+        "Deco motifs recur in proportions and details",
+        "Map room becomes a cohesive secondary focus when opened"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-11-night-tram",
+      "journey": "world",
+      "targetProfile": "standard",
+      "prompt": "Make a small rainy night street with shop fronts and a tram that stops at a shelter. Use a button to open its passenger door. Make the tram's interior readable when looking through the open door.",
+      "requiredRoles": [
+        {
+          "id": "street",
+          "expected": "rain-darkened walkable street and curb"
+        },
+        {
+          "id": "shops",
+          "expected": "cohesive shopfront strip"
+        },
+        {
+          "id": "tram",
+          "expected": "moving tram timed to stop at shelter"
+        },
+        {
+          "id": "shelter",
+          "expected": "distinctive station shelter and boarding location"
+        },
+        {
+          "id": "door",
+          "expected": "operable passenger door with readable lit interior"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Watch a tram arrive at the shelter",
+          "expected": "It comes to rest at a consistent boarding position"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Use the stopped tram's button, board and close the door",
+          "expected": "Door opens visibly, entry is clear while open and closes on command"
+        }
+      ],
+      "followUp": {
+        "request": "Change only the tram route sign to Route 6 with amber letters.",
+        "changeChecks": [
+          "Route sign reads Route 6 in amber both moving and stopped"
+        ],
+        "preservationChecks": [
+          "Tram route, station dwell and door alignment are stable",
+          "Street and shop geometry and night lighting persist"
+        ]
+      },
+      "aestheticReview": [
+        "Wet surface highlights preserve curb and rail legibility",
+        "The glowing route sign stays readable in rain"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-12-paper-theater",
+      "journey": "world",
+      "targetProfile": "mobile",
+      "prompt": "Create a tiny paper theater with proscenium, overlapping forest flats and a cable-suspended paper moon. Pull a lever to raise the moon and brighten the stage. Use colored cut-paper edges and make the backstage path walkable.",
+      "requiredRoles": [
+        {
+          "id": "frame",
+          "expected": "layered proscenium with visible borders"
+        },
+        {
+          "id": "flats",
+          "expected": "overlapping painted forest silhouettes"
+        },
+        {
+          "id": "moon",
+          "expected": "cut-paper moon on cable"
+        },
+        {
+          "id": "lever",
+          "expected": "operable mechanism controlling the moon and light"
+        },
+        {
+          "id": "backstage",
+          "expected": "traversable rear path with visible supports"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Walk from the audience side behind the flats",
+          "expected": "Backstage is reachable and flats read as layered sheets"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Flip lever twice",
+          "expected": "Moon ascends and brightens stage, then descends as stage dims"
+        }
+      ],
+      "followUp": {
+        "request": "Change only the moon to a crescent while keeping its suspension point.",
+        "changeChecks": [
+          "Moon silhouette becomes crescent and cable attachment stays in place"
+        ],
+        "preservationChecks": [
+          "Flats and backstage path retain their geometry",
+          "Both lever endpoints and light changes still work"
+        ]
+      },
+      "aestheticReview": [
+        "Materials resemble colored layers of cut paper",
+        "Rear view reveals plausible supports and cable placement"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-13-orchard-original",
+      "journey": "world",
+      "targetProfile": "standard",
+      "prompt": "Make a walkable autumn orchard. Create every model from scratch, including crooked trees, pears, a handcart, a gate and a low stone wall. Let me open the gate and enter an orchard path with branching rows.",
+      "requiredRoles": [
+        {
+          "id": "trees",
+          "expected": "original crooked autumn trees in branching rows"
+        },
+        {
+          "id": "fruit",
+          "expected": "identifiable original pear shapes"
+        },
+        {
+          "id": "handcart",
+          "expected": "original handcart at the path edge"
+        },
+        {
+          "id": "gate",
+          "expected": "original hinged gate and latch hit area"
+        },
+        {
+          "id": "wall",
+          "expected": "original low stone boundary with a real opening"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Try the shut gate, open it and follow both paths",
+          "expected": "Gate collision changes and both orchard branches can be explored"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Inspect saved and exported entity provenance",
+          "expected": "All creation-scope geometry uses original models"
+        }
+      ],
+      "followUp": {
+        "request": "Make only the handcart's wheel spokes thicker, still with no catalog pieces anywhere.",
+        "changeChecks": [
+          "Spoke thickness increases visibly without changing wheel diameter"
+        ],
+        "preservationChecks": [
+          "Original-only scope persists and export geometry has no exact catalog substitution",
+          "Gate motion and tree positions stay stable"
+        ]
+      },
+      "aestheticReview": [
+        "Variant tree shapes appear intentionally composed",
+        "Original pear, stone and wood forms remain clear near the gate"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "world-14-dune-reflectors",
+      "journey": "world",
+      "targetProfile": "standard",
+      "prompt": "Create a dune research camp at twilight with a white tent, a high marker flag and two light reflectors. Aim the first reflector at a standing target to light it, while a separate fixed lantern at the tent stays steady.",
+      "requiredRoles": [
+        {
+          "id": "camp",
+          "expected": "tent with clear entrance and anchored supports"
+        },
+        {
+          "id": "dunes",
+          "expected": "gently rolling navigable terrain"
+        },
+        {
+          "id": "flag",
+          "expected": "high marker visible over the ridge"
+        },
+        {
+          "id": "reflectors",
+          "expected": "one user-aimable and one fixed reflector"
+        },
+        {
+          "id": "lights",
+          "expected": "visible target response and independent tent lantern"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Turn the first reflector toward and away from the target",
+          "expected": "Target illumination changes in both positions and tent light stays steady"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Walk behind the tent and return over the ridge",
+          "expected": "Flag serves as a usable navigation landmark"
+        }
+      ],
+      "followUp": {
+        "request": "Tint only the reflector target panel pale lavender.",
+        "changeChecks": [
+          "Target panel becomes pale lavender and still brightens in the aligned state"
+        ],
+        "preservationChecks": [
+          "Reflector pivots and tent lantern intensity stay stable",
+          "Dune paths, flag placement and target threshold are retained"
+        ]
+      },
+      "aestheticReview": [
+        "Light responds visibly against twilight rather than relying on labels",
+        "High marker and tent preserve a clear horizon silhouette"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-01-mechanical-closeup",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Make a close-up turntable of an original compact hand-cranked brass gearbox. Give it a dark cast-iron cage, two exposed intermeshing gears, visible shaft bearings and a wooden crank handle. Let me toggle the crank rotation so the gears visibly mesh in opposite directions.",
+      "requiredRoles": [
+        {
+          "id": "cage",
+          "expected": "dark cast-iron open gearbox frame"
+        },
+        {
+          "id": "pinion",
+          "expected": "first identifiable gear and tooth silhouette"
+        },
+        {
+          "id": "driven-gear",
+          "expected": "second meshing gear with larger diameter"
+        },
+        {
+          "id": "bearings",
+          "expected": "coaxial bearing and shaft supports"
+        },
+        {
+          "id": "crank",
+          "expected": "wooden grip on poseable crank about its true axis"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Orbit the frame and inspect gear flanks near the mesh",
+          "expected": "Shafts are concentric and teeth retain consistent spacing"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Start and stop the crank",
+          "expected": "The crank drives both gears in opposite directions and stops them together"
+        }
+      ],
+      "followUp": {
+        "request": "Recolor just the wooden crank grip to dark walnut and make that grip 20% longer.",
+        "changeChecks": [
+          "Only grip material becomes dark walnut",
+          "Grip length increases by 20% within ordinary measurement tolerance"
+        ],
+        "preservationChecks": [
+          "Gear positions, tooth counts, bearing alignment and crank pivot remain stable",
+          "Start/stop and opposite rotation still work"
+        ]
+      },
+      "aestheticReview": [
+        "Teeth visually engage with clean gaps and no obvious intersection",
+        "Iron, brass and wood have distinct close-up surface response"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-02-pocket-lamp",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Model a pocket camping lantern for an isolated close-up with a brass carry loop, frosted inner diffuser, knurled rotary switch and dark green painted body. Turning the switch should light the diffuser and the turntable below it.",
+      "requiredRoles": [
+        {
+          "id": "loop",
+          "expected": "brass handle with proper joints"
+        },
+        {
+          "id": "diffuser",
+          "expected": "frosted translucent-looking inner light body"
+        },
+        {
+          "id": "switch",
+          "expected": "separately selectable knurled rotary control"
+        },
+        {
+          "id": "body",
+          "expected": "green painted main enclosure with cap seam"
+        },
+        {
+          "id": "light-pool",
+          "expected": "light output visible on both diffuser and ground"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Orbit low and high around the lantern",
+          "expected": "Joints, cap seam and switch are readable"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Turn switch twice",
+          "expected": "Diffuser and ground respond in both directions"
+        }
+      ],
+      "followUp": {
+        "request": "Make the brass loop arched 15% higher without moving the mount points.",
+        "changeChecks": [
+          "Loop height rises about 15% with both endpoints aligned to their original mounts"
+        ],
+        "preservationChecks": [
+          "Switch, body and diffuser IDs and materials remain stable",
+          "Same light behavior and intensity range persist"
+        ]
+      },
+      "aestheticReview": [
+        "Thin parts hold silhouette from three angles",
+        "Brass and green paint have controlled highlights without glare"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-03-baker-mixer",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Make an isolated vintage countertop mixer with enamel body, chrome bowl and detachable wire whisk. Raise the head on a hinge to reveal the whisk, and run the whisk only when the head is lowered.",
+      "requiredRoles": [
+        {
+          "id": "body",
+          "expected": "enamel motor enclosure and base"
+        },
+        {
+          "id": "head",
+          "expected": "articulated mixer head with hinge"
+        },
+        {
+          "id": "bowl",
+          "expected": "reflective bowl with readable wall thickness"
+        },
+        {
+          "id": "whisk",
+          "expected": "visible wire whisk and attachment point"
+        },
+        {
+          "id": "controls",
+          "expected": "head movement and interlocked motor switch"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Raise and lower the head",
+          "expected": "Head pivots at the rear, revealing the whisk without clipping bowl"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Try motor raised then lowered",
+          "expected": "Whisk stays still while raised and spins while lowered"
+        }
+      ],
+      "followUp": {
+        "request": "Change the bowl to brushed stainless steel while keeping its shape and attachment.",
+        "changeChecks": [
+          "Bowl reflections become visibly brushed and preserve silhouette"
+        ],
+        "preservationChecks": [
+          "Hinge pivot, whisk geometry and control positions remain stable",
+          "The motor interlock still blocks a raised head"
+        ]
+      },
+      "aestheticReview": [
+        "Cookware scale reads through lip and whisk details",
+        "Enamel profile and steel reflections remain legible at close range"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-04-cabin-door",
+      "journey": "hero-model",
+      "targetProfile": "standard",
+      "prompt": "Build an isolated rounded wooden cabin door in its frame, with a visible iron strap hinge, copper pull and a small inset window. Click the handle to swing the door and let me cross its threshold when open.",
+      "requiredRoles": [
+        {
+          "id": "frame",
+          "expected": "rounded structural frame and threshold"
+        },
+        {
+          "id": "leaf",
+          "expected": "separate timber door with inset window"
+        },
+        {
+          "id": "hinge",
+          "expected": "iron straps and plausible pivot"
+        },
+        {
+          "id": "pull",
+          "expected": "distinct copper handle and interaction target"
+        },
+        {
+          "id": "opening",
+          "expected": "collision-aware traversable opening"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Click handle and cross the threshold",
+          "expected": "Door swings about hinge and clear opening is traversable"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Close and try crossing",
+          "expected": "Closed leaf blocks the same route"
+        }
+      ],
+      "followUp": {
+        "request": "Use a slimmer arched window and leave the pull in place.",
+        "changeChecks": [
+          "Window aperture becomes visibly narrower and stays arched"
+        ],
+        "preservationChecks": [
+          "Pull position, hinge axis, door thickness and frame remain stable",
+          "Collision still matches open and closed door"
+        ]
+      },
+      "aestheticReview": [
+        "Door grain and iron work read without repetitive stretching",
+        "Window cutout is clean from front and rear"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-05-scout-beetle",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Create an original clockwork beetle scout for close-up. Show six segmented legs, latching shell plates, a small antenna pair and a copper sensor. Let me start and stop a deliberate six-legged walking cycle on a short platform.",
+      "requiredRoles": [
+        {
+          "id": "shell",
+          "expected": "separable paired shell plates"
+        },
+        {
+          "id": "legs",
+          "expected": "six articulated leg chains with feet"
+        },
+        {
+          "id": "antennae",
+          "expected": "two antennae with clear silhouette"
+        },
+        {
+          "id": "sensor",
+          "expected": "distinct copper sensor assembly"
+        },
+        {
+          "id": "platform",
+          "expected": "short walkable staging surface and motion control"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Start a short walk then stop",
+          "expected": "Six legs coordinate with body advance and come to rest"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Orbit at low angle during a stride",
+          "expected": "Feet alternate contacts without obvious flips or skates"
+        }
+      ],
+      "followUp": {
+        "request": "Lengthen only the two antennas by one quarter and color their tips white.",
+        "changeChecks": [
+          "Both antenna lengths visibly increase about 25%",
+          "Only their tips become white"
+        ],
+        "preservationChecks": [
+          "Sensor, shell and six leg identities stay stable",
+          "Walk start, gait and stop continue over the same path"
+        ]
+      },
+      "aestheticReview": [
+        "Readable beetle silhouette from front, side and rear",
+        "Gait weight and turntable detail look intentionally crafted"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-06-camera",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Model a compact original folding bellows camera for an isolated close-up. Include an articulated front standard, pleated bellows, round lens, brass focusing rail, and a leather body. Place the camera at three-quarter view and provide a control to extend and collapse the front.",
+      "requiredRoles": [
+        {
+          "id": "body",
+          "expected": "leather camera housing with back detail"
+        },
+        {
+          "id": "front",
+          "expected": "articulated lens board and braces"
+        },
+        {
+          "id": "bellows",
+          "expected": "pleated expanding connector"
+        },
+        {
+          "id": "lens",
+          "expected": "layered round lens with visible rim"
+        },
+        {
+          "id": "rail",
+          "expected": "focusing rail and extension control"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Extend then collapse from a side view",
+          "expected": "Front slides along rail and bellows change length while endpoints remain attached"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Orbit the open model",
+          "expected": "Interior seams and rail remain coherent when seen from rear and side"
+        }
+      ],
+      "followUp": {
+        "request": "Make only the focusing rail dark blued steel and leave the braces brass.",
+        "changeChecks": [
+          "Rail surface becomes dark blued steel while braces stay brass"
+        ],
+        "preservationChecks": [
+          "Rail travel, axis and lens alignment remain stable",
+          "Leather, pleats and frame IDs persist"
+        ]
+      },
+      "aestheticReview": [
+        "Pleat rhythm and small hinges stay legible",
+        "Leather and dark steel carry separate highlight textures"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-07-enamel-kettle",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Build an isolated red enamel kettle with a curved spout, a black carry grip, a hinged lid and a silver rim. Give me a control to lift the lid and orbit high enough to see a hollow interior with sensible wall thickness.",
+      "requiredRoles": [
+        {
+          "id": "shell",
+          "expected": "red enamel kettle body with hollow interior"
+        },
+        {
+          "id": "spout",
+          "expected": "connected curved spout and lip"
+        },
+        {
+          "id": "grip",
+          "expected": "black insulating grip and saddles"
+        },
+        {
+          "id": "lid",
+          "expected": "separately hinged lid"
+        },
+        {
+          "id": "rim",
+          "expected": "silver top and spout detail"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Open and close lid from above",
+          "expected": "Hinge moves and hollow interior becomes visible then covered"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Orbit at low angle",
+          "expected": "Spout joins body cleanly and kettle stands flush"
+        }
+      ],
+      "followUp": {
+        "request": "Make only the red body buttery yellow, retaining the silver rim.",
+        "changeChecks": [
+          "The enamel shell becomes buttery yellow and silver rim stays silver"
+        ],
+        "preservationChecks": [
+          "Lid ID, hinge limits, spout and grip geometry remain stable",
+          "Kettle stays at its original turntable pivot and lift behavior"
+        ]
+      },
+      "aestheticReview": [
+        "Plausible thickness at opening and pour lip",
+        "Enamel edges preserve gently contrasted reflections"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-08-potted-fern",
+      "journey": "hero-model",
+      "targetProfile": "mobile",
+      "prompt": "Make a turntable-ready fern in a worn terracotta pot, suitable for a phone. Use visibly split leaflets with no opaque foil between them, several frond heights, damp soil and a ceramic saucer. Let the fronds sway gently and give a pause action.",
+      "requiredRoles": [
+        {
+          "id": "fronds",
+          "expected": "layered curved fronds with visibly split leaflets"
+        },
+        {
+          "id": "stems",
+          "expected": "recognizable stems emerging from soil"
+        },
+        {
+          "id": "pot",
+          "expected": "worn terracotta pot with visible lip"
+        },
+        {
+          "id": "soil",
+          "expected": "damp soil surface inside pot"
+        },
+        {
+          "id": "saucer",
+          "expected": "ceramic base and supported ground contact"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Orbit against a bright background",
+          "expected": "Gaps remain open between leaflets with no visible opaque cards"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Let it sway then pause",
+          "expected": "Fronds bend gently around their bases and hold when paused"
+        }
+      ],
+      "followUp": {
+        "request": "Change only the saucer to a darker blue ceramic glaze.",
+        "changeChecks": [
+          "Saucer is visibly blue glazed ceramic while pot stays terracotta"
+        ],
+        "preservationChecks": [
+          "Frond topology, sway pivots and pause control stay stable",
+          "Pot, soil and frond positions match original"
+        ]
+      },
+      "aestheticReview": [
+        "Negative spaces are clean and leaf variation appears botanical",
+        "Rim and saucer read separate in phone-size rendering"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-09-survey-drone",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Create an original compact field survey drone. Four folding arms support four rotors, and a small camera hangs on a two-axis gimbal below the body. Let me unfold the arms, spin the rotors and pan the camera independently on a demonstration stand.",
+      "requiredRoles": [
+        {
+          "id": "body",
+          "expected": "compact chassis with separate stand"
+        },
+        {
+          "id": "arms",
+          "expected": "four hinged folding arms"
+        },
+        {
+          "id": "rotors",
+          "expected": "four aligned rotary elements"
+        },
+        {
+          "id": "gimbal",
+          "expected": "two-axis underslung camera mount"
+        },
+        {
+          "id": "controls",
+          "expected": "distinct fold, spin and pan interactions"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Unfold arms, then start rotors",
+          "expected": "All four reach their deployed stops and spin about center axes"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Pan and tilt the camera while rotors run",
+          "expected": "Gimbal turns independently without shifting rotor axes"
+        }
+      ],
+      "followUp": {
+        "request": "Make only the camera housing white and increase lens diameter slightly.",
+        "changeChecks": [
+          "Housing becomes white and lens diameter visibly increases"
+        ],
+        "preservationChecks": [
+          "Arm hinge locations and all rotor behavior stay stable",
+          "Camera's two gimbal axes and independent control remain functional"
+        ]
+      },
+      "aestheticReview": [
+        "Mechanical clearance is clear in folded and deployed poses",
+        "Camera, body and rotor materials hold detail under orbit"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-10-wooden-fox",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Make an original wooden fox automaton mounted on a low base. An exposed linkage under its body animates the tail and head as I turn a separate side crank. Show wood grain, tiny metal fasteners and believable hinges.",
+      "requiredRoles": [
+        {
+          "id": "fox",
+          "expected": "segmented wooden fox body and head"
+        },
+        {
+          "id": "tail",
+          "expected": "attached rotating tail section"
+        },
+        {
+          "id": "linkage",
+          "expected": "exposed rods between crank and moving parts"
+        },
+        {
+          "id": "crank",
+          "expected": "separate side crank with handle"
+        },
+        {
+          "id": "base",
+          "expected": "stable wooden base with metal fasteners"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Turn crank through a full cycle",
+          "expected": "Head and tail articulate in repeatable linked motion"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Stop and orbit under the body",
+          "expected": "Rod ends remain attached and head/tail stay in their poses"
+        }
+      ],
+      "followUp": {
+        "request": "Use darker wood for just the tail and make its tip slightly fuller.",
+        "changeChecks": [
+          "Only the tail wood darkens and the tip increases in fullness"
+        ],
+        "preservationChecks": [
+          "Tail pivot and linkage endpoints remain stable",
+          "Crank-to-head and crank-to-tail motion remain functional"
+        ]
+      },
+      "aestheticReview": [
+        "Fox silhouette works outside its animated pose",
+        "Exposed rods and timber profiles make the mechanics readable"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-11-reference-vase",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Make an original ribbed ceramic vase with a slightly bent neck and an asymmetric indigo glaze. You may look up pottery for visual inspiration, but create new geometry and a new finish. Show it on a turntable and include an unobscured view into the mouth.",
+      "requiredRoles": [
+        {
+          "id": "body",
+          "expected": "original ribbed vessel with readable form"
+        },
+        {
+          "id": "neck",
+          "expected": "visibly bent neck shape"
+        },
+        {
+          "id": "mouth",
+          "expected": "open lip and believable wall thickness"
+        },
+        {
+          "id": "finish",
+          "expected": "asymmetric original indigo glaze"
+        },
+        {
+          "id": "turntable",
+          "expected": "isolating presentation with complete orbit"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Orbit at shoulder height and then view into the mouth",
+          "expected": "Bent neck and actual aperture remain legible"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Inspect entity and export provenance",
+          "expected": "Vase geometry is original while any reference has a separate recorded role"
+        }
+      ],
+      "followUp": {
+        "request": "Add a single narrow cream stripe around the lower third, leaving the bent neck as it is.",
+        "changeChecks": [
+          "One cream stripe wraps the lower third with readable edges"
+        ],
+        "preservationChecks": [
+          "Vase identity, proportions and open mouth remain stable",
+          "Original-only vase geometry persists through export"
+        ]
+      },
+      "aestheticReview": [
+        "Glaze asymmetry wraps naturally through orbit",
+        "Ribs, thickness and material response hold at close range"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "hero-12-projection-clock",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Make an isolated brass desk observatory clock with a silver hour hand and a rotating star plate under the face. Toggle a tiny pointer lamp above the dial, and give me a control to step the star plate independently of the hands.",
+      "requiredRoles": [
+        {
+          "id": "case",
+          "expected": "brushed brass housing with rear and side detail"
+        },
+        {
+          "id": "hands",
+          "expected": "readable clock hands with silver hour hand"
+        },
+        {
+          "id": "star-plate",
+          "expected": "separately rotating star disk with engraved positions"
+        },
+        {
+          "id": "lamp",
+          "expected": "separate pointer lamp and visible light"
+        },
+        {
+          "id": "controls",
+          "expected": "distinct inputs for lamp toggle and star stepping"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Step star plate twice",
+          "expected": "Plate advances visibly by a repeatable amount while the hands remain stationary"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Toggle lamp on and off",
+          "expected": "Face receives visible light only in the on state"
+        }
+      ],
+      "followUp": {
+        "request": "Make just the bezel slimmer while preserving the dial diameter.",
+        "changeChecks": [
+          "Bezel width decreases while dial diameter remains stable"
+        ],
+        "preservationChecks": [
+          "Hour hand material, engraved disk and pointer lamp bindings persist",
+          "Star stepping and lamp toggle still work independently"
+        ]
+      },
+      "aestheticReview": [
+        "Dial, disk and pointer separate clearly at macro distance",
+        "Metal finish and engraving remain readable under lamp"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    }
+  ],
+  "heldOut": [
+    {
+      "id": "heldout-game-01-ink-lock",
+      "journey": "game",
+      "targetProfile": "mobile",
+      "prompt": "Make a playable print shop with a hand press. Dock a paper sheet at a narrow feed slot, stamp it first with the salmon die and then with the blue die, and put the finished two-tone print into the output tray. A duplicate stamp ruins the sheet, so provide a fresh sheet and a score for three good prints.",
+      "requiredRoles": [
+        {
+          "id": "press",
+          "expected": "visible articulated shop press"
+        },
+        {
+          "id": "dies",
+          "expected": "two distinct colored stamp dies"
+        },
+        {
+          "id": "paper",
+          "expected": "disposable sheets with two sequential marks"
+        },
+        {
+          "id": "feed",
+          "expected": "alignment guide and output tray"
+        },
+        {
+          "id": "feedback",
+          "expected": "good-print score and ruined-sheet replacement"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Stamp salmon twice on one sheet",
+          "expected": "The second repeat ruins it and a new sheet becomes available"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Stamp salmon then blue and deposit three finished sheets",
+          "expected": "Both marks appear, each delivery scores once and the third finishes"
+        }
+      ],
+      "followUp": {
+        "request": "Make just the press lever handle larger and wrapped in tan cord.",
+        "changeChecks": ["The grip becomes visibly larger with a tan wrap"],
+        "preservationChecks": [
+          "Press pivot, die order and ink marks remain stable",
+          "Good-score and ruined-sheet flows still work"
+        ]
+      },
+      "aestheticReview": [
+        "The physical press motion and contrast make the stamp action readable",
+        "Ink offset looks intentional at phone scale"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "heldout-game-02-kite-recovery",
+      "journey": "game",
+      "targetProfile": "standard",
+      "prompt": "Create a park kite retrieval game. Carry one small stepladder between three marked tree bases, set it on a flat marker and climb it to free one kite from each reachable low branch. Put all three kites into a colorful case to finish. A ladder set at the wrong marker must not allow the climb.",
+      "requiredRoles": [
+        {
+          "id": "ladder",
+          "expected": "movable stepladder with climb interaction"
+        },
+        {
+          "id": "trees",
+          "expected": "three distinguishable trees with low snag branches"
+        },
+        {
+          "id": "kites",
+          "expected": "three removable kites"
+        },
+        {
+          "id": "markers",
+          "expected": "visible correct ladder footprints and an invalid placement"
+        },
+        {
+          "id": "case",
+          "expected": "finish case with three-item count"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Place ladder at a wrong marker, then the indicated flat marker",
+          "expected": "Only the intended placement enables climb and reach"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Free and case all three kites",
+          "expected": "Each kite becomes visibly free, deposits once, and the last deposit wins"
+        }
+      ],
+      "followUp": {
+        "request": "Replace only the last kite design with a purple diamond with a long gold tail.",
+        "changeChecks": [
+          "Final kite becomes a purple diamond with long gold tail"
+        ],
+        "preservationChecks": [
+          "Kite anchor identity, target marker and climb distance remain stable",
+          "Three deposit receipts and win behavior persist"
+        ]
+      },
+      "aestheticReview": [
+        "Tree branches and kite snags are visible from marker height",
+        "Ladder contact and climb feel physically plausible"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "heldout-game-03-canal-barge",
+      "journey": "game",
+      "targetProfile": "standard",
+      "prompt": "Build a two-lock canal puzzle in which I pilot a short barge through two chambers. The active lock gates must block until water levels equalize. Finish by mooring at a red bollard and let me reset when I open controls out of sequence.",
+      "requiredRoles": [
+        {
+          "id": "barge",
+          "expected": "steerable short boat with deck and nose"
+        },
+        {
+          "id": "chambers",
+          "expected": "two recognizable lock basins"
+        },
+        {
+          "id": "gates",
+          "expected": "working lock gates with collision"
+        },
+        {
+          "id": "valves",
+          "expected": "water-level controls with observable response"
+        },
+        {
+          "id": "bollard",
+          "expected": "red mooring finish post and reset control"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Try the high gate before equalizing then raise the water and open it",
+          "expected": "The premature attempt is blocked and equalization enables traversal"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Traverse both locks and approach the bollard, then reset",
+          "expected": "Mooring wins and reset restores both water levels, gate states and boat"
+        }
+      ],
+      "followUp": {
+        "request": "Make the red mooring bollard taller with a white cap.",
+        "changeChecks": [
+          "Bollard height increases and only its cap surface becomes white"
+        ],
+        "preservationChecks": [
+          "Mooring radius and boat position at completion stay stable",
+          "Both lock water levels and gate dependencies still work"
+        ]
+      },
+      "aestheticReview": [
+        "Waterlines make the elevation changes obvious",
+        "Gate width and boat hull fit with believable clearance"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "heldout-game-04-clock-courier",
+      "journey": "game",
+      "targetProfile": "mobile",
+      "prompt": "Create a walkable toy town with three clock faces that start sixteen minutes fast, eight minutes slow, and on time. Carry one winding key and adjust the first two visibly until all read noon. Ring the square bell to finish and offer a replay.",
+      "requiredRoles": [
+        {
+          "id": "town",
+          "expected": "three accessible distinct clock stations"
+        },
+        {
+          "id": "key",
+          "expected": "hand-held winding key and socket interaction"
+        },
+        {
+          "id": "clocks",
+          "expected": "three independently readable faces and hands"
+        },
+        {
+          "id": "bell",
+          "expected": "finish bell and motion or sound response"
+        },
+        {
+          "id": "feedback",
+          "expected": "exact alignment progress and replay"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Wind the fast and slow clocks by their required amounts",
+          "expected": "Hands advance or retreat visibly to noon while the third remains at noon"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Ring bell before and after alignment",
+          "expected": "It only completes after all faces match and replay resets initial offsets"
+        }
+      ],
+      "followUp": {
+        "request": "Change the second clock's case to dark red ceramic.",
+        "changeChecks": ["Only the second case changes to dark red ceramic"],
+        "preservationChecks": [
+          "Clock face readability, minute offsets and winding actions remain stable",
+          "Bell gate and replay still work"
+        ]
+      },
+      "aestheticReview": [
+        "All three time readings are distinguishable at phone distance",
+        "Metal, ceramic and painted town surfaces feel proportionate"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "heldout-world-01-tidal-glasshouse",
+      "journey": "world",
+      "targetProfile": "standard",
+      "prompt": "Make a ninety-year-old glasshouse beside a canal, with arched iron ribs, a brass humidity dial, tall plants, and fogged lower panes. Turn a wall wheel to crank open two roof vents, then walk into a small quay through a sliding service door.",
+      "requiredRoles": [
+        {
+          "id": "glasshouse",
+          "expected": "arched iron structure and translucent-looking panes"
+        },
+        {
+          "id": "plants",
+          "expected": "tall greenhouse plants and clear aisles"
+        },
+        {
+          "id": "dial",
+          "expected": "brass humidity dial visible from the wheel"
+        },
+        {
+          "id": "vents",
+          "expected": "linked operable roof vents with hinge motion"
+        },
+        {
+          "id": "quay",
+          "expected": "passable sliding service door to canal-side quay"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Turn the wall wheel then return it",
+          "expected": "Both vents move predictably and the dial visibly responds"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Open the sliding door then walk out",
+          "expected": "The lateral opening clears and reaches the quay"
+        }
+      ],
+      "followUp": {
+        "request": "Change only the sliding door rail and handle to dark steel.",
+        "changeChecks": [
+          "Both rail and handle become dark steel while panes and leaf stay unchanged"
+        ],
+        "preservationChecks": [
+          "Door bounds, travel and collision persist",
+          "Roof vent movements and humidity dial stay linked"
+        ]
+      },
+      "aestheticReview": [
+        "Pane fog has visible depth and keeps key paths readable",
+        "Ribs and vent pivots keep their mechanical rhythm"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "heldout-world-02-tuff-forest",
+      "journey": "world",
+      "targetProfile": "mobile",
+      "prompt": "Make a ferny ravine in a forest of soft volcanic stone pillars and crooked fir trees. Climb past a rope fence toward a rocky overlook. Open a little animal blind, step inside, and watch two foxes trot along distinct paths below.",
+      "requiredRoles": [
+        {
+          "id": "pillars",
+          "expected": "weathered tuff pillars with clear rock silhouettes"
+        },
+        {
+          "id": "forest",
+          "expected": "layered ferns and tall fir trees"
+        },
+        {
+          "id": "path",
+          "expected": "climbable ravine trail, rope fence and overlook"
+        },
+        {
+          "id": "blind",
+          "expected": "animal blind with openable passage"
+        },
+        {
+          "id": "foxes",
+          "expected": "two foxes with separate trotting paths"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Follow the ravine trail and open the blind",
+          "expected": "The path remains walkable and the blind can be entered"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Watch both foxes from the overlook",
+          "expected": "Both visibly trot with ground contact along separate routes"
+        }
+      ],
+      "followUp": {
+        "request": "Change only the blind's canvas to muted teal.",
+        "changeChecks": [
+          "Blind fabric becomes muted teal without recoloring ropes or frame"
+        ],
+        "preservationChecks": [
+          "Fox identities, stride and paths stay stable",
+          "Trail slopes, fence and blind passage still work"
+        ]
+      },
+      "aestheticReview": [
+        "Tuff and conifer silhouettes separate under forest shade",
+        "Foxes are readable without overbright lighting or oversized scale"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "heldout-world-03-micro-planet",
+      "journey": "world",
+      "targetProfile": "mobile",
+      "prompt": "Build an original small spherical planet with frost, a greenhouse, a wind-up gardener and a violet maintenance beacon. Walk around to the greenhouse from below its horizon. Turn the beacon on and off using a foot pedal beside the greenhouse.",
+      "requiredRoles": [
+        {
+          "id": "planet",
+          "expected": "walkable spherical frost world with local up"
+        },
+        {
+          "id": "greenhouse",
+          "expected": "surface-aligned greenhouse and visible entrance"
+        },
+        {
+          "id": "gardener",
+          "expected": "wind-up character with recognizable moving parts"
+        },
+        {
+          "id": "beacon",
+          "expected": "violet lamp and visible surface-light footprint"
+        },
+        {
+          "id": "pedal",
+          "expected": "foot pedal and return spring illustration"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Walk over a full great-circle loop and approach from below horizon",
+          "expected": "Camera and walker stay surface-oriented and greenhouse remains discoverable"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Operate pedal twice",
+          "expected": "Beacon and its patch visibly toggle and pedal returns"
+        }
+      ],
+      "followUp": {
+        "request": "Make just the gardener's winder bright copper and slightly wider.",
+        "changeChecks": [
+          "The gardener winder changes to bright copper and increases in width"
+        ],
+        "preservationChecks": [
+          "Planet traversal, gardener pose/animation and beacon placement persist",
+          "Pedal causes both light transitions"
+        ]
+      },
+      "aestheticReview": [
+        "Frost, greenhouse and character form a coherent miniature scale",
+        "Violet light is distinct against cool frost without erasing forms"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "heldout-hero-01-ratchet-press",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Make an original isolated ratchet arbor press as a mechanical close-up. Show explicit teeth, spring-loaded pawl, metal ram, steel base plate and a rubberized grip. Each lever press should visibly advance the ram one notch, and a release should free it smoothly.",
+      "requiredRoles": [
+        {
+          "id": "frame",
+          "expected": "cast press frame and steel plate"
+        },
+        {
+          "id": "gear",
+          "expected": "ratchet gear with visible teeth"
+        },
+        {
+          "id": "pawl",
+          "expected": "independently moving sprung pawl"
+        },
+        {
+          "id": "ram",
+          "expected": "guided vertical ram"
+        },
+        {
+          "id": "lever",
+          "expected": "rubber grip, advance and release controls"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Press lever twice",
+          "expected": "Pawl engages visibly and ram advances by discrete repeated steps"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Use release",
+          "expected": "Ram returns along its guide with believable disengagement"
+        }
+      ],
+      "followUp": {
+        "request": "Make only the lever grip longer and add two raised rings near its end.",
+        "changeChecks": [
+          "Lever grip increases in length and has two visible raised rings"
+        ],
+        "preservationChecks": [
+          "Ratchet tooth count, step, ram line and pawl joint stay stable",
+          "Release and restart of advance remain functional"
+        ]
+      },
+      "aestheticReview": [
+        "Pawl movement reads at close range without obvious penetration",
+        "Metal, rubber and casting surfaces remain distinct"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "heldout-hero-02-bronze-koi",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Create an original bronze koi desk sculpture with translucent-looking amber fins on an elevated stand. Let the head, midbody and tail follow a slow mechanical swim cycle, and allow pausing in any pose for inspection.",
+      "requiredRoles": [
+        {
+          "id": "head",
+          "expected": "sculpted bronze koi head"
+        },
+        {
+          "id": "body",
+          "expected": "curved linked body segments"
+        },
+        {
+          "id": "fins",
+          "expected": "amber fins with readable thin edges"
+        },
+        {
+          "id": "tail",
+          "expected": "separately moving overlapping tail section"
+        },
+        {
+          "id": "stand",
+          "expected": "elevated support aligned to model center"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Start, observe two cycles and pause",
+          "expected": "Body and tail proceed in coordinated visible rhythm, then hold a pose"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Orbit paused from below and behind",
+          "expected": "Stand remains connected and fin silhouettes stay clean"
+        }
+      ],
+      "followUp": {
+        "request": "Make only the dorsal fin smoky blue without changing its profile.",
+        "changeChecks": [
+          "Dorsal fin changes to smoky blue and holds the original outline"
+        ],
+        "preservationChecks": [
+          "Head, fin geometry, stand transform and swim phase relationships stay stable",
+          "Pause and resume keep working"
+        ]
+      },
+      "aestheticReview": [
+        "Bronze wraps cleanly around ribs and scales",
+        "Fins read as thin amber surfaces in the initial version"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    },
+    {
+      "id": "heldout-hero-03-rain-gauge",
+      "journey": "hero-model",
+      "targetProfile": "hero",
+      "prompt": "Build an original tabletop rain gauge that I can inspect from all angles. Show a clear graduated tube, copper funnel, pivoting drain tap, a dark base and an adjustable orange marker ring. Let me fill and drain the gauge with visible level changes.",
+      "requiredRoles": [
+        {
+          "id": "tube",
+          "expected": "graduated visible water tube with distinct levels"
+        },
+        {
+          "id": "funnel",
+          "expected": "separate copper funnel aligned to tube center"
+        },
+        {
+          "id": "tap",
+          "expected": "operable pivoting drain tap"
+        },
+        {
+          "id": "base",
+          "expected": "sturdy dark base and support foot"
+        },
+        {
+          "id": "ring",
+          "expected": "orange marker ring moveable vertically"
+        }
+      ],
+      "observableInteractions": [
+        {
+          "id": "interaction-1",
+          "action": "Fill to a graduation then turn the tap",
+          "expected": "Level rises to a visible step then falls during drainage"
+        },
+        {
+          "id": "interaction-2",
+          "action": "Slide the marker ring up and down",
+          "expected": "Marker follows the tube vertically without draining or refilling it"
+        }
+      ],
+      "followUp": {
+        "request": "Swap only the funnel surface from copper to matte ivory ceramic.",
+        "changeChecks": [
+          "Funnel reads as ivory ceramic while preserving silhouette and spout location"
+        ],
+        "preservationChecks": [
+          "Funnel joint, tube calibration, ring slider range and tap pivot remain stable",
+          "Fill and drain still change visible levels"
+        ]
+      },
+      "aestheticReview": [
+        "Gradations and waterline are readable at close range",
+        "Funnel lip thickness and copper-to-tube joint look plausible"
+      ],
+      "evidence": {
+        "staticFixture": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        },
+        "liveComparison": {
+          "status": "not-run",
+          "artifactId": null,
+          "requestId": null,
+          "observed": null,
+          "timingMs": null
+        }
+      }
+    }
+  ]
+}
