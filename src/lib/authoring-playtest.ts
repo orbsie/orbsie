@@ -1,3 +1,5 @@
+import { requirePlaybackAsset } from "./asset-playback-catalog";
+import { catalogAnimationSample } from "./catalog-animation-playback";
 import { resolvedEntityLightIntensity } from "./entity-light";
 import {
   authoringPlaytestInputSchema,
@@ -22,6 +24,7 @@ import { GameSession, type GameSessionInput } from "./game-session";
 import { createVerificationRigidBodySession } from "./game-rigid-body-loader";
 import {
   gameObjectPairKey,
+  PLAYER_GROUND_CENTER_Y,
   stepGameProgram,
   type GameProgramEntry,
   type GameProgramState,
@@ -550,6 +553,12 @@ async function verifyGameScenarios(
     const needsInputResponse = scenario.checks.some(
       (check) => check.type === "input-response",
     );
+    const needsMotionCounterfactual = scenario.checks.some(
+      (check) =>
+        check.type === "planet-walk" ||
+        ((check.type === "entity-moved" || check.type === "catalog-clip") &&
+          check.inputDependent),
+    );
     const needsNeutralCollections = scenario.checks.some(
       ({ type }) => type === "collect-after-input",
     );
@@ -576,6 +585,7 @@ async function verifyGameScenarios(
     const needsNeutralBlockers = blockers.some(({ check }) => !check.fromId);
     const baselineSession =
       needsInputResponse ||
+      needsMotionCounterfactual ||
       needsNeutralCollections ||
       needsNeutralBlockers ||
       neutralWinFrames > 0
@@ -821,7 +831,9 @@ async function verifyGameScenarios(
       : undefined;
     const movingIds = new Set(
       scenario.checks.flatMap((check) =>
-        check.type === "entity-moved" ? [check.entityId] : [],
+        check.type === "entity-moved" || check.type === "entity-position"
+          ? [check.entityId]
+          : [],
       ),
     );
     const motionScene = movingIds.size
@@ -830,7 +842,7 @@ async function verifyGameScenarios(
     const motion = project.entities.flatMap((entity) => {
       const start = motionScene?.entities.get(entity.id)?.worldPosition;
       return movingIds.has(entity.id) && start && isReadyRenderable(entity)
-        ? [{ entity, start, farthest: 0, seen: false }]
+        ? [{ entity, start, farthest: 0, inputFarthest: 0, seen: false }]
         : [];
     });
     let frames = 0;
@@ -931,6 +943,7 @@ async function verifyGameScenarios(
           baseline &&
           (frames === 1 ||
             needsNeutralCollections ||
+            needsMotionCounterfactual ||
             (needsInputResponse && !inputResponded))
         ) {
           baselineFrames = frames;
@@ -1039,16 +1052,35 @@ async function verifyGameScenarios(
               track.entity,
               frames * STEP_SECONDS,
               override,
+              candidateSession.entityOverride,
+              candidateSession.catalogAttachmentPose,
+            );
+            const traveled = Math.hypot(
+              elements[12] - track.start[0],
+              elements[13] - track.start[1],
+              elements[14] - track.start[2],
             );
             track.seen = true;
-            track.farthest = Math.max(
-              track.farthest,
-              Math.hypot(
-                elements[12] - track.start[0],
-                elements[13] - track.start[1],
-                elements[14] - track.start[2],
-              ),
-            );
+            track.farthest = Math.max(track.farthest, traveled);
+            if (baselineSession && needsMotionCounterfactual) {
+              const neutral = runtimeEntityMatrix(
+                motionScene,
+                track.entity,
+                frames * STEP_SECONDS,
+                baselineSession.entityOverride(track.entity.id),
+                baselineSession.entityOverride,
+                baselineSession.catalogAttachmentPose,
+              ).elements;
+              const displacement = Math.hypot(
+                elements[12] - neutral[12],
+                elements[13] - neutral[13],
+                elements[14] - neutral[14],
+              );
+              track.inputFarthest = Math.max(
+                track.inputFarthest,
+                Math.min(traveled, displacement),
+              );
+            }
           }
         if (performance.now() - begin > VERIFICATION_BUDGET_MS) {
           caseInconclusive = true;
@@ -1087,6 +1119,7 @@ async function verifyGameScenarios(
     let restartVerified = false;
     let replayStatus: VerificationCheckResult["status"] = "inconclusive";
     const observedState = candidateSession.state;
+    const observedPlayer = candidate.player;
     const observedCollections = [...candidate.collections];
     if (baseline && neutralWinFrames) {
       const targetFrames = Math.max(neutralWinFrames, frames);
@@ -1296,7 +1329,115 @@ async function verifyGameScenarios(
           );
           status = !track?.seen
             ? "inconclusive"
-            : track.farthest >= check.minMeters
+            : (check.inputDependent ? track.inputFarthest : track.farthest) >=
+                check.minMeters
+              ? "passed"
+              : "failed";
+          break;
+        }
+        case "entity-position": {
+          const entity = motion.find(
+            (track) => track.entity.id === check.entityId,
+          )?.entity;
+          if (!entity || !motionScene) {
+            status = "inconclusive";
+            break;
+          }
+          const elements = runtimeEntityMatrix(
+            motionScene,
+            entity,
+            frames * STEP_SECONDS,
+            state?.entityOverrides[entity.id],
+            (id) => state?.entityOverrides[id],
+            candidateSession.catalogAttachmentPose,
+          ).elements;
+          const positionMatches =
+            Math.hypot(
+              elements[12] - check.position[0],
+              elements[13] - check.position[1],
+              elements[14] - check.position[2],
+            ) < 0.03;
+          const length = Math.hypot(elements[4], elements[5], elements[6]);
+          const upMatches =
+            !check.up ||
+            (length > 0 &&
+              Math.hypot(
+                elements[4] / length - check.up[0],
+                elements[5] / length - check.up[1],
+                elements[6] / length - check.up[2],
+              ) < 0.02);
+          status =
+            state?.entityOverrides[entity.id]?.visible !== false &&
+            positionMatches &&
+            upMatches
+              ? "passed"
+              : "failed";
+          break;
+        }
+        case "catalog-clip": {
+          const entity = project.entities.find(
+            ({ id }) => id === check.entityId,
+          );
+          const geometry = entity?.geometry;
+          const profile =
+            geometry?.kind === "asset"
+              ? requirePlaybackAsset(geometry.assetId).runtimeProfile
+              : undefined;
+          const initialClip =
+            (geometry?.kind === "asset" ? geometry.animationClip : undefined) ??
+            profile?.defaultClip;
+          if (!state || !profile?.clips.some(({ id }) => id === check.clipId)) {
+            status = "failed";
+            break;
+          }
+          const sample = catalogAnimationSample(
+            initialClip,
+            state.entityOverrides[check.entityId]?.catalogAnimation,
+            state.elapsed,
+          );
+          const neutral = baselineSession?.state;
+          const neutralClip =
+            neutral &&
+            catalogAnimationSample(
+              initialClip,
+              neutral.entityOverrides[check.entityId]?.catalogAnimation,
+              neutral.elapsed,
+            ).clip;
+          status =
+            state.entityOverrides[check.entityId]?.visible !== false &&
+            sample.clip === check.clipId &&
+            (!sample.blend || sample.blend.weight > 0) &&
+            (!check.inputDependent || (neutral && neutralClip !== sample.clip))
+              ? "passed"
+              : "failed";
+          break;
+        }
+        case "planet-walk": {
+          const controller = project.game?.controller;
+          if (
+            !baseline ||
+            controller?.type !== "planet" ||
+            !observedPlayer.planet
+          ) {
+            status = "inconclusive";
+            break;
+          }
+          const position = observedPlayer.position;
+          const fromCenter = Math.hypot(
+            position[0] - controller.center[0],
+            position[1] - controller.center[1],
+            position[2] - controller.center[2],
+          );
+          const displaced = Math.hypot(
+            position[0] - baseline.player.position[0],
+            position[1] - baseline.player.position[1],
+            position[2] - baseline.player.position[2],
+          );
+          status =
+            observedPlayer.planet.grounded &&
+            displaced >= check.minMeters &&
+            Math.abs(fromCenter - controller.radius - PLAYER_GROUND_CENTER_Y) <
+              0.08
               ? "passed"
               : "failed";
           break;

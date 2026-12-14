@@ -2031,7 +2031,7 @@ export function applyOperation(
           interactionPrefabEntityIds(spec).includes(c.id),
         );
         for (const { spec } of removed)
-          game = withoutInteractionPrefabRules(game, spec);
+          game = withoutInteractionPrefabRules(game, spec, existing);
         const retained = interactionPrefabs.filter(
           (entry) => !removed.includes(entry),
         );

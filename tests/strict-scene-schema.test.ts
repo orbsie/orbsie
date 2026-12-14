@@ -271,9 +271,9 @@ describe("strict scene wire schema", () => {
   });
 
   it.each([
-    { localModeling: false, recipePatches: false, maxBytes: 153_000 },
-    { localModeling: false, recipePatches: true, maxBytes: 188_500 },
-    { localModeling: true, recipePatches: true, maxBytes: 194_500 },
+    { localModeling: false, recipePatches: false, maxBytes: 160_000 },
+    { localModeling: false, recipePatches: true, maxBytes: 195_000 },
+    { localModeling: true, recipePatches: true, maxBytes: 201_500 },
   ])(
     "projects bounded closed presence wrappers with local modeling $localModeling and recipe edits $recipePatches",
     ({ localModeling, recipePatches, maxBytes }) => {
@@ -292,8 +292,8 @@ describe("strict scene wire schema", () => {
       // Planet controls, light, prefab, and attachment inputs bring the measured
       // baselines to 146,709 / 182,085 / 188,316 bytes. The dedicated catalog
       // part operation adds 1,808 bytes without repeating its edits in set_geometry.
-      // The five native prefab variants add 2,906 bytes, for final sizes
-      // of 151,423 / 186,799 / 193,030 bytes.
+      // Prefab variants and independent motion checks bring the measured sizes
+      // to 157,976 / 193,352 / 199,583 bytes.
       expect(Buffer.byteLength(encoded)).toBeLessThan(maxBytes);
       expect(encoded.length).toBeGreaterThan(23_992);
 

@@ -1,3 +1,13 @@
+import { createHash } from "node:crypto";
+import { inspectCatalogGlb } from "../scripts/lib/catalog-glb-inspection.mjs";
+import {
+  assetManifest,
+  installCatalogRelease,
+  type AssetId,
+} from "../src/lib/asset-catalog";
+import { installWorldPlaybackAssets } from "../src/lib/asset-playback-catalog";
+import { CATALOG_ARTICULATION_PROFILE } from "../src/lib/catalog-runtime-profile.mjs";
+import { catalogArticulationFixture } from "./fixtures/catalog-articulation";
 import {
   assertAuthoringEditCommand,
   assertAuthoringEditResult,
@@ -353,7 +363,7 @@ describe("portable interaction prefabs", () => {
       },
     }));
     const proposed = [proof, { ...proof, cases: proof.cases.slice(0, 1) }];
-    const savedProject = { interactionPrefabs: bindings };
+    const savedProject = { ...project, interactionPrefabs: bindings };
     const plans = sceneGameplayVerificationPlans(savedProject, proposed);
     expect(plans).toHaveLength(MAX_SCENE_GAMEPLAY_SUITES);
     expect(sceneGameplayVerificationPlans(savedProject, plans)).toEqual(plans);
@@ -408,7 +418,13 @@ async function authorPrefab(
     browserModeling = true,
     selected,
     strict = false,
-  }: { browserModeling?: boolean; selected?: string; strict?: boolean } = {},
+    prompt = "Bind the lamp switch",
+  }: {
+    browserModeling?: boolean;
+    selected?: string;
+    strict?: boolean;
+    prompt?: string;
+  } = {},
 ) {
   const commit = { type: "commit_revision", message: "The lamp works." };
   const wireCommit = strict
@@ -445,7 +461,7 @@ async function authorPrefab(
     key: "fixture-key-for-prefabs",
     project,
     selected,
-    prompt: "Bind the lamp switch",
+    prompt,
     browserModeling,
     ...(strict ? { outputFormat: "json-schema-strict" as const } : {}),
     prepareBackgroundReview: true,
@@ -666,5 +682,348 @@ describe("interaction prefab authoring stream", () => {
     expect(records).toHaveLength(1);
     expect(records[0]).toMatchObject({ error: expect.any(String) });
     expect(onComplete).not.toHaveBeenCalled();
+  });
+});
+
+const character: InteractionPrefab = {
+  version: 1,
+  id: "guide",
+  kind: "character-route",
+  targetId: "guide",
+  triggerId: "switch",
+  destination: [0, 1, 3],
+  duration: 0.65,
+  idleClip: "clip-0",
+  walkClip: "clip-1",
+  interactionClip: "clip-2",
+};
+const shuttle: InteractionPrefab = {
+  version: 1,
+  id: "ferry",
+  kind: "shuttle",
+  targetId: "ferry",
+  destination: [2, 0, 0],
+  duration: 0.8,
+  seatId: "seat",
+  seatNodeId: "node-3",
+  seatPosition: [0, 1.5, 0],
+};
+const planet: InteractionPrefab = {
+  version: 1,
+  id: "sphere",
+  kind: "planet-surface",
+  targetId: "sphere",
+  radius: 4,
+  anchors: [
+    { entityId: "lamp", direction: [1, 1, 0] },
+    { entityId: "switch", direction: [0, 1, 0.3], offset: 0.15 },
+  ],
+  nightLampId: "lantern",
+};
+
+async function motionScene() {
+  const movingBytes = catalogArticulationFixture((json) => {
+    const animation = structuredClone(json.animations[1]);
+    animation.name = "Interaction";
+    animation.channels[0].target.node = 1;
+    json.animations.push(animation);
+  });
+  const shuttleBytes = catalogArticulationFixture((json) => {
+    delete json.nodes[0].skin;
+    json.skins.length = 0;
+    delete json.meshes[0].primitives[0].attributes.JOINTS_0;
+    delete json.meshes[0].primitives[0].attributes.WEIGHTS_0;
+    json.animations.length = 0;
+    Object.assign(json.nodes[3], { translation: [0.25, 0, 0.25] });
+  });
+  const records = await Promise.all(
+    [
+      { bytes: movingBytes, name: "guide", tags: [] },
+      { bytes: shuttleBytes, name: "ferry", tags: ["platform"] },
+    ].map(async ({ bytes, name, tags }) => {
+      const sha256 = createHash("sha256").update(bytes).digest("hex");
+      const inspected = await inspectCatalogGlb(bytes, {
+        runtimeProfile: CATALOG_ARTICULATION_PROFILE,
+        nodeIndices: [3],
+      });
+      return {
+        id: `fixture.motion-${name}` as AssetId,
+        path: `/models/catalog/${sha256}.glb`,
+        sizeBytes: bytes.byteLength,
+        sha256,
+        tags,
+        ...inspected,
+      };
+    }),
+  );
+  const assets = records.map((record) => ({
+    ...assetManifest.assets[0],
+    ...record,
+    bounds: { ...record.bounds, origin: "authored fixture origin" },
+    label: record.id,
+    storage: "gcs" as const,
+    promptSummary:
+      "A bounded source rig used to exercise the interaction compiler.",
+  }));
+  installCatalogRelease({
+    version: "motion-prefab-fixture",
+    assets,
+    sources: [],
+    searchIds: [],
+  });
+  const base = scene();
+  return projectSchema.parse({
+    ...base,
+    entities: [
+      ...base.entities,
+      ...records.map(({ id }, i) => ({
+        id: i === 0 ? "guide" : "ferry",
+        label: i === 0 ? "Guide" : "Ferry",
+        stage: "ready",
+        position: [0, i === 0 ? 1 : 0, 0],
+        scale: [1, 1, 1],
+        ...(i === 1 ? { rotation: [0, Math.PI / 2, 0] } : {}),
+        geometry: { kind: "asset", assetId: id, detail: "refined" },
+      })),
+      { ...base.entities[0], id: "seat", label: "Seat" },
+    ],
+  });
+}
+
+describe("character routes, shuttles and planet surfaces", () => {
+  afterEach(() =>
+    installWorldPlaybackAssets(
+      assetManifest,
+      assetManifest.assets.map(({ id }) => id),
+    ),
+  );
+
+  it("lowers a native strict character route and independently measures movement, idle and interaction after reload", async () => {
+    const before = await motionScene();
+    const result = await authorPrefab(
+      before,
+      {
+        type: "bind_interaction_prefab",
+        expectedRevision: null,
+        prefab: character,
+      },
+      { strict: true, prompt: "Build a guided character route" },
+    );
+    expect(result.records.map(({ type }) => type)).toEqual([
+      "set_game",
+      "record_interaction_prefab",
+      "commit_revision",
+    ]);
+    const saved = projectSchema.parse(
+      JSON.parse(JSON.stringify(applyCommands(before, result.records))),
+    );
+    const [proof] = sceneGameplayVerificationPlans(saved);
+    const verified = await verifyGameInBackground(
+      saved,
+      proof,
+      AbortSignal.timeout(3000),
+    );
+    expect(verified.status, JSON.stringify(verified.cases)).toBe("passed");
+    expect(saved.game!.rules[0]).toEqual(before.game!.rules[0]);
+
+    const neutralMotion = projectSchema.parse({
+      ...saved,
+      game: {
+        ...saved.game,
+        rules: saved.game!.rules.map((rule) =>
+          rule.id === "pf_guide_out"
+            ? {
+                ...rule,
+                trigger: { type: "timer", seconds: 1 / 60, repeat: false },
+              }
+            : rule,
+        ),
+      },
+    });
+    const simulated = await runGameVerification(
+      neutralMotion,
+      proof,
+      AbortSignal.timeout(3000),
+    );
+    expect(simulated.status).toBe("failed");
+    expect(simulated.cases[0].checks).toContainEqual({
+      type: "entity-moved",
+      status: "failed",
+    });
+
+    expect(() =>
+      compileInteractionPrefab({ ...character, walkClip: "clip-8" }, before),
+    ).toThrow("admitted");
+    const changed = applyCommands(
+      saved,
+      compileInteractionPrefab(
+        { ...character, destination: [1, 1, 3] },
+        saved,
+        { expectedRevision: 0 },
+      ).commands,
+    );
+    expect(changed.interactionPrefabs?.[0]).toMatchObject({
+      revision: 1,
+      spec: { destination: [1, 1, 3] },
+    });
+    expect(changed.game!.rules[0]).toEqual(before.game!.rules[0]);
+    expect(() =>
+      compileInteractionPrefab(character, changed, { expectedRevision: 0 }),
+    ).toThrow("revision");
+  });
+
+  it("controls a bounded shuttle with the two inputs and moves an exact-node seat", async () => {
+    const source = await motionScene();
+    const streamed = await authorPrefab(
+      source,
+      {
+        type: "bind_interaction_prefab",
+        expectedRevision: null,
+        prefab: shuttle,
+      },
+      { strict: true, prompt: "Set up a two-dock shuttle with a seat" },
+    );
+    expect(streamed.records.map(({ type }) => type)).toEqual([
+      "set_transform",
+      "set_game",
+      "record_interaction_prefab",
+      "commit_revision",
+    ]);
+    const saved = projectSchema.parse(
+      JSON.parse(JSON.stringify(applyCommands(source, streamed.records))),
+    );
+    expect(saved.entities.find(({ id }) => id === "seat")?.attachment).toEqual({
+      parentEntityId: "ferry",
+      nodeId: "node-3",
+    });
+    const [proof] = sceneGameplayVerificationPlans(saved);
+    const verified = await runGameVerification(
+      saved,
+      proof,
+      AbortSignal.timeout(3000),
+    );
+    expect(verified.status, JSON.stringify(verified.cases)).toBe("passed");
+    expect(() =>
+      compileInteractionPrefab({ ...shuttle, seatNodeId: "node-0" }, source),
+    ).toThrow("admitted seat");
+    const brokenSeat = projectSchema.parse({
+      ...saved,
+      entities: saved.entities.map((entity) =>
+        entity.id === "seat" ? { ...entity, attachment: undefined } : entity,
+      ),
+    });
+    const failed = await runGameVerification(
+      brokenSeat,
+      proof,
+      AbortSignal.timeout(3000),
+    );
+    expect(
+      failed.cases[0].checks
+        .filter(({ type }) => type === "entity-moved")
+        .map(({ status }) => status),
+    ).toEqual(["passed", "failed"]);
+  });
+
+  it("walks the composed spherical surface and verifies radial props and the existing night lamp", async () => {
+    const before = bind(lamp).project;
+    const shell = {
+      id: "sphere",
+      label: "Round shell",
+      stage: "ready",
+      position: [0, 0, 0],
+      scale: [1, 1, 1],
+      geometry: {
+        kind: "custom",
+        detail: "refined",
+        parts: [
+          {
+            shape: "sphere",
+            position: [0, 0, 0],
+            scale: [4, 4, 4],
+            color: "#335688",
+          },
+        ],
+      },
+    };
+    const start = projectSchema.parse({
+      ...before,
+      entities: [...before.entities, shell],
+    });
+    const streamed = await authorPrefab(
+      start,
+      {
+        type: "bind_interaction_prefab",
+        expectedRevision: null,
+        prefab: {
+          ...planet,
+          anchors: {
+            present: true,
+            value: planet.anchors!.map(({ offset, ...anchor }) => ({
+              ...anchor,
+              offset:
+                offset === undefined
+                  ? { present: false }
+                  : { present: true, value: offset },
+            })),
+          },
+          nightLampId: { present: true, value: planet.nightLampId },
+        },
+      },
+      {
+        strict: true,
+        prompt: "Compose a radial planet surface and night lighting",
+      },
+    );
+    expect(streamed.records.map(({ type }) => type)).toEqual([
+      "set_transform",
+      "set_transform",
+      "set_environment",
+      "set_game",
+      "record_interaction_prefab",
+      "commit_revision",
+    ]);
+    const saved = projectSchema.parse(
+      JSON.parse(JSON.stringify(applyCommands(start, streamed.records))),
+    );
+    expect(saved.game?.controller).toEqual({
+      type: "planet",
+      center: [0, 0, 0],
+      radius: 4,
+    });
+    expect(saved.environment.sky).toBe("#13182f");
+    expect(saved.game!.rules).toEqual(start.game!.rules);
+    const plans = sceneGameplayVerificationPlans(saved);
+    expect(plans).toHaveLength(2);
+    for (const plan of plans) {
+      const result = await runGameVerification(
+        saved,
+        plan,
+        AbortSignal.timeout(3000),
+      );
+      expect(result.status, JSON.stringify(result.cases)).toBe("passed");
+    }
+    expect(() =>
+      compileInteractionPrefab({ ...planet, radius: 5 }, start),
+    ).toThrow("scaled radius");
+    const grid = projectSchema.parse({
+      ...start,
+      game: {
+        ...start.game,
+        controller: {
+          type: "grid",
+          cellSize: 1,
+          stepSeconds: 0.3,
+          repeat: "hold",
+        },
+      },
+    });
+    expect(() => compileInteractionPrefab(planet, grid)).toThrow(
+      "different player controller",
+    );
+    const withoutShell = applyCommands(saved, [
+      { type: "remove_entity", id: "sphere" },
+    ]);
+    expect(withoutShell.game?.controller).toBeUndefined();
+    expect(withoutShell.game?.rules).toEqual(start.game?.rules);
   });
 });

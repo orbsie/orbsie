@@ -1,3 +1,4 @@
+import { CATALOG_CLIP_ID_PATTERN } from "./catalog-runtime-profile.mjs";
 import { z } from "zod";
 import { authoringPlaytestSegmentsSchema } from "./authoring-playtest-input";
 import {
@@ -75,6 +76,23 @@ const checkSchema = z.discriminatedUnion("type", [
     type: z.literal("entity-moved"),
     entityId,
     minMeters: z.number().min(0.05).max(1000),
+    inputDependent: z.boolean().optional(),
+  }),
+  z.strictObject({
+    type: z.literal("entity-position"),
+    entityId,
+    position: z.tuple([z.number(), z.number(), z.number()]),
+    up: z.tuple([z.number(), z.number(), z.number()]).optional(),
+  }),
+  z.strictObject({
+    type: z.literal("catalog-clip"),
+    entityId,
+    clipId: z.string().regex(CATALOG_CLIP_ID_PATTERN),
+    inputDependent: z.boolean().optional(),
+  }),
+  z.strictObject({
+    type: z.literal("planet-walk"),
+    minMeters: z.number().min(0.05).max(100),
   }),
   z.strictObject({
     type: z.literal("traverse"),
@@ -190,7 +208,13 @@ export function gameVerificationCheckLabel(check: GameVerificationCheck) {
     case "grid-blocker":
       return "required passage";
     case "entity-moved":
-      return "character movement";
+      return "object movement";
+    case "entity-position":
+      return "object placement";
+    case "catalog-clip":
+      return "animation clip";
+    case "planet-walk":
+      return "spherical traversal";
     case "traverse":
       return "traversal";
     case "object-contact":
@@ -297,6 +321,8 @@ export function missingGameVerificationCoverage(
         check.type === "collect-after-input" ||
         check.type === "grid-blocker" ||
         check.type === "entity-moved" ||
+        check.type === "planet-walk" ||
+        (check.type === "catalog-clip" && check.inputDependent) ||
         check.type === "object-contact" ||
         check.type === "traverse"
       )

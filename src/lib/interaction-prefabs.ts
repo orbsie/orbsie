@@ -10,7 +10,20 @@ import {
   gameVerificationPlanSchema,
   type GameVerificationPlan,
 } from "./game-verification-plan";
-import type { ModelCommand, Project } from "./protocol";
+import type { Entity, ModelCommand, Project } from "./protocol";
+import {
+  characterRouteSchema,
+  compileMotionPrefab,
+  interactionEntityId,
+  interactionPosition,
+  interactionPrefabFields,
+  isMotionPrefab,
+  motionPrefabEntityIds,
+  motionPrefabRuleSuffixes,
+  motionPrefabVerification,
+  planetSurfaceSchema,
+  shuttleSchema,
+} from "./interaction-motion-prefabs";
 
 export const MAX_INTERACTION_PREFABS = 8;
 const MAX_PROPOSED_GAMEPLAY_SUITES = 2;
@@ -18,18 +31,10 @@ export const MAX_SCENE_GAMEPLAY_SUITES =
   MAX_PROPOSED_GAMEPLAY_SUITES + MAX_INTERACTION_PREFABS;
 
 const prefabRevision = z.number().int().min(0).max(2_147_483_647);
-const entityId = z.string().regex(/^[\w-]{1,80}$/);
-const vec = z.tuple([
-  z.number().finite().min(-5000).max(5000),
-  z.number().finite().min(-5000).max(5000),
-  z.number().finite().min(-5000).max(5000),
-]);
-const fields = {
-  version: z.literal(1),
-  id: z.string().regex(/^[a-z][a-z0-9]{0,11}$/),
-  targetId: entityId,
+const switchFields = {
+  ...interactionPrefabFields,
+  triggerId: interactionEntityId,
 };
-const switchFields = { ...fields, triggerId: entityId };
 export const interactionPrefabSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("lamp"),
@@ -40,24 +45,27 @@ export const interactionPrefabSchema = z.discriminatedUnion("kind", [
   z.strictObject({
     kind: z.literal("sliding-door"),
     ...switchFields,
-    openPosition: vec,
+    openPosition: interactionPosition,
   }),
   z.strictObject({
     kind: z.literal("hinged-door"),
     ...switchFields,
-    openRotation: vec,
+    openRotation: interactionPosition,
   }),
   z.strictObject({
     kind: z.literal("collectible"),
-    ...fields,
+    ...interactionPrefabFields,
     score: z.number().int().min(0).max(1000).default(1),
   }),
   z.strictObject({
     kind: z.literal("patrol"),
-    ...fields,
-    points: z.array(vec).min(2).max(16),
+    ...interactionPrefabFields,
+    points: z.array(interactionPosition).min(2).max(16),
     duration: z.number().finite().min(0.1).max(60),
   }),
+  characterRouteSchema,
+  shuttleSchema,
+  planetSurfaceSchema,
 ]);
 export type InteractionPrefab = z.input<typeof interactionPrefabSchema>;
 
@@ -84,6 +92,7 @@ export const recordInteractionPrefabCommandSchema = z.strictObject({
 });
 
 export function interactionPrefabEntityIds(spec: PrefabSpec) {
+  if (isMotionPrefab(spec)) return motionPrefabEntityIds(spec);
   return "triggerId" in spec
     ? [spec.targetId, spec.triggerId]
     : [spec.targetId];
@@ -95,6 +104,10 @@ function prefixFor(id: string) {
 
 function ownedRules(spec: PrefabSpec) {
   const prefix = prefixFor(spec.id);
+  if (isMotionPrefab(spec))
+    return new Set(
+      motionPrefabRuleSuffixes(spec.kind).map((suffix) => prefix + suffix),
+    );
   switch (spec.kind) {
     case "patrol":
       return new Set([prefix + "start"]);
@@ -113,11 +126,22 @@ function ownedRules(spec: PrefabSpec) {
 export function withoutInteractionPrefabRules(
   game: GameProgram,
   spec: PrefabSpec,
+  removedEntity?: Entity,
 ) {
   const owned = ownedRules(spec);
+  const { controller } = game;
+  const removeController =
+    spec.kind === "planet-surface" &&
+    removedEntity?.id === spec.targetId &&
+    controller?.type === "planet" &&
+    controller.radius === spec.radius &&
+    controller.center.every(
+      (coordinate, axis) => coordinate === removedEntity.position[axis],
+    );
   const variable = prefixFor(spec.id) + "state";
   return {
     ...game,
+    ...(removeController ? { controller: undefined } : {}),
     rules: game.rules.filter(({ id }) => !owned.has(id)),
     variables: game.variables.filter(({ name }) => name !== variable),
   };
@@ -167,12 +191,15 @@ function lampVerification(spec: Extract<PrefabSpec, { kind: "lamp" }>) {
 
 /** Saved switch proofs are rebuilt from their pinned inputs on every scene revision. */
 export function sceneGameplayVerificationPlans(
-  project: Pick<Project, "interactionPrefabs">,
+  project: Pick<Project, "interactionPrefabs" | "entities">,
   proposed: readonly (GameVerificationPlan | undefined)[] = [],
 ): GameVerificationPlan[] {
-  const saved = (project.interactionPrefabs ?? []).flatMap(({ spec }) =>
-    spec.kind === "lamp" ? [lampVerification(spec)] : [],
-  );
+  const saved = (project.interactionPrefabs ?? []).flatMap(({ spec }) => {
+    if (spec.kind === "lamp") return [lampVerification(spec)];
+    return isMotionPrefab(spec)
+      ? [motionPrefabVerification(spec, project)]
+      : [];
+  });
   // A browser can return its copy of a saved suite. Use the authoritative
   // reconstruction and keep the existing limit on independent proposals.
   const savedKeys = new Set(saved.map((plan) => JSON.stringify(plan)));
@@ -240,6 +267,20 @@ export function compileInteractionPrefab(
   if (!previous && existing.length >= MAX_INTERACTION_PREFABS)
     throw Error("This world reached its interaction prefab limit.");
   if (
+    previous?.spec.kind === "shuttle" &&
+    spec.kind === "shuttle" &&
+    previous.spec.seatId !== spec.seatId
+  )
+    throw Error("Rebinding preserves the shuttle's attached seat.");
+  if (
+    spec.kind === "planet-surface" &&
+    existing.some(
+      ({ spec: entry }) =>
+        entry.kind === "planet-surface" && entry.id !== spec.id,
+    )
+  )
+    throw Error("The world already has a planet surface prefab.");
+  if (
     existing.some(
       ({ spec: entry }) =>
         entry.id !== spec.id && entry.targetId === spec.targetId,
@@ -254,12 +295,31 @@ export function compileInteractionPrefab(
     ? withoutInteractionPrefabRules(program, previous.spec)
     : program;
   if (
-    prior.rules.some(({ id }) => id.startsWith(prefix)) ||
+    prior.rules.some(
+      ({ id, trigger, actions }) =>
+        id.startsWith(prefix) ||
+        (trigger.type === "countdown" && trigger.name.startsWith(prefix)) ||
+        actions.some(
+          (action) =>
+            (action.type === "start_countdown" ||
+              action.type === "cancel_countdown") &&
+            action.name.startsWith(prefix),
+        ),
+    ) ||
     prior.variables.some(({ name: key }) => key.startsWith(prefix))
   )
     throw Error("This interaction namespace is already in use.");
-  const commands: ModelCommand[] = [];
-  const rules: GameProgramRule[] = [];
+  const motion = isMotionPrefab(spec)
+    ? compileMotionPrefab(
+        spec,
+        target,
+        { ...project, game: prior },
+        prefix,
+        previous !== undefined,
+      )
+    : undefined;
+  const commands: ModelCommand[] = motion?.commands ?? [];
+  const rules: GameProgramRule[] = motion?.rules ?? [];
   const initial = spec.kind === "lamp" && spec.initialOn ? 1 : 0;
   let verification: GameVerificationPlan | undefined;
   const rule = (
@@ -288,7 +348,9 @@ export function compileInteractionPrefab(
     name,
     value,
   });
-  if (spec.kind === "patrol") {
+  if (isMotionPrefab(spec)) {
+    verification = motionPrefabVerification(spec, project);
+  } else if (spec.kind === "patrol") {
     rule("start", { type: "start" }, [
       {
         type: "move_path",
@@ -406,16 +468,20 @@ export function compileInteractionPrefab(
   }
   const game = gameProgramSchema.parse({
     ...prior,
+    ...(motion?.controller ? { controller: motion.controller } : {}),
     instructions:
       prior.instructions ??
+      motion?.instructions ??
       ("triggerId" in spec
         ? "Click or tap the switch to change its state. Restart to restore the scene."
         : spec.kind === "collectible"
           ? "Move to collect the objects. Restart to play again."
           : "Explore the scene. Restart to restore it."),
-    variables: mergePrefabItems(program.variables, prior.variables, [
-      { name, initial },
-    ]),
+    variables: mergePrefabItems(
+      program.variables,
+      prior.variables,
+      spec.kind === "planet-surface" ? [] : [{ name, initial }],
+    ),
     rules: mergePrefabItems(program.rules, prior.rules, rules),
   });
   commands.push(
