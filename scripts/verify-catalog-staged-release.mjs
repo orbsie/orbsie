@@ -54,6 +54,9 @@ for (const root of roots) {
         ? {
             runtimeProfile: asset.runtimeProfile.schemaVersion,
             defaultClip: asset.runtimeProfile.defaultClip,
+            editableNodeIndices: asset.runtimeProfile.parts?.map(({ id }) =>
+              Number(id.slice(5)),
+            ),
             nodeIndices: asset.runtimeProfile.nodes?.map(({ id }) =>
               Number(id.slice(5)),
             ),

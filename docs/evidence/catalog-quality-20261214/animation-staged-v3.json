@@ -1,0 +1,170 @@
+{
+  "schemaVersion": "orbsie.catalog-stage-verification/v1",
+  "modelCount": 27,
+  "animationCount": 27,
+  "licenseCount": 4,
+  "reports": [
+    {
+      "id": "kenney.cube-pets.animal-beaver",
+      "sha256": "052603693c08bf7b0fd3a079c070ea2a853faa78401c3bdf9470ab7b1c3b1eb9",
+      "sizeBytes": 145436,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-bee",
+      "sha256": "07258f1354c3068a796f9ef25c3df8af78a2a9dbcd0d8ef00191240589028295",
+      "sizeBytes": 158240,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-bunny",
+      "sha256": "6730b88b0b27ae3dc11e937a1a060d0d364d5181c7fd2ea97799ddbda164ceb5",
+      "sizeBytes": 128964,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-cat",
+      "sha256": "3e6e19b0e1215497b649924835c11f5d39d20b5c7d89ede0b9f433598472ed57",
+      "sizeBytes": 159124,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-caterpillar",
+      "sha256": "e84f096eecce0858994d686f38259afd34a8211442c5fdb40d8eb37f90c449e8",
+      "sizeBytes": 128356,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-chick",
+      "sha256": "abf401d91f4804097615d68e66d45b7edf2fbd2d9487af9bb4764e5b934dd7d7",
+      "sizeBytes": 122632,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-cow",
+      "sha256": "2a69e73f7aa716d57af75f89cc23452c3e078c6c271b89e9302a511ca4e24c98",
+      "sizeBytes": 123756,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-crab",
+      "sha256": "1e415b7429cdddf72081ddd371c75f30bc33d501e727f5bdeee8ce5c1de6b8c1",
+      "sizeBytes": 146508,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-deer",
+      "sha256": "07ec9f414b243c8fc06a8ac125e144962cf0fcdbacea33a523e8339e5ff7ec1e",
+      "sizeBytes": 147796,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-dog",
+      "sha256": "53464336be88e7ef8bb523f6c473eb51616836b2510722fa02fdc3423bed4fb3",
+      "sizeBytes": 116940,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-elephant",
+      "sha256": "f58f869a805187e4bd38b6b5ef086b04fe21c32e35672f8cb3269d5cf07d4f01",
+      "sizeBytes": 144644,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-fish",
+      "sha256": "e030b79c606ca61a32751ee03120042b53f3a61966327055c08a8c0b924af0a3",
+      "sizeBytes": 92164,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-fox",
+      "sha256": "9fe47f0284e42aaafc227802b0245e463056a5a52af817add3c99caec85526a9",
+      "sizeBytes": 137592,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-giraffe",
+      "sha256": "d214d3b37656d6d3058a0e06b9b1f120489f004ad50dfb3d36654d716c1cf816",
+      "sizeBytes": 130068,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-hog",
+      "sha256": "4ef6aa4f15bd362f348d24becae52c414fbeffd980abca38ca0af005f4ce1b90",
+      "sizeBytes": 138992,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-koala",
+      "sha256": "f5f634160faf5dc11431519b294914c3c7f9e16ef6d41a179222a5ca4f92669b",
+      "sizeBytes": 128404,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-lion",
+      "sha256": "8703bbf0ee9877eb2a0f2afc9e0c6393b0e5511a8f8570bef55080980ac4ef81",
+      "sizeBytes": 168664,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-monkey",
+      "sha256": "049225eb13a2e1b284901dfe8017c9029080e9159393893a7f3a640fa9895804",
+      "sizeBytes": 170608,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-panda",
+      "sha256": "6ac94f96759d52ec83a3df32efec3229a5c057505df8abc980538ae056249317",
+      "sizeBytes": 131020,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-parrot",
+      "sha256": "4f562e675ec1a4ecf518d3172a65cafe7b477baa2f3f536634f45929648308db",
+      "sizeBytes": 147936,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-penguin",
+      "sha256": "f5a4a84c67ed750f295bfb189e2da89d402a0f4d9a28c2730e29a71386407927",
+      "sizeBytes": 127608,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-pig",
+      "sha256": "15a7bc0b55820bc75f9fce12d8ed084c7541f2ffdebb0c0e4572704cd9abe24f",
+      "sizeBytes": 122732,
+      "animated": true
+    },
+    {
+      "id": "kenney.cube-pets.animal-tiger",
+      "sha256": "67c5cdc7aef0aeb492092af38f1dfce48dd509fbba105589519549c8889365c5",
+      "sizeBytes": 168068,
+      "animated": true
+    },
+    {
+      "id": "kenney.arcade.character-employee",
+      "sha256": "f70f24813bc9c67a3eacbb8b58a9311f3bf1580c4177935acda750718fcd278f",
+      "sizeBytes": 106388,
+      "animated": true
+    },
+    {
+      "id": "kenney.arcade.character-gamer",
+      "sha256": "52c8281197308e984860d65b9494c60515ce939945e419d133c21e30c2676a66",
+      "sizeBytes": 101752,
+      "animated": true
+    },
+    {
+      "id": "kenney.mini-forest.character-archer",
+      "sha256": "5f6a75cbeb9360d98f1fdb785345b632ad767f45bebe8fdcdf28ee0349a5e4a2",
+      "sizeBytes": 138140,
+      "animated": true
+    },
+    {
+      "id": "kenney.platformer.character-oobi",
+      "sha256": "69926b28742599194338815fd10e2c4c2f9a5666dd1409a560144635fa2196f9",
+      "sizeBytes": 174692,
+      "animated": true
+    }
+  ]
+}
