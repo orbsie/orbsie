@@ -1185,10 +1185,16 @@ export interface CatalogHeroCandidate {
     readonly contactSheetSha256: string;
     readonly angles: 3;
     readonly sourcePoseSamples: 0 | 2;
+    readonly closeup: {
+      readonly browserReportSha256: string;
+      readonly evidenceIndexSha256: string;
+      readonly views: 2;
+      readonly sourcePoseSamples: 0 | 2;
+    };
   };
   readonly qualification: {
     readonly catalogVisualAdmission: "approved";
-    readonly dedicatedCloseupReview: "pending";
+    readonly dedicatedCloseupReview: "approved-for-focal-use";
     readonly deviceDetailProfile: "pending";
     readonly kitRuntimeAcceptance: "pending";
   };
@@ -1196,10 +1202,31 @@ export interface CatalogHeroCandidate {
 
 const heroQualification = Object.freeze({
   catalogVisualAdmission: "approved",
-  dedicatedCloseupReview: "pending",
+  dedicatedCloseupReview: "approved-for-focal-use",
   deviceDetailProfile: "pending",
   kitRuntimeAcceptance: "pending",
 } as const);
+
+const heroCloseupReports = {
+  initial: {
+    browserReportSha256:
+      "53197500a0c042ce1cf08c10e69c356a83ce527101647f0f02723c9378b0cca7",
+    evidenceIndexSha256:
+      "9ff3b64a4b969a9f84df0a14af99bbacef2bcd85e358c3e5273f1e4ec4238ff4",
+  },
+  replacements: {
+    browserReportSha256:
+      "6583662ad08ffd6db4cf2a92f84346242c1426e1387c706c78b79c3faf2db698",
+    evidenceIndexSha256:
+      "fda465f102caabe42fa06080af4016b531b1a0ed47b196b804d557a1e42a0ef6",
+  },
+  finalist: {
+    browserReportSha256:
+      "18f56248bf92ef428c77c5e39e2138a8ba805049fc5ed554cfbdde51180565ab",
+    evidenceIndexSha256:
+      "c2014e4d43e2c54157c4a48db4ff4b7f44a5b967663ebdac4fc88e6baa484afa",
+  },
+} as const;
 
 const heroEvidenceGroups = [
   {
@@ -1212,6 +1239,7 @@ const heroEvidenceGroups = [
       "bbaa5fe677df56050d84fd2eb113fe0a945733a99ac68c4a03959082d16b487e",
     contactSheetSha256:
       "1e5014fa74ae1f3ac602d79a64a7edae23b12e8b17b4fe3a29c26882f103da2c",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1238,6 +1266,7 @@ const heroEvidenceGroups = [
       "bbaa5fe677df56050d84fd2eb113fe0a945733a99ac68c4a03959082d16b487e",
     contactSheetSha256:
       "afdaf5787e15a814a3571bfe15a9a15dd44d653c1afd205f6deaed8fc8580d9a",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1264,6 +1293,7 @@ const heroEvidenceGroups = [
       "cfed69173c2dedee28bd01edaeea3b91cb66b1a0765a346defb8c7ddd764e0e0",
     contactSheetSha256:
       "32e2272538622ca25d72fe82b6f7e1bba0311ac1a6d0a2043dca1243d8b36c10",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1330,31 +1360,6 @@ const heroEvidenceGroups = [
     ],
   },
   {
-    sourceId: "kenney-nature-kit-expansion-20261214",
-    sourceArchiveSha256:
-      "fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d",
-    reviewRecord:
-      "assets/catalog/admissions/expansion-20261214/visual-review.json",
-    browserReportSha256:
-      "cfed69173c2dedee28bd01edaeea3b91cb66b1a0765a346defb8c7ddd764e0e0",
-    contactSheetSha256:
-      "6098f9ea5f1ecfe428479ab80d6dcfe623df4de4d32f82c5040c3e702b3f8085",
-    candidates: [
-      {
-        asset: {
-          id: "kenney.nature.flower-red-b",
-          sha256:
-            "1ed430a4ee2be9e86649e1ce22ec23162814a3f8c2ad133117315db19293fc16",
-        },
-        label: "Red polygonal flower",
-        focus: "Leaf and bloom separation from the intended garden camera.",
-        triangles: 98,
-        textureCount: 0,
-        sourcePoseSamples: 0,
-      },
-    ],
-  },
-  {
     sourceId: "kenney-mini-forest-20261214",
     sourceArchiveSha256:
       "8691614018075a66458e35915b8c358c2e6178648aedadafcdf313b924aa6581",
@@ -1364,6 +1369,7 @@ const heroEvidenceGroups = [
       "cfed69173c2dedee28bd01edaeea3b91cb66b1a0765a346defb8c7ddd764e0e0",
     contactSheetSha256:
       "268932f8b0d539b1a6939cc656b562443f34027f52df4b8bf19dd0b5b6282f14",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1392,18 +1398,6 @@ const heroEvidenceGroups = [
       },
       {
         asset: {
-          id: "kenney.mini-forest.building-platform",
-          sha256:
-            "c318b4d425c0b65c99198cdd2546b16804115190480d381fd1db07b85df385f8",
-        },
-        label: "Forest lookout platform",
-        focus: "Deck rail readability and surface alignment when assembled.",
-        triangles: 508,
-        textureCount: 1,
-        sourcePoseSamples: 0,
-      },
-      {
-        asset: {
           id: "kenney.mini-forest.tent",
           sha256:
             "75614842ec8cad5e0a01df33f444583b136012bb69d81efc7e14814531f20104",
@@ -1427,6 +1421,7 @@ const heroEvidenceGroups = [
       "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
     contactSheetSha256:
       "62069800986d88880724d4d561098dfe792e68670c27d3926b935fda230f70c0",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1453,6 +1448,7 @@ const heroEvidenceGroups = [
       "cfed69173c2dedee28bd01edaeea3b91cb66b1a0765a346defb8c7ddd764e0e0",
     contactSheetSha256:
       "975bcfd8689a629f6919557646b546d9a1b4f8e8f6cb26877f649abe7be6c5f5",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1483,32 +1479,6 @@ const heroEvidenceGroups = [
     ],
   },
   {
-    sourceId: "kenney-nature-kit-expansion-20261214",
-    sourceArchiveSha256:
-      "fa7974a0d342bfe63c38664ba9f8ec1a4aab8ea25f099bdc56870e33588c4d9d",
-    reviewRecord:
-      "assets/catalog/admissions/expansion-20261214/wave-three/visual-review.json",
-    browserReportSha256:
-      "3c5e3f70122c5beadf4e01de27e2b67637b370708f4f8590c74b987f98a42f3c",
-    contactSheetSha256:
-      "d725a6786ca3d341c3d5e0a164d30e3e242c48dcfd3c7e61855f42d337d06a72",
-    candidates: [
-      {
-        asset: {
-          id: "kenney.nature.pot-large",
-          sha256:
-            "57e60214bc6ab1dc3764c9ffe80091ff45f2bfd49fbc313c1b68dcaab1537aef",
-        },
-        label: "Wide shallow terracotta planter",
-        focus:
-          "Rim and soil clearance when a plant is added by the scene author.",
-        triangles: 68,
-        textureCount: 0,
-        sourcePoseSamples: 0,
-      },
-    ],
-  },
-  {
     sourceId: "kenney-mini-arcade-animation-20261214",
     sourceArchiveSha256:
       "2acfe5cb44d392e834f77cf5488528c7cd45427cdf5fb941ce99856276158c19",
@@ -1518,6 +1488,7 @@ const heroEvidenceGroups = [
       "bbaa5fe677df56050d84fd2eb113fe0a945733a99ac68c4a03959082d16b487e",
     contactSheetSha256:
       "e2b0e08208876f67896bab9b895390b85438084ad5dd46388f449166f5e9263e",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1543,6 +1514,7 @@ const heroEvidenceGroups = [
       "cfed69173c2dedee28bd01edaeea3b91cb66b1a0765a346defb8c7ddd764e0e0",
     contactSheetSha256:
       "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1581,18 +1553,6 @@ const heroEvidenceGroups = [
         textureCount: 1,
         sourcePoseSamples: 0,
       },
-      {
-        asset: {
-          id: "kaykit.restaurant.wall-orderwindow",
-          sha256:
-            "19cea3342a3fc77ecdacd28844ada999d315ff187e2f1e12ec5adf5f5a91b23a",
-        },
-        label: "Food service counter window",
-        focus: "Window sill and counter opening readable at character scale.",
-        triangles: 206,
-        textureCount: 1,
-        sourcePoseSamples: 0,
-      },
     ],
   },
   {
@@ -1605,6 +1565,7 @@ const heroEvidenceGroups = [
       "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
     contactSheetSha256:
       "c535334c2d3439404a6b989f63b397c622903ade2fd83f50a5b535dfdb645b7c",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1643,19 +1604,8 @@ const heroEvidenceGroups = [
       "cfed69173c2dedee28bd01edaeea3b91cb66b1a0765a346defb8c7ddd764e0e0",
     contactSheetSha256:
       "e2f5ef0c25520b48c451c706536542762e038e1755c1987aabc3676a68c5fc43",
+    closeupReport: "initial",
     candidates: [
-      {
-        asset: {
-          id: "kenney.cave.gate-rock",
-          sha256:
-            "71974402fa3fc34e2b8982d5cdb0afd42a2b4d85c17470faed01b33cb8bed0aa",
-        },
-        label: "Gate rock",
-        focus: "Readability of the actual opening and rock surfaces close up.",
-        triangles: 360,
-        textureCount: 1,
-        sourcePoseSamples: 0,
-      },
       {
         asset: {
           id: "kenney.cave.room-large",
@@ -1665,18 +1615,6 @@ const heroEvidenceGroups = [
         label: "Room large",
         focus: "Floor levels and visual exits from the intended cave camera.",
         triangles: 8080,
-        textureCount: 1,
-        sourcePoseSamples: 0,
-      },
-      {
-        asset: {
-          id: "kenney.cave.template-floor-layer-hole",
-          sha256:
-            "d67cb8a427229dfcd00a096a939fea592e8dffd9f4a32acbfe7da3f6015f202a",
-        },
-        label: "Template floor layer hole",
-        focus: "Bracing and clear opening dimensions in a mine deck.",
-        triangles: 384,
         textureCount: 1,
         sourcePoseSamples: 0,
       },
@@ -1692,6 +1630,7 @@ const heroEvidenceGroups = [
       "bbaa5fe677df56050d84fd2eb113fe0a945733a99ac68c4a03959082d16b487e",
     contactSheetSha256:
       "c3e09b924ffb902d9c00d2507465cb013d0342f25ce49ec700df3bc83963f3dd",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1718,6 +1657,7 @@ const heroEvidenceGroups = [
       "f85d3245cec7f3d7bfa1b24ca0605d4fd6e5921da7e06f536ab33aeda4a6bf4b",
     contactSheetSha256:
       "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1746,31 +1686,6 @@ const heroEvidenceGroups = [
     ],
   },
   {
-    sourceId: "kenney-space-kit-20261214",
-    sourceArchiveSha256:
-      "d5d7cdf2635ed5a43a9187deaf409b6f47484e402321128341d3c3698e9ef4d9",
-    reviewRecord:
-      "assets/catalog/admissions/expansion-20261214/wave-three/visual-review.json",
-    browserReportSha256:
-      "3c5e3f70122c5beadf4e01de27e2b67637b370708f4f8590c74b987f98a42f3c",
-    contactSheetSha256:
-      "a8a6d6c0b1217e06a1c41052e06b21ba9d8e8f0d0e86190e86dae1be33c83d5c",
-    candidates: [
-      {
-        asset: {
-          id: "kenney.moonbase.rocket-fins-a",
-          sha256:
-            "656c530940f3a50a1ea9107a67452252ea6b00a8a3d24bbe84faed1f9f086e01",
-        },
-        label: "Capped rocket stage with gray fins",
-        focus: "Profile of the capped rocket stage and fins against sky.",
-        triangles: 192,
-        textureCount: 0,
-        sourcePoseSamples: 0,
-      },
-    ],
-  },
-  {
     sourceId: "kenney-train-kit-20261214",
     sourceArchiveSha256:
       "cf50d77e8cbacbf38dd50826d4bce5392db8e4f67373d3c4e583b0ed0e474475",
@@ -1780,6 +1695,7 @@ const heroEvidenceGroups = [
       "dd3a45f997f9331dafffb099d94ca9e9c16db515c238c265c4e1d07381deaa3f",
     contactSheetSha256:
       "30b6bc81ed53ade7ee1dfe18cf21ece10c8f667e0d5b833e83c1bcec124aad66",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1820,32 +1736,6 @@ const heroEvidenceGroups = [
     ],
   },
   {
-    sourceId: "kenney-city-kit-commercial-20261214",
-    sourceArchiveSha256:
-      "f8b09b081c2bb88bcc126e2dec1cb40fd0dad7e7e591b6c26aaefe96fb35276b",
-    reviewRecord:
-      "assets/catalog/admissions/expansion-20261214/wave-four/visual-review.json",
-    browserReportSha256:
-      "dd3a45f997f9331dafffb099d94ca9e9c16db515c238c265c4e1d07381deaa3f",
-    contactSheetSha256:
-      "10fd5cc5b4549d45f7a28d47938022d2e7704d46b992a7e186e13343790f41d0",
-    candidates: [
-      {
-        asset: {
-          id: "kenney.office.building-skyscraper-e",
-          sha256:
-            "a57721a8d63aad0db4bb252eec44f9c4f969a25ded9a1d76f6260ff48a973412",
-        },
-        label: "Vertical-rib office tower",
-        focus:
-          "Vertical ribs and entrance profile in a skyline establishing shot.",
-        triangles: 1156,
-        textureCount: 1,
-        sourcePoseSamples: 0,
-      },
-    ],
-  },
-  {
     sourceId: "kenney-factory-kit-20261214",
     sourceArchiveSha256:
       "7e31fb2308e90304672bd15cd18fa9d9f02c03731a8cbc57a8e3e1c181dfb0a7",
@@ -1855,6 +1745,7 @@ const heroEvidenceGroups = [
       "dd3a45f997f9331dafffb099d94ca9e9c16db515c238c265c4e1d07381deaa3f",
     contactSheetSha256:
       "7227cbaec0b3d7e0eec5c7d2d003e0a716e519a689d8694139d4a12e5d307bb3",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1865,30 +1756,6 @@ const heroEvidenceGroups = [
         label: "Segmented robotic arm",
         focus: "Joint outline and scale at a factory inspection desk.",
         triangles: 472,
-        textureCount: 1,
-        sourcePoseSamples: 0,
-      },
-      {
-        asset: {
-          id: "kenney.factory.scanner-low",
-          sha256:
-            "31e98d7368f2551665b23f790ce50622581ed203bce3cf38d112f6c9ded098c8",
-        },
-        label: "Low factory scanner arch",
-        focus: "Clear opening and profile at part-transfer distance.",
-        triangles: 240,
-        textureCount: 1,
-        sourcePoseSamples: 0,
-      },
-      {
-        asset: {
-          id: "kenney.factory.cog-a",
-          sha256:
-            "2d91688e0d707f1f03869218c5f60b95f6c8b2a48d6d4b3813f2c632812514d9",
-        },
-        label: "Toothed machine gear",
-        focus: "Tooth profile and edge shading in a mechanical close-up.",
-        triangles: 160,
         textureCount: 1,
         sourcePoseSamples: 0,
       },
@@ -1904,6 +1771,7 @@ const heroEvidenceGroups = [
       "dd3a45f997f9331dafffb099d94ca9e9c16db515c238c265c4e1d07381deaa3f",
     contactSheetSha256:
       "40322f677028bb229b4b9b2cfdc4100d7b3d7b158efe8b871afe4ec7b499c607",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1929,6 +1797,7 @@ const heroEvidenceGroups = [
       "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
     contactSheetSha256:
       "362daf0dc545fbd92dffbb166621baba075c62913aab494a77a3d9c148f9015d",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1954,6 +1823,7 @@ const heroEvidenceGroups = [
       "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
     contactSheetSha256:
       "d64820da89e264026a3627e39f59703c6b3729b570f693ba65566b65dd83d3d8",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -1979,6 +1849,7 @@ const heroEvidenceGroups = [
       "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
     contactSheetSha256:
       "1fb7708d994b41c7ef5da9de6306c15cf7f966574ec18ee923ea1aeb8c46069d",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -2004,6 +1875,7 @@ const heroEvidenceGroups = [
       "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
     contactSheetSha256:
       "8f805d3c3be951cdf062de4b28544df848c8c68fa37b84ae13669b83d90a5402",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -2029,6 +1901,7 @@ const heroEvidenceGroups = [
       "f85d3245cec7f3d7bfa1b24ca0605d4fd6e5921da7e06f536ab33aeda4a6bf4b",
     contactSheetSha256:
       "73e89520cf761f8e4e1fa8a5a851a50e480c0af63639ecf308373c83086dec97",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -2054,18 +1927,6 @@ const heroEvidenceGroups = [
         textureCount: 1,
         sourcePoseSamples: 0,
       },
-      {
-        asset: {
-          id: "kenney.pirate.ship-ghost",
-          sha256:
-            "029c9f32764917c19e1deb6372b6e86f9aab0599b7cb0722099bd9a4e3f3bb2f",
-        },
-        label: "Green ghost ship",
-        focus: "Shade separation between the stylized green ship and water.",
-        triangles: 1703,
-        textureCount: 1,
-        sourcePoseSamples: 0,
-      },
     ],
   },
   {
@@ -2078,6 +1939,7 @@ const heroEvidenceGroups = [
       "3c5e3f70122c5beadf4e01de27e2b67637b370708f4f8590c74b987f98a42f3c",
     contactSheetSha256:
       "0b1aec0173240f6fb03e23003ceeae872cb5c7b5afe053bba5f1301a50b4992a",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -2103,6 +1965,7 @@ const heroEvidenceGroups = [
       "f85d3245cec7f3d7bfa1b24ca0605d4fd6e5921da7e06f536ab33aeda4a6bf4b",
     contactSheetSha256:
       "382108dc64700ebb22ef26363df12dfe3378a26ba8369e117f12cb88acc083eb",
+    closeupReport: "initial",
     candidates: [
       {
         asset: {
@@ -2155,6 +2018,261 @@ const heroEvidenceGroups = [
       },
     ],
   },
+  {
+    sourceId: "gobkit-dino-pack-20261214",
+    sourceArchiveSha256:
+      "b950716a36d27b10f0b1b1bb2c79251b4e406e1d230d7e73bda39a8c64156253",
+    reviewRecord:
+      "assets/catalog/admissions/expansion-20261214/animated-supply/visual-review.json",
+    browserReportSha256:
+      "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
+    contactSheetSha256:
+      "fee498fab67400a790071d97c24bbc9ca7e7af219cc1360a3066541dab7ce44e",
+    closeupReport: "replacements",
+    candidates: [
+      {
+        asset: {
+          id: "gobkit.dino.trex",
+          sha256:
+            "899d71cb521bc0de99eea33f3b4a5704e3c5aaab1251bae48d76d7cb778735f2",
+        },
+        label: "Tyrannosaurus rex",
+        focus:
+          "Serrated mouth, tiny forelimbs and substantial tail read together in a low prehistoric encounter frame.",
+        triangles: 520,
+        textureCount: 1,
+        sourcePoseSamples: 2,
+      },
+      {
+        asset: {
+          id: "gobkit.dino.stegosaurus",
+          sha256:
+            "5ad3c037edadf700dbb97bb14b469b063859276c3b32abe08345ee7348706e7f",
+        },
+        label: "Stegosaurus",
+        focus:
+          "Back plates and tail spikes stay recognizable through the source walking pose.",
+        triangles: 982,
+        textureCount: 1,
+        sourcePoseSamples: 2,
+      },
+      {
+        asset: {
+          id: "gobkit.dino.pterodactylus",
+          sha256:
+            "42acca1f40b20f7f9675b9919cac956366f6e1810dc5106c4a3274eccafe350f",
+        },
+        label: "Pterodactylus",
+        focus:
+          "Long beak and triangular wings in a prehistoric portrait. The sampled source clip is walk.",
+        triangles: 758,
+        textureCount: 1,
+        sourcePoseSamples: 2,
+      },
+    ],
+  },
+  {
+    sourceId: "gobkit-animal007-pack-20261214",
+    sourceArchiveSha256:
+      "c7e57148db1c9b771c2978e3fa0cbbc521bbfcb5b22861bd3740e345ee043293",
+    reviewRecord:
+      "assets/catalog/admissions/expansion-20261214/animated-supply/visual-review.json",
+    browserReportSha256:
+      "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
+    contactSheetSha256:
+      "6a5de71cea284ab59a44aa371bdd3cb78f626475be480cd08a02cfd9fb0e3712",
+    closeupReport: "replacements",
+    candidates: [
+      {
+        asset: {
+          id: "gobkit.animal007.scorpion",
+          sha256:
+            "07a8542dfcbf24a79fdbe3641f49bf5dbcb278f27dbca56e8321aee559f095c7",
+        },
+        label: "Scorpion",
+        focus:
+          "Tail, pincers and multi-leg body are readable in a low desert close-up.",
+        triangles: 720,
+        textureCount: 1,
+        sourcePoseSamples: 2,
+      },
+    ],
+  },
+  {
+    sourceId: "gobkit-birds-pack-20261214",
+    sourceArchiveSha256:
+      "7cf64f45a8c155918859c207773e4b53ef99103b9c4ebd32242c8400c3903cef",
+    reviewRecord:
+      "assets/catalog/admissions/expansion-20261214/animated-supply/visual-review.json",
+    browserReportSha256:
+      "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
+    contactSheetSha256:
+      "6cd24e9536147f935a349177c839a1cd2b1e65317de9e3e705f034587afc381a",
+    closeupReport: "replacements",
+    candidates: [
+      {
+        asset: {
+          id: "gobkit.birds.peacock",
+          sha256:
+            "fee9501102342fc020de97985169feec126d4d478d5ce538375929aad4be148b",
+        },
+        label: "Peacock",
+        focus:
+          "Layered tail plumage and high head crest support a formal garden centerpiece.",
+        triangles: 734,
+        textureCount: 1,
+        sourcePoseSamples: 2,
+      },
+    ],
+  },
+  {
+    sourceId: "gobkit-animal013-pack-20261214",
+    sourceArchiveSha256:
+      "077dc5bda43e6050a35c5efda08b8918b07d8b491cb70053bfaa7d1ca4e02868",
+    reviewRecord:
+      "assets/catalog/admissions/expansion-20261214/animated-supply/visual-review.json",
+    browserReportSha256:
+      "84d4d1e1b3e018b6835cddd7be65049163aace2c0e1eea7e99cf74f6bab7e2b3",
+    contactSheetSha256:
+      "4cc7d38f05445fbdbc2c9bdc672fa21e993e617623f385b12edf30c4e1af96bd",
+    closeupReport: "replacements",
+    candidates: [
+      {
+        asset: {
+          id: "gobkit.animal013.barnowl",
+          sha256:
+            "9bc5c2d1197cbcc5319a55d7538f6cbaeaae58671e048390f52d5ec2367725b2",
+        },
+        label: "Barn owl",
+        focus:
+          "Pale facial mask and folded wing panels in a woodland portrait. The sampled source clip is walk.",
+        triangles: 520,
+        textureCount: 1,
+        sourcePoseSamples: 2,
+      },
+    ],
+  },
+  {
+    sourceId: "kenney-holiday-kit-20261214",
+    sourceArchiveSha256:
+      "fde4d514d7297388d98058e8933ff614e071886f7ce57f9aea4b00d7698dd769",
+    reviewRecord:
+      "assets/catalog/admissions/expansion-20261214/wave-four/visual-review.json",
+    browserReportSha256:
+      "dd3a45f997f9331dafffb099d94ca9e9c16db515c238c265c4e1d07381deaa3f",
+    contactSheetSha256:
+      "313ecb9b3e2e76c5ff6dd070e33f00c1cacf8b1fccdff8d84e527f1ce928d82c",
+    closeupReport: "replacements",
+    candidates: [
+      {
+        asset: {
+          id: "kenney.winter.nutcracker",
+          sha256:
+            "f352bdca7e1eb7cda55dd4e9c220b5fc8b08ab82346b30e37fb5a07c1cbeff51",
+        },
+        label: "Festive nutcracker figure",
+        focus:
+          "Painted uniform, mouth and hat silhouette support a holiday display portrait.",
+        triangles: 812,
+        textureCount: 1,
+        sourcePoseSamples: 0,
+      },
+      {
+        asset: {
+          id: "kenney.winter.tree-decorated-snow",
+          sha256:
+            "ba2bb95195baf556b626c7df61212623d3989a60d6be01c63708d42dac4e9ce8",
+        },
+        label: "Snowy decorated holiday tree",
+        focus:
+          "Snow, warm decorations and tiered branches define a snowy village centerpiece.",
+        triangles: 810,
+        textureCount: 1,
+        sourcePoseSamples: 0,
+      },
+    ],
+  },
+  {
+    sourceId: "kenney-survival-kit-20261214",
+    sourceArchiveSha256:
+      "c3586341b5932c87eb43d75d915434f47daed168b17ed36a03e8ca9977c7443e",
+    reviewRecord:
+      "assets/catalog/admissions/expansion-20261214/wave-four/visual-review.json",
+    browserReportSha256:
+      "dd3a45f997f9331dafffb099d94ca9e9c16db515c238c265c4e1d07381deaa3f",
+    contactSheetSha256:
+      "9890538b23ecda15d40efdfcbd33b3542a5934414c34c0bc712b85c7c4cfee32",
+    closeupReport: "replacements",
+    candidates: [
+      {
+        asset: {
+          id: "kenney.survival.workbench-anvil",
+          sha256:
+            "5ee49a601d4721de61c6328a0c02ec6fe132344dfbdb59a377b6f19b548445ae",
+        },
+        label: "Timber anvil workbench",
+        focus:
+          "Distinct anvil, timber work surface and braces support a workshop inspection shot.",
+        triangles: 298,
+        textureCount: 1,
+        sourcePoseSamples: 0,
+      },
+    ],
+  },
+  {
+    sourceId: "kenney-space-kit-20261214",
+    sourceArchiveSha256:
+      "d5d7cdf2635ed5a43a9187deaf409b6f47484e402321128341d3c3698e9ef4d9",
+    reviewRecord:
+      "assets/catalog/admissions/expansion-20261214/wave-two/visual-review.json",
+    browserReportSha256:
+      "f85d3245cec7f3d7bfa1b24ca0605d4fd6e5921da7e06f536ab33aeda4a6bf4b",
+    contactSheetSha256:
+      "eaf7aaae2d6b91def6e4aca14d9c2ceb53e9bda7127c20d0b2156b7ddaf13557",
+    closeupReport: "replacements",
+    candidates: [
+      {
+        asset: {
+          id: "kenney.moonbase.satellite-dish-detailed",
+          sha256:
+            "143dd36b2c427e3201110967a18fd836bc7aa8002dbf3e44efa42c75fbb44ae5",
+        },
+        label: "Framed lunar satellite dish",
+        focus:
+          "Reflector ribs and dish mounting frame read against an open lunar skyline.",
+        triangles: 390,
+        textureCount: 0,
+        sourcePoseSamples: 0,
+      },
+    ],
+  },
+  {
+    sourceId: "kaykit-restaurant-bits-20261214",
+    sourceArchiveSha256:
+      "5d2ebd136bfe116b78d5e931e0ceb14391fac3dee29e561d962b5fff90101d0a",
+    reviewRecord:
+      "assets/catalog/admissions/expansion-20261214/visual-review.json",
+    browserReportSha256:
+      "cfed69173c2dedee28bd01edaeea3b91cb66b1a0765a346defb8c7ddd764e0e0",
+    contactSheetSha256:
+      "8aff6e5108f0ecf115fbddd199ce3a36956c869ddfa782adfcb5a8f7039b6f4b",
+    closeupReport: "finalist",
+    candidates: [
+      {
+        asset: {
+          id: "kaykit.restaurant.kitchentable-sink-large-decorated",
+          sha256:
+            "7404c13fb9e90d9e02dbb6c2e9b54f4eda80ca36ae980177e5e975428f19dc66",
+        },
+        label: "Dishwashing station with dishes",
+        focus:
+          "Basin, dishes and rack form a distinct dishwashing station for a tight kitchen work-area shot.",
+        triangles: 2589,
+        textureCount: 1,
+        sourcePoseSamples: 0,
+      },
+    ],
+  },
 ] as const;
 
 export const catalogHeroCandidates: readonly CatalogHeroCandidate[] =
@@ -2166,6 +2284,7 @@ export const catalogHeroCandidates: readonly CatalogHeroCandidate[] =
         reviewRecord,
         browserReportSha256,
         contactSheetSha256,
+        closeupReport,
         candidates,
       }) =>
         candidates.map(({ sourcePoseSamples, ...candidate }) => ({
@@ -2178,6 +2297,11 @@ export const catalogHeroCandidates: readonly CatalogHeroCandidate[] =
             contactSheetSha256,
             angles: 3 as const,
             sourcePoseSamples,
+            closeup: {
+              ...heroCloseupReports[closeupReport],
+              views: 2 as const,
+              sourcePoseSamples,
+            },
           },
           qualification: heroQualification,
         })),

@@ -251,12 +251,17 @@ describe("catalog scene kits", () => {
 });
 
 describe("catalog hero candidates", () => {
-  it("pins fifty distinct candidates to source and visual evidence", () => {
+  it("pins fifty distinct focal approvals to original and close-up evidence", () => {
     expect(catalogHeroCandidates).toHaveLength(50);
     expect(
       new Set(catalogHeroCandidates.map(({ asset }) => asset.id)).size,
     ).toBe(50);
+    expect(
+      new Set(catalogHeroCandidates.map(({ asset }) => asset.sha256)).size,
+    ).toBe(50);
     const reviews = new Map<string, ReviewRecord>();
+    const closeupCohorts = new Map<string, number>();
+    let animatedCount = 0;
 
     for (const candidate of catalogHeroCandidates) {
       const { asset, evidence, qualification } = candidate;
@@ -270,6 +275,13 @@ describe("catalog hero candidates", () => {
       expect(evidence.sourcePoseSamples).toBe(
         pin?.asset.runtimeProfile?.clips.length ? 2 : 0,
       );
+      expect(evidence.closeup.views).toBe(2);
+      expect(evidence.closeup.sourcePoseSamples).toBe(evidence.sourcePoseSamples);
+      expect(evidence.closeup.browserReportSha256).toMatch(/^[0-9a-f]{64}$/);
+      const indexSha256 = evidence.closeup.evidenceIndexSha256;
+      expect(indexSha256).toMatch(/^[0-9a-f]{64}$/);
+      closeupCohorts.set(indexSha256, (closeupCohorts.get(indexSha256) ?? 0) + 1);
+      if (evidence.closeup.sourcePoseSamples > 0) animatedCount += 1;
       let review = reviews.get(evidence.reviewRecord);
       if (!review) {
         review = readJson<ReviewRecord>(evidence.reviewRecord);
@@ -283,11 +295,30 @@ describe("catalog hero candidates", () => {
       });
       expect(qualification).toEqual({
         catalogVisualAdmission: "approved",
-        dedicatedCloseupReview: "pending",
+        dedicatedCloseupReview: "approved-for-focal-use",
         deviceDetailProfile: "pending",
         kitRuntimeAcceptance: "pending",
       });
       expect(getCatalogHeroCandidate(asset.id)).toBe(candidate);
+    }
+
+    expect([...closeupCohorts.values()].sort((a, b) => b - a)).toEqual([39, 10, 1]);
+    expect(animatedCount).toBe(17);
+    for (const id of [
+      "kenney.nature.flower-red-b",
+      "kenney.mini-forest.building-platform",
+      "kenney.nature.pot-large",
+      "kaykit.restaurant.wall-orderwindow",
+      "kenney.cave.gate-rock",
+      "kenney.cave.template-floor-layer-hole",
+      "kenney.moonbase.rocket-fins-a",
+      "kenney.office.building-skyscraper-e",
+      "kenney.factory.scanner-low",
+      "kenney.factory.cog-a",
+      "kenney.pirate.ship-ghost",
+      "kenney.nature.statue-ring",
+    ]) {
+      expect(getCatalogHeroCandidate(id), id).toBeUndefined();
     }
   });
 });
