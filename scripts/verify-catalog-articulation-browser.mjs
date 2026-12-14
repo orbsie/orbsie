@@ -13,11 +13,12 @@ import {
 } from "../src/lib/catalog-provenance.ts";
 
 const sourcePath = process.argv[2];
-const nodeIndex = sourcePath
-  ? process.argv[3] === undefined
-    ? undefined
-    : Number(process.argv[3])
-  : 3;
+const nodeIndex =
+  process.argv[3] === undefined ? undefined : Number(process.argv[3]);
+if (!sourcePath && nodeIndex !== undefined)
+  throw new Error(
+    "The Archer attachment witness needs its pinned source GLB path.",
+  );
 const bytes = sourcePath
   ? new Uint8Array(await readFile(sourcePath))
   : catalogArticulationFixture();
@@ -39,7 +40,7 @@ const clip = sourcePath
   : undefined;
 const scale = 5 / Math.max(...record.bounds.size);
 const attachment = record.runtimeProfile.nodes?.[0];
-const actionClip = sourcePath ? clip?.id : "clip-1";
+const actionClip = clip?.id;
 if (attachment && sourcePath) {
   assert.equal(attachment.id, "node-6");
   assert.equal(attachment.name, "arm-right");
@@ -52,7 +53,7 @@ const attachedLantern = attachment
       color: "#ffdd00",
       geometry: { kind: "crystal", detail: "refined", tint: "#ffdd00" },
       light: { color: "#ffd965", intensity: 0, distance: 4 },
-      position: sourcePath ? [-0.2903852, 0, 0.03044685] : [0, 1.85, 0.04],
+      position: [-0.2903852, 0, 0.03044685],
       scale: [0.12, 0.12, 0.12],
       attachment: { parentEntityId: "ribbon", nodeId: attachment.id },
     }
