@@ -1,8 +1,9 @@
+"use client";
+
 import {
   EDITOR_UPDATE_REQUIRED,
   EditorUpdateRequiredError,
 } from "./editor-scene-stream";
-("use client");
 
 import { sceneGameplayVerificationPlans } from "./interaction-prefabs";
 
