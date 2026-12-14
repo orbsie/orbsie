@@ -296,6 +296,7 @@ function canonicalEntity(
     ...(entity.materialRole === undefined
       ? {}
       : { materialRole: entity.materialRole }),
+    ...(entity.light ? { light: entity.light } : {}),
     ...(entity.surface ? { surface: entity.surface } : {}),
     ...(entity.surfaceSlots ? { surfaceSlots: entity.surfaceSlots } : {}),
     ...(canonicalGeometry === undefined || entity.geometrySourceId !== undefined
@@ -338,6 +339,9 @@ function bindingProjection(
       ? {}
       : { levelLayouts: project.levelLayouts }),
     environment: project.environment,
+    ...(project.interactionPrefabs === undefined
+      ? {}
+      : { interactionPrefabs: project.interactionPrefabs }),
     ...(project.game === undefined ? {} : { game: project.game }),
     ...(project.campaign === undefined ? {} : { campaign: project.campaign }),
   };

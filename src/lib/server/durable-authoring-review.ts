@@ -1,3 +1,4 @@
+import { MAX_SCENE_GAMEPLAY_SUITES } from "../interaction-prefabs";
 import {
   createCipheriv,
   createDecipheriv,
@@ -73,7 +74,11 @@ const contextSchema = z.strictObject({
   selected: entitySchema.shape.id.optional(),
   browserModeling: z.boolean(),
   surfaceSlotEditing: z.boolean(),
-  gameplayPlans: z.array(gameVerificationPlanSchema).min(1).max(2).optional(),
+  gameplayPlans: z
+    .array(gameVerificationPlanSchema)
+    .min(1)
+    .max(MAX_SCENE_GAMEPLAY_SUITES)
+    .optional(),
 });
 export type DurableReviewContext = z.infer<typeof contextSchema>;
 const initialSchema = z.strictObject({

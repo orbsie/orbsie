@@ -1,4 +1,5 @@
-"use client";
+import { sceneGameplayVerificationPlans } from "./interaction-prefabs";
+("use client");
 
 import {
   reconcileAuthoringPlan,
@@ -3769,13 +3770,10 @@ export const useOrb = create<State>((setState, getState) => ({
       const planned = plannedGameplay();
       const declared =
         planned?.kind === "gameplay" ? planned.verification : undefined;
-      return [
-        ...(declared ? [declared] : []),
-        ...(committedVerification &&
-        JSON.stringify(committedVerification) !== JSON.stringify(declared)
-          ? [committedVerification]
-          : []),
-      ];
+      return sceneGameplayVerificationPlans(getState().project, [
+        declared,
+        committedVerification,
+      ]);
     };
     type GameplayWitness = import("./game-verification-worker").GameplayWitness;
     let measuredProject: Project | undefined;

@@ -4,6 +4,11 @@ import {
 } from "../catalog-visual-reference";
 import { findCatalogAsset } from "../asset-catalog";
 import {
+  bindInteractionPrefabSchema,
+  compileInteractionPrefab,
+  sceneGameplayVerificationPlans,
+} from "../interaction-prefabs";
+import {
   compileGameSystemRecipe,
   gameSystemRecipeSchema,
 } from "../game-system-recipes";
@@ -402,6 +407,10 @@ export function systemPromptForCapabilities(
     canonical && browserModeling && surfaceSlotEditing
       ? `EDITABLE MODEL KITS: When their forms fit the requested design, emit {type:"build_model_kit",kit:{...}} to create original editable landmarks and optional dressing from bounded Manifold recipes. These are optional building blocks, not substitutes for a requested custom silhouette: use direct recipes for other forms. Use fresh kit and part IDs, place the kit outside protected player corridors, and choose reduced dressing for tight scenes. Kit geometry is visual; author separate simple collision where required. Preserve its stable IDs on follow-up edits with existing recipe and material operations. Kit schema: ${JSON.stringify(z.toJSONSchema(modelKitSpecSchema))}`
       : "";
+  const prefabInstruction =
+    canonical && browserModeling
+      ? `INTERACTION PREFABS: Build finished target and switch geometry first, then use {type:"bind_interaction_prefab",expectedRevision:null,prefab:{version:1,id:"lamp",kind:"lamp",targetId:"lantern",triggerId:"switch",light:{color:"#ffd584",intensity:4,distance:8}}}. This uses a real local light and tests both switch edges. Use a fresh ID for a new prefab. For changes, use the saved project.interactionPrefabs spec and revision as expectedRevision, with the same kind and target. Other kinds use sliding-door with triggerId and openPosition in world meters, hinged-door with triggerId and openRotation in radians about the authored hinge origin, collectible with optional score, or patrol with world points and duration in seconds. Preserve unrelated game rules. Verify a door's traversable passage independently.`
+      : "";
   const schemaInstruction =
     outputFormat === "json-schema-strict"
       ? "Each command in the commands array must match the strict wire schema supplied in response_format. Preserve every optional field with its presence wrapper and use itemN objects for heterogeneous tuples; the server restores canonical project commands before applying them."
@@ -411,7 +420,7 @@ export function systemPromptForCapabilities(
   const selectedBasePrompt = includeGameplayGuidance
     ? baseSystemPrompt
     : visualBaseSystemPrompt;
-  return `${selectedBasePrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${surfaceSlotEditing ? surfaceSlotInstruction : ""} ${surfaceDecalInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${assemblyInstruction} ${systemsInstruction} ${kitInstruction} ${schemaInstruction}`;
+  return `${selectedBasePrompt} ${outputFormatInstruction(outputFormat)} ${modelingFeedbackInstruction} ${catalogCompositionInstruction} ${surfaceMaterialInstruction} ${surfaceSlotEditing ? surfaceSlotInstruction : ""} ${surfaceDecalInstruction} ${modelingInstructionsForOutputFormat(localModeling, browserModeling, outputFormat)} ${editableRecipeInstruction} ${assemblyInstruction} ${systemsInstruction} ${kitInstruction} ${prefabInstruction} ${schemaInstruction}`;
 }
 
 function responseFormatFor(
@@ -1327,6 +1336,7 @@ export async function generateCommands({
       const acceptedCommands = claimCompaction
         ? new Map<string, number>()
         : undefined;
+      const acceptedPrefabBinds = new Map<string, number>();
       const commandDigest = (command: ModelCommand) =>
         createHash("sha256")
           .update(JSON.stringify(command))
@@ -1523,12 +1533,15 @@ export async function generateCommands({
           candidate?.type === "build_parametric_assembly" ||
           candidate?.type === "revise_parametric_assembly" ||
           candidate?.type === "build_game_system" ||
-          candidate?.type === "build_model_kit"
+          candidate?.type === "build_model_kit" ||
+          candidate?.type === "bind_interaction_prefab"
         ) {
           const building = candidate.type === "build_parametric_assembly";
           const system = candidate.type === "build_game_system";
           const kit = candidate.type === "build_model_kit";
-          const creating = building || system || kit;
+          const prefab = candidate.type === "bind_interaction_prefab";
+          const creating = building || system || kit || prefab;
+          let acceptedBind: string | undefined;
           const field = system ? "recipe" : kit ? "kit" : "assembly";
           const pendingCommands: ModelCommand[] = [];
           try {
@@ -1539,22 +1552,43 @@ export async function generateCommands({
               pendingCommit ||
               (!creating && !streamAssemblyParameters) ||
               (creating &&
+                !prefab &&
                 (Object.keys(candidate).length !== 2 || !(field in candidate)))
             )
               throw Error("Unsupported assembly record.");
-            let commands: ModelCommand[] = system
-              ? [
-                  {
-                    type: "set_game",
-                    game: compileGameSystemRecipe(candidate.recipe),
-                  },
-                ]
-              : kit
-                ? compileModelKit(modelKitSpecSchema.parse(candidate.kit))
-                    .commands
-                : building
-                  ? compileParametricAssembly(candidate.assembly).commands
-                  : reviseParametricAssembly(working, candidate);
+            const requestedBind = prefab
+              ? bindInteractionPrefabSchema.parse(candidate)
+              : undefined;
+            if (requestedBind) {
+              acceptedBind = JSON.stringify(requestedBind);
+              const acceptedRound = acceptedPrefabBinds.get(acceptedBind);
+              if (
+                acceptedRound !== undefined &&
+                outputAttempts &&
+                acceptedRound < providerRound
+              ) {
+                count--;
+                return;
+              }
+            }
+            let commands: ModelCommand[] = requestedBind
+              ? compileInteractionPrefab(requestedBind.prefab, working, {
+                  expectedRevision: requestedBind.expectedRevision,
+                  hasPendingGeometry: (id) => provenance.has(id),
+                }).commands
+              : system
+                ? [
+                    {
+                      type: "set_game",
+                      game: compileGameSystemRecipe(candidate.recipe),
+                    },
+                  ]
+                : kit
+                  ? compileModelKit(modelKitSpecSchema.parse(candidate.kit))
+                      .commands
+                  : building
+                    ? compileParametricAssembly(candidate.assembly).commands
+                    : reviseParametricAssembly(working, candidate);
             if (!streamAssemblyParameters)
               commands = commands.filter(
                 ({ type }) => type !== "record_parametric_assembly",
@@ -1618,13 +1652,15 @@ export async function generateCommands({
               error,
             });
             throw new SceneProtocolError(finishReason, {
-              message: system
-                ? "The game systems could not be composed."
-                : kit
-                  ? "The model kit could not be placed."
-                  : building
-                    ? "The editable assembly could not be placed."
-                    : "The editable assembly could not be revised.",
+              message: prefab
+                ? "The interaction could not be bound. Check the target, switch and saved revision."
+                : system
+                  ? "The game systems could not be composed."
+                  : kit
+                    ? "The model kit could not be placed."
+                    : building
+                      ? "The editable assembly could not be placed."
+                      : "The editable assembly could not be revised.",
               protocolSubreason: creating
                 ? "command-apply-rejected"
                 : "parametric-assembly-revision-rejected",
@@ -1637,6 +1673,8 @@ export async function generateCommands({
           count -= 1;
           for (const command of pendingCommands)
             await emit(JSON.stringify(command), true);
+          if (acceptedBind)
+            acceptedPrefabBinds.set(acceptedBind, providerRound);
           return;
         }
         if (candidate?.type === "authoring_campaign_plan") {
@@ -2784,18 +2822,17 @@ export async function generateCommands({
         commandTypeUnderValidation = undefined;
         if (bakeColors) {
           const planned = acceptedPlan?.requirements.find(
-            ({ kind }) => kind === "gameplay",
+            (entry) =>
+              entry.kind === "gameplay" &&
+              (entry.verification !== undefined ||
+                entry.playtest !== undefined),
           );
           const plannedVerification =
             planned?.kind === "gameplay" ? planned.verification : undefined;
-          const gameplayPlans = [
-            ...(plannedVerification ? [plannedVerification] : []),
-            ...(commit.verification &&
-            JSON.stringify(commit.verification) !==
-              JSON.stringify(plannedVerification)
-              ? [commit.verification]
-              : []),
-          ];
+          const gameplayPlans = sceneGameplayVerificationPlans(working, [
+            plannedVerification,
+            commit.verification,
+          ]);
           initialReview = {
             bakeColors,
             gameplayPlans,

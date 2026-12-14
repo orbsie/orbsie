@@ -809,6 +809,7 @@ export function assertAuthoringEditCommand(
         );
       return;
     }
+    case "record_interaction_prefab":
     case "patch_game_module":
     case "set_grid_spawn":
     case "build_grid_layout":
@@ -943,6 +944,7 @@ export function assertAuthoringEditResult(
     candidate.title !== baseline.title ||
     candidate.seed !== baseline.seed ||
     !sameValue(baseline.levelLayouts, candidate.levelLayouts) ||
+    !sameValue(baseline.interactionPrefabs, candidate.interactionPrefabs) ||
     !sameValue(baseline.campaign, candidate.campaign)
   )
     outsideScope(

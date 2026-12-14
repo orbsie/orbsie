@@ -1,3 +1,7 @@
+import {
+  MAX_SCENE_GAMEPLAY_SUITES,
+  sceneGameplayVerificationPlans,
+} from "../interaction-prefabs";
 import { runGameVerification } from "../authoring-playtest";
 import {
   gameVerificationPlanSchema,
@@ -10,7 +14,6 @@ import {
   createSceneBinding,
 } from "../scene-binding";
 
-const MAX_DETACHED_GAMEPLAY_SUITES = 2;
 const MAX_GAMEPLAY_FEEDBACK_BYTES = 24 * 1024;
 
 export type DetachedGameplayEvidence = {
@@ -71,16 +74,14 @@ export async function verifyDetachedGameplay(
   prompt: string,
   signal: AbortSignal,
 ): Promise<DetachedGameplayEvidence | undefined> {
-  if (
-    !project.game ||
-    !plans.length ||
-    plans.length > MAX_DETACHED_GAMEPLAY_SUITES
-  )
-    return;
-
+  if (!project.game || plans.length > MAX_SCENE_GAMEPLAY_SUITES) return;
   try {
     signal.throwIfAborted();
-    const suites = plans.map((plan) => gameVerificationPlanSchema.parse(plan));
+    const suites = sceneGameplayVerificationPlans(
+      project,
+      plans.map((plan) => gameVerificationPlanSchema.parse(plan)),
+    );
+    if (!suites.length) return;
     const [{ projectId, revision, digest }, geometryDigest] = await Promise.all(
       [createSceneBinding(project), createGameplayGeometryDigest(project)],
     );

@@ -3,14 +3,17 @@ import {
   assertAuthoringEditResult,
   deriveAuthoringEditScope,
 } from "../src/lib/authoring-edit-scope";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   compileInteractionPrefab,
+  sceneGameplayVerificationPlans,
+  MAX_SCENE_GAMEPLAY_SUITES,
   type InteractionPrefab,
 } from "../src/lib/interaction-prefabs";
 import {
   applyOperation,
   blankProject,
+  type ModelCommand,
   projectSchema,
   type Project,
 } from "../src/lib/protocol";
@@ -19,6 +22,14 @@ import {
   createGameProgramState,
   stepGameProgram,
 } from "../src/lib/game-program";
+import { verifyGameInBackground } from "../src/lib/game-verification-browser";
+import {
+  createSceneBinding,
+  type SceneCompletion,
+} from "../src/lib/scene-binding";
+import { verifyDetachedGameplay } from "../src/lib/server/detached-gameplay-verification";
+import { generateCommands } from "../src/lib/server/generation";
+import { OPENAI_DEFAULT_MODEL } from "../src/lib/openai-model-catalog";
 import { resolvedEntityLightIntensity } from "../src/lib/entity-light";
 
 function scene() {
@@ -45,25 +56,7 @@ function scene() {
 }
 function bind(spec: InteractionPrefab, original = scene()) {
   const result = compileInteractionPrefab(spec, original);
-  let project = original;
-  let cursor = { runId: "prefabs", sequence: 0, seen: new Set<string>() };
-  for (const command of result.commands) {
-    const sequence = cursor.sequence + 1;
-    ({ project, cursor } = applyOperation(
-      project,
-      {
-        version: 1,
-        projectId: project.id,
-        runId: cursor.runId,
-        sequence,
-        operationId: `prefab-${sequence}`,
-        baseRevision: project.revision,
-        command,
-      },
-      cursor,
-    ));
-  }
-  return { ...result, project };
+  return { ...result, project: applyCommands(original, result.commands) };
 }
 const lamp: InteractionPrefab = {
   version: 1,
@@ -73,6 +66,8 @@ const lamp: InteractionPrefab = {
   triggerId: "switch",
   light: { color: "#ffd584", intensity: 4, distance: 8 },
 };
+
+afterEach(() => vi.unstubAllGlobals());
 
 describe("portable interaction prefabs", () => {
   it("verifies actual on/off light state, input dependence and restart after serialization", async () => {
@@ -140,9 +135,17 @@ describe("portable interaction prefabs", () => {
     });
     const result = await runGameVerification(
       fake,
-      verification!,
+      sceneGameplayVerificationPlans(fake, [verification])[0],
       AbortSignal.timeout(3000),
     );
+    expect(
+      await verifyDetachedGameplay(
+        fake,
+        [],
+        "Make a switchable lamp",
+        AbortSignal.timeout(3000),
+      ),
+    ).toMatchObject({ passed: false });
     expect(result.status).toBe("failed");
     for (const test of result.cases)
       expect(test.checks).toContainEqual({
@@ -275,6 +278,94 @@ describe("portable interaction prefabs", () => {
     };
     expect(projectSchema.safeParse(noLight).success).toBe(false);
   });
+  it("rebinds a saved prefab by revision and preserves unrelated rules and entities", async () => {
+    const other: InteractionPrefab = {
+      version: 1,
+      id: "coin",
+      kind: "collectible",
+      targetId: "coin",
+      score: 3,
+    };
+    const original = projectSchema.parse(
+      JSON.parse(JSON.stringify(bind(other, bind(lamp).project).project)),
+    );
+    const revised = {
+      ...lamp,
+      triggerId: "door",
+      light: { ...lamp.light, intensity: 7 },
+    };
+    const { commands } = compileInteractionPrefab(revised, original, {
+      expectedRevision: 0,
+    });
+    const result = applyCommands(original, commands);
+    expect(result.interactionPrefabs).toMatchObject([
+      { revision: 1, spec: revised },
+      { revision: 0, spec: other },
+    ]);
+    const unrelated = (project: Project) =>
+      project.game!.rules.filter(({ id }) => !id.startsWith("pf_lantern_"));
+    expect(unrelated(result)).toEqual(unrelated(original));
+    expect(result.entities.filter(({ id }) => id !== "lamp")).toEqual(
+      original.entities.filter(({ id }) => id !== "lamp"),
+    );
+    expect(() =>
+      compileInteractionPrefab(revised, result, { expectedRevision: 0 }),
+    ).toThrow("revision");
+    expect(
+      await verifyGameInBackground(
+        result,
+        sceneGameplayVerificationPlans(result)[0],
+        AbortSignal.timeout(3000),
+      ),
+    ).toMatchObject({ status: "passed" });
+    const missingSwitch = applyCommands(result, [
+      { type: "remove_entity", id: "door" },
+    ]);
+    expect(missingSwitch.interactionPrefabs).toMatchObject([{ spec: other }]);
+    expect(missingSwitch.game!.rules).toEqual(unrelated(original));
+  });
+
+  it("rejects conflicting namespaces and does not hide a suite beyond the cap", () => {
+    const { project } = bind(lamp);
+    const unsafelyEdited = projectSchema.parse({
+      ...project,
+      game: {
+        ...project.game,
+        rules: [
+          ...project.game!.rules,
+          {
+            id: "pf_lantern_custom",
+            trigger: { type: "input", action: "jump" },
+            actions: [{ type: "add_score", amount: 1 }],
+          },
+        ],
+      },
+    });
+    expect(() =>
+      compileInteractionPrefab(lamp, unsafelyEdited, { expectedRevision: 0 }),
+    ).toThrow("namespace");
+    const [proof] = sceneGameplayVerificationPlans(project);
+    const distinct = Array.from(
+      { length: MAX_SCENE_GAMEPLAY_SUITES - 1 },
+      (_, index) => ({
+        ...proof,
+        cases: proof.cases.map((entry) => ({
+          ...entry,
+          id: `${entry.id}-${index}`,
+        })),
+      }),
+    );
+    expect(sceneGameplayVerificationPlans(project, distinct)).toHaveLength(
+      MAX_SCENE_GAMEPLAY_SUITES,
+    );
+    expect(() =>
+      sceneGameplayVerificationPlans(project, [
+        ...distinct,
+        { ...proof, cases: proof.cases.slice(0, 1) },
+      ]),
+    ).toThrow("verification budget");
+  });
+
   it("does not emit light from a hidden target or change the saved initial state", () => {
     const entity = { light: { color: "#ffffff", intensity: 0, distance: 4 } };
     expect(resolvedEntityLightIntensity(entity, { lightIntensity: 4 })).toBe(4);
@@ -285,5 +376,230 @@ describe("portable interaction prefabs", () => {
       }),
     ).toBe(0);
     expect(entity.light.intensity).toBe(0);
+  });
+});
+
+function applyCommands(original: Project, commands: readonly unknown[]) {
+  let cursor = {
+    runId: "prefab-fixture",
+    sequence: 0,
+    seen: new Set<string>(),
+  };
+  let project = original;
+  for (const command of commands) {
+    const sequence = cursor.sequence + 1;
+    ({ project, cursor } = applyOperation(
+      project,
+      {
+        version: 1,
+        projectId: project.id,
+        runId: cursor.runId,
+        sequence,
+        operationId: `operation-${sequence}`,
+        baseRevision: project.revision,
+        command,
+      },
+      cursor,
+    ));
+  }
+  return project;
+}
+
+async function authorPrefab(
+  project: Project,
+  bindRecord: object,
+  {
+    browserModeling = true,
+    selected,
+  }: { browserModeling?: boolean; selected?: string } = {},
+) {
+  const commit = { type: "commit_revision", message: "The lamp works." };
+  const providerFetch = vi.fn<typeof fetch>(
+    async () =>
+      new Response(
+        "data: " +
+          JSON.stringify({
+            choices: [
+              {
+                delta: {
+                  content: JSON.stringify({ commands: [bindRecord, commit] }),
+                },
+                finish_reason: "stop",
+              },
+            ],
+          }) +
+          "\n\ndata: [DONE]\n\n",
+      ),
+  );
+  vi.stubGlobal("fetch", providerFetch);
+  const onComplete = vi.fn(async (_completion: SceneCompletion) => {});
+  const stream = await generateCommands({
+    provider: "openai",
+    model: OPENAI_DEFAULT_MODEL,
+    key: "fixture-key-for-prefabs",
+    project,
+    selected,
+    prompt: "Bind the lamp switch",
+    browserModeling,
+    prepareBackgroundReview: true,
+    lifecycle: { onComplete },
+    signal: AbortSignal.timeout(3000),
+  });
+  const records = (await new Response(stream).text())
+    .trim()
+    .split("\n")
+    .map((record) => JSON.parse(record));
+  return { records, onComplete, providerFetch, commit };
+}
+
+const bindingRecord = {
+  type: "bind_interaction_prefab",
+  expectedRevision: null,
+  prefab: lamp,
+};
+
+describe("interaction prefab authoring stream", () => {
+  it("expands a native provider envelope and verifies the serialized scene on the client and server", async () => {
+    const original = scene();
+    const { records, onComplete, providerFetch, commit } = await authorPrefab(
+      original,
+      bindingRecord,
+    );
+    expect(records.map(({ type }) => type)).toEqual([
+      "set_light",
+      "set_game",
+      "record_interaction_prefab",
+      "commit_revision",
+    ]);
+    expect(records.at(-1)).toEqual(commit);
+    const [, request] = providerFetch.mock.calls[0];
+    expect(JSON.parse(String(request?.body))).toMatchObject({
+      response_format: { type: "json_object" },
+      messages: [
+        { content: expect.stringContaining("bind_interaction_prefab") },
+        expect.any(Object),
+      ],
+    });
+    const saved = projectSchema.parse(
+      JSON.parse(JSON.stringify(applyCommands(original, records))),
+    );
+    expect(saved.interactionPrefabs?.[0]).toMatchObject({
+      revision: 0,
+      spec: lamp,
+    });
+    const completion = onComplete.mock.calls[0][0];
+    expect(completion.binding.digest).toBe(
+      (await createSceneBinding(saved)).digest,
+    );
+    const [suite] = sceneGameplayVerificationPlans(saved);
+    expect(completion.initialReview?.gameplayPlans).toEqual([suite]);
+    expect(
+      await verifyGameInBackground(saved, suite, AbortSignal.timeout(3000)),
+    ).toMatchObject({ status: "passed" });
+    expect(
+      await verifyDetachedGameplay(
+        saved,
+        [],
+        "Bind the lamp switch",
+        AbortSignal.timeout(3000),
+      ),
+    ).toMatchObject({ passed: true });
+  });
+
+  it.each([{ browserModeling: false }, { selected: "lamp" }])(
+    "rejects a disabled or out-of-scope prefab before streaming expanded commands (%j)",
+    async (options) => {
+      const { records, onComplete } = await authorPrefab(
+        scene(),
+        bindingRecord,
+        options,
+      );
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({ error: expect.any(String) });
+      expect(onComplete).not.toHaveBeenCalled();
+    },
+  );
+
+  it("does not apply any child when a light budget rejects the prefab", async () => {
+    const original = scene();
+    const project = projectSchema.parse({
+      ...original,
+      entities: [
+        ...original.entities,
+        ...Array.from({ length: 8 }, (_, index) => ({
+          ...original.entities[0],
+          id: `light-${index}`,
+          light: { color: "#ffffff", intensity: 1, distance: 4 },
+        })),
+      ],
+    });
+    const { records, onComplete } = await authorPrefab(project, bindingRecord);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({
+      diagnostic: { protocolSubreason: "command-apply-rejected" },
+    });
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(project.interactionPrefabs).toBeUndefined();
+    expect(project.game).toEqual(original.game);
+  });
+
+  it("keeps a saved prefab across output compaction and ignores its exact replay", async () => {
+    const project = scene();
+    const replies = [
+      { commands: [bindingRecord], finish: "length" },
+      {
+        commands: [
+          bindingRecord,
+          { type: "commit_revision", message: "Done." },
+        ],
+        finish: "stop",
+      },
+    ];
+    const fetch = vi.fn<typeof globalThis.fetch>(async () => {
+      const reply = replies.shift()!;
+      const content = JSON.stringify({ commands: reply.commands });
+      return new Response(
+        `data: ${JSON.stringify({ choices: [{ delta: { content }, finish_reason: reply.finish }] })}\n\ndata: [DONE]\n\n`,
+      );
+    });
+    vi.stubGlobal("fetch", fetch);
+    const signal = AbortSignal.timeout(3000);
+    const stream = await generateCommands({
+      provider: "openai",
+      model: OPENAI_DEFAULT_MODEL,
+      key: "fixture-key-for-prefabs",
+      project,
+      prompt: "Bind the lamp switch",
+      browserModeling: true,
+      signal,
+      claimOutputContinuation: async () => true,
+    });
+    const records = (await new Response(stream).text())
+      .trim()
+      .split("\n")
+      .map((record) => JSON.parse(record));
+    expect(records.map(({ type }) => type)).toEqual([
+      "set_light",
+      "set_game",
+      "record_interaction_prefab",
+      "generation_compaction",
+      "commit_revision",
+    ]);
+    const request = JSON.parse(String(fetch.mock.calls[1][1]?.body));
+    const continuation = JSON.parse(request.messages[1].content);
+    expect(continuation.project.interactionPrefabs).toMatchObject([
+      { revision: 0, spec: lamp },
+    ]);
+    expect(continuation.continuation.acceptedCommands).toBe(3);
+  });
+
+  it("keeps compiler metadata private from direct provider output", async () => {
+    const record = compileInteractionPrefab(lamp, scene()).commands.at(
+      -1,
+    ) as ModelCommand;
+    const { records, onComplete } = await authorPrefab(scene(), record);
+    expect(records).toHaveLength(1);
+    expect(records[0]).toMatchObject({ error: expect.any(String) });
+    expect(onComplete).not.toHaveBeenCalled();
   });
 });

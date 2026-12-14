@@ -2,6 +2,7 @@ import { z } from "zod";
 import { entityLightSchema } from "./entity-light";
 import {
   gameProgramSchema,
+  type GameProgram,
   type GameProgramAction,
   type GameProgramRule,
 } from "./game-program";
@@ -11,6 +12,10 @@ import {
 } from "./game-verification-plan";
 import type { ModelCommand, Project } from "./protocol";
 
+export const MAX_INTERACTION_PREFABS = 8;
+export const MAX_SCENE_GAMEPLAY_SUITES = 2 + MAX_INTERACTION_PREFABS;
+
+const prefabRevision = z.number().int().min(0).max(2_147_483_647);
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
 const vec = z.tuple([
   z.number().finite().min(-5000).max(5000),
@@ -54,41 +59,197 @@ export const interactionPrefabSchema = z.discriminatedUnion("kind", [
 ]);
 export type InteractionPrefab = z.input<typeof interactionPrefabSchema>;
 
-/** Binds authored geometry to portable, editable rules; never replaces other rules. */
+type PrefabSpec = z.output<typeof interactionPrefabSchema>;
+
+export const authoredInteractionPrefabSchema = z.strictObject({
+  revision: prefabRevision,
+  spec: interactionPrefabSchema,
+});
+export type AuthoredInteractionPrefab = z.output<
+  typeof authoredInteractionPrefabSchema
+>;
+
+export const bindInteractionPrefabSchema = z.strictObject({
+  type: z.literal("bind_interaction_prefab"),
+  expectedRevision: prefabRevision.nullable(),
+  prefab: interactionPrefabSchema,
+});
+
+export const recordInteractionPrefabCommandSchema = z.strictObject({
+  type: z.literal("record_interaction_prefab"),
+  expectedRevision: prefabRevision.nullable(),
+  prefab: authoredInteractionPrefabSchema,
+});
+
+export function interactionPrefabEntityIds(spec: PrefabSpec) {
+  return "triggerId" in spec
+    ? [spec.targetId, spec.triggerId]
+    : [spec.targetId];
+}
+
+function prefixFor(id: string) {
+  return `pf_${id}_`;
+}
+
+function ownedRules(spec: PrefabSpec) {
+  const prefix = prefixFor(spec.id);
+  switch (spec.kind) {
+    case "patrol":
+      return new Set([prefix + "start"]);
+    case "collectible":
+      return new Set([prefix + "collect"]);
+    default:
+      return new Set([
+        prefix + "begin-off",
+        prefix + "on",
+        prefix + "off",
+        ...(spec.kind === "lamp" ? [prefix + "initial"] : []),
+      ]);
+  }
+}
+
+export function withoutInteractionPrefabRules(
+  game: GameProgram,
+  spec: PrefabSpec,
+) {
+  const owned = ownedRules(spec);
+  const variable = prefixFor(spec.id) + "state";
+  return {
+    ...game,
+    rules: game.rules.filter(({ id }) => !owned.has(id)),
+    variables: game.variables.filter(({ name }) => name !== variable),
+  };
+}
+
+function lampVerification(spec: Extract<PrefabSpec, { kind: "lamp" }>) {
+  const { triggerId, targetId, light, initialOn } = spec;
+  return gameVerificationPlanSchema.parse({
+    version: 1,
+    cases: [
+      {
+        id: "switch-light",
+        segments: [{ frames: 1, held: [], click: triggerId }],
+        checks: [
+          { type: "input-response" },
+          {
+            type: "light-intensity",
+            inputDependent: true,
+            entityId: targetId,
+            comparison: "eq",
+            value: initialOn ? 0 : light.intensity,
+          },
+          { type: "outcome", outcome: "playing" },
+        ],
+      },
+      {
+        id: "switch-back",
+        segments: [
+          { frames: 1, held: [], click: triggerId },
+          { frames: 2, held: [] },
+          { frames: 1, held: [], click: triggerId },
+        ],
+        checks: [
+          {
+            type: "light-intensity",
+            inputDependent: true,
+            entityId: targetId,
+            comparison: "eq",
+            value: initialOn ? light.intensity : 0,
+          },
+          { type: "restart" },
+        ],
+      },
+    ],
+  });
+}
+
+/** Saved switch proofs are rebuilt from their pinned inputs on every scene revision. */
+export function sceneGameplayVerificationPlans(
+  project: Pick<Project, "interactionPrefabs">,
+  proposed: readonly (GameVerificationPlan | undefined)[] = [],
+): GameVerificationPlan[] {
+  const saved = (project.interactionPrefabs ?? []).flatMap(({ spec }) =>
+    spec.kind === "lamp" ? [lampVerification(spec)] : [],
+  );
+  const plans = new Map<string, GameVerificationPlan>();
+  for (const plan of [...proposed, ...saved]) {
+    if (plan) plans.set(JSON.stringify(plan), plan);
+  }
+  if (plans.size > MAX_SCENE_GAMEPLAY_SUITES)
+    throw Error("The scene exceeds its gameplay verification budget.");
+  return [...plans.values()];
+}
+
+/** Binds authored geometry to portable, editable rules and preserves other mechanics. */
 export function compileInteractionPrefab(
   input: unknown,
   project: Project,
+  {
+    expectedRevision = null,
+    hasPendingGeometry,
+  }: {
+    expectedRevision?: number | null;
+    hasPendingGeometry?: (id: string) => boolean;
+  } = {},
 ): {
   commands: ModelCommand[];
   verification?: GameVerificationPlan;
 } {
   const spec = interactionPrefabSchema.parse(input);
   const target = project.entities.find(({ id }) => id === spec.targetId);
-  if (
-    !target ||
-    target.stage !== "ready" ||
-    target.geometry?.detail !== "refined"
-  )
+  const isFinished = (entity: Project["entities"][number] | undefined) =>
+    entity?.stage === "ready" &&
+    ((entity.geometry?.detail === "refined" &&
+      entity.geometry.kind !== "decal") ||
+      (entity.geometry === undefined && hasPendingGeometry?.(entity.id)));
+  if (!target || !isFinished(target))
     throw Error("An interaction needs a finished target model.");
   if (
     "triggerId" in spec &&
-    !project.entities.some(
-      ({ id, stage }) => id === spec.triggerId && stage === "ready",
-    )
+    !isFinished(project.entities.find(({ id }) => id === spec.triggerId))
   )
     throw Error("An interaction needs a finished switch model.");
   if (project.game?.physics?.bodies.some(({ id }) => id === spec.targetId))
     throw Error("Scripted interaction prefabs cannot control a rigid body.");
-  const prefix = `pf_${spec.id}_`;
+
+  const existing = project.interactionPrefabs ?? [];
+  const previous = existing.find(({ spec: entry }) => entry.id === spec.id);
+  if (previous && expectedRevision === null)
+    throw Error(
+      "This interaction ID already exists. Use its current revision to edit it.",
+    );
+  if (
+    (previous?.revision ?? null) !== expectedRevision ||
+    previous?.revision === 2_147_483_647
+  )
+    throw Error("The interaction revision has changed.");
+  if (
+    previous &&
+    (previous.spec.kind !== spec.kind ||
+      previous.spec.targetId !== spec.targetId)
+  )
+    throw Error("Rebinding preserves the interaction kind and target.");
+  if (!previous && existing.length >= MAX_INTERACTION_PREFABS)
+    throw Error("This world reached its interaction prefab limit.");
+  if (
+    existing.some(
+      ({ spec: entry }) =>
+        entry.id !== spec.id && entry.targetId === spec.targetId,
+    )
+  )
+    throw Error("This target already belongs to an interaction prefab.");
+
+  const prefix = prefixFor(spec.id);
   const name = `${prefix}state`;
-  const prior = project.game ?? gameProgramSchema.parse({});
+  const program = project.game ?? gameProgramSchema.parse({});
+  const prior = previous
+    ? withoutInteractionPrefabRules(program, previous.spec)
+    : program;
   if (
     prior.rules.some(({ id }) => id.startsWith(prefix)) ||
     prior.variables.some(({ name: key }) => key.startsWith(prefix))
   )
-    throw Error(
-      "This interaction ID already exists. Edit its existing rules instead of replacing them.",
-    );
+    throw Error("This interaction namespace is already in use.");
   const commands: ModelCommand[] = [];
   const rules: GameProgramRule[] = [];
   const initial = spec.kind === "lamp" && spec.initialOn ? 1 : 0;
@@ -162,44 +323,7 @@ export function compileInteractionPrefab(
       ];
       off = [{ type: "set_light", entityId: target.id, intensity: 0 }];
       rule("initial", { type: "start" }, initial ? on : off);
-      verification = gameVerificationPlanSchema.parse({
-        version: 1,
-        cases: [
-          {
-            id: "switch-light",
-            segments: [{ frames: 1, held: [], click: spec.triggerId }],
-            checks: [
-              { type: "input-response" },
-              {
-                type: "light-intensity",
-                inputDependent: true,
-                entityId: target.id,
-                comparison: "eq",
-                value: initial ? 0 : spec.light.intensity,
-              },
-              { type: "outcome", outcome: "playing" },
-            ],
-          },
-          {
-            id: "switch-back",
-            segments: [
-              { frames: 1, held: [], click: spec.triggerId },
-              { frames: 2, held: [] },
-              { frames: 1, held: [], click: spec.triggerId },
-            ],
-            checks: [
-              {
-                type: "light-intensity",
-                inputDependent: true,
-                entityId: target.id,
-                comparison: "eq",
-                value: initial ? spec.light.intensity : 0,
-              },
-              { type: "restart" },
-            ],
-          },
-        ],
-      });
+      verification = lampVerification(spec);
     } else if (spec.kind === "sliding-door") {
       if (target.parentId)
         throw Error(
@@ -281,9 +405,33 @@ export function compileInteractionPrefab(
         : spec.kind === "collectible"
           ? "Move to collect the objects. Restart to play again."
           : "Explore the scene. Restart to restore it."),
-    variables: [...prior.variables, { name, initial }],
-    rules: [...prior.rules, ...rules],
+    variables: mergePrefabItems(program.variables, prior.variables, [
+      { name, initial },
+    ]),
+    rules: mergePrefabItems(program.rules, prior.rules, rules),
   });
-  commands.push({ type: "set_game", game });
+  commands.push(
+    { type: "set_game", game },
+    {
+      type: "record_interaction_prefab",
+      expectedRevision,
+      prefab: { revision: previous ? previous.revision + 1 : 0, spec },
+    },
+  );
   return { commands, ...(verification ? { verification } : {}) };
+}
+
+function mergePrefabItems<T>(
+  previous: readonly T[],
+  retained: readonly T[],
+  replacements: readonly T[],
+) {
+  const ownedPosition = previous.findIndex((item) => !retained.includes(item));
+  return ownedPosition < 0
+    ? [...retained, ...replacements]
+    : [
+        ...retained.slice(0, ownedPosition),
+        ...replacements,
+        ...retained.slice(ownedPosition),
+      ];
 }

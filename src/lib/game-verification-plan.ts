@@ -292,6 +292,7 @@ export function missingGameVerificationCoverage(
     meaningfulScore ||
     checks.some((check) => {
       if (
+        (check.type === "light-intensity" && check.inputDependent) ||
         check.type === "collect" ||
         check.type === "collect-after-input" ||
         check.type === "grid-blocker" ||

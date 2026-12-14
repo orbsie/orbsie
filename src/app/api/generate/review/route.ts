@@ -1,3 +1,7 @@
+import {
+  MAX_SCENE_GAMEPLAY_SUITES,
+  sceneGameplayVerificationPlans,
+} from "@/lib/interaction-prefabs";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { after } from "next/server";
 import { z } from "zod";
@@ -101,7 +105,11 @@ const reviewRequestSchema = z
       .max(64 * 1024)
       .optional(),
     structuralObservations: sceneReviewStructuralObservationsSchema.optional(),
-    gameplayPlans: z.array(gameVerificationPlanSchema).min(1).max(2).optional(),
+    gameplayPlans: z
+      .array(gameVerificationPlanSchema)
+      .min(1)
+      .max(MAX_SCENE_GAMEPLAY_SUITES)
+      .optional(),
   })
   .strict();
 
@@ -247,7 +255,22 @@ export async function POST(request: Request) {
       reviewProfile === "extended" &&
       input.provider === "openrouter" &&
       request.headers.get(EXTENDED_BACKGROUND_HEADER) === "1";
-    const gameplayPlans = detachedRequested ? input.gameplayPlans : undefined;
+    let gameplayPlans:
+      ReturnType<typeof sceneGameplayVerificationPlans> | undefined;
+    if (detachedRequested) {
+      try {
+        const plans = sceneGameplayVerificationPlans(
+          input.project,
+          input.gameplayPlans,
+        );
+        if (plans.length) gameplayPlans = plans;
+      } catch {
+        throw new HttpError(
+          400,
+          "The scene exceeds its gameplay verification budget.",
+        );
+      }
+    }
     validateSceneReviewStructuralObservations(
       input.project,
       input.structuralObservations,

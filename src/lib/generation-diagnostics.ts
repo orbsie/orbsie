@@ -88,6 +88,7 @@ const sceneCommandTypes = [
   "build_model_kit",
   "revise_parametric_assembly",
   "record_parametric_assembly",
+  "record_interaction_prefab",
   "remove_group",
   "set_group_transform",
   "set_parent",

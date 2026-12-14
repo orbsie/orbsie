@@ -1,3 +1,10 @@
+import {
+  authoredInteractionPrefabSchema,
+  interactionPrefabEntityIds,
+  MAX_INTERACTION_PREFABS,
+  recordInteractionPrefabCommandSchema,
+  withoutInteractionPrefabRules,
+} from "./interaction-prefabs";
 import { z } from "zod";
 import { entityLightSchema, MAX_ENTITY_LIGHTS } from "./entity-light";
 import { gameCampaignManifestSchema } from "./game-campaign";
@@ -378,6 +385,10 @@ const worldSceneFields = {
   entities: z.array(entitySchema).max(MAX_SCENE_ENTITIES),
   groups: z.array(groupSchema).max(MAX_SCENE_GROUPS).optional(),
   levelLayouts: z.array(levelLayoutSpecSchema).max(MAX_SCENE_GROUPS).optional(),
+  interactionPrefabs: z
+    .array(authoredInteractionPrefabSchema)
+    .max(MAX_INTERACTION_PREFABS)
+    .optional(),
   environment: z.object({
     sky: color,
     ground: color,
@@ -548,6 +559,34 @@ function validateWorldScene(project: WorldScene, context: z.RefinementCtx) {
           });
         assigned.add(slot);
       }
+    }
+  }
+  if (project.interactionPrefabs?.length) {
+    const ids = new Set<string>();
+    const targets = new Set<string>();
+    const ready = new Set(
+      project.entities
+        .filter(
+          ({ stage, geometry }) =>
+            stage === "ready" && geometry?.kind !== "decal",
+        )
+        .map(({ id }) => id),
+    );
+    for (const [index, { spec }] of project.interactionPrefabs.entries()) {
+      if (
+        !project.game ||
+        ids.has(spec.id) ||
+        targets.has(spec.targetId) ||
+        !interactionPrefabEntityIds(spec).every((id) => ready.has(id))
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["interactionPrefabs", index],
+          message:
+            "An interaction needs a unique binding and ready objects in a game.",
+        });
+      ids.add(spec.id);
+      targets.add(spec.targetId);
     }
   }
   if (!project.game) return;
@@ -913,6 +952,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   makeInstanceUniqueCommandSchema,
   createGroupCommandSchema,
   recordParametricAssemblyCommandSchema,
+  recordInteractionPrefabCommandSchema,
   removeGroupCommandSchema,
   setGroupTransformCommandSchema,
   setParentCommandSchema,
@@ -1170,9 +1210,12 @@ export function parseModelCommandForProcessing(
     input &&
     typeof input === "object" &&
     "type" in input &&
-    input.type === "record_parametric_assembly"
+    (input.type === "record_parametric_assembly" ||
+      input.type === "record_interaction_prefab")
   )
-    return recordParametricAssemblyCommandSchema.parse(input);
+    return input.type === "record_interaction_prefab"
+      ? recordInteractionPrefabCommandSchema.parse(input)
+      : recordParametricAssemblyCommandSchema.parse(input);
   input = normalizeGeneratedGeometryAssetPolicy(input);
   const schema = modelCommandSchemaForCapabilities(
     localModeling,
@@ -1453,6 +1496,7 @@ export function applyOperation(
   let environment = project.environment;
   let messages = project.messages;
   let game = project.game;
+  let interactionPrefabs = project.interactionPrefabs;
   if (c.type === "reserve_entity" || c.type === "duplicate_entity") {
     const id = c.type === "reserve_entity" ? c.entity.id : c.id;
     if (
@@ -1608,6 +1652,21 @@ export function applyOperation(
         { reason: "missing-group-parent" },
       );
     groups = [...(groups ?? []), c.group];
+  } else if (c.type === "record_interaction_prefab") {
+    const { prefab } = c;
+    const existing = interactionPrefabs ?? [];
+    const current = existing.find(({ spec }) => spec.id === prefab.spec.id);
+    if (
+      (current?.revision ?? null) !== c.expectedRevision ||
+      prefab.revision !== (current ? current.revision + 1 : 0) ||
+      (current &&
+        (current.spec.kind !== prefab.spec.kind ||
+          current.spec.targetId !== prefab.spec.targetId))
+    )
+      throw Error("The interaction revision has changed.");
+    interactionPrefabs = current
+      ? existing.map((entry) => (entry === current ? prefab : entry))
+      : [...existing, prefab];
   } else if (c.type === "record_parametric_assembly") {
     const group = groups?.find(({ id }) => id === c.id);
     if (!group)
@@ -1842,6 +1901,17 @@ export function applyOperation(
     } else if (c.type === "remove_entity") {
       if (entities.some((entity) => entity.geometrySourceId === c.id))
         throw Error("An object with linked copies cannot be removed.");
+      if (game && interactionPrefabs?.length) {
+        const removed = interactionPrefabs.filter(({ spec }) =>
+          interactionPrefabEntityIds(spec).includes(c.id),
+        );
+        for (const { spec } of removed)
+          game = withoutInteractionPrefabRules(game, spec);
+        const retained = interactionPrefabs.filter(
+          (entry) => !removed.includes(entry),
+        );
+        interactionPrefabs = retained.length ? retained : undefined;
+      }
       entities = entities.filter(
         (entity) =>
           entity.id !== c.id &&
@@ -1917,6 +1987,9 @@ export function applyOperation(
     ...project,
     ...(groups === undefined ? {} : { groups }),
     ...(levelLayouts === undefined ? {} : { levelLayouts }),
+    ...(interactionPrefabs === project.interactionPrefabs
+      ? {}
+      : { interactionPrefabs }),
     entities,
     environment,
     messages,

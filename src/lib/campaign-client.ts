@@ -498,6 +498,7 @@ function sceneFields(
     entities: project.entities,
     groups: project.groups,
     levelLayouts: project.levelLayouts,
+    interactionPrefabs: project.interactionPrefabs,
     environment: project.environment,
     game: project.game,
   };
