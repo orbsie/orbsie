@@ -1,0 +1,35 @@
+{
+  "sourceCommit": "cbee60f94a5f25a972860f3510e9bdc65418e37b",
+  "origin": "https://orbsie-9w0musw6u-grappeggias-projects.vercel.app",
+  "invalidBodies": true,
+  "providerCalls": 0,
+  "campaignNote": "Malformed campaign body is rejected by schema before editor compatibility; valid starts and generation are covered by route tests.",
+  "passed": true,
+  "rows": [
+    {
+      "path": "/api/generate",
+      "status": 403,
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "expectedStatus": 409
+    },
+    {
+      "path": "/api/generate/campaign",
+      "status": 403,
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "expectedStatus": 400
+    },
+    {
+      "path": "/api/generate/review",
+      "status": 403,
+      "cacheControl": "no-store",
+      "expectedStatus": 409
+    },
+    {
+      "path": "/api/generate/review/start",
+      "status": 403,
+      "cacheControl": "no-store",
+      "expectedStatus": 409
+    }
+  ],
+  "note": "Production configuration correctly rejects preview Origin. Compatibility probe below uses the configured production Origin."
+}

@@ -1,0 +1,38 @@
+{
+  "sourceCommit": "cbee60f94a5f25a972860f3510e9bdc65418e37b",
+  "origin": "https://orbsie-9w0musw6u-grappeggias-projects.vercel.app",
+  "requestOrigin": "https://orbsie.com",
+  "invalidBodies": true,
+  "providerCalls": 0,
+  "campaignNote": "Malformed campaign request is rejected by schema before compatibility. Valid campaign starts and generation are covered by route tests.",
+  "passed": true,
+  "rows": [
+    {
+      "path": "/api/generate",
+      "status": 409,
+      "code": "EDITOR_UPDATE_REQUIRED",
+      "cacheControl": "no-store",
+      "expectedStatus": 409
+    },
+    {
+      "path": "/api/generate/campaign",
+      "status": 400,
+      "cacheControl": "public, max-age=0, must-revalidate",
+      "expectedStatus": 400
+    },
+    {
+      "path": "/api/generate/review",
+      "status": 409,
+      "code": "EDITOR_UPDATE_REQUIRED",
+      "cacheControl": "no-store",
+      "expectedStatus": 409
+    },
+    {
+      "path": "/api/generate/review/start",
+      "status": 409,
+      "code": "EDITOR_UPDATE_REQUIRED",
+      "cacheControl": "no-store",
+      "expectedStatus": 409
+    }
+  ]
+}

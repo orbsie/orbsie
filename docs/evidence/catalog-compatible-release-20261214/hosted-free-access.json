@@ -1,0 +1,25 @@
+{
+  "modelCalls": 0,
+  "cases": [
+    {
+      "label": "submitted prompt resumes once with the guest allowance",
+      "requests": 1
+    },
+    {
+      "label": "selected follow-up retains the original object ID",
+      "requests": 2
+    },
+    {
+      "label": "dismissed submission keeps its draft and does not start from general settings",
+      "requests": 0
+    },
+    {
+      "label": "free access rechecks allowance before sending a request",
+      "requests": 0
+    },
+    {
+      "label": "campaign shows supported connections and keeps its draft",
+      "requests": 0
+    }
+  ]
+}

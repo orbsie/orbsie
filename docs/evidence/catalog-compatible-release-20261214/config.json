@@ -1,0 +1,12 @@
+{
+  "sourceCommit": "cbee60f94a5f25a972860f3510e9bdc65418e37b",
+  "deploymentId": "dpl_4eiN4chma93uPEpKusYFUuv5jNnH",
+  "origin": "https://orbsie-9w0musw6u-grappeggias-projects.vercel.app",
+  "status": 200,
+  "provider": "openai",
+  "model": "gpt-6-astra",
+  "reasoningEffort": "low",
+  "generationMaxTokens": 65536,
+  "generationContinuations": true,
+  "catalogLookupRounds": 3
+}

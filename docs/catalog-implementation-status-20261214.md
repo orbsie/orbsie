@@ -1,6 +1,6 @@
 # Catalog implementation and acceptance
 
-The catalog implementation and twelve starter compositions are integrated. The final production build is being checked; production promotion is pending. This document separates reusable implementation from generated-game quality and device acceptance.
+The catalog implementation and twelve starter compositions are live in application source `cbee60f94a5f25a972860f3510e9bdc65418e37b`. The compatible app has been promoted; the catalog activation is in progress. This document separates reusable implementation from generated-game quality and device acceptance.
 
 ## Implemented
 
@@ -25,7 +25,7 @@ Independent close-up review accepted **50 of 62 candidates for stated focal role
 
 ## Acceptance completed
 
-The optimized build and disconnected reconstruction of 228 source files passed. The integrated catalog, strict protocol, interaction, provider-shape and client tests passed 168 checks across 13 suites. The immutable-release CLI passed six checks, including missing variant, collision and transient-storage cases.
+The final optimized build and disconnected reconstruction of 229 source files passed. The integrated catalog, strict protocol, interaction, provider-shape and client tests passed 168 checks across 13 suites. The immutable-release CLI passed six checks, including missing variant, collision and transient-storage cases.
 
 On the integrated build, browser fixtures passed part color/proportion edits at desktop and phone-sized viewports, scoped visual reference transport, and the storybook pilot in editor WebGL, disconnected WebGL touch and disconnected Canvas2D touch. The pilot exercised actual light switch pixels in both directions, animated hand attachment, radial traversal, restart from lit, save/reload and exact GLB/license export. It is a deterministic authored fixture, not a fresh model-generated Prince world.
 
@@ -35,7 +35,7 @@ On the integrated build, browser fixtures passed part color/proportion edits at 
 
 Repeated eligible trees and textured crates reduced measured GPU draws from eight to two per frame including shadows, retaining selection and batch-lead removal. The bounded planar fixture reduced 144 to 112 triangles across the measured passes. These results are fixture-specific, not frame-rate measurements on a physical phone.
 
-The final starter batch passed 13 deterministic gameplay suites with 49 checks. Direct browser witnesses covered cave shutter movement/reset, visible workshop light changes in both directions, train/fish movement and reset, and maze collision, keyboard collection and restart. Cave traversal and every starter's independent ZIP, editor reload and physical-device performance remain separate acceptance work. Starter/tool integration passed52 checks, type checking passed, and the bounded live-validation harness passed10 offline fixtures with zero inference. [Starter report](evidence/catalog-scene-kit-starters-20261214/report.json), [bounded tool report](evidence/catalog-starter-tool-20261214/report.json)
+The final starter batch passed 13 deterministic gameplay suites with 49 checks. Direct browser witnesses covered cave shutter movement/reset, visible workshop light changes in both directions, train/fish movement and reset, and maze collision, keyboard collection and restart. Cave traversal and every starter's independent ZIP, editor reload and physical-device performance remain separate acceptance work. Starter/tool integration passed 52 checks, type checking passed, and the bounded live-validation harness passed 10 offline fixtures with zero inference. [Starter report](evidence/catalog-scene-kit-starters-20261214/report.json), [bounded tool report](evidence/catalog-starter-tool-20261214/report.json)
 
 ## Open evidence and limits
 

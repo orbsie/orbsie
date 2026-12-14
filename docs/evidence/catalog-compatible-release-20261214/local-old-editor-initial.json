@@ -1,0 +1,32 @@
+{
+  "sourceCommit": "cbee60f94a5f25a972860f3510e9bdc65418e37b",
+  "origin": "http://127.0.0.1:3148",
+  "invalidBodies": true,
+  "providerCalls": 0,
+  "passed": false,
+  "rows": [
+    {
+      "path": "/api/generate",
+      "status": 409,
+      "code": "EDITOR_UPDATE_REQUIRED",
+      "cacheControl": "no-store"
+    },
+    {
+      "path": "/api/generate/campaign",
+      "status": 400,
+      "cacheControl": null
+    },
+    {
+      "path": "/api/generate/review",
+      "status": 409,
+      "code": "EDITOR_UPDATE_REQUIRED",
+      "cacheControl": "no-store"
+    },
+    {
+      "path": "/api/generate/review/start",
+      "status": 409,
+      "code": "EDITOR_UPDATE_REQUIRED",
+      "cacheControl": "no-store"
+    }
+  ]
+}
