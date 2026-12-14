@@ -30,3 +30,23 @@ and an object visible through the cutout. Pass an optional Fern 02 derivative
 path to also render the six-frond LOD from the pinned Poly Haven diffuse and
 alpha files. `stage-catalog-fern-surface.mjs` produces that derivative and its
 source and license report from the pinned local inputs.
+
+### Fern 02 admission
+
+The Fern 02 cutout rosette uses six authored frond cards with three segments
+each, totaling 36 triangles. A shared crop pairs Poly Haven's diffuse photo
+with the publisher's separately delivered alpha map. The geometry, bounds, and
+base pivot belong to this card assembly. The catalog marks it as visual-only
+foliage.
+
+The staged asset ID is `polyhaven.realistic.fern-02-cutout` and its source ID
+is `poly-haven-fern-02-cutout-v1`. The reviewed GLB is 12,560 bytes with
+SHA-256 `55d2c88173a5b2eba37d639a8f11b7a998185356aa8f3e3a3c38503c02141aca`.
+The admission output includes the strict catalog manifest, content-addressed
+GLB and CC0 license objects, and a reproducible archive of the exact inputs.
+That archive keeps the original delivery archive unchanged alongside the
+diffuse and separate alpha files and their provenance records. Its SHA-256 is
+`b77c3d09fb5a187fdb4c160fcaf74c38e7d9bb90be92ec4cee4fe085ab6225ca`.
+
+The GLB matches the editor WebGL and standalone Canvas2D review artifact
+byte for byte. Both renders showed gaps between the fronds.
