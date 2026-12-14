@@ -3,6 +3,15 @@ export function catalogArticulationFixture(
   update?: (
     document: {
       buffers: { byteLength: number; uri?: string }[];
+      meshes: Array<{
+        primitives: Array<{
+          attributes: {
+            POSITION: number;
+            JOINTS_0?: number;
+            WEIGHTS_0?: number;
+          };
+        }>;
+      }>;
       skins: { joints: number[]; inverseBindMatrices: number }[];
       nodes: Array<{
         name?: string;
@@ -195,4 +204,15 @@ export function catalogArticulationFixture(
   view.setUint32(24 + jsonLength, 0x004e4942, true);
   bytes.set(binary, 28 + jsonLength);
   return bytes;
+}
+
+/** Two separately named, rigid source meshes using the same clip fixture. */
+export function catalogEditableAssemblyFixture(): Uint8Array {
+  return catalogArticulationFixture((json) => {
+    delete json.nodes[0].skin;
+    json.skins.length = 0;
+    const attributes = json.meshes[0].primitives[0].attributes;
+    delete attributes.JOINTS_0;
+    delete attributes.WEIGHTS_0;
+  });
 }

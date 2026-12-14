@@ -325,8 +325,22 @@ async function loadAppearance(
     try {
       geometry = loaded.geometry.clone();
       geometry.deleteAttribute(CATALOG_EMISSION_ATTRIBUTE);
-      if (recipe.tint) tintVertexColors(geometry, recipe.tint);
-      else if (loaded.baseColorTexture)
+      if (recipe.partEdits?.length) {
+        const rig = loaded.articulation?.createInstance({
+          partEdits: recipe.partEdits,
+          tint: recipe.tint,
+        });
+        if (!rig)
+          throw new Error(
+            "The selected catalog model has no editable source parts.",
+          );
+        try {
+          rig.applyPartEdits(geometry, loaded.baseColorTexture);
+        } finally {
+          rig.dispose();
+        }
+      } else if (recipe.tint) tintVertexColors(geometry, recipe.tint);
+      if (!recipe.tint && loaded.baseColorTexture)
         textures.push(createAssetDataTexture(loaded.baseColorTexture));
       material = new THREE.MeshStandardMaterial({
         color: 0xffffff,

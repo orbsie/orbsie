@@ -430,6 +430,10 @@ function SoftwareEntity({
       ? recipe.assetId
       : undefined,
     recipe?.kind === "asset" ? recipe.animationClip : undefined,
+    recipe?.kind === "asset" ? recipe.partEdits : undefined,
+    recipe?.kind === "asset" && recipe.partEdits?.length
+      ? recipe.tint
+      : undefined,
   );
   const articulation = catalog?.articulation;
   const catalogId = recipe?.kind === "asset" ? recipe.assetId : undefined;
@@ -471,7 +475,7 @@ function SoftwareEntity({
           geometry: bakeSoftwareTextureColors(geometry, loadedTexture, cutout),
           articulation:
             recipe?.kind === "asset" ? catalog?.articulation : undefined,
-          tint: recipe?.tint,
+          tint: catalog?.partsApplied ? undefined : recipe?.tint,
           ready: true,
           sourceRecipe: entity.geometry,
           sourceStage: entity.stage,
@@ -530,6 +534,7 @@ function SoftwareEntity({
     entity.surfaceSlots,
     loaded?.geometry,
     catalog?.articulation,
+    catalog?.partsApplied,
     loadedTexture,
     cutout,
     onChange,

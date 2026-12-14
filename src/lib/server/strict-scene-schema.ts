@@ -312,6 +312,7 @@ export function strictSceneCommandJSONSchemaForCapabilities(
         recipePatches,
         "expanded",
         surfaceSlotEditing,
+        true,
       ),
     ),
   );
@@ -611,6 +612,7 @@ export function decodeStrictSceneCommand(
       recipePatches,
       "expanded",
       surfaceSlotEditing,
+      true,
     ),
   );
   // Fill new optional wrappers for older providers' strict commands.
@@ -648,14 +650,29 @@ export function decodeStrictSceneCommand(
   if (
     isRecord(wire) &&
     wire.type === "reserve_entity" &&
-    isRecord(wire.entity) &&
-    !hasOwn(wire.entity, "materialRole")
+    isRecord(wire.entity)
   ) {
+    const entity = wire.entity;
     wire = {
       ...wire,
-      entity: { ...wire.entity, materialRole: { present: false } },
+      entity: {
+        ...entity,
+        ...(!hasOwn(entity, "materialRole") && {
+          materialRole: { present: false },
+        }),
+        ...(!hasOwn(entity, "light") && { light: { present: false } }),
+        ...(!hasOwn(entity, "attachment") && {
+          attachment: { present: false },
+        }),
+      },
     };
   }
+  if (
+    isRecord(wire) &&
+    wire.type === "set_transform" &&
+    !hasOwn(wire, "attachment")
+  )
+    wire = { ...wire, attachment: { present: false } };
   if (
     isRecord(wire) &&
     wire.type === "set_environment" &&
@@ -694,7 +711,13 @@ export function decodeStrictSceneCommand(
     wire.type === "set_geometry" &&
     isRecord(wire.geometry)
   ) {
+    const currentWire = wire;
     const geometry = wire.geometry;
+    if (geometry.kind === "asset" && !hasOwn(geometry, "animationClip"))
+      wire = {
+        ...currentWire,
+        geometry: { ...geometry, animationClip: { present: false } },
+      };
     if (geometry.kind === "generated" && isRecord(geometry.job)) {
       const job = geometry.job;
       if (
@@ -703,7 +726,7 @@ export function decodeStrictSceneCommand(
         Array.isArray(job.recipe.nodes)
       )
         wire = {
-          ...wire,
+          ...currentWire,
           geometry: {
             ...geometry,
             job: {

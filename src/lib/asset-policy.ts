@@ -463,9 +463,9 @@ export function enforceAssetPolicy(
     );
 
   if (
-    command.type === "set_geometry" &&
-    command.geometry.kind === "asset" &&
-    targetNewOnly
+    targetNewOnly &&
+    (command.type === "set_catalog_part" ||
+      (command.type === "set_geometry" && command.geometry.kind === "asset"))
   )
     rejectCatalogAsset(command.id);
 

@@ -1,4 +1,8 @@
 import { Euler, Matrix4, Quaternion, Vector3 } from "three";
+import {
+  catalogPartLocalMatrix,
+  type CatalogPartEdit,
+} from "./catalog-part-edits";
 import { isAssetId, requirePlaybackAsset } from "./asset-playback-catalog";
 import {
   catalogArticulationNodeIndex,
@@ -37,6 +41,7 @@ export interface SceneEntity extends SceneNodeTransform {
     readonly kind: string;
     readonly targetId?: string;
     readonly assetId?: string;
+    readonly partEdits?: readonly CatalogPartEdit[];
   };
   readonly attachment?: {
     readonly parentEntityId: string;
@@ -330,11 +335,16 @@ export function resolveSceneTransforms(input: SceneGraphInput): ResolvedScene {
       fail(
         `Object ${entity.id} references an unavailable catalog attachment node.`,
       );
+    const restMatrix = new Matrix4().fromArray([...node.restMatrix]);
+    const visualEdit = catalogPartLocalMatrix(
+      parent.geometry.partEdits?.find(({ partId }) => partId === node.id),
+    );
+    if (visualEdit) restMatrix.multiply(visualEdit);
     attachments.set(entity.id, {
       parent,
       assetId: parent.geometry.assetId,
       nodeIndex,
-      restMatrix: new Matrix4().fromArray([...node.restMatrix]),
+      restMatrix,
     });
   }
 

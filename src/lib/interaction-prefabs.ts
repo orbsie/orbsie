@@ -32,29 +32,29 @@ const fields = {
 const switchFields = { ...fields, triggerId: entityId };
 export const interactionPrefabSchema = z.discriminatedUnion("kind", [
   z.strictObject({
-    ...switchFields,
     kind: z.literal("lamp"),
+    ...switchFields,
     light: entityLightSchema,
     initialOn: z.boolean().default(false),
   }),
   z.strictObject({
-    ...switchFields,
     kind: z.literal("sliding-door"),
+    ...switchFields,
     openPosition: vec,
   }),
   z.strictObject({
-    ...switchFields,
     kind: z.literal("hinged-door"),
+    ...switchFields,
     openRotation: vec,
   }),
   z.strictObject({
-    ...fields,
     kind: z.literal("collectible"),
+    ...fields,
     score: z.number().int().min(0).max(1000).default(1),
   }),
   z.strictObject({
-    ...fields,
     kind: z.literal("patrol"),
+    ...fields,
     points: z.array(vec).min(2).max(16),
     duration: z.number().finite().min(0.1).max(60),
   }),

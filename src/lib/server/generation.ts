@@ -344,7 +344,7 @@ const deepSeekCoreInstruction =
 const modelingFeedbackInstruction =
   "If modelingFeedback is present, it is a bounded browser-side rejection report. Repair the reported entity or node in response to the current instruction, preserve stable IDs and unrelated finished geometry, and change the rejected recipe instead of repeating it.";
 const surfaceMaterialInstruction =
-  'SURFACE DESIGN: Give requested materials and important structural surfaces a visible finish where a supplied design fits. Express wood grain, paving, or metal with set_surface after set_geometry. A set_material color alone does not apply a texture. Pass surface:{id:"supplied-id"} with optional repeatMeters and projection. One repeat spans repeatMeters along each mesh-local axis. Use projection:"xy", "xz", or "yz" for a continuous flat pattern across a face or curved front. The two named positive axes are U and V in order, starting at the mesh-local origin before entity and parent transforms. Omit projection or use "box" for the dominant plane per triangle. Use optional uvTransform with rotationDegrees (-180 to 180), scale ([U,V] in 0.05 to 20), or offset ([U,V] in -10 to 10) to orient or align a pattern. Name new objects and material slots for their actual substance and role, such as oak tabletop or iron bracket. Apply finishes before committing. Keep intentionally plain surfaces, gameplay markers, and imported appearances legible. Use surface:null to clear a finish.';
+  'SURFACE DESIGN: Give requested materials and important structural surfaces a visible finish where a supplied design fits. Express wood grain, paving, or metal with set_surface after set_geometry. A set_material color alone does not apply a texture. Pass surface:{id:"supplied-id"} with optional repeatMeters and projection. One repeat spans repeatMeters along each mesh-local axis. Use projection:"xy", "xz", or "yz" for a continuous flat pattern across a face or curved front. The two named positive axes are U and V in order, starting at the mesh-local origin before entity and parent transforms. Omit projection or use "box" for the dominant plane per triangle. Use optional uvTransform with rotationDegrees (-180 to 180), scale ([U,V] in 0.05 to 20), or offset ([U,V] in -10 to 10) to orient or align a pattern. Name new objects and material slots for their actual substance and role, such as oak tabletop or iron bracket. Apply finishes before committing. Keep intentionally plain surfaces, gameplay markers, and imported appearances legible. Use surface:null to clear a finish. For an existing catalog asset, inspect its admitted runtimeProfile.parts before editing a source part. Use set_catalog_part with the existing object ID, exact partId, and the requested mesh-local offset, rotation, scale or tint fields only. Tint keeps the source texture maps. Keep collision-critical catalog geometry unchanged apart from tint, and preserve other parts, asset IDs and working game bindings.';
 const surfaceSlotInstruction =
   "For a browser-manifold job with distinct parts, name each targeted region with a material node before combining it. Use a boolean union for touching or overlapping solids and compose for separated solids. Use set_surface with slot equal to that material node id, or omit slot for an object-wide fallback. To fit a subregion of the supplied material onto a named band or panel, use a named projection and surface.atlas:{u0,v0,u1,v1}. Coordinates range from 0 to 1 and each span must be at least 1/32. The named region fills this rect instead of using meter repeats. Untargeted slots retain their authored appearance when no fallback is set. On appearance-only edits reuse existing entity and slot ids and keep the shape.";
 const selectedSurfaceInstruction =
@@ -409,8 +409,8 @@ export function systemPromptForCapabilities(
       ? `EDITABLE MODEL KITS: When their forms fit the requested design, emit {type:"build_model_kit",kit:{...}} to create original editable landmarks and optional dressing from bounded Manifold recipes. These are optional building blocks, not substitutes for a requested custom silhouette: use direct recipes for other forms. Use fresh kit and part IDs, place the kit outside protected player corridors, and choose reduced dressing for tight scenes. Kit geometry is visual; author separate simple collision where required. Preserve its stable IDs on follow-up edits with existing recipe and material operations. Kit schema: ${JSON.stringify(z.toJSONSchema(modelKitSpecSchema))}`
       : "";
   const prefabInstruction =
-    canonical && browserModeling
-      ? `INTERACTION PREFABS: Build finished target and switch geometry first, then use {type:"bind_interaction_prefab",expectedRevision:null,prefab:{version:1,id:"lamp",kind:"lamp",targetId:"lantern",triggerId:"switch",light:{color:"#ffd584",intensity:4,distance:8}}}. This uses a real local light and tests both switch edges. Use a fresh ID for a new prefab. For changes, use the saved project.interactionPrefabs spec and revision as expectedRevision, with the same kind and target. Other kinds use sliding-door with triggerId and openPosition in world meters, hinged-door with triggerId and openRotation in radians about the authored hinge origin, collectible with optional score, or patrol with world points and duration in seconds. Preserve unrelated game rules. Verify a door's traversable passage independently.`
+    (canonical || outputFormat === "json-schema-strict") && browserModeling
+      ? `INTERACTION PREFABS: Build finished target and switch geometry first, then use {type:"bind_interaction_prefab",expectedRevision:null,prefab:{version:1,id:"lamp",kind:"lamp",targetId:"lantern",triggerId:"switch",light:{color:"#ffd584",intensity:4,distance:8},initialOn:false}}. This uses a real local light and tests both switch edges. Use a fresh ID for a new prefab. For changes, use the saved project.interactionPrefabs spec and revision as expectedRevision, with the same kind and target. Other kinds use sliding-door with triggerId and openPosition in world meters, hinged-door with triggerId and openRotation in radians about the authored hinge origin, collectible with optional score, or patrol with world points and duration in seconds. Preserve unrelated game rules. Verify a door's traversable passage independently.`
       : "";
   const schemaInstruction =
     outputFormat === "json-schema-strict"
@@ -1494,6 +1494,23 @@ export async function generateCommands({
           emitToEditor(encoder.encode(JSON.stringify(command) + "\n"));
         }
       }
+      function decodeProviderStrictCommand(input: unknown) {
+        try {
+          return decodeStrictSceneCommand(
+            input,
+            localModeling,
+            browserModeling,
+            recipePatches,
+            surfaceSlotEditing,
+          );
+        } catch (error) {
+          if (error instanceof StrictSceneSchemaError)
+            throw new SceneProtocolError(finishReason, {
+              protocolSubreason: "strict-schema-rejected",
+            });
+          throw error;
+        }
+      }
       async function emit(line: string, compiledAssembly = false) {
         if (line.length > MAX_SCENE_COMMAND_CHARS)
           throw Error("Scene command exceeded the size limit.");
@@ -1549,7 +1566,13 @@ export async function generateCommands({
         commandTypeUnderValidation = safeSceneCommandType(
           objectRecord(input)?.type,
         );
-        const candidate = objectRecord(input);
+        const wireCandidate = objectRecord(input);
+        const candidate =
+          strictStructuredOutput &&
+          !compiledAssembly &&
+          wireCandidate?.type === "bind_interaction_prefab"
+            ? objectRecord(decodeProviderStrictCommand(input))
+            : wireCandidate;
         if (
           candidate?.type === "build_parametric_assembly" ||
           candidate?.type === "revise_parametric_assembly" ||
@@ -1569,7 +1592,9 @@ export async function generateCommands({
             if (
               (!system && !browserModeling) ||
               (kit && !surfaceSlotEditing) ||
-              (outputFormat !== "ndjson" && outputFormat !== "json-object") ||
+              (outputFormat !== "ndjson" &&
+                outputFormat !== "json-object" &&
+                !(prefab && strictStructuredOutput && !compiledAssembly)) ||
               pendingCommit ||
               (!creating && !streamAssemblyParameters) ||
               (creating &&
@@ -1782,23 +1807,9 @@ export async function generateCommands({
           throw new SceneProtocolError(finishReason, {
             protocolSubreason: "invalid-authoring-step",
           });
-        if (strictStructuredOutput) {
-          try {
-            input = decodeStrictSceneCommand(
-              input,
-              localModeling,
-              browserModeling,
-              recipePatches,
-              surfaceSlotEditing,
-            );
-            activeCommandInput = input;
-          } catch (error) {
-            if (error instanceof StrictSceneSchemaError)
-              throw new SceneProtocolError(finishReason, {
-                protocolSubreason: "strict-schema-rejected",
-              });
-            throw error;
-          }
+        if (strictStructuredOutput && !compiledAssembly) {
+          input = decodeProviderStrictCommand(input);
+          activeCommandInput = input;
         }
         let parsed: ModelCommand;
         try {

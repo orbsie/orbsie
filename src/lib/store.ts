@@ -1,5 +1,6 @@
+"use client";
+
 import { sceneGameplayVerificationPlans } from "./interaction-prefabs";
-("use client");
 
 import {
   reconcileAuthoringPlan,
@@ -4124,6 +4125,7 @@ export const useOrb = create<State>((setState, getState) => ({
             : command.type === "duplicate_entity" ||
                 command.type === "make_instance_unique" ||
                 command.type === "set_geometry" ||
+                command.type === "set_catalog_part" ||
                 command.type === "set_label" ||
                 command.type === "set_material" ||
                 command.type === "set_surface" ||
@@ -4188,6 +4190,7 @@ export const useOrb = create<State>((setState, getState) => ({
           (command.type === "reserve_entity" ||
             command.type === "duplicate_entity" ||
             command.type === "set_geometry" ||
+            command.type === "set_catalog_part" ||
             command.type === "set_transform" ||
             command.type === "align_anchors" ||
             command.type === "set_material" ||

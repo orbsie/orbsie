@@ -271,9 +271,9 @@ describe("strict scene wire schema", () => {
   });
 
   it.each([
-    { localModeling: false, recipePatches: false, maxBytes: 142_000 },
-    { localModeling: false, recipePatches: true, maxBytes: 180_000 },
-    { localModeling: true, recipePatches: true, maxBytes: 185_000 },
+    { localModeling: false, recipePatches: false, maxBytes: 153_000 },
+    { localModeling: false, recipePatches: true, maxBytes: 188_500 },
+    { localModeling: true, recipePatches: true, maxBytes: 194_500 },
   ])(
     "projects bounded closed presence wrappers with local modeling $localModeling and recipe edits $recipePatches",
     ({ localModeling, recipePatches, maxBytes }) => {
@@ -289,9 +289,11 @@ describe("strict scene wire schema", () => {
       expect(encoded).not.toContain('"default"');
       expect(encoded).not.toContain('"$schema"');
       expect(encoded).not.toContain('"allOf"');
-      // Recipe patches expand both inserted and replacement node definitions.
-      // The full local schema also includes typed gate/health/pursuit feedback
-      // bindings (183,450 bytes); retain a narrow growth guard for that variant.
+      // Planet controls, light, prefab, and attachment inputs bring the measured
+      // baselines to 146,709 / 182,085 / 188,316 bytes. The dedicated catalog
+      // part operation adds 1,808 bytes without repeating its edits in set_geometry.
+      // The five native prefab variants add 2,906 bytes, for final sizes
+      // of 151,423 / 186,799 / 193,030 bytes.
       expect(Buffer.byteLength(encoded)).toBeLessThan(maxBytes);
       expect(encoded.length).toBeGreaterThan(23_992);
 
@@ -625,6 +627,96 @@ describe("strict scene wire schema", () => {
     expect(parseModelCommandForProcessing(explicitNull, false, true)).toEqual(
       explicitNull,
     );
+  });
+
+  it("round-trips verified attachment placement and clearing", () => {
+    const attachment = { parentEntityId: "archer", nodeId: "node-6" };
+    const wire = reserveWire();
+    const reserved = decodeStrictSceneCommand(
+      {
+        ...wire,
+        entity: { ...wire.entity, attachment: present(attachment) },
+      },
+      false,
+      true,
+    );
+    expect(reserved).toHaveProperty("entity.attachment", attachment);
+    const detached = decodeStrictSceneCommand(
+      transformWire({ attachment: present(null) }),
+      false,
+      true,
+    );
+    expect(detached).toEqual({
+      type: "set_transform",
+      id: "tree",
+      attachment: null,
+    });
+  });
+
+  it("decodes planet gameplay, clip changes and authored light in one native command", () => {
+    const controller = { type: "planet", center: [0, 0, 0], radius: 3 };
+    const light = { type: "set_light", entityId: "lantern", intensity: 4 };
+    const animation = {
+      type: "set_animation",
+      entityId: "archer",
+      clipId: "clip-1",
+    };
+    const canonicalRule = {
+      id: "switch",
+      trigger: { type: "input", action: "jump" },
+      conditions: [],
+      actions: [light, { ...animation, blendSeconds: 0.2 }],
+    };
+    const decoded = decodeStrictSceneCommand(
+      {
+        type: "set_game",
+        game: {
+          spawn: absent(),
+          controller: present(controller),
+          variables: [],
+          rules: [
+            {
+              ...canonicalRule,
+              actions: [light, { ...animation, blendSeconds: present(0.2) }],
+            },
+          ],
+        },
+      },
+      false,
+      true,
+    );
+    expect(decoded).toEqual({
+      type: "set_game",
+      game: { controller, variables: [], rules: [canonicalRule] },
+    });
+    expect(parseModelCommandForProcessing(decoded, false, true)).toEqual(
+      decoded,
+    );
+  });
+
+  it("decodes a typed lamp prefab and preserves the source-light fields", () => {
+    const prefab = {
+      version: 1,
+      id: "lamp",
+      kind: "lamp",
+      targetId: "lantern",
+      triggerId: "lever",
+      light: { color: "#ffdca3", intensity: 4, distance: 8 },
+    };
+    const decoded = decodeStrictSceneCommand(
+      {
+        type: "bind_interaction_prefab",
+        expectedRevision: null,
+        prefab: { ...prefab, initialOn: false },
+      },
+      false,
+      true,
+    );
+    expect(decoded).toEqual({
+      type: "bind_interaction_prefab",
+      expectedRevision: null,
+      prefab: { ...prefab, initialOn: false },
+    });
   });
 
   it("rejects null for an optional field whose canonical schema is not nullable", () => {

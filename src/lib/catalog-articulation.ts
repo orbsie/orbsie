@@ -4,6 +4,7 @@ import {
   catalogMaterialColor,
   disposeObjectResources,
   loadCatalogSourceScene,
+  type AssetTextureTransfer,
   type PreparedAssetGeometry,
 } from "./asset-geometry-core";
 import { AssetGeometryError } from "./asset-geometry-error";
@@ -20,8 +21,14 @@ import {
 } from "./catalog-runtime-profile.mjs";
 import { catalogTextureBytes } from "./asset-texture";
 import { prepareFormationParticles } from "./formation-particles";
+import {
+  catalogPartEditsSchema,
+  catalogPartLocalMatrix,
+  type CatalogPartEdit,
+} from "./catalog-part-edits";
 
 interface CatalogMeshProjection {
+  nodeIndex?: number;
   offset: number;
   vertices: Uint32Array;
   materialGroups: readonly {
@@ -43,6 +50,10 @@ export interface CatalogArticulationInstance {
   readonly animated: boolean;
   readonly defaultClip?: string;
   readNodeMatrix(nodeIndex: number, target: THREE.Matrix4): boolean;
+  applyPartEdits(
+    geometry: THREE.BufferGeometry,
+    texture?: AssetTextureTransfer,
+  ): void;
   sample(
     geometry: THREE.BufferGeometry,
     clip: string | undefined,
@@ -52,9 +63,16 @@ export interface CatalogArticulationInstance {
   dispose(): void;
 }
 
+export interface CatalogArticulationOptions {
+  readonly partEdits?: readonly CatalogPartEdit[];
+  readonly tint?: string;
+}
+
 export interface CatalogArticulationSource {
   readonly byteLength: number;
-  createInstance(): CatalogArticulationInstance;
+  createInstance(
+    options?: CatalogArticulationOptions,
+  ): CatalogArticulationInstance;
   dispose(): void;
 }
 
@@ -90,7 +108,11 @@ function createProjection(meshes: readonly THREE.Mesh[], maxVertices: number) {
     const vertices = new Uint32Array(vertexCount);
     for (let vertex = 0; vertex < vertexCount; vertex++)
       vertices[vertex] = index?.getX(vertex) ?? vertex;
+    let node: THREE.Object3D | null = mesh;
+    while (node && !Number.isInteger(node.userData.orbsieCatalogNodeIndex))
+      node = node.parent;
     parts.push({
+      nodeIndex: node?.userData.orbsieCatalogNodeIndex,
       offset: count,
       vertices,
       materialGroups: groups.length
@@ -120,6 +142,8 @@ function createProjector(
   root: THREE.Object3D,
   parts: readonly CatalogMeshProjection[],
   count: number,
+  edits?: ReadonlyMap<number, THREE.Matrix4>,
+  nodes?: ReadonlyMap<number, THREE.Object3D>,
 ) {
   const meshes = meshObjects(root);
   const positions = projectedPositions.subarray(0, count * 3);
@@ -128,18 +152,40 @@ function createProjector(
   const normal = new THREE.Vector3();
   const skinNormal = new THREE.Vector4();
   const normalMatrix = new THREE.Matrix3();
+  const editedMatrix = new THREE.Matrix4();
+  const primitiveLocal = new THREE.Matrix4();
   const box = new THREE.Box3();
 
   return (target: THREE.BufferGeometry) => {
     root.updateMatrixWorld(true);
     box.makeEmpty();
     for (const [meshIndex, mesh] of meshes.entries()) {
-      const { vertices, offset } = parts[meshIndex];
+      const { vertices, offset, nodeIndex } = parts[meshIndex];
+      const edit = nodeIndex === undefined ? undefined : edits?.get(nodeIndex);
+      const partNode =
+        nodeIndex === undefined ? undefined : nodes?.get(nodeIndex);
+      let matrix = mesh.matrixWorld;
+      if (edit && partNode) {
+        editedMatrix.copy(partNode.matrixWorld).multiply(edit);
+        if (mesh !== partNode) {
+          // glTF can wrap a multi-primitive mesh in a group. Preserve each
+          // primitive transform relative to the authored source-node pivot.
+          primitiveLocal.identity();
+          for (
+            let child: THREE.Object3D | null = mesh;
+            child && child !== partNode;
+            child = child.parent
+          )
+            primitiveLocal.premultiply(child.matrix);
+          editedMatrix.multiply(primitiveLocal);
+        }
+        matrix = editedMatrix;
+      }
       const sourceNormal = mesh.geometry.getAttribute("normal");
       const skin = mesh as THREE.SkinnedMesh;
-      normalMatrix.getNormalMatrix(mesh.matrixWorld);
+      normalMatrix.getNormalMatrix(matrix);
       for (const [localIndex, vertex] of vertices.entries()) {
-        mesh.getVertexPosition(vertex, point).applyMatrix4(mesh.matrixWorld);
+        mesh.getVertexPosition(vertex, point).applyMatrix4(matrix);
         if (
           !(
             Math.max(Math.abs(point.x), Math.abs(point.y), Math.abs(point.z)) <=
@@ -232,6 +278,7 @@ function poseInstance(
   parts: readonly CatalogMeshProjection[],
   count: number,
   asset: PlaybackAsset,
+  options: CatalogArticulationOptions = {},
 ): CatalogArticulationInstance {
   const nodes = new Map<number, THREE.Object3D>();
   root.traverse((object) => {
@@ -239,8 +286,25 @@ function poseInstance(
     if (Number.isInteger(index)) nodes.set(index, object);
   });
   root.updateMatrixWorld(true);
+  const transforms = new Map<number, THREE.Matrix4>();
+  const tints = new Map<number, THREE.Color>();
+  const overrides = options.partEdits?.length
+    ? catalogPartEditsSchema.parse(options.partEdits)
+    : [];
+  const admitted = new Set(asset.runtimeProfile?.parts?.map(({ id }) => id));
+  for (const edit of overrides) {
+    if (!admitted.has(edit.partId))
+      invalidGeometry("The catalog model has no admitted part for this edit.");
+    const index = catalogArticulationNodeIndex(edit.partId)!;
+    if (!nodes.has(index))
+      invalidGeometry("The admitted catalog mesh part is unavailable.");
+    const transform = catalogPartLocalMatrix(edit);
+    if (transform) transforms.set(index, transform);
+    if (edit.tint) tints.set(index, new THREE.Color(edit.tint));
+  }
+  const modelTint = options.tint ? new THREE.Color(options.tint) : undefined;
   const mixer = new THREE.AnimationMixer(root);
-  const project = createProjector(root, parts, count);
+  const project = createProjector(root, parts, count, transforms, nodes);
   const clips = new Map(
     asset.runtimeProfile?.clips.map(({ id }, index) => [id, animations[index]]),
   );
@@ -263,7 +327,32 @@ function poseInstance(
       const node = nodes.get(nodeIndex);
       if (disposed || failed || !node) return false;
       target.copy(node.matrixWorld);
+      const edit = transforms.get(nodeIndex);
+      if (edit) target.multiply(edit);
       return true;
+    },
+    applyPartEdits(geometry, texture) {
+      if (disposed || !overrides.length) return;
+      const colors = geometry.getAttribute("color");
+      for (const part of parts) {
+        const tint =
+          (part.nodeIndex === undefined
+            ? undefined
+            : tints.get(part.nodeIndex)) ?? modelTint;
+        if (!tint) continue;
+        for (
+          let index = part.offset;
+          index < part.offset + part.vertices.length;
+          index++
+        )
+          colors.setXYZ(index, tint.r, tint.g, tint.b);
+      }
+      colors.needsUpdate = true;
+      if (transforms.size) project(geometry);
+      // Resample the edited clone instead of reading the cached rest particles.
+      geometry.deleteAttribute("formationPosition");
+      geometry.deleteAttribute("formationColor");
+      prepareFormationParticles(geometry, modelTint ? undefined : texture);
     },
     sample(target, requestedClip, activeSeconds, blend) {
       if (disposed) return;
@@ -500,7 +589,7 @@ export async function prepareCatalogArticulation(
     let disposed = false;
     const articulation: CatalogArticulationSource = {
       byteLength,
-      createInstance() {
+      createInstance(options) {
         if (disposed)
           throw new AssetGeometryError(
             "disposed",
@@ -512,6 +601,7 @@ export async function prepareCatalogArticulation(
           parts,
           count,
           asset,
+          options,
         );
       },
       dispose() {

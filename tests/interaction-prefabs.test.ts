@@ -407,9 +407,17 @@ async function authorPrefab(
   {
     browserModeling = true,
     selected,
-  }: { browserModeling?: boolean; selected?: string } = {},
+    strict = false,
+  }: { browserModeling?: boolean; selected?: string; strict?: boolean } = {},
 ) {
   const commit = { type: "commit_revision", message: "The lamp works." };
+  const wireCommit = strict
+    ? {
+        ...commit,
+        playtest: { present: false },
+        verification: { present: false },
+      }
+    : commit;
   const providerFetch = vi.fn<typeof fetch>(
     async () =>
       new Response(
@@ -418,7 +426,9 @@ async function authorPrefab(
             choices: [
               {
                 delta: {
-                  content: JSON.stringify({ commands: [bindRecord, commit] }),
+                  content: JSON.stringify({
+                    commands: [bindRecord, wireCommit],
+                  }),
                 },
                 finish_reason: "stop",
               },
@@ -437,6 +447,7 @@ async function authorPrefab(
     selected,
     prompt: "Bind the lamp switch",
     browserModeling,
+    ...(strict ? { outputFormat: "json-schema-strict" as const } : {}),
     prepareBackgroundReview: true,
     lifecycle: { onComplete },
     signal: AbortSignal.timeout(3000),
@@ -501,6 +512,64 @@ describe("interaction prefab authoring stream", () => {
       ),
     ).toMatchObject({ passed: true });
   });
+
+  it("compiles a strict provider bind into canonical children and a saved prefab", async () => {
+    const original = scene();
+    const { records, onComplete, providerFetch } = await authorPrefab(
+      original,
+      {
+        ...bindingRecord,
+        prefab: { ...lamp, initialOn: false },
+      },
+      { strict: true },
+    );
+    expect(records.map(({ type }) => type)).toEqual([
+      "set_light",
+      "set_game",
+      "record_interaction_prefab",
+      "commit_revision",
+    ]);
+    const [, request] = providerFetch.mock.calls[0];
+    const format = JSON.parse(String(request?.body)).response_format;
+    expect(format).toMatchObject({
+      type: "json_schema",
+      json_schema: { strict: true },
+    });
+    expect(JSON.stringify(format)).toContain("bind_interaction_prefab");
+    expect(JSON.stringify(format)).not.toContain("record_interaction_prefab");
+    const saved = projectSchema.parse(
+      JSON.parse(JSON.stringify(applyCommands(original, records))),
+    );
+    expect(saved.interactionPrefabs?.[0]).toMatchObject({
+      revision: 0,
+      spec: lamp,
+    });
+    expect(onComplete.mock.calls[0][0].binding.digest).toBe(
+      (await createSceneBinding(saved)).digest,
+    );
+  });
+
+  it.each([
+    {
+      ...bindingRecord,
+      prefab: { ...lamp, initialOn: false, unexpected: true },
+    },
+    {
+      type: "record_interaction_prefab",
+      expectedRevision: null,
+      prefab: { revision: 0, spec: lamp },
+    },
+  ])(
+    "rejects invalid strict prefab provider records before applying children",
+    async (record) => {
+      const { records, onComplete } = await authorPrefab(scene(), record, {
+        strict: true,
+      });
+      expect(records).toHaveLength(1);
+      expect(records[0]).toMatchObject({ error: expect.any(String) });
+      expect(onComplete).not.toHaveBeenCalled();
+    },
+  );
 
   it.each([{ browserModeling: false }, { selected: "lamp" }])(
     "rejects a disabled or out-of-scope prefab before streaming expanded commands (%j)",

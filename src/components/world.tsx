@@ -1060,6 +1060,10 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       ? assetRecipe.assetId
       : undefined,
     assetRecipe?.kind === "asset" ? assetRecipe.animationClip : undefined,
+    assetRecipe?.kind === "asset" ? assetRecipe.partEdits : undefined,
+    assetRecipe?.kind === "asset" && assetRecipe.partEdits?.length
+      ? assetRecipe.tint
+      : undefined,
   );
   const articulation = catalog?.articulation;
   const catalogId =
@@ -1155,7 +1159,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       sourceTexture = createAssetDataTexture(loaded.base);
       sourceSurface = createCatalogSurface(loaded.surface);
     }
-    if (assetRecipe?.tint && asset?.geometry) {
+    if (assetRecipe?.tint && asset?.geometry && !catalog?.partsApplied) {
       const tint = new THREE.Color(assetRecipe.tint);
       const colors = source.getAttribute("color");
       if (colors) {
@@ -1230,6 +1234,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     asset?.geometry,
     assetTexture,
     assetSurface,
+    catalog?.partsApplied,
     pendingSurface,
     slotSpans,
     loadedSurfaceMaps,

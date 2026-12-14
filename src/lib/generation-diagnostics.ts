@@ -74,6 +74,7 @@ const sceneCommandTypes = [
   "duplicate_entity",
   "make_instance_unique",
   "set_geometry",
+  "set_catalog_part",
   "patch_model_recipe",
   "set_material",
   "set_light",

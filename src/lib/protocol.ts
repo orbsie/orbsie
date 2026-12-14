@@ -1,5 +1,6 @@
 import {
   authoredInteractionPrefabSchema,
+  bindInteractionPrefabSchema,
   interactionPrefabEntityIds,
   MAX_INTERACTION_PREFABS,
   recordInteractionPrefabCommandSchema,
@@ -80,6 +81,13 @@ import {
   requirePlaybackAsset,
 } from "./asset-playback-catalog";
 import type { AssetRequestPolicy } from "./asset-catalog";
+import {
+  canTransformCatalogPart,
+  catalogPartEditFieldsSchema,
+  catalogPartEditsSchema,
+  catalogPartHasTransform,
+  catalogPartIdSchema,
+} from "./catalog-part-edits";
 import {
   CATALOG_CLIP_ID_PATTERN,
   CATALOG_NODE_ID_PATTERN,
@@ -213,6 +221,7 @@ const rampGeometrySchema = z
 export const assetGeometrySchema = z.object({
   kind: z.literal("asset"),
   animationClip: z.string().regex(CATALOG_CLIP_ID_PATTERN).optional(),
+  partEdits: catalogPartEditsSchema.optional(),
   assetId: z
     .string()
     .max(MAX_CATALOG_ASSET_ID_LENGTH)
@@ -517,6 +526,35 @@ function validateWorldScene(project: WorldScene, context: z.RefinementCtx) {
         path: ["entities", index, "geometry", "animationClip"],
         message: "Choose a clip admitted for this catalog model.",
       });
+    const recipe = entity.geometry;
+    if (
+      recipe?.kind === "asset" &&
+      recipe.partEdits &&
+      isAssetId(recipe.assetId)
+    ) {
+      const asset = requirePlaybackAsset(recipe.assetId);
+      const parts = asset.runtimeProfile?.parts;
+      if (
+        recipe.partEdits.some(
+          ({ partId }) => !parts?.some(({ id }) => id === partId),
+        )
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["entities", index, "geometry", "partEdits"],
+          message: "Choose source mesh parts admitted for this catalog model.",
+        });
+      if (
+        recipe.partEdits.some(catalogPartHasTransform) &&
+        !canTransformCatalogPart(entity, project.game)
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["entities", index, "geometry", "partEdits"],
+          message:
+            "This object's gameplay uses its source collision bounds. Part tint is available.",
+        });
+    }
     if (
       entity.geometry?.kind === "ramp" &&
       !rampSupportSurface(scene.entities.get(entity.id)!.worldMatrix)
@@ -829,6 +867,12 @@ const setLightCommandSchema = z.strictObject({
   id: z.string().regex(/^[\w-]{1,80}$/),
   light: entityLightSchema.nullable(),
 });
+const setCatalogPartCommandSchema = z.strictObject({
+  type: z.literal("set_catalog_part"),
+  id: sceneNodeIdSchema,
+  partId: catalogPartIdSchema,
+  edit: catalogPartEditFieldsSchema.nullable(),
+});
 const setMaterialCommandSchema = z
   .object({
     type: z.literal("set_material"),
@@ -986,6 +1030,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   setGeometryCommandSchema(geometrySchema),
   setMaterialCommandSchema,
   setLightCommandSchema,
+  setCatalogPartCommandSchema,
   setSurfaceCommandSchema,
   setSurfaceDecalCommandSchema,
   setLabelCommandSchema,
@@ -1051,7 +1096,7 @@ function modelGeometrySchema(localModeling: boolean, browserModeling: boolean) {
   const originalAndCatalog = [
     proceduralGeometrySchema,
     rampGeometrySchema,
-    assetGeometrySchema,
+    assetGeometrySchema.omit({ partEdits: true }),
   ] as const;
   return generated
     ? z.union([...originalAndCatalog, generated])
@@ -1076,6 +1121,7 @@ export function modelCommandSchemaForCapabilities(
     setGeometry,
     setMaterialCommandSchema,
     setLightCommandSchema,
+    setCatalogPartCommandSchema,
     surfaceSlotEditing ? setSurfaceCommandSchema : setWholeSurfaceCommandSchema,
     setSurfaceDecalCommandSchema,
     setLabelCommandSchema,
@@ -1312,8 +1358,9 @@ export function modelCommandJSONSchemaForCapabilities(
   recipePatches = false,
   representation: "expanded" | "shared" = "expanded",
   surfaceSlotEditing = false,
+  strictWire = false,
 ) {
-  const key = `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}:${representation}:${surfaceSlotEditing ? 1 : 0}`;
+  const key = `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}:${representation}:${surfaceSlotEditing ? 1 : 0}:${strictWire ? 1 : 0}`;
   const cached = modelCommandJSONSchemaCache.get(key);
   if (cached) return cached;
   const commandSchema = modelCommandSchemaForCapabilities(
@@ -1322,10 +1369,11 @@ export function modelCommandJSONSchemaForCapabilities(
     surfaceSlotEditing,
   );
   const advertisedSchema =
-    recipePatches && browserModeling
+    browserModeling && (recipePatches || strictWire)
       ? z.discriminatedUnion("type", [
           ...commandSchema.options,
-          modelRecipePatchCommandSchema,
+          ...(recipePatches ? [modelRecipePatchCommandSchema] : []),
+          ...(strictWire ? [bindInteractionPrefabSchema] : []),
         ])
       : commandSchema;
   const schema = z.toJSONSchema(advertisedSchema, {
@@ -1915,6 +1963,41 @@ export function applyOperation(
           ? { ...entity, light: c.light ?? undefined }
           : entity,
       );
+    } else if (c.type === "set_catalog_part") {
+      const recipe = existing.geometry;
+      if (existing.stage !== "ready" || recipe?.kind !== "asset")
+        throw Error("Choose a ready catalog model with editable source parts.");
+      if (
+        !requirePlaybackAsset(recipe.assetId).runtimeProfile?.parts?.some(
+          ({ id }) => id === c.partId,
+        )
+      )
+        throw Error(
+          "This source mesh part is unavailable in the selected model.",
+        );
+      const edits = new Map(
+        recipe.partEdits?.map((edit) => [edit.partId, edit]),
+      );
+      if (c.edit)
+        edits.set(c.partId, {
+          ...edits.get(c.partId),
+          ...c.edit,
+          partId: c.partId,
+        });
+      else edits.delete(c.partId);
+      entities = replaceSceneGeometry(
+        entities,
+        existing,
+        {
+          ...recipe,
+          partEdits: edits.size
+            ? [...edits.values()].sort((left, right) =>
+                left.partId.localeCompare(right.partId),
+              )
+            : undefined,
+        },
+        undefined,
+      );
     } else if (c.type === "set_label") {
       entities = entities.map((entity) =>
         entity.id === c.id ? { ...entity, label: c.label } : entity,
@@ -2000,10 +2083,16 @@ export function applyOperation(
         throw Error(
           "Objects used by game rules require refined geometry. Replace the rules before using coarse geometry.",
         );
+      const geometry =
+        c.geometry.kind === "asset" &&
+        existing.geometry?.kind === "asset" &&
+        c.geometry.assetId === existing.geometry.assetId
+          ? { ...c.geometry, partEdits: existing.geometry.partEdits }
+          : c.geometry;
       entities = replaceSceneGeometry(
         entities,
         existing,
-        c.geometry,
+        geometry,
         c.assetPolicy,
       );
     } else {

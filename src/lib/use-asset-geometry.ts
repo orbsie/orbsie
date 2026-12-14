@@ -7,6 +7,7 @@ import { AssetGeometryLoader } from "./asset-geometry";
 import type { AssetId } from "./asset-catalog";
 import { createAssetDataTexture } from "./asset-texture";
 import type { AssetSurfaceTransfer } from "./asset-geometry-core";
+import type { CatalogPartEdit } from "./catalog-part-edits";
 
 // Retain a bounded shared cache across scene revisions. Each scene receives
 // its own clone before adding mutable formation attributes or material tint.
@@ -25,10 +26,15 @@ export function isAssetGeometryReady(id: AssetId) {
 export function useAssetGeometry(
   assetId: AssetId | undefined,
   animationClip?: string,
+  partEdits?: readonly CatalogPartEdit[],
+  tint?: string,
 ) {
   const [result, setResult] = useState<{
     id: AssetId;
     animationClip?: string;
+    partEdits?: readonly CatalogPartEdit[];
+    tint?: string;
+    partsApplied?: boolean;
     articulation?: CatalogArticulationInstance;
     geometry?: BufferGeometry;
     texture?: DataTexture;
@@ -78,15 +84,26 @@ export function useAssetGeometry(
             )
           )
             throw new Error("The selected animation clip is unavailable.");
-          articulation = loaded.articulation?.createInstance();
+          const partsApplied = Boolean(partEdits?.length);
+          if (partsApplied && !loaded.articulation)
+            throw new Error("This model has no editable source parts.");
+          articulation = loaded.articulation?.createInstance(
+            partsApplied ? { partEdits, tint } : undefined,
+          );
           owned = loaded.geometry.clone();
-          texture = loaded.baseColorTexture
-            ? createAssetDataTexture(loaded.baseColorTexture)
-            : undefined;
+          if (partsApplied)
+            articulation?.applyPartEdits(owned, loaded.baseColorTexture);
+          texture =
+            loaded.baseColorTexture && !(partsApplied && tint)
+              ? createAssetDataTexture(loaded.baseColorTexture)
+              : undefined;
           readyAssets.set(assetId, (readyAssets.get(assetId) ?? 0) + 1);
           setResult({
             id: assetId,
             animationClip,
+            partEdits,
+            tint,
+            partsApplied,
             articulation,
             geometry: owned,
             texture,
@@ -106,6 +123,8 @@ export function useAssetGeometry(
             setResult({
               id: assetId,
               animationClip,
+              partEdits,
+              tint,
               error: "This model could not be loaded.",
             });
         }
@@ -115,6 +134,8 @@ export function useAssetGeometry(
           setResult({
             id: assetId,
             animationClip,
+            partEdits,
+            tint,
             error: "This model could not be loaded.",
           });
       },
@@ -132,8 +153,11 @@ export function useAssetGeometry(
       texture?.dispose();
       owned?.dispose();
     };
-  }, [assetId, animationClip]);
-  return result?.id === assetId && result?.animationClip === animationClip
+  }, [assetId, animationClip, partEdits, tint]);
+  return result?.id === assetId &&
+    result?.animationClip === animationClip &&
+    result?.partEdits === partEdits &&
+    result?.tint === tint
     ? result
     : undefined;
 }

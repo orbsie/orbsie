@@ -1,3 +1,4 @@
+import { catalogPartHasTransform } from "./catalog-part-edits";
 import { applyArtDirectionPatch } from "./art-direction";
 import { isGameCreationClarification } from "./authoring-game-intent";
 import type { GameProgram } from "./game-program";
@@ -522,6 +523,16 @@ function geometryShape(
     Extract<ModelCommand, { type: "set_geometry" }>["geometry"] | undefined,
 ): unknown {
   if (!geometry) return geometry;
+  if (geometry.kind === "asset") {
+    const { tint: _tint, partEdits, ...shape } = geometry;
+    const transforms = partEdits
+      ?.filter(catalogPartHasTransform)
+      .map(({ tint: _partTint, ...transform }) => transform);
+    return {
+      ...shape,
+      ...(transforms?.length ? { partEdits: transforms } : {}),
+    };
+  }
   const { tint: _tint, ...shape } = geometry;
   if ("parts" in shape && shape.parts)
     return {
@@ -884,9 +895,20 @@ export function assertAuthoringEditCommand(
       command.light &&
       current.light.intensity === command.light.intensity &&
       current.light.distance === command.light.distance;
+    const materialCatalogPart =
+      command.type === "set_catalog_part" &&
+      (command.edit
+        ? !catalogPartHasTransform(command.edit)
+        : current?.geometry?.kind === "asset" &&
+          !catalogPartHasTransform(
+            current.geometry.partEdits?.find(
+              ({ partId }) => partId === command.partId,
+            ),
+          ));
     if (
       !materialGeometry &&
       !materialLight &&
+      !materialCatalogPart &&
       command.type !== "set_material" &&
       command.type !== "set_surface" &&
       command.type !== "make_instance_unique"
@@ -897,6 +919,7 @@ export function assertAuthoringEditCommand(
   }
   if (
     command.type === "set_geometry" ||
+    command.type === "set_catalog_part" ||
     command.type === "make_instance_unique" ||
     (command.type === "set_material" && command.color !== undefined)
   )
