@@ -538,24 +538,24 @@ describe("direct Astra catalog lookup", () => {
       );
     }
     const finalInput = nativeRequest(fetch, 4).input;
-    expect(finalInput[1]).toEqual({
+    expect(finalInput[2]).toEqual({
       type: "reasoning",
       id: "rs_round1",
       summary: [],
       encrypted_content: "enc_round1",
     });
-    expect(finalInput[2]).toEqual({
+    expect(finalInput[3]).toEqual({
       type: "function_call",
       call_id: "call_0",
       name: "search_assets",
       arguments: JSON.stringify({ query: bridgeId }),
     });
-    expect(finalInput[3]).toMatchObject({
+    expect(finalInput[4]).toMatchObject({
       type: "function_call_output",
       call_id: "call_0",
     });
-    expect(JSON.parse(finalInput[3].output).results[0].id).toBe(bridgeId);
-    expect(JSON.parse(finalInput[5].output)).toMatchObject({
+    expect(JSON.parse(finalInput[4].output).results[0].id).toBe(bridgeId);
+    expect(JSON.parse(finalInput[6].output)).toMatchObject({
       id: bridgeId,
       sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
@@ -685,7 +685,7 @@ describe("direct Astra catalog lookup", () => {
     });
     expect(
       second.input.map((item: { role?: string }) => item.role),
-    ).toEqual(["user", "developer"]);
+    ).toEqual(["developer", "user", "developer"]);
   });
 
   it("offers procedural fallback after malformed or oversize tool arguments without echoing them", async () => {
@@ -796,7 +796,7 @@ describe("direct Astra catalog lookup", () => {
       max_output_tokens: 900,
       text: { format: { type: "json_object" } },
     });
-    const resumed = JSON.parse(compacted.input[0].content[0].text);
+    const resumed = JSON.parse(compacted.input[1].content[0].text);
     expect(resumed.continuation.acceptedCommands).toBe(1);
     expect(resumed.project.entities).toMatchObject([
       { id: "bridge", stage: "seed" },
@@ -804,7 +804,7 @@ describe("direct Astra catalog lookup", () => {
     expect(resumed.assetCatalog.map(({ id }: { id: string }) => id)).toContain(
       bridgeId,
     );
-    expect(compacted.input).toHaveLength(1);
+    expect(compacted.input).toHaveLength(2);
     expect(JSON.stringify(compacted.input)).not.toContain('"partial');
   });
 

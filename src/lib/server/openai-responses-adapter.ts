@@ -87,16 +87,12 @@ export function buildOpenAIResponsesRequest(
   chat: ChatCompletionRequestPayload,
   reasoningByCallId?: ReadonlyMap<string, readonly OpenAIResponsesReasoningItem[]>,
 ): JsonRecord {
-  const instructionBlocks: string[] = [];
   const input: JsonRecord[] = [];
-  let sawNonSystem = false;
 
   for (const message of chat.messages) {
     if (message.role === "system") {
       const text = typeof message.content === "string" ? message.content : "";
-      if (!sawNonSystem) {
-        if (text) instructionBlocks.push(text);
-      } else if (text) {
+      if (text) {
         input.push({
           type: "message",
           role: "developer",
@@ -105,7 +101,6 @@ export function buildOpenAIResponsesRequest(
       }
       continue;
     }
-    sawNonSystem = true;
     if (message.role === "user") {
       input.push({
         type: "message",
@@ -188,9 +183,6 @@ export function buildOpenAIResponsesRequest(
       : {}),
     reasoning: { effort: chat.reasoning_effort ?? "low" },
     include: ["reasoning.encrypted_content"],
-    ...(instructionBlocks.length > 0
-      ? { instructions: instructionBlocks.join("\n\n") }
-      : {}),
     input,
     ...(textFormat ? { text: { format: textFormat } } : {}),
     ...(tools?.length ? { tools } : {}),
