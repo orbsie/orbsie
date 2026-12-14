@@ -8,6 +8,7 @@ export const MAX_ARTICULATION_TRIANGLE_VERTICES = 24_000;
 export const MAX_ARTICULATION_NODES = 256;
 export const MAX_ARTICULATION_JOINTS = 96;
 export const MAX_CATALOG_ATTACHMENTS = 8;
+export const MAX_CATALOG_EDITABLE_PARTS = 8;
 export const CATALOG_NODE_ID_PATTERN = /^node-(0|[1-9][0-9]{0,2})$/;
 export const CATALOG_CLIP_ID_PATTERN = /^clip-(0|[1-9][0-9]?)$/;
 export const CATALOG_NODE_MATRIX_TOLERANCE = 1e-7;
@@ -96,13 +97,44 @@ function parseNodes(value) {
   );
 }
 
+function parseParts(value) {
+  if (value === undefined) return undefined;
+  if (
+    !Array.isArray(value) ||
+    value.length < 2 ||
+    value.length > MAX_CATALOG_EDITABLE_PARTS
+  )
+    throw new Error(
+      "A catalog assembly needs two to eight editable source mesh parts.",
+    );
+  const names = new Set();
+  let previous = -1;
+  return Object.freeze(
+    value.map((part) => {
+      const index = catalogArticulationNodeIndex(part?.id);
+      if (
+        !hasKeys(part, ["id", "name"]) ||
+        index === undefined ||
+        index <= previous ||
+        typeof part.name !== "string" ||
+        catalogArticulationNodeName(part.name) !== part.name ||
+        names.has(part.name.toLowerCase())
+      )
+        throw new Error("Invalid or ambiguous editable catalog source part.");
+      previous = index;
+      names.add(part.name.toLowerCase());
+      return Object.freeze({ id: part.id, name: part.name });
+    }),
+  );
+}
+
 /** Validate the compact metadata shared by admission, the editor and exports. */
 export function parseCatalogRuntimeProfile(value) {
   if (
     !hasKeys(
       value,
       ["schemaVersion", "kind", "clips"],
-      ["defaultClip", "nodes"],
+      ["defaultClip", "nodes", "parts"],
     ) ||
     value.schemaVersion !== CATALOG_ARTICULATION_PROFILE ||
     !["articulated", "skinned"].includes(value.kind) ||
@@ -137,6 +169,7 @@ export function parseCatalogRuntimeProfile(value) {
     throw new Error("Catalog default animation clip is missing.");
   }
   const nodes = parseNodes(value.nodes);
+  const parts = parseParts(value.parts);
   return Object.freeze({
     schemaVersion: CATALOG_ARTICULATION_PROFILE,
     kind: value.kind,
@@ -145,5 +178,6 @@ export function parseCatalogRuntimeProfile(value) {
       ? { defaultClip: value.defaultClip }
       : {}),
     ...(nodes ? { nodes } : {}),
+    ...(parts ? { parts } : {}),
   });
 }

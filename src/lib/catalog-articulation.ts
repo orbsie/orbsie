@@ -366,6 +366,9 @@ export async function prepareCatalogArticulation(
       runtimeProfile: profile.schemaVersion,
       defaultClip: profile.defaultClip ?? null,
       nodeIndices,
+      editableNodeIndices: profile.parts?.map(({ id }) =>
+        catalogArticulationNodeIndex(id)!,
+      ),
     });
   } catch (error) {
     throw new AssetGeometryError(

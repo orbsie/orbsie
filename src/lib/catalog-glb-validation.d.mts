@@ -7,6 +7,7 @@ export function inspectCatalogGlbDocument(
     runtimeProfile?: string;
     defaultClip?: string | null;
     nodeIndices?: readonly number[];
+    editableNodeIndices?: readonly number[];
   },
 ): {
   runtimeProfile?: CatalogRuntimeProfile;

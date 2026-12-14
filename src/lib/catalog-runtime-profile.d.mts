@@ -7,9 +7,15 @@ export const MAX_ARTICULATION_TRIANGLE_VERTICES: number;
 export const MAX_ARTICULATION_NODES: number;
 export const MAX_ARTICULATION_JOINTS: number;
 export const MAX_CATALOG_ATTACHMENTS: number;
+export const MAX_CATALOG_EDITABLE_PARTS: number;
 export const CATALOG_CLIP_ID_PATTERN: RegExp;
 export const CATALOG_NODE_ID_PATTERN: RegExp;
 export const CATALOG_NODE_MATRIX_TOLERANCE: number;
+
+export interface CatalogEditablePart {
+  readonly id: string;
+  readonly name: string;
+}
 
 export interface CatalogAttachmentNode {
   readonly id: string;
@@ -29,6 +35,7 @@ export interface CatalogRuntimeProfile {
   readonly clips: readonly CatalogAnimationClip[];
   readonly defaultClip?: string;
   readonly nodes?: readonly CatalogAttachmentNode[];
+  readonly parts?: readonly CatalogEditablePart[];
 }
 
 export function catalogArticulationNodeIndex(id: unknown): number | undefined;

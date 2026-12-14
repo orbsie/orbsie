@@ -3,6 +3,7 @@ import {
   CATALOG_ARTICULATION_PROFILE,
   catalogArticulationNodeName,
   MAX_CATALOG_ATTACHMENTS,
+  MAX_CATALOG_EDITABLE_PARTS,
   MAX_ARTICULATION_NODES,
   MAX_ARTICULATION_TRIANGLE_VERTICES,
   parseCatalogRuntimeProfile,
@@ -850,6 +851,42 @@ export function inspectCatalogGlbDocument(bytes, options = {}) {
         return { id: `node-${index}`, index, name };
       });
   }
+  let editableParts;
+  if (options.editableNodeIndices !== undefined) {
+    const indices = options.editableNodeIndices;
+    if (
+      !articulation ||
+      !Array.isArray(indices) ||
+      indices.length < 2 ||
+      indices.length > MAX_CATALOG_EDITABLE_PARTS ||
+      new Set(indices).size !== indices.length ||
+      indices.some((index) => !graph.activeNodes.has(index))
+    )
+      reject(
+        "editable assemblies need two to eight distinct active source mesh nodes.",
+      );
+    const jointNodes = new Set(
+      (json.skins ?? []).flatMap((skin) => skin?.joints ?? []),
+    );
+    editableParts = [...indices]
+      .sort((left, right) => left - right)
+      .map((index) => {
+        const node = json.nodes[index];
+        const name = catalogArticulationNodeName(node.name);
+        if (
+          !name ||
+          node.mesh === undefined ||
+          !json.meshes[node.mesh].primitives.length ||
+          node.skin !== undefined ||
+          jointNodes.has(index) ||
+          (node.children ?? []).length
+        )
+          reject(
+            "each editable part must be a named rigid leaf mesh independent of the skeleton.",
+          );
+        return { id: `node-${index}`, name };
+      });
+  }
   if (articulation) {
     const { kind, clips } = inspectCatalogArticulation(
       json,
@@ -866,6 +903,7 @@ export function inspectCatalogGlbDocument(bytes, options = {}) {
       kind,
       clips,
       ...(defaultClip === undefined ? {} : { defaultClip }),
+      ...(editableParts ? { parts: editableParts } : {}),
     });
   }
   return {
