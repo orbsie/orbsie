@@ -65,6 +65,11 @@ import {
   type PlayerInputLatencySnapshot,
 } from "@/lib/player-input";
 import { useAssetGeometry } from "@/lib/use-asset-geometry";
+import { catalogStaticInstanceGroups } from "@/lib/catalog-static-instances";
+import {
+  CatalogStaticBatch,
+  type CatalogInstanceRegistry,
+} from "./catalog-static-batch";
 import { advanceCatalogSceneClock } from "@/lib/catalog-scene-clock";
 import { sampleCatalogPresentation } from "@/lib/catalog-animation-playback";
 import { EntityLight } from "./entity-light";
@@ -962,6 +967,7 @@ function Formation({
   recipeIdentity,
   displayedGameplayRecipes,
   onFormationComplete,
+  catalogInstances,
   session,
   revision,
   onReviewState,
@@ -978,6 +984,7 @@ function Formation({
   recipeIdentity: string;
   displayedGameplayRecipes: DisplayedGameplayRecipeRegistry;
   onFormationComplete: () => void;
+  catalogInstances?: CatalogInstanceRegistry;
   session: GameSession;
   revision: number;
   onReviewState?: (id: string, state: FormationReviewState | undefined) => void;
@@ -1270,6 +1277,58 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
   const assignedDetail = useRef<CatalogDetailAppearance | undefined>(undefined);
   useEffect(() => () => detailUpgrade?.dispose(), [detailUpgrade]);
   const commitsAppearance = !pendingAsset;
+  useLayoutEffect(() => {
+    const exact = catalog?.sharedGeometry;
+    const holdAppearance = catalog?.retain;
+    if (
+      !catalogInstances ||
+      !exact ||
+      !holdAppearance ||
+      !commitsAppearance ||
+      !resourceMatchesRecipe ||
+      selected ||
+      slotMaterials ||
+      surface
+    )
+      return;
+    const source = group.current && mesh.current && {
+      group: group.current,
+      mesh: mesh.current,
+      geometry: exact,
+      material,
+      holdAppearance,
+      recordDraw: () => markSceneUpdateDraw(projectId, entity),
+    };
+    if (!source) return;
+    catalogInstances.set(entity.id, () => {
+      if (
+        !group.current?.visible ||
+        !mesh.current?.visible ||
+        mesh.current.geometry !== geometry ||
+        progress.current.value < 1 ||
+        hasPendingAuthoringDraw(projectId, entity)
+      )
+        return undefined;
+      return source;
+    });
+    return () => {
+      catalogInstances.delete(entity.id);
+      material.visible = true;
+    };
+  }, [
+    catalog?.retain,
+    catalog?.sharedGeometry,
+    catalogInstances,
+    commitsAppearance,
+    entity,
+    geometry,
+    material,
+    projectId,
+    resourceMatchesRecipe,
+    selected,
+    slotMaterials,
+    surface,
+  ]);
   const reportWorkspaceAppearance = (
     renderer: THREE.WebGLRenderer,
     renderCamera: THREE.Camera,
@@ -1557,6 +1616,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         .set({ error: `${entity.label}: ${(error as Error).message}` });
     }
   }, -0.5);
+  // Static batches sample the completed Formation pose at frame priority zero.
   useFrame(({ clock, camera, size, gl }, dt) => {
     progress.current.value = Math.min(
       1,
@@ -1696,7 +1756,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     if (particles.current && mesh.current)
       particles.current.rotation.copy(mesh.current.rotation);
     if (mesh.current) {
-      const detail = generated?.renderLOD;
+      const detail = generated?.renderLOD ?? catalog?.renderLOD;
       let visual = geometry;
       if (
         detail &&
@@ -1706,7 +1766,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         commitsAppearance &&
         resourceMatchesRecipe &&
         entity.stage === "ready" &&
-        assetRecipe?.kind === "generated" &&
+        assetRecipe &&
         !assetRecipe.tint &&
         !entity.surface &&
         !entity.surfaceSlots?.length
@@ -1777,7 +1837,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       visibilityProbe[entity.id] =
         group.current.visible &&
         (mesh.current?.visible === true || particles.current?.visible === true);
-  });
+  }, -0.1);
   const click = (event: ThreeEvent<MouseEvent>) => {
     if (
       gameplayCulled.current ||
@@ -3282,6 +3342,42 @@ function Scene({
       selectedId,
     ],
   );
+  const catalogInstances = useMemo<CatalogInstanceRegistry>(
+    () => new Map(),
+    [projectId],
+  );
+  const catalogInstanceGroups = useMemo(() => {
+    if (phase !== "editing") return [];
+    const completed = formationCompletionRecords.current.get(projectId);
+    const gameplayIds = new Set(
+      project.game ? collectGameProgramEntityIds(project.game) : [],
+    );
+    return catalogStaticInstanceGroups(
+      entities
+        .filter(({ id }) => residencyPresentation.fullFormationIds.has(id))
+        .map((entity) => ({
+          entity,
+          complete: completed?.get(entity.id) === recipeByEntity.get(entity.id),
+          selected: entity.id === selectedId,
+          bound: gameplayIds.has(entity.id),
+          paletteColor: paletteColorForEntity(environment.artDirection, entity),
+        })),
+    );
+  }, [
+    completionEpoch,
+    entities,
+    environment.artDirection,
+    phase,
+    project.game,
+    projectId,
+    recipeByEntity,
+    residencyPresentation.fullFormationIds,
+    selectedId,
+  ]);
+  const catalogInstanceIds = useMemo(
+    () => new Set(catalogInstanceGroups.flatMap(({ ids }) => ids)),
+    [catalogInstanceGroups],
+  );
   useLayoutEffect(() => {
     previousResidentScope.current = {
       projectId,
@@ -4169,6 +4265,9 @@ function Scene({
                 recipeIdentity={recipeIdentity}
                 displayedGameplayRecipes={displayedGameplayRecipes}
                 onFormationComplete={notifyFormationComplete}
+                catalogInstances={
+                  catalogInstanceIds.has(e.id) ? catalogInstances : undefined
+                }
                 session={session}
                 revision={revision}
                 onReviewState={setFormationReviewState}
@@ -4176,6 +4275,13 @@ function Scene({
               />
             );
           })}
+          {catalogInstanceGroups.map(({ assetId, ids }) => (
+            <CatalogStaticBatch
+              key={`${projectId}/${assetId}`}
+              ids={ids}
+              registry={catalogInstances}
+            />
+          ))}
           <Player
             session={session}
             countdownHud={countdownHud}

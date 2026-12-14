@@ -7,6 +7,7 @@ import { AssetGeometryLoader } from "./asset-geometry";
 import type { AssetId } from "./asset-catalog";
 import { createAssetDataTexture } from "./asset-texture";
 import type { AssetSurfaceTransfer } from "./asset-geometry-core";
+import type { GeneratedRenderLOD } from "./generated-render-lod";
 import type { CatalogPartEdit } from "./catalog-part-edits";
 
 // Retain a bounded shared cache across scene revisions. Each scene receives
@@ -37,6 +38,8 @@ export function useAssetGeometry(
     partsApplied?: boolean;
     articulation?: CatalogArticulationInstance;
     geometry?: BufferGeometry;
+    sharedGeometry?: BufferGeometry;
+    renderLOD?: GeneratedRenderLOD;
     texture?: DataTexture;
     surface?: AssetSurfaceTransfer;
     /** Retain the decoded lease while Formation keeps a last-good snapshot. */
@@ -59,7 +62,7 @@ export function useAssetGeometry(
       lease?.release();
     };
     const retain = (): ReleaseAssetAppearance => {
-      if (!lease || leaseReleased || !texture) return () => undefined;
+      if (!lease || leaseReleased) return () => undefined;
       retainedAppearanceCount += 1;
       let released = false;
       return () => {
@@ -106,9 +109,11 @@ export function useAssetGeometry(
             partsApplied,
             articulation,
             geometry: owned,
+            sharedGeometry: loaded.articulation ? undefined : loaded.geometry,
+            renderLOD: tint || partsApplied ? undefined : loaded.renderLOD,
             texture,
             surface: loaded.surface,
-            ...(texture ? { retain } : {}),
+            retain,
           });
         } catch {
           articulation?.dispose();

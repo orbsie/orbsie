@@ -21,6 +21,7 @@ import { AssetGeometryError } from "./asset-geometry-error";
 import { catalogTextureBytes } from "./asset-texture";
 import { MAX_CATALOG_SURFACE_BYTES } from "./catalog-material-profile.mjs";
 import { MAX_ARTICULATION_BYTES } from "./catalog-runtime-profile.mjs";
+import type { GeneratedRenderLOD } from "./generated-render-lod";
 import type { CatalogArticulationSource } from "./catalog-articulation";
 
 export { AssetGeometryError } from "./asset-geometry-error";
@@ -64,6 +65,7 @@ export interface AssetGeometryLoadOptions {
 export interface LoadedAssetGeometry {
   readonly asset: PlaybackAsset;
   readonly geometry: THREE.BufferGeometry;
+  readonly renderLOD?: GeneratedRenderLOD;
   readonly baseColorTexture?: AssetTextureTransfer;
   readonly surface?: AssetSurfaceTransfer;
   readonly articulation?: CatalogArticulationSource;
@@ -83,6 +85,7 @@ interface GeometryEntry {
   readonly key: string;
   readonly asset: PlaybackAsset;
   readonly geometry: THREE.BufferGeometry;
+  readonly renderLOD?: GeneratedRenderLOD;
   readonly baseColorTexture?: AssetTextureTransfer;
   readonly surface?: AssetSurfaceTransfer;
   readonly articulation?: CatalogArticulationSource;
@@ -98,6 +101,7 @@ function disposeGeometryEntry(entry: GeometryEntry): void {
   entry.released = true;
   entry.articulation?.dispose();
   entry.geometry.dispose();
+  entry.renderLOD?.geometry.dispose();
 }
 
 interface PendingEntry {
@@ -576,12 +580,14 @@ export class AssetGeometryLoader {
             key: pending.key,
             asset,
             geometry: prepared.geometry,
+            renderLOD: prepared.renderLOD,
             baseColorTexture: prepared.baseColorTexture,
             surface: prepared.surface,
             articulation: prepared.articulation,
             byteLength:
               prepared.articulation?.byteLength ??
               bytesOfGeometry(prepared.geometry) +
+                (prepared.renderLOD ? bytesOfGeometry(prepared.renderLOD.geometry) : 0) +
                 catalogTextureBytes(
                   prepared.baseColorTexture,
                   prepared.surface,
@@ -604,6 +610,7 @@ export class AssetGeometryLoader {
           if (!transferred) {
             prepared?.articulation?.dispose();
             prepared?.geometry.dispose();
+            prepared?.renderLOD?.geometry.dispose();
           }
         }
       } catch (error) {
@@ -646,6 +653,7 @@ export class AssetGeometryLoader {
     return {
       asset: entry.asset,
       geometry: entry.geometry,
+      ...(entry.renderLOD ? { renderLOD: entry.renderLOD } : {}),
       ...(entry.baseColorTexture
         ? { baseColorTexture: entry.baseColorTexture }
         : {}),

@@ -4,6 +4,7 @@ import {
   type CatalogDetailVariant,
 } from "./catalog-detail-family.mjs";
 import { catalogTextureBytes } from "./asset-texture";
+import { reconstructCatalogDisplayLOD } from "./catalog-render-lod";
 import * as THREE from "three";
 import {
   CATALOG_EMISSION_ATTRIBUTE,
@@ -304,8 +305,10 @@ export function reconstructAssetGeometry(
           "Invalid prepared catalog material geometry.",
         );
     }
+    const renderLOD = reconstructCatalogDisplayLOD(geometry, decoded.displayLOD);
     return {
       geometry,
+      ...(renderLOD ? { renderLOD } : {}),
       ...(baseColorTexture ? { baseColorTexture } : {}),
       ...(surface ? { surface } : {}),
     };

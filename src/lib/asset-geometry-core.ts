@@ -27,6 +27,12 @@ import {
   type FormationTextureSample,
 } from "./formation-particles";
 import { catalogTextureBytes, createAssetDataTexture } from "./asset-texture";
+import {
+  catalogDisplayLODBytes,
+  deriveCatalogDisplayLOD,
+  type CatalogDisplayLODTransfer,
+} from "./catalog-render-lod";
+import type { GeneratedRenderLOD } from "./generated-render-lod";
 
 /** Typed arrays are transferred to the editor thread without a JSON copy. */
 export type AssetGeometryArray =
@@ -91,6 +97,7 @@ export interface AssetGeometryTransfer {
   readonly box: AssetGeometryBoundsTransfer;
   readonly sphere: AssetGeometrySphereTransfer;
   readonly byteLength: number;
+  readonly displayLOD?: CatalogDisplayLODTransfer;
   readonly baseColorTexture?: AssetTextureTransfer;
   readonly surface?: AssetSurfaceTransfer;
   readonly userData: Readonly<Record<string, unknown>>;
@@ -98,6 +105,7 @@ export interface AssetGeometryTransfer {
 
 export interface PreparedAssetGeometry {
   readonly geometry: THREE.BufferGeometry;
+  readonly renderLOD?: GeneratedRenderLOD;
   readonly baseColorTexture?: AssetTextureTransfer;
   readonly surface?: AssetSurfaceTransfer;
 }
@@ -888,7 +896,7 @@ function mergeSourceGeometry(
   preserveUv: boolean,
   particleTexture?: AssetTextureTransfer,
   surface?: AssetSurfaceTransfer,
-): THREE.BufferGeometry {
+) {
   gltf.scene.updateMatrixWorld(true);
   const parts: THREE.BufferGeometry[] = [];
   let vertices = 0;
@@ -1006,7 +1014,14 @@ function mergeSourceGeometry(
     merged.userData.orbsieAssetPath = asset.path;
     merged.userData.sourceTransformsPreserved = true;
     merged.userData.sourceMaterialColorsPreserved = true;
-    return merged;
+    let start = 0;
+    const primitives = parts.map((part) => {
+      const count = part.getAttribute("position").count;
+      const span = { start, count };
+      start += count;
+      return span;
+    });
+    return { geometry: merged, primitives };
   } catch (error) {
     merged?.dispose();
     throw error;
@@ -1247,7 +1262,7 @@ export async function decodeAssetGeometry(
     let geometry: THREE.BufferGeometry | undefined;
     let transferred = false;
     try {
-      geometry = mergeSourceGeometry(
+      const merged = mergeSourceGeometry(
         gltf,
         asset,
         vertexLimit,
@@ -1256,6 +1271,7 @@ export async function decodeAssetGeometry(
         baseColorTexture,
         surface,
       );
+      geometry = merged.geometry;
       if (doubleSided) geometry.userData.orbsieAssetDoubleSided = true;
       const box = geometry.boundingBox;
       const sphere = geometry.boundingSphere;
@@ -1282,6 +1298,14 @@ export async function decodeAssetGeometry(
           "too-large",
           `${asset.id} prepared geometry and texture exceed the ${geometryLimit} byte limit.`,
         );
+      const candidateLOD =
+        surface || asset.materialProfile || asset.detailFamily
+          ? undefined
+          : deriveCatalogDisplayLOD(geometry, merged.primitives);
+      const lodBytes = candidateLOD ? catalogDisplayLODBytes(candidateLOD) : 0;
+      const displayLOD = byteLength + lodBytes <= geometryLimit
+        ? candidateLOD
+        : undefined;
       const transfer: AssetGeometryTransfer = {
         attributes,
         box: {
@@ -1292,7 +1316,8 @@ export async function decodeAssetGeometry(
           center: [sphere.center.x, sphere.center.y, sphere.center.z],
           radius: sphere.radius,
         },
-        byteLength,
+        byteLength: byteLength + (displayLOD ? lodBytes : 0),
+        ...(displayLOD ? { displayLOD } : {}),
         ...(baseColorTexture ? { baseColorTexture } : {}),
         ...(surface ? { surface } : {}),
         userData: { ...geometry.userData },
@@ -1323,6 +1348,14 @@ export function transferableAssetGeometryBuffers(
   for (const attribute of Object.values(decoded.attributes)) {
     const buffer = attribute.array.buffer;
     if (buffer instanceof ArrayBuffer) buffers.add(buffer);
+  }
+  if (decoded.displayLOD) {
+    for (const array of [
+      decoded.displayLOD.index,
+      ...Object.values(decoded.displayLOD.attributes),
+    ]) {
+      if (array.buffer instanceof ArrayBuffer) buffers.add(array.buffer);
+    }
   }
   for (const texture of [
     decoded.baseColorTexture,
