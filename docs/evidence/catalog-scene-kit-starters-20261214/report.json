@@ -1,0 +1,964 @@
+{
+  "snapshot": "2026-12-14.expanded-role-review",
+  "rendered": [
+    {
+      "id": "lantern-planet",
+      "renderer": "webgl",
+      "entities": 12,
+      "assets": [
+        {
+          "id": "kenney.mini-forest.character-archer",
+          "sha256": "5f6a75cbeb9360d98f1fdb785345b632ad767f45bebe8fdcdf28ee0349a5e4a2"
+        },
+        {
+          "id": "kaykit.halloween.lantern-standing",
+          "sha256": "8c02eafae20a7012605ff203bac0749de870ecaf6bdb649c427c1c08b2e68f81"
+        },
+        {
+          "id": "kaykit.halloween.post-lantern",
+          "sha256": "7943ec80652ca39afee05746ba34deeed9feb9daf5fcbb7f68ac2dc46f8919e0"
+        },
+        {
+          "id": "kenney.nature.flower-red-b",
+          "sha256": "1ed430a4ee2be9e86649e1ce22ec23162814a3f8c2ad133117315db19293fc16"
+        },
+        {
+          "id": "kenney.cube-pets.animal-fox",
+          "sha256": "9fe47f0284e42aaafc227802b0245e463056a5a52af817add3c99caec85526a9"
+        }
+      ],
+      "spawn": [
+        0,
+        4.933443384419055,
+        2.2444456715928447
+      ],
+      "witnesses": [],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-lantern-planet",
+          "revision": 5,
+          "digest": "1bb21c29fee6a8cb7336d93177290a89d14730bfc0e06fb86cd693bd845bc6d5",
+          "seed": 113,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "switch-light",
+              "frames": 1,
+              "checks": [
+                {
+                  "type": "input-response",
+                  "status": "passed"
+                },
+                {
+                  "type": "light-intensity",
+                  "status": "passed"
+                },
+                {
+                  "type": "outcome",
+                  "status": "passed"
+                }
+              ]
+            },
+            {
+              "id": "switch-back",
+              "frames": 4,
+              "checks": [
+                {
+                  "type": "light-intensity",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "version": 1,
+          "projectId": "catalog-starter-lantern-planet",
+          "revision": 5,
+          "digest": "1bb21c29fee6a8cb7336d93177290a89d14730bfc0e06fb86cd693bd845bc6d5",
+          "seed": 113,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "walk-planet",
+              "frames": 24,
+              "checks": [
+                {
+                  "type": "input-response",
+                  "status": "passed"
+                },
+                {
+                  "type": "planet-walk",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "forest-lookout",
+      "renderer": "webgl",
+      "entities": 13,
+      "assets": [
+        {
+          "id": "kenney.mini-forest.platform",
+          "sha256": "5cb3abc7434d0eab07f04f635729ec54a7b0746fca7010c86102125b5ba3d8ee"
+        },
+        {
+          "id": "kenney.mini-forest.bridge",
+          "sha256": "660698aee857357fe8b67afc238d0d5f92da3758b2ed882489fb1b29c91f6b72"
+        },
+        {
+          "id": "kenney.mini-forest.building-platform",
+          "sha256": "c318b4d425c0b65c99198cdd2546b16804115190480d381fd1db07b85df385f8"
+        },
+        {
+          "id": "kenney.mini-forest.flag",
+          "sha256": "aeeb758a236225c1b2d8b653df1de41ac06ebba3fab46dda56252bd9de2edd11"
+        },
+        {
+          "id": "kenney.cube-pets.animal-fox",
+          "sha256": "9fe47f0284e42aaafc227802b0245e463056a5a52af817add3c99caec85526a9"
+        },
+        {
+          "id": "kenney.mini-forest.tree-high",
+          "sha256": "04a1879aeedb6f4ebba7b7470458425203898f978c9095d166650e70f16e38fc"
+        }
+      ],
+      "spawn": [
+        0.19000000000000009,
+        1.576,
+        4.360000000000001
+      ],
+      "witnesses": [],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-forest-lookout",
+          "revision": 5,
+          "digest": "88796ff3bbecf9dfa4e51cf793e88c19d1e657bc185b8c7939789b945ef90c72",
+          "seed": 114,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "reach-pickup",
+              "frames": 160,
+              "checks": [
+                {
+                  "type": "collect-after-input",
+                  "status": "passed",
+                  "neutralCollected": false
+                },
+                {
+                  "type": "score",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "village-farm",
+      "renderer": "webgl",
+      "entities": 21,
+      "assets": [
+        {
+          "id": "kenney.nature.ground-path-straight",
+          "sha256": "86a1e88aaa028ccdfb98b6653c282c6aadb0fbccf9c4de00a834516b9bf79d37"
+        },
+        {
+          "id": "kenney.mini-forest.character-archer",
+          "sha256": "5f6a75cbeb9360d98f1fdb785345b632ad767f45bebe8fdcdf28ee0349a5e4a2"
+        },
+        {
+          "id": "kenney.nature.crop-pumpkin",
+          "sha256": "5b4878c5996033629419c26ac32153ce8ac06bbbdac98e4fa8a5cbab98f78077"
+        },
+        {
+          "id": "kenney.fantasy-town.watermill",
+          "sha256": "e4913e32df90ef2bab45e7d2ca8de5dc14c4b8394c1e0c30deb9cf45778da0ca"
+        },
+        {
+          "id": "gobkit.farm.highlandcow",
+          "sha256": "ae0e83bf40bb67274ca63ceb0ad0dca9d164f4cede4790b20c437dc36b88638e"
+        },
+        {
+          "id": "kenney.nature.fence-planks",
+          "sha256": "2db68f60d24443dbeab05dedd92fcc665d0e21bd261c6a668ea9022a732a06a9"
+        }
+      ],
+      "spawn": [
+        0,
+        0.42,
+        3.7
+      ],
+      "witnesses": [],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-village-farm",
+          "revision": 3,
+          "digest": "f69d82a4596dfefc4944b873cd0b731de3be59489b09324c7e6922ae7c898d3f",
+          "seed": 115,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "reach-pickup",
+              "frames": 112,
+              "checks": [
+                {
+                  "type": "collect-after-input",
+                  "status": "passed",
+                  "neutralCollected": false
+                },
+                {
+                  "type": "score",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cozy-diner",
+      "renderer": "webgl",
+      "entities": 12,
+      "assets": [
+        {
+          "id": "kaykit.restaurant.floor-kitchen",
+          "sha256": "8c0d9451e35f21a2c081298f40735150fed2109515f083a21de8c0900faac69b"
+        },
+        {
+          "id": "kaykit.restaurant.wall-orderwindow",
+          "sha256": "19cea3342a3fc77ecdacd28844ada999d315ff187e2f1e12ec5adf5f5a91b23a"
+        },
+        {
+          "id": "kenney.arcade.character-employee",
+          "sha256": "f70f24813bc9c67a3eacbb8b58a9311f3bf1580c4177935acda750718fcd278f"
+        },
+        {
+          "id": "kaykit.restaurant.stove-multi",
+          "sha256": "2122b44f365984683485e5fbf997676be96580fc727513c452969f3fa488b4a6"
+        },
+        {
+          "id": "kaykit.restaurant.fridge-a",
+          "sha256": "d35a8cc2881330ca7841b9c36d344cf62cd81ab339184aa3e578a9049f8ba6c5"
+        },
+        {
+          "id": "kaykit.restaurant.food-burger",
+          "sha256": "c4309ac61f4e93df396a63f6f216444740fe28adee748684d49a97d4fdbb893f"
+        }
+      ],
+      "spawn": [
+        0,
+        0.42,
+        3.55
+      ],
+      "witnesses": [],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-cozy-diner",
+          "revision": 3,
+          "digest": "61ee6d60e4cfa1bea6d8ebeb5f967c7f7a2cb7ce1bd6516721fbdd22a6b5e651",
+          "seed": 116,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "reach-pickup",
+              "frames": 112,
+              "checks": [
+                {
+                  "type": "collect-after-input",
+                  "status": "passed",
+                  "neutralCollected": false
+                },
+                {
+                  "type": "score",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "haunted-ruins",
+      "renderer": "webgl",
+      "entities": 10,
+      "assets": [
+        {
+          "id": "kaykit.adventurers.mage",
+          "sha256": "9dc16f63b3c0c2a66dca232216e69730e85ffd8846212c34ba2659061e8caa95"
+        },
+        {
+          "id": "kaykit.halloween.arch",
+          "sha256": "06c174efc5b389d4ea6a8b516561fbd755adb613a90ebad4a8cf336945d96e4e"
+        },
+        {
+          "id": "kaykit.halloween.path-a",
+          "sha256": "7e9078339b3dc7aa6a114df2f68edfa6ae922401f18a2ad48a0e0df33172bf80"
+        },
+        {
+          "id": "kaykit.halloween.crypt",
+          "sha256": "46a7ac69cef8ea6d2195d4b74434bc0dbea58061187d3481711fd3e23c4e8b80"
+        },
+        {
+          "id": "kaykit.halloween.post-lantern",
+          "sha256": "7943ec80652ca39afee05746ba34deeed9feb9daf5fcbb7f68ac2dc46f8919e0"
+        }
+      ],
+      "spawn": [
+        0,
+        0.42,
+        3.65
+      ],
+      "witnesses": [],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-haunted-ruins",
+          "revision": 3,
+          "digest": "c62ed01cd4bddfd6b74f594b3ef7ee1346bd89af5ae6399a5f872e7df24115b7",
+          "seed": 117,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "switch-light",
+              "frames": 1,
+              "checks": [
+                {
+                  "type": "input-response",
+                  "status": "passed"
+                },
+                {
+                  "type": "light-intensity",
+                  "status": "passed"
+                },
+                {
+                  "type": "outcome",
+                  "status": "passed"
+                }
+              ]
+            },
+            {
+              "id": "switch-back",
+              "frames": 4,
+              "checks": [
+                {
+                  "type": "light-intensity",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "cave-expedition",
+      "renderer": "webgl",
+      "entities": 9,
+      "assets": [
+        {
+          "id": "kaykit.adventurers.rogue-hooded",
+          "sha256": "3d886b8edd1b2d6f7fded56adfcd491d327e29282b11718100b06f915ae74fe5"
+        },
+        {
+          "id": "kenney.cave.gate-rock",
+          "sha256": "71974402fa3fc34e2b8982d5cdb0afd42a2b4d85c17470faed01b33cb8bed0aa"
+        },
+        {
+          "id": "kenney.cave.corridor",
+          "sha256": "39c7ff770d5980790ba42072a1d1365b7b327e9fca5474d69d50f58a225b0291"
+        },
+        {
+          "id": "kenney.cave.room-large",
+          "sha256": "2caaa4ef005c64eae91115a74d1a24314ef33d6c0c76a48f07ed57f113f72654"
+        }
+      ],
+      "spawn": [
+        0,
+        0.42999999999999994,
+        3.170000000000001
+      ],
+      "witnesses": [
+        {
+          "kind": "browser-door",
+          "trigger": "control",
+          "click": {
+            "x": 676.9128936130345,
+            "y": 414.7533533709022
+          },
+          "opened": [
+            0,
+            4,
+            0
+          ],
+          "closed": [
+            0,
+            1.25,
+            0
+          ],
+          "restarted": [
+            0,
+            1.25,
+            0
+          ]
+        }
+      ],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-cave-expedition",
+          "revision": 3,
+          "digest": "7bf926ec9eca7ed0e09d25d107734378fa0a8fcc9046988edf588f60e6af215a",
+          "seed": 118,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "release-door",
+              "frames": 2,
+              "checks": [
+                {
+                  "type": "input-response",
+                  "status": "passed"
+                },
+                {
+                  "type": "entity-moved",
+                  "status": "passed"
+                },
+                {
+                  "type": "entity-position",
+                  "status": "passed"
+                }
+              ]
+            },
+            {
+              "id": "close-door",
+              "frames": 4,
+              "checks": [
+                {
+                  "type": "entity-position",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "lunar-outpost",
+      "renderer": "webgl",
+      "entities": 8,
+      "assets": [
+        {
+          "id": "kenney.platformer.character-oobi",
+          "sha256": "69926b28742599194338815fd10e2c4c2f9a5666dd1409a560144635fa2196f9"
+        },
+        {
+          "id": "kenney.space.gate",
+          "sha256": "e5a02553280069b53cba8ee395f6168d62a45679831f9b4fe156243c458a2781"
+        },
+        {
+          "id": "kenney.moonbase.terrain-ramp",
+          "sha256": "9171061212ee5aa9a74393c9f657a89a5b19d675766a43c88d5d91df6e507dea"
+        },
+        {
+          "id": "kenney.moonbase.rover",
+          "sha256": "9784549775017e540ab84e6fc0eb8a1902dbeff9ba4285cecb97c086d2937fa5"
+        }
+      ],
+      "spawn": [
+        0,
+        0.42,
+        4.5
+      ],
+      "witnesses": [],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-lunar-outpost",
+          "revision": 3,
+          "digest": "a3099204e3418d72ec43783bb7c20d4bb16e1204850c37c9aa55b576ed11221e",
+          "seed": 119,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "release-door",
+              "frames": 2,
+              "checks": [
+                {
+                  "type": "input-response",
+                  "status": "passed"
+                },
+                {
+                  "type": "entity-moved",
+                  "status": "passed"
+                },
+                {
+                  "type": "entity-position",
+                  "status": "passed"
+                }
+              ]
+            },
+            {
+              "id": "close-door",
+              "frames": 4,
+              "checks": [
+                {
+                  "type": "entity-position",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "city-rail",
+      "renderer": "webgl",
+      "entities": 18,
+      "assets": [
+        {
+          "id": "kenney.railroad.track-detailed",
+          "sha256": "a6a11643a311646acd9eba38d0b58e514fdc9d1e9ead3f9c3593384085b2144a"
+        },
+        {
+          "id": "kenney.railroad.train-tram-modern",
+          "sha256": "400f615d890bd073ae98fca4358c74fe0033a5267b910189fdab41cb222992a2"
+        },
+        {
+          "id": "kenney.arcade.character-gamer",
+          "sha256": "52c8281197308e984860d65b9494c60515ce939945e419d133c21e30c2676a66"
+        },
+        {
+          "id": "kenney.office.building-e",
+          "sha256": "371001ff1f95c35c2f74f69d99eec89ca32070999ef2a776cb1c73d73d824b55"
+        }
+      ],
+      "spawn": [
+        1.95,
+        0.8400000000000001,
+        3.499999999999999
+      ],
+      "witnesses": [
+        {
+          "kind": "browser-patrol",
+          "targetId": "train",
+          "initial": [
+            0,
+            0.15,
+            -3.504250000007451
+          ],
+          "moved": [
+            0,
+            0.15,
+            -1.503250000029801
+          ],
+          "restarted": [
+            0,
+            0.15,
+            -4.9
+          ]
+        }
+      ],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-city-rail",
+          "revision": 2,
+          "digest": "d53c9e4ec00992f2628e332b126b48cb1455403fa3dd30aba6af111249842d19",
+          "seed": 120,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "watch-patrol",
+              "frames": 240,
+              "checks": [
+                {
+                  "type": "entity-moved",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "factory-workshop",
+      "renderer": "webgl",
+      "entities": 9,
+      "assets": [
+        {
+          "id": "kenney.platformer.character-oobi",
+          "sha256": "69926b28742599194338815fd10e2c4c2f9a5666dd1409a560144635fa2196f9"
+        },
+        {
+          "id": "kenney.factory.machine",
+          "sha256": "8dbabab75ca629a589863e0d8cc914d71638d437b9900ab11eecd4f34c6fad20"
+        },
+        {
+          "id": "kenney.factory.cog-a",
+          "sha256": "2d91688e0d707f1f03869218c5f60b95f6c8b2a48d6d4b3813f2c632812514d9"
+        },
+        {
+          "id": "kenney.factory.warning-orange",
+          "sha256": "2ed305702331ff70444c35cfbb15c1b67d3fceb7aaad966e3a0173d8e283434b"
+        }
+      ],
+      "spawn": [
+        0,
+        0.44799999999999995,
+        3.09
+      ],
+      "witnesses": [
+        {
+          "kind": "browser-light",
+          "trigger": "panel",
+          "click": {
+            "x": 721.3238720293169,
+            "y": 364.92587041493834
+          },
+          "area": {
+            "left": 702,
+            "top": 339,
+            "width": 52,
+            "height": 48
+          },
+          "off": 79.32518696581197,
+          "on": 91.21594551282051,
+          "toggledOff": 79.32518696581197,
+          "restarted": 79.32518696581197
+        }
+      ],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-factory-workshop",
+          "revision": 3,
+          "digest": "6aab001a1db3615e9d54fce3778ff84d07d57e38d7f60e8d7238b9d73c08e7ad",
+          "seed": 121,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "switch-light",
+              "frames": 1,
+              "checks": [
+                {
+                  "type": "input-response",
+                  "status": "passed"
+                },
+                {
+                  "type": "light-intensity",
+                  "status": "passed"
+                },
+                {
+                  "type": "outcome",
+                  "status": "passed"
+                }
+              ]
+            },
+            {
+              "id": "switch-back",
+              "frames": 4,
+              "checks": [
+                {
+                  "type": "light-intensity",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "underwater-garden",
+      "renderer": "webgl",
+      "entities": 9,
+      "assets": [
+        {
+          "id": "gobkit.animal006.bluetang",
+          "sha256": "39b7cf230fe35bcdc647efab682771cff23f50c20ae073bb55f975bd31943a3e"
+        },
+        {
+          "id": "gobkit.animalb.whale",
+          "sha256": "b08ebf6ee177886b174b20a0b3fe1cad196e831c68462691c9945800228759be"
+        },
+        {
+          "id": "kenney.nature.plant-flat-tall",
+          "sha256": "b192523736f32754788de4dc7a5dcf30a58322b260ec8969120c91432a10b633"
+        }
+      ],
+      "spawn": [
+        0,
+        0.43,
+        4.32
+      ],
+      "witnesses": [
+        {
+          "kind": "browser-patrol",
+          "targetId": "fish",
+          "initial": [
+            -2.5749599999964237,
+            1.4566720000004767,
+            0.2833600000023842
+          ],
+          "moved": [
+            -1.326959999996423,
+            1.623072000000477,
+            1.1153600000023847
+          ],
+          "restarted": [
+            -2.952,
+            1.4063999999999999,
+            0.032
+          ]
+        }
+      ],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-underwater-garden",
+          "revision": 2,
+          "digest": "15818e4382eb706d58910b579ad4d080a2736a403fc5f1071d45a3900d83d6c4",
+          "seed": 122,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "watch-patrol",
+              "frames": 240,
+              "checks": [
+                {
+                  "type": "entity-moved",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "harbor-lantern",
+      "renderer": "webgl",
+      "entities": 12,
+      "assets": [
+        {
+          "id": "kenney.pirate.structure-platform-dock",
+          "sha256": "014634cc640bede03c804e3d440cc42903f5c09682c77051e45aa7871d006014"
+        },
+        {
+          "id": "kaykit.adventurers.rogue-hooded",
+          "sha256": "3d886b8edd1b2d6f7fded56adfcd491d327e29282b11718100b06f915ae74fe5"
+        },
+        {
+          "id": "kenney.pirate.ship-pirate-large",
+          "sha256": "912d4c8eeb4bada7dca1328e70b99eebc46a9f13a2f0e7486ed2d7eb110d4b2d"
+        },
+        {
+          "id": "kenney.pirate.tower-complete-large",
+          "sha256": "2f584a8b978bcb2669029152adb2dcf0a619343025d79840bdd5a1ae211fef97"
+        },
+        {
+          "id": "kaykit.halloween.lantern-hanging",
+          "sha256": "6fe3f7174c6e7fe22d03859c2234d9996087b3d156258275a7858bed042ee87a"
+        }
+      ],
+      "spawn": [
+        1.38,
+        0.915,
+        3.249999999999999
+      ],
+      "witnesses": [],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-harbor-lantern",
+          "revision": 3,
+          "digest": "4c20062c5d6de2deaa9675631b1dd9984319d783cbb60fe2a44d6da0323e955b",
+          "seed": 123,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "switch-light",
+              "frames": 1,
+              "checks": [
+                {
+                  "type": "input-response",
+                  "status": "passed"
+                },
+                {
+                  "type": "light-intensity",
+                  "status": "passed"
+                },
+                {
+                  "type": "outcome",
+                  "status": "passed"
+                }
+              ]
+            },
+            {
+              "id": "switch-back",
+              "frames": 4,
+              "checks": [
+                {
+                  "type": "light-intensity",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "arcade-maze",
+      "renderer": "webgl",
+      "entities": 12,
+      "assets": [
+        {
+          "id": "kenney.arcade.character-gamer",
+          "sha256": "52c8281197308e984860d65b9494c60515ce939945e419d133c21e30c2676a66"
+        },
+        {
+          "id": "kenney.arcade.arcade-machine",
+          "sha256": "c39bbf64050bb103636bf48268b761561ae525737688f2b9ac2a967e7852be4c"
+        },
+        {
+          "id": "kenney.platformer.star",
+          "sha256": "0aaa86f4a5a094bf92a943fb6c670345e54aa848c18825ca9d4d5832c8dcbd0b"
+        },
+        {
+          "id": "kenney.platformer.hedge",
+          "sha256": "275e973361e25e15091892260f9888208255196850619de9915cbe56507a0a4c"
+        },
+        {
+          "id": "kenney.platformer.hedge-corner",
+          "sha256": "e3b7d576e8926c7545f291b3a3925cb183c8e8e61c89efe964b1ba55a4abf697"
+        }
+      ],
+      "spawn": [
+        0,
+        0.44,
+        4
+      ],
+      "witnesses": [
+        {
+          "kind": "browser-collectible",
+          "blockedShortcut": [
+            0,
+            0.44,
+            1
+          ],
+          "score": 1,
+          "player": [
+            -2,
+            0.44,
+            -3
+          ],
+          "restartedScore": 0
+        }
+      ],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-arcade-maze",
+          "revision": 3,
+          "digest": "c815bd60292766f155133626aa2da2b26f7b43027e1460aceceb92c4120c8d20",
+          "seed": 124,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "maze-route",
+              "frames": 109,
+              "checks": [
+                {
+                  "type": "collect-after-input",
+                  "status": "passed",
+                  "neutralCollected": false
+                },
+                {
+                  "type": "score",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ],
+              "route": {
+                "status": "passed",
+                "completed": 1,
+                "total": 1
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "external": [],
+  "failures": [],
+  "providerRequests": 0
+}

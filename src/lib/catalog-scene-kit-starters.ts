@@ -666,15 +666,15 @@ const recipes: Readonly<Record<string, Recipe>> = {
     instructions:
       "Click the cave control to raise the shutter, then walk through the arch.",
     compose(s) {
-      s.role("scout", [-0.84, 0.04, 2.73], 1.4, { yaw: -quarter });
+      s.role("scout", [-0.74, 0.04, 4.84], 1.4, { yaw: -quarter });
       s.role("arch", [0, 0, 0], 3.58);
       s.role("corridor", [0, 0, 2.82], [3.54, 2.45, 3.4], { yaw: quarter });
       s.role("chamber", [0.6, 0.0, -4.64], [8.25, 2.21, 7.1]);
       s.floor(
         "cave-footing",
         "Continuous rock floor",
-        [0, -0.14, -0.91],
-        [3.28, 0.3, 11.6],
+        [0, -0.14, -0.74],
+        [3.28, 0.3, 11.94],
         "#9b7465",
       );
       s.authored(
@@ -704,7 +704,7 @@ const recipes: Readonly<Record<string, Recipe>> = {
           ),
         ],
       );
-      s.switch("control", "Mine gate control", [1.1, 0.018, 4.42], "#d1985b");
+      s.switch("control", "Mine gate control", [1.1, 0.018, 4.76], "#d1985b");
       s.checks.push(passagePlan("control", "shutter", [0, 4, 0], [0, 1.25, 0]));
     },
   },
