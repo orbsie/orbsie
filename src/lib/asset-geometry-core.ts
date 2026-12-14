@@ -1,3 +1,10 @@
+import {
+  catalogDetailBinding,
+  CATALOG_DETAIL_LIMITS,
+  MAX_CATALOG_DETAIL_ASSET_BYTES,
+  type CatalogDetailVariant,
+} from "./catalog-detail-family.mjs";
+import { catalogDetailGeometrySha256 } from "./catalog-detail-geometry.mjs";
 import * as THREE from "three";
 import type { AssetId } from "./asset-catalog";
 import { GLTFLoader } from "three/addons/loaders/GLTFLoader.js";
@@ -364,7 +371,6 @@ function parseGlb(bytes: Uint8Array): ParsedGlb {
 const PNG_SIGNATURE = [137, 80, 78, 71, 13, 10, 26, 10];
 const MAX_TEXTURE_COMPRESSED_BYTES = 2 * 1024 * 1024;
 const MAX_TEXTURE_DIMENSION = 1024;
-const MAX_TEXTURE_PIXELS = MAX_TEXTURE_DIMENSION * MAX_TEXTURE_DIMENSION;
 const GLTF_FILTERS = new Set([9728, 9729, 9984, 9985, 9986, 9987]);
 const GLTF_WRAPPINGS = new Set([33071, 33648, 10497]);
 
@@ -414,17 +420,21 @@ function pngDimensions(png: Uint8Array): [number, number] {
   return [width, height];
 }
 
-function requireBoundedTexture(width: number, height: number): void {
+function requireBoundedTexture(
+  width: number,
+  height: number,
+  edge = MAX_TEXTURE_DIMENSION,
+): void {
   if (
     width < 1 ||
     height < 1 ||
-    width > MAX_TEXTURE_DIMENSION ||
-    height > MAX_TEXTURE_DIMENSION ||
-    width * height > MAX_TEXTURE_PIXELS
+    width > edge ||
+    height > edge ||
+    width * height > edge * edge
   )
     throw new AssetGeometryError(
       "too-large",
-      `Embedded image dimensions ${width}x${height} exceed the ${MAX_TEXTURE_DIMENSION}px image limit.`,
+      `Embedded image dimensions ${width}x${height} exceed the ${edge}px image limit.`,
     );
 }
 
@@ -631,6 +641,7 @@ function readEmbeddedTexture(
   maxAssetBytes: number,
   mapIndex: number,
   allowJpeg: boolean,
+  maxEdge?: number,
 ): EmbeddedTextureInfo {
   const texture = jsonObject(jsonArray(json.textures)[mapIndex]);
   const image =
@@ -698,7 +709,7 @@ function readEmbeddedTexture(
       "Embedded JPEG has no valid baseline frame header.",
     );
   const [width, height] = dimensions;
-  requireBoundedTexture(width, height);
+  requireBoundedTexture(width, height, maxEdge);
   const sampler = integer(texture.sampler)
     ? jsonObject(jsonArray(json.samplers)[texture.sampler])
     : undefined;
@@ -726,6 +737,7 @@ function validateEmbeddedTextures(
   maxAssetBytes: number,
   allowUntexturedDoubleSided = false,
   profile?: CatalogMaterialProfile,
+  detail?: CatalogDetailVariant,
 ) {
   // Keep material-array positions intact for primitive references.
   const materials = jsonArray(json.materials).map(jsonObject);
@@ -808,6 +820,10 @@ function validateEmbeddedTextures(
           (Boolean(profile) ||
             set.normal !== undefined ||
             set.packed !== undefined),
+        detail &&
+          (index === set.baseColor
+            ? CATALOG_DETAIL_LIMITS[detail.tier].colorEdge
+            : CATALOG_DETAIL_LIMITS[detail.tier].dataEdge),
       ),
     ),
   };
@@ -1039,6 +1055,26 @@ export async function loadCatalogSourceScene(
         "Catalog material profile does not match the pinned GLB.",
       );
   }
+  const detail = catalogDetailBinding(asset.detailFamily, asset);
+  if (asset.detailFamily) {
+    if (!detail)
+      throw new AssetGeometryError(
+        "integrity-failed",
+        "Catalog detail variant is not pinned.",
+      );
+    const { detailTextureBytes } = inspectCatalogGlbDocument(bytes, {
+      detailTier: detail.tier,
+    });
+    if (
+      detailTextureBytes !== detail.decodedTextureBytes ||
+      (await catalogDetailGeometrySha256(bytes)) !==
+        asset.detailFamily.geometrySha256
+    )
+      throw new AssetGeometryError(
+        "integrity-failed",
+        "Catalog detail variant geometry or map budget does not match the family.",
+      );
+  }
   const { json, binary } = parseGlb(bytes);
   const textureInfo = validateEmbeddedTextures(
     json,
@@ -1046,6 +1082,7 @@ export async function loadCatalogSourceScene(
     maxAssetBytes,
     Boolean(asset.runtimeProfile),
     asset.materialProfile,
+    detail,
   );
   const decodedBytes =
     textureInfo?.textures.reduce(
@@ -1171,14 +1208,18 @@ export async function decodeAssetGeometry(
   );
   const maxAssetBytes = asset.materialProfile
     ? Math.min(downloadLimit, MAX_CATALOG_SURFACE_BYTES)
-    : downloadLimit;
+    : asset.detailFamily
+      ? Math.min(downloadLimit, MAX_CATALOG_DETAIL_ASSET_BYTES)
+      : downloadLimit;
   if (bytes.byteLength > maxAssetBytes)
     throw new AssetGeometryError(
       "too-large",
       `Asset ${asset.id} is larger than the ${maxAssetBytes} byte read limit.`,
     );
   const verifyManifest =
-    asset.materialProfile !== undefined || (options.verifyManifest ?? true);
+    asset.materialProfile !== undefined ||
+    asset.detailFamily !== undefined ||
+    (options.verifyManifest ?? true);
   if (verifyManifest) {
     if (bytes.byteLength !== asset.sizeBytes)
       throw new AssetGeometryError(

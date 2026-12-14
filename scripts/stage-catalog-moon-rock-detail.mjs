@@ -288,6 +288,10 @@ await Promise.all([
     files["LICENSE.txt"],
   ),
   writeFile(
+    resolve(directory, "manifest-additions.json"),
+    JSON.stringify({ assets: [asset], source }, null, 2) + "\n",
+  ),
+  writeFile(
     resolve(directory, "report.json"),
     JSON.stringify(report, null, 2) + "\n",
   ),

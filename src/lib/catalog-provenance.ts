@@ -1,3 +1,4 @@
+import { expandCatalogDetailAssets } from "./catalog-detail-family.mjs";
 import type { AssetCatalogManifest, AssetId } from "./asset-catalog";
 import type { Entity } from "./protocol";
 
@@ -29,6 +30,33 @@ export function referencedCatalogIds(entities: readonly Entity[]): AssetId[] {
   ];
 }
 
+export const MAX_CATALOG_DETAIL_EXPORT_MODEL_FILES = 160;
+export const MAX_CATALOG_DETAIL_EXPORT_MODEL_BYTES = 64 * 1024 * 1024;
+
+export class CatalogDetailExportCapacityError extends Error {
+  constructor() {
+    super(
+      "This world's catalog variants exceed the export model limit. Remove a detailed model and try again.",
+    );
+    this.name = "CatalogDetailExportCapacityError";
+  }
+}
+
+export function catalogProvenanceModelFiles({
+  assets,
+}: Pick<CatalogProvenance, "assets">) {
+  const files = assets.flatMap((asset) => expandCatalogDetailAssets(asset));
+  if (
+    assets.some(({ detailFamily }) => detailFamily) &&
+    (files.length > MAX_CATALOG_DETAIL_EXPORT_MODEL_FILES ||
+      files.reduce((total, asset) => total + asset.sizeBytes, 0) >
+        MAX_CATALOG_DETAIL_EXPORT_MODEL_BYTES ||
+      new Set(files.map(({ path }) => path)).size !== files.length)
+  )
+    throw new CatalogDetailExportCapacityError();
+  return files;
+}
+
 /** Pack verified model and attribution bytes alongside the original records. */
 export async function packCatalogAssets(
   provenance: CatalogProvenance,
@@ -58,7 +86,7 @@ export async function packCatalogAssets(
     files[path] = bytes;
   }
   const entries = [
-    ...assets.map((asset) => ({
+    ...catalogProvenanceModelFiles(provenance).map((asset) => ({
       path: asset.path.slice(1),
       digest: asset.sha256,
       expectedSize: asset.sizeBytes,

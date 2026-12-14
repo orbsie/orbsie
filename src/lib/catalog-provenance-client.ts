@@ -111,6 +111,8 @@ export async function readCatalogProvenance(
         JSON.stringify(known.runtimeProfile) ||
       JSON.stringify(model.materialProfile) !==
         JSON.stringify(known.materialProfile) ||
+      JSON.stringify(model.detailFamily) !==
+        JSON.stringify(known.detailFamily) ||
       model.bounds.min.some(
         (value, axis) => value !== known.bounds.min[axis],
       ) ||

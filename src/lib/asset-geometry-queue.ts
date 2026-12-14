@@ -1,3 +1,9 @@
+import {
+  catalogDetailBinding,
+  CATALOG_DETAIL_LIMITS,
+  type CatalogDetailVariant,
+} from "./catalog-detail-family.mjs";
+import { catalogTextureBytes } from "./asset-texture";
 import * as THREE from "three";
 import {
   CATALOG_EMISSION_ATTRIBUTE,
@@ -105,6 +111,7 @@ function isTypedArray(value: unknown): value is AssetGeometryArray {
 
 function reconstructCatalogTexture(
   value: unknown,
+  maxEdge = 1024,
 ): AssetTextureTransfer | undefined {
   if (value === undefined) return undefined;
   if (!value || typeof value !== "object")
@@ -119,9 +126,9 @@ function reconstructCatalogTexture(
     !Number.isSafeInteger(texture.height) ||
     texture.width <= 0 ||
     texture.height <= 0 ||
-    texture.width > 1024 ||
-    texture.height > 1024 ||
-    texture.width * texture.height > 1024 * 1024 ||
+    texture.width > maxEdge ||
+    texture.height > maxEdge ||
+    texture.width * texture.height > maxEdge * maxEdge ||
     texture.pixels.byteLength !== texture.width * texture.height * 4 ||
     !["", "srgb", "srgb-linear"].includes(texture.colorSpace) ||
     ![
@@ -199,6 +206,7 @@ function reconstructSurface(value: unknown): AssetSurfaceTransfer | undefined {
 /** Reconstruct the geometry on the calling thread. */
 export function reconstructAssetGeometry(
   decoded: AssetGeometryTransfer,
+  detail?: CatalogDetailVariant,
 ): PreparedAssetGeometry {
   if (!decoded || typeof decoded !== "object" || !decoded.attributes)
     throw new AssetGeometryError(
@@ -246,6 +254,7 @@ export function reconstructAssetGeometry(
     geometry.userData = { ...(decoded.userData ?? {}) };
     const baseColorTexture = reconstructCatalogTexture(
       decoded.baseColorTexture,
+      detail && CATALOG_DETAIL_LIMITS[detail.tier].colorEdge,
     );
     const surface = reconstructSurface(decoded.surface);
     if (
@@ -255,6 +264,26 @@ export function reconstructAssetGeometry(
       throw new AssetGeometryError(
         "parse-failed",
         "Catalog surface maps require sRGB base-color pixels.",
+      );
+    if (
+      detail &&
+      (!baseColorTexture ||
+        !surface?.normalTexture ||
+        !surface.packedTexture ||
+        surface.normalTexture.width >
+          CATALOG_DETAIL_LIMITS[detail.tier].dataEdge ||
+        surface.normalTexture.height >
+          CATALOG_DETAIL_LIMITS[detail.tier].dataEdge ||
+        surface.packedTexture.width >
+          CATALOG_DETAIL_LIMITS[detail.tier].dataEdge ||
+        surface.packedTexture.height >
+          CATALOG_DETAIL_LIMITS[detail.tier].dataEdge ||
+        catalogTextureBytes(baseColorTexture, surface) !==
+          detail.decodedTextureBytes)
+    )
+      throw new AssetGeometryError(
+        "integrity-failed",
+        "Catalog detail texture budget does not match the pinned variant.",
       );
     if (surface?.alphaCutoff !== undefined || surface?.emissiveTexture) {
       const position = geometry.getAttribute("position");
@@ -372,6 +401,8 @@ function pump(): void {
   };
   stopActive = () => finish(aborted());
   try {
+    const asset = requirePlaybackAsset(job.id);
+    const detail = catalogDetailBinding(asset.detailFamily, asset);
     const factory = job.options.workerFactory ?? defaultWorkerFactory;
     worker = factory(
       job.options.workerUrl ?? defaultWorkerUrl(job.verifyManifest),
@@ -398,7 +429,7 @@ function pump(): void {
       }
       let prepared: PreparedAssetGeometry | undefined;
       try {
-        prepared = reconstructAssetGeometry(decodedFromWorker(data));
+        prepared = reconstructAssetGeometry(decodedFromWorker(data), detail);
         finish(undefined, prepared);
       } catch (error) {
         prepared?.geometry.dispose();
@@ -423,7 +454,7 @@ function pump(): void {
       {
         bytes,
         id: job.id,
-        asset: requirePlaybackAsset(job.id),
+        asset,
         maxAssetBytes: job.maxAssetBytes,
         maxVertices: job.maxVertices,
         maxGeometryBytes: job.maxGeometryBytes,
@@ -467,7 +498,11 @@ export async function prepareAssetGeometry(
       },
     );
     if (signal.aborted) throw aborted();
-    return reconstructAssetGeometry(decoded);
+    const asset = requirePlaybackAsset(id);
+    return reconstructAssetGeometry(
+      decoded,
+      catalogDetailBinding(asset.detailFamily, asset),
+    );
   }
   const maxQueuedJobs = positiveBound(
     options.maxQueuedJobs ?? DEFAULT_MAX_QUEUED,

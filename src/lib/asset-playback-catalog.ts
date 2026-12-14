@@ -1,5 +1,6 @@
 import {
   catalogDetailBinding,
+  expandCatalogDetailAssets,
   parseCatalogDetailFamily,
   type CatalogDetailFamily,
 } from "./catalog-detail-family.mjs";
@@ -242,6 +243,41 @@ let playbackAssetsById = new Map<string, PlaybackAsset>(
   ]),
 );
 
+function indexDetailVariants(
+  anchors: ReadonlyMap<string, PlaybackAsset>,
+): Map<string, PlaybackAsset> {
+  const variants = new Map<string, PlaybackAsset>();
+  const modelPaths = new Map<string, PlaybackAsset>();
+  for (const asset of anchors.values()) {
+    const prior = modelPaths.get(asset.path);
+    if (prior && (prior.detailFamily || asset.detailFamily))
+      registryFail("asset-conflict");
+    modelPaths.set(asset.path, asset);
+  }
+  const paths = new Set(modelPaths.keys());
+  for (const anchor of anchors.values()) {
+    if (
+      anchor.detailFamily &&
+      catalogDetailBinding(anchor.detailFamily, anchor)?.tier !== "mobile"
+    )
+      registryFail("invalid-asset");
+    for (const variant of expandCatalogDetailAssets(anchor)) {
+      if (variant.id === anchor.id) continue;
+      if (
+        paths.has(variant.path) ||
+        anchors.has(variant.id) ||
+        variants.has(variant.id)
+      )
+        registryFail("asset-conflict");
+      paths.add(variant.path);
+      variants.set(variant.id, variant);
+    }
+  }
+  return variants;
+}
+
+let detailVariantsById = indexDetailVariants(playbackAssetsById);
+
 function validatePlaybackSelection(
   manifest: unknown,
   expectedIds: readonly string[],
@@ -290,7 +326,12 @@ export function installWorldPlaybackAssets(
   manifest: unknown,
   expectedIds: readonly string[],
 ): void {
-  playbackAssetsById = validatePlaybackSelection(manifest, expectedIds);
+  const anchors = validatePlaybackSelection(manifest, expectedIds);
+  const variants = indexDetailVariants(anchors);
+  if (variants.size + anchors.size > MAX_WORLD_PLAYBACK_ASSETS)
+    registryFail("too-many-assets");
+  playbackAssetsById = anchors;
+  detailVariantsById = variants;
 }
 
 /** Keep previously accepted IDs bound to the exact descriptor in use. */
@@ -318,7 +359,10 @@ function mergePlaybackAssets(nextAssets: ReadonlyMap<string, PlaybackAsset>) {
     if (existing && JSON.stringify(existing) !== JSON.stringify(candidate))
       registryFail("asset-conflict");
   }
-  for (const [id, asset] of nextAssets) playbackAssetsById.set(id, asset);
+  const anchors = new Map([...playbackAssetsById, ...nextAssets]);
+  const variants = indexDetailVariants(anchors);
+  playbackAssetsById = anchors;
+  detailVariantsById = variants;
 }
 
 export function isAssetId(value: unknown): value is AssetId {
@@ -327,7 +371,9 @@ export function isAssetId(value: unknown): value is AssetId {
 
 export function requirePlaybackAsset(value: unknown): PlaybackAsset {
   const asset =
-    typeof value === "string" ? playbackAssetsById.get(value) : undefined;
+    typeof value === "string"
+      ? (playbackAssetsById.get(value) ?? detailVariantsById.get(value))
+      : undefined;
   if (!asset) fail(`unknown catalog asset ID ${JSON.stringify(value)}`);
   return asset;
 }

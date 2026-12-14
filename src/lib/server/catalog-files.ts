@@ -7,6 +7,7 @@ import {
   type CatalogSource,
 } from "../asset-catalog";
 import {
+  catalogProvenanceModelFiles,
   isCatalogLicensePath,
   MAX_CATALOG_LICENSE_TRANSPORT_BYTES,
   type CatalogProvenance,
@@ -105,7 +106,12 @@ export function readCatalogLicense(source: CatalogSource): Promise<Uint8Array> {
 }
 
 export function catalogFileReader({ assets, sources }: CatalogProvenance) {
-  const models = new Map(assets.map((asset) => [asset.path.slice(1), asset]));
+  const models = new Map(
+    catalogProvenanceModelFiles({ assets }).map((asset) => [
+      asset.path.slice(1),
+      asset,
+    ]),
+  );
   const licenses = new Map(
     sources.map((source) => [source.license.textFile, source]),
   );

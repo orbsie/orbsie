@@ -1,4 +1,7 @@
-import type { CatalogDetailFamily } from "./catalog-detail-family.mjs";
+import {
+  expandCatalogDetailAssets,
+  type CatalogDetailFamily,
+} from "./catalog-detail-family.mjs";
 import type { CatalogMaterialProfile } from "./catalog-material-profile.mjs";
 import type { CatalogRuntimeProfile } from "./catalog-runtime-profile.mjs";
 import rawManifest from "../../assets/catalog/manifest.json";
@@ -188,7 +191,11 @@ const bundledIds = new Set<string>(catalogAssetIds);
 const assetsById = new Map<string, CatalogAsset>(
   catalogAssets.map((asset) => [asset.id, asset]),
 );
-const assetsByPath = new Map(catalogAssets.map((asset) => [asset.path, asset]));
+const assetsByPath = new Map(
+  catalogAssets.flatMap((asset) =>
+    expandCatalogDetailAssets(asset).map((file) => [file.path, file] as const),
+  ),
+);
 const sourcesById = new Map(
   manifest.sources.map((source) => [source.sourceId, source]),
 );
@@ -403,8 +410,16 @@ export function installCatalogRelease(input: {
       !(nextSources.has(asset.sourceId) || sourcesById.has(asset.sourceId))
     )
       fail(`conflicting catalog asset ${asset.id}`);
+    for (const variant of expandCatalogDetailAssets(asset)) {
+      if (
+        nextPaths.has(variant.path) ||
+        (assetsByPath.has(variant.path) &&
+          assetsByPath.get(variant.path)?.id !== variant.id)
+      )
+        fail(`conflicting catalog path ${variant.path}`);
+      nextPaths.add(variant.path);
+    }
     nextAssets.set(asset.id, asset);
-    nextPaths.add(asset.path);
     nextMetadata.set(asset.id, promptMetadata(asset));
   }
   const seen = new Set<string>();
@@ -425,7 +440,8 @@ export function installCatalogRelease(input: {
   for (const asset of input.assets) {
     if (assetsById.has(asset.id)) continue;
     assetsById.set(asset.id, asset);
-    assetsByPath.set(asset.path, asset);
+    for (const file of expandCatalogDetailAssets(asset))
+      assetsByPath.set(file.path, file);
     promptMetadataById.set(asset.id as AssetId, nextMetadata.get(asset.id)!);
   }
   activeCatalog = {

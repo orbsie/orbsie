@@ -16,6 +16,7 @@ const playbackManifest = {
       tags,
       runtimeProfile,
       materialProfile,
+      detailFamily,
     }) => ({
       id,
       path,
@@ -25,6 +26,7 @@ const playbackManifest = {
       tags: tags.filter((tag) => tag === "platform" || tag === "bridge"),
       ...(runtimeProfile ? { runtimeProfile } : {}),
       ...(materialProfile ? { materialProfile } : {}),
+      ...(detailFamily ? { detailFamily } : {}),
     }),
   ),
 };

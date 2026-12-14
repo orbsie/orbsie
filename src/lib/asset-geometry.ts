@@ -1,3 +1,4 @@
+import { MAX_CATALOG_DETAIL_ASSET_BYTES } from "./catalog-detail-family.mjs";
 import * as THREE from "three";
 import type { AssetId } from "./asset-catalog";
 import {
@@ -497,10 +498,13 @@ export class AssetGeometryLoader {
           ? Math.min(this.#maxAssetBytes, MAX_ARTICULATION_BYTES)
           : asset.materialProfile
             ? Math.min(this.#maxAssetBytes, MAX_CATALOG_SURFACE_BYTES)
-            : this.#maxAssetBytes;
+            : asset.detailFamily
+              ? Math.min(this.#maxAssetBytes, MAX_CATALOG_DETAIL_ASSET_BYTES)
+              : this.#maxAssetBytes;
         const verifyManifest =
-          Boolean(asset.runtimeProfile || asset.materialProfile) ||
-          this.#verifyManifest;
+          Boolean(
+            asset.runtimeProfile || asset.materialProfile || asset.detailFamily,
+          ) || this.#verifyManifest;
         const raw = this.#fetchBytes
           ? await this.#fetchBytes(url, pending.controller.signal)
           : await defaultFetchBytes(

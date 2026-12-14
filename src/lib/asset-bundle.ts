@@ -1,6 +1,8 @@
 import { projectPlaybackEntities } from "./campaign-world";
 import {
   packCatalogAssets,
+  catalogProvenanceModelFiles,
+  CatalogDetailExportCapacityError,
   referencedCatalogIds,
   USED_CATALOG_PATH,
 } from "./catalog-provenance";
@@ -27,7 +29,18 @@ export async function bundleCatalogAssets(
         "This world exceeds the 64 MiB publishing limit. Remove or simplify some models and try again.",
       );
   }
-  checkSize(provenance.assets.reduce((sum, asset) => sum + asset.sizeBytes, 0));
+  try {
+    checkSize(
+      catalogProvenanceModelFiles(provenance).reduce(
+        (sum, asset) => sum + asset.sizeBytes,
+        0,
+      ),
+    );
+  } catch (error) {
+    if (error instanceof CatalogDetailExportCapacityError)
+      throw new PublicationCapacityError(error.message);
+    throw error;
+  }
   const readFile = read ?? catalogFileReader(provenance);
   const licenseDigests = new Map(
     provenance.sources.flatMap(({ license }) =>

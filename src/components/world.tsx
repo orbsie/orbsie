@@ -89,7 +89,7 @@ import {
   surfaceSamplerKey,
   type LoadedSurfaceMaps,
 } from "@/lib/surface-material-loader";
-import { isAssetId } from "@/lib/asset-playback-catalog";
+import { isAssetId, requirePlaybackAsset } from "@/lib/asset-playback-catalog";
 import {
   maximumRenderDpr,
   maximumLandingRenderDpr,
@@ -184,6 +184,14 @@ import {
   planetFollowCamera,
   planetPlayerQuaternion,
 } from "@/lib/planet-controller";
+import {
+  CatalogDetailUpgrade,
+  type CatalogDetailAppearance,
+} from "@/lib/catalog-detail-upgrade";
+import {
+  catalogDetailDevice,
+  projectedCatalogDetailPixels,
+} from "@/lib/catalog-detail-selection";
 import { GENERATED_SURFACE_ATTRIBUTE } from "@/lib/generated-materials";
 import {
   clearGridPressBuffer,
@@ -1249,6 +1257,18 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
   const surface = appearance.surface;
   const slotMaterials = appearance.slotMaterials;
   const materialSide = catalogAssetMaterialSide(geometry);
+  const detailFamily =
+    assetRecipe?.kind === "asset" &&
+    !assetRecipe.tint &&
+    isAssetId(assetRecipe.assetId)
+      ? requirePlaybackAsset(assetRecipe.assetId).detailFamily
+      : undefined;
+  const detailUpgrade = useMemo(
+    () => detailFamily && new CatalogDetailUpgrade(detailFamily),
+    [detailFamily],
+  );
+  const assignedDetail = useRef<CatalogDetailAppearance | undefined>(undefined);
+  useEffect(() => () => detailUpgrade?.dispose(), [detailUpgrade]);
   const commitsAppearance = !pendingAsset;
   const reportWorkspaceAppearance = (
     renderer: THREE.WebGLRenderer,
@@ -1475,16 +1495,18 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       : 0;
   }, [geometry]);
   useLayoutEffect(() => {
-    const nextTexture = texture ?? null;
-    material.map = nextTexture;
+    const currentDetail = detailUpgrade?.active;
+    assignedDetail.current = currentDetail;
+    material.map = currentDetail?.texture ?? texture ?? null;
     material.side = materialSide;
-    applyCatalogSurface(material, surface);
+    applyCatalogSurface(material, currentDetail?.surface ?? surface);
     applyCatalogReflections(material, catalogReflectionIntensity);
     material.needsUpdate = true;
     for (const slotMaterial of slotMaterials ?? [])
       applyCatalogReflections(slotMaterial, catalogReflectionIntensity);
   }, [
     catalogReflectionIntensity,
+    detailUpgrade,
     material,
     materialSide,
     slotMaterials,
@@ -1535,12 +1557,53 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         .set({ error: `${entity.label}: ${(error as Error).message}` });
     }
   }, -0.5);
-  useFrame(({ clock, camera, size }, dt) => {
+  useFrame(({ clock, camera, size, gl }, dt) => {
     progress.current.value = Math.min(
       1,
       progress.current.value + dt / (reduced() ? 0.02 : 0.9),
     );
     const complete = progress.current.value >= 1;
+    const detailTime = clock.elapsedTime * 1000;
+    if (
+      detailUpgrade?.shouldSample(detailTime) &&
+      camera instanceof THREE.PerspectiveCamera
+    ) {
+      const ready =
+        complete &&
+        resourceMatchesRecipe &&
+        commitsAppearance &&
+        entity.stage === "ready" &&
+        visible &&
+        !gameplayCulled.current;
+      const sphere = geometry.boundingSphere;
+      const object = mesh.current;
+      const device = catalogDetailDevice(
+        size.width,
+        matchMedia("(pointer: coarse)").matches,
+        (navigator as Navigator & { deviceMemory?: number }).deviceMemory,
+        navigator.hardwareConcurrency,
+      );
+      let pixels = 0;
+      if (ready && sphere && object && device.ceiling !== "mobile") {
+        object.updateWorldMatrix(true, false);
+        pixels = projectedCatalogDetailPixels(
+          sphere,
+          object.matrixWorld,
+          camera,
+          size.width,
+          size.height,
+          gl.getPixelRatio(),
+        );
+      }
+      const appearance = detailUpgrade.sample(pixels, device, detailTime);
+      if (assignedDetail.current !== appearance) {
+        assignedDetail.current = appearance;
+        material.map = appearance?.texture ?? texture ?? null;
+        applyCatalogSurface(material, appearance?.surface ?? surface);
+        material.needsUpdate = true;
+      }
+    }
+
     if (
       complete &&
       commitsAppearance &&
