@@ -1,3 +1,4 @@
+import { createCatalogSceneKitStarter } from "../catalog-scene-kit-starters";
 import { findCatalogSceneKits } from "../catalog-scene-kits";
 import {
   activeCatalogRelease,
@@ -171,7 +172,7 @@ export const catalogToolInstruction =
 
 /** Native tools run before a new structured scene envelope begins. */
 export function catalogLookupInstruction(rounds: number) {
-  return `Use search_scene_kits when a coherent scene kit would help; keep explicit user constraints, original focal details and scoped edits authoritative. Kit roles marked authored need new geometry, and prefab role IDs must resolve to your real scene entity IDs. Build and verify the playable interaction before decorative refinement. If an approved reusable mesh would help, identify the required object roles and query short role phrases with search_assets. Separate different roles with semicolons. Use inspect_asset to check dimensions, materials and resource cost for exact IDs in the supplied scene or search results. Tools are optional and limited to ${rounds} rounds of one call each. Make all tool calls before any scene content. After the last lookup, open one complete commands envelope and author the scene. Use exact asset IDs supplied in context or returned by search. If a lookup returns no match or an error, proceed from available context or author procedural geometry. A tagged use, collider, or source animation count does not verify gameplay behavior.`;
+  return `Use search_scene_kits when a coherent scene kit would help; keep explicit user constraints, original focal details and scoped edits authoritative. Kit roles marked authored need new geometry, and prefab role IDs must resolve to your real scene entity IDs. When supplied, starterLayout provides measured placements and controller/spawn choices for a working starting composition; adapt it to explicit user constraints instead of copying it blindly. Build and verify the playable interaction before decorative refinement. If an approved reusable mesh would help, identify the required object roles and query short role phrases with search_assets. Separate different roles with semicolons. Use inspect_asset to check dimensions, materials and resource cost for exact IDs in the supplied scene or search results. Tools are optional and limited to ${rounds} rounds of one call each. Make all tool calls before any scene content. After the last lookup, open one complete commands envelope and author the scene. Use exact asset IDs supplied in context or returned by search. If a lookup returns no match or an error, proceed from available context or author procedural geometry. A tagged use, collider, or source animation count does not verify gameplay behavior.`;
 }
 
 type SearchArguments = {
@@ -526,14 +527,31 @@ export function createCatalogToolSession(
           : [];
       }),
     );
-    const kits = [
-      ...findCatalogSceneKits({
-        query: args.query,
-        limit: args.limit ?? 1,
-        availableAssetIds: new Set(available.keys()),
-        availableAssetDigests: available,
-      }),
-    ];
+    const kits = findCatalogSceneKits({
+      query: args.query,
+      limit: args.limit ?? 1,
+      availableAssetIds: new Set(available.keys()),
+      availableAssetDigests: available,
+    }).map((kit) => {
+      try {
+        const starter = createCatalogSceneKitStarter(kit.id, (id) =>
+          available.has(id) ? findCatalogAsset(id) : undefined,
+        );
+        return starter
+          ? {
+              ...kit,
+              starterLayout: {
+                schemaVersion: "orbsie.catalog-starter-layout/v1",
+                ...starter.layout,
+              },
+            }
+          : kit;
+      } catch {
+        // Reference guidance remains useful when a starter cannot be composed
+        // from this exact client-supported snapshot. Never assert a valid layout.
+        return kit;
+      }
+    });
     let payload = JSON.stringify({ catalogVersion: release.version, kits });
     while (utf8Length(payload) > MAX_RESULT_BYTES && kits.length) {
       kits.pop();

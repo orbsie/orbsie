@@ -1,62 +1,56 @@
 # Development checkpoint
 
-## Latest integration — 2026-12-14
+## Active task and authorization — 2026-12-14
 
-Current main `bad5f6a8` plus pending starter work. Integrated final texture tiers, safe planar LOD/static instancing, 50 independently reviewed focal candidates, typed character-route/shuttle/planet-surface prefabs, and Astra `search_scene_kits`. Optimized build passed; disconnected source reconstruction228files passed; release integration168tests/13suites passed; release CLI6passed. Generatedplayer/workers/source rebuilt andcommitted. Finalbrowser parts+reference andcombinedstorybook3renderers passed in docs/evidence/catalog-final-*. **No liveprovider calls.**
+Implement the [catalog quality plan](catalog-quality-plan-20261214.md). Owner said “continue,” explicitly overriding the below-20% Codex stop rule for this work. Direct OpenAI Astra low remains the funding/model path, with production generation maximum 65,536 and compaction. Never add OpenRouter or share credentials with workers.
 
-Development catalog is fully promoted to `2026-12-14.catalog-quality-c3` / `9e013254ac78d576f9de9e4558c89d85044dc3d2bd88669ee00b40897413f146`:1407supplemental+123bundled=1530records/1528distinct/135animated. Prod stilloldpointer. First442prodobjectsuploaded; session67400 sequentiallyuploadingnext285thenfinal138prod. Logs /dev/shm/orbsie-catalog-{next285,final138}-prod-upload.log. Rootimmutablewrite retry nowboundedcreate-only+read, digestalwaysverified.
+**No new paid inference is authorized.** The earlier eight-call allowance is exhausted. A pending async question asks for four user turns (two creations, two follow-ups), at most16 provider requests including catalog lookups, 16,384 output tokens per request, no retry/review/automatic continuation. Do not infer approval from elapsed time. All current acceptance uses authored fixtures and zero provider calls.
 
-Protectedcandidate sourcebad5f6a8 deployed at https://orbsie-lq8hpd12c-grappeggias-projects.vercel.app / dpl_3s6wN1DHcehhKZQnogaQwsK7L8m5. **No productionalias promotion yet.** ConfigGET200directOpenAI/gpt-6-astra. Protectedfree-access browserfixture session74634 running, log /dev/shm/orbsie-catalog-protected-free-fixture.log; privatebypass /tmp/orbsie-delight-bypass.private.env, neverprint. Localbuiltserver3148 session45098usescorrectorigin. Rootsourcebuildlog /dev/shm/orbsie-catalog-final-build.log; reconstruction /dev/shm/orbsie-catalog-source-rebuild.log.
+## Source and integration
 
-Activeworkers: catalog_browser builds12actualtypedstartercompositions+onebatchbrowserfixture fromreviewedguides; ownsnewcatalog-scene-kit-starters.ts/tests/script. PMcatalog_acceptance independentfit/visual/playreview docs/catalog-starter-composition-review-20261214.md. catalog_generation isREAD-ONLYcheckingolderopenclientcompatibility: newcorecommands vsoldprodtab, recommendcapability/reload-before-charge mitigation. Otherworkerscompleted. Rootshouldintegrate startercompactlayoutintoexistingsearch_scene_kits tool, notentireproject >8KiB; restartbuildonlyafteractualappchanges. Thisnewstarterworkclosesguide-only gap; don'tclaimall12assembledyet.
+Main `71ec25c8` includes bounded native catalog tools, visual references, part editing, articulation/animation, interaction templates, spherical traversal, light switching, material profiles, adaptive texture families, conservative planar LOD and static instancing. Exactly50 independently reviewed focal candidates and12 coherent kit guides are integrated. Typed actual starter scenes are the last pending product integration.
 
-Latestreview: exactly50of62focalcandidatesaccepted,17animated,124closeviews+34sourceposes. Main41cfbb66 integratedledger. Expandedfrozenretrieval31/56top5answerableroles vsinitial22/29;95%gateunmet,heldoutsuntouched. Nooverfittinglabelrelaxation. Implementationsummary docs/catalog-implementation-status-20261214.md. Newpaidallowancecanbeaskedonlywhenconcretefinalcandidateisreviewable; previousallowanceexhausted. NoGAclaim/physicaldeviceproof.
+Latest changes after the tested candidate:
+- `77a900bc`: explicit `ORBSIE_CATALOG_LOOKUP_ROUNDS=3` can retain bounded lookups when `ORBSIE_GENERATION_CONTINUATIONS=0`; default legacy behavior remains off. `/api/config` reports the effective ceiling.41 targeted tests passed.
+- `e08ae46f`/`71ec25c8`: first-party obsolete editor streams return409 `EDITOR_UPDATE_REQUIRED` before admission/provider/free-charge. Current clients send `X-Orbsie-Editor-Scene-Stream:1`. Worker178 tests passed. Root restored store's first-statement `"use client"`; do not put imports before it.
+- Root dirty `asset-catalog-tools.ts` awaits worker's `catalog-scene-kit-starters.ts`: returns compact measured `starterLayout`, never the whole project. Root config ceiling regression is also pending test/commit.
 
-## Current task and authorization
+Build/release changes need final integrated tests and optimized rebuild after starters land. Generated player/workers/source were last rebuilt at `bad5f6a8`; regenerate for final source.
 
-Implement the full [catalog quality plan](catalog-quality-plan-20261214.md); owner said “continue.” The explicit override in prompt.md permits Codex implementation/testing below 20% quota. **No new paid model calls**: the original eight-call allowance is exhausted. All current acceptance is deterministic source/browser fixtures, not live prompt quality. Keep direct OpenAI Astra low, 65,536 output with compaction; never add OpenRouter or worker provider credentials.
+## Workers
 
-Production still source `b9c35a72cb3954fb618b5bfa5c0b21b8966c9537`, deployment `dpl_8Mscd1z8GVF53REW81ogWANqsgyt`, alias https://orbsie.com. **This catalog wave is not deployed.** DB raw-provider capture round constraint alone migrated/read back to1–6.
+Isolated worktrees live under `../.orbsie-catalog-20261214/`.
+- `catalog_browser`, branch `codex/catalog-scene-kit-starters-20261214`: owns new starter helper/tests/browser script and evidence. All12 construct and render. Final cave control occlusion/harbor framing/maze blocked shortcut corrections underway. API `createCatalogSceneKitStarter(id, resolveAsset?)` returns project, pins, roles, verification, compact layout. Send helper commit first, evidence follow-up. No paid calls.
+- `catalog_acceptance`: independent starter source-fit/visual/input review; owns untracked `docs/catalog-starter-composition-review-20261214.md`. Simulated witnesses must remain distinct from actual browser input. Review final corrected batch.
+- `catalog_planet`, branch `codex/catalog-live-harness-20261214`: prepare-only bounded live harness, ledger, evidence/accounting tests and docs. No inference without root approval. Root owns secrets, authorization artifact and actual execution.
+- Generation/runtime/ingestion workers completed and integrated; no further work assigned.
 
-## Integrated source
+## Deployment and storage
 
-Main through `fe42a3de` includes bounded native Astra search/inspect, actual scoped client-rendered visual references, catalog browser, spherical controller and camera, independent light-switch proofs, persisted typed prefab bindings (including strict response decoding), source animation/blends/attachments, checked named-part edits and UI, alpha-cutout/emissive material rendering, and separate runtime/material/detail capability gates. Source same-inventory retrieval improved20→22/29 top5 accepted labels; 200 dispositions preserved, expanded re-evaluation pending. Never claim95% or measured100x.
+Production app is still `b9c35a72cb3954fb618b5bfa5c0b21b8966c9537`, deployment `dpl_8Mscd1z8GVF53REW81ogWANqsgyt`, https://orbsie.com. Catalog pointer still `3810cfa3e6164f6935b31c2cba2501a04326fc737bdfd233d2251d64d41f7196`. No catalog-wave production promotion yet.
 
-Part transforms only on visual objects; collision-critical models allow tint until matching collision proxies exist. Original-only remains authoritative. Source GLBs retained in world exports. Detail-family descriptor integrated, actual runtime in flight. Main runtime integration fixed misplaced store “use client” directive and preserved material export cleanup. Generated public player/worker/source files are dirty from an earlier build; rebuild them after final integrations.
+Protected candidate source `bad5f6a8`: https://orbsie-lq8hpd12c-grappeggias-projects.vercel.app / `dpl_3s6wN1DHcehhKZQnogaQwsK7L8m5`. Build, config GET and free-access resume browser fixture passed, zero provider calls. Evidence `docs/evidence/catalog-protected-candidate-20261214`. This candidate predates starter/lookup/compatibility changes; deploy final candidate before promotion.
 
-Validation: latest integrated61 strict/parts/prefab/catalog tool tests pass, capability21 pass, release CLI4 pass (transient read retries). Typecheck completed after literal fixture correction; inspect `/dev/shm/orbsie-catalog-integrated-tsc-final.log`. Prior focused material/free-generation/tool suites green. Final optimized root build and disconnected source reconstruction still required.
+Development catalog fully promoted: `2026-12-14.catalog-quality-c3`, SHA `9e013254ac78d576f9de9e4558c89d85044dc3d2bd88669ee00b40897413f146`,1407 supplemental +123 bundled =1530 records/1528 geometry groups/135 animated. Evidence `docs/evidence/catalog-quality-20261214/dev-release.json`.
 
-## Browser evidence
+**All production immutable assets are uploaded and hash-verified**, with no pointer change. Sequential batches: first442 records/459 unique objects, next285/297objects, final138/147objects. Logs `/dev/shm/orbsie-catalog-{next285,final138}-prod-upload.log`. Publish compatible app first, then promote catalog batches (24 stage directory maximum per command):
+1. `review-approved-static-v2/*`, `review-approved-animation-v3/*`, `review-approved-static-wave-two-v2/*`:20dirs/442records.
+2. `review-approved-static-wave-three-v2/*`, `review-approved-motion-supply-v3/*`:21dirs/285records.
+3. `review-approved-static-wave-four-v2/*`, `moon-rock-01-detail-candidate-20261214`, `fern-02-cutout-admission-20261214`:8dirs/138records.
+All paths relative to sibling `staged/`. CLI `node scripts/catalog-release.mjs promote gs://orbsie-assets-prod VERSION DIRS...` validates immutable bytes and CAS/readback. Root owns promotion; no worker cloud writes.
 
-Independent combined storybook pilot passed real editor WebGL, disconnected ZIP WebGL touch, and Canvas2D touch. Actual click/tap light pixels change both ways; reset from lit restores darkness. Animated hand lantern, visibility pause/resume, grounded planet orbit through both poles, collection/restart, IndexedDB reload and exact source/license ZIP hashes pass. Durable docs/evidence/storybook-catalog-pilot-20261214; commits7cf87ce9/0578be5e. No provider/external requests. Browser part edit fixture passed desktop/phone-sized viewports, source export witness passed WebGL/Canvas; final browser worker evidence commit pending. These are authored fixtures, not fresh Prince generation or physical-device tests.
+## Evidence and honest limits
 
-## Assets and immutable publication
+Optimized source `bad5f6a8` build passed; disconnected228-file reconstruction passed; integrated168 tests/13suites plus6 release CLI checks passed. Final parts/reference/storybook fixtures are committed in `docs/evidence/catalog-final-*`. Storybook actual editor WebGL and disconnected WebGL/Canvas2D touch all passed independent light pixel on/off/reset, held animated lantern, radial orbit, collect/restart, persistence and exact GLB/license ZIP. These are authored fixtures, not fresh one-shot generation or physical phones.
 
-865 original staged additions passed aggregate duplicate audit against665baseline (two baseline duplicate shapes). PM subsequently held two more wave4 variants: final expected1,528records/1,526distinct families,135animated, plus separate pending MoonRock detail family/Fern material assets. Do not count texture tiers/clips as models. Independent PM reviewed all cohorts and exactpins; final wave4v2/audit imminent.
+Catalog inventory:863 ordinary additions +MoonRock family +Fern card derivative; three texture resolutions are one model.50 of62 focal candidates accepted after124 close views and34 source poses,17 animated. Moon Rock1K improves measured pitting vs512;2K benefit at measured camera is not demonstrated. Fern is a36-triangle authored cutout derivative, not native scanned geometry.
 
-Final stages under `../.orbsie-catalog-20261214/staged/`:
-- review-approved-static-v2:165
-- review-approved-animation-v3:27 (Fox parts, Archer arm node)
-- review-approved-static-wave-two-v2:250
-- review-approved-static-wave-three-v2:177
-- review-approved-motion-supply-v3:108animated, ordinaryMoonRock withheld fordetailfamily
-- review-approved-static-wave-four:138 superseded by forthcomingv2minus2
+Frozen expanded retrieval31/56 answerable top-five description queries;95% target unmet. Do not tune held-outs or relax labels. No new live quality, blind preference, physical-device FPS/accessibility or GA claim. Later3000/10000 inventory stages remain future roadmap. See [implementation status](catalog-implementation-status-20261214.md).
 
-First442 model+license objects uploaded/readback verified in dev and prod (prod459uniqueobjects). **No prod catalog pointer update.** Dev promotion failed transient immutable read beforeCAS; rerun now session16944, log `/dev/shm/orbsie-catalog-dev-promotion-readretry.log`, with bounded readback retry. Verify finalstatus. Baseline devpointer c88c0d742b65b0d88fa32ddb42c038dbe94c78f4787189217b4df25569e5769b; prod3810cfa3e6164f6935b31c2cba2501a04326fc737bdfd233d2251d64d41f7196. Wave3/108motion actual GLB/license/runtime metadata verifier passed; durable final reports committed. Untracked wave-three-staged.json is obsolete179preholds, not final177 acceptance. No later cohort clouduploads yet.
+## Next steps / operating notes
 
-## Workers and owned work
+Integrate starter and harness commits; verify all12 tool layouts fit8KiB and respect digest/capability gates. Run changed tests, optimized build and disconnected source reconstruction; commit generated artifacts and push. Deploy protected final candidate with normal production budget; validate current free-access fixture and obsolete-client409 using invalid bodies (zero inference). Promote app, then three catalog batches; verify public config/runtime hashes and new exact model/license bytes. Run isolated bounded live validation only if the pending authorization arrives. Update this checkpoint/status with final source/deployment/catalog identifiers.
 
-Isolated worktrees under ../.orbsie-catalog-20261214/. Never stage node_modules symlinks.
-- catalog_runtime: safe render-only mesh LOD and repeated static instancing, coordinate renderer spans withplanet. Parts719b0227/ceebb43d already integrated644d1ce0/6d935906.
-- catalog_planet: mobile/standard/hero texture family runtime, budgeted leases, exactofflinepacking; real unpublished MoonRock01 source 512/1024/2048 maps; helperexpandCatalogDetailAssets upcoming. Root owns publisher/release/verifier expansion.
-- catalog_browser: partsUI2fbf79a7 integratedb974487b; finalactualbrowservisualreference regression/evidence. Available next aftercompletion.
-- catalog_ingestion: finalwave4holds/labelsfollowup then12coherentkitreferenceguides +50herocandidateevidenceledger; ownednewmodule/tests/doc.
-- catalog_acceptance: independentwave4v2review, expandedfixed200rolelabels (heldouts untouched), hero qualification review.
+Local stale optimized server3148 session45098 uses bad5 build; stop before rebuilding. Use `TMPDIR=/dev/shm` (intermittent /tmp quota errors), Vitest maxWorkers4, slowCLI maxWorkers1/testTimeout15000. Private bypass `/tmp/orbsie-delight-bypass.private.env`; never print. Vercel CLI `/home/marcos/.local/bin/vercel`, scope `grappeggias-projects`. Keep main source directive first. Use completion notifications, not repeated status polls.
 
-## Next integration/release
-
-Integrate detail/LOD/instancing and kitguidance; keep100animated/1500distinct/50hero/12kit and individualruntimeacceptance honest. Remaining gameplayprefab breadth, mesh/detail device performance and livequality gaps are not automatically complete. Sourceupdate/review eachdiff. Root finish family physical-file publishing/verifier tests, remainingimmutable uploads/devsnapshot, fulloptimizedbuild, disconnected source rebuild, integratedserved/browser checks, protectedVercelcandidate and productionpromotion only aftermatchingcodechecks. Then prodcatalog immutable release/CAS readback. No extra paidvalidation without renewedboundedallowance. Physicaldevices/blindpreference cannot be certified here.
-
-Commands: `TMPDIR=/dev/shm npm run build`, `node scripts/verify-source-rebuild.mjs`; Vercel `/home/marcos/.local/bin/vercel` scopegrappeggias-projects. Preserve privateenv/bypass, neverprint. Stop old3148server (already stopped); onrestartuse BETTER_AUTH_URL=http://127.0.0.1:3148 forPOSTorigin. Hostload high: VitestmaxWorkers4,slowCLImaxWorkers1/testTimeout15000. /tmpEDQUOT, use/dev/shm or siblingdiskstaging. Commit/pushcoherentworkfrequently. Historical details are archived below.
-
-[Earlier checkpoint archive](archive/development-checkpoint-pre-catalog-integration-20261214.md)
+[Archived earlier checkpoint](archive/development-checkpoint-pre-catalog-integration-20261214.md)

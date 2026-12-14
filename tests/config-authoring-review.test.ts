@@ -73,3 +73,16 @@ it("reports the admitted override effort and fails closed for invalid model conf
   expect(invalid.freeGenerationModel).toBeNull();
   expect(invalid.freeGenerationReasoningEffort).toBeNull();
 });
+
+it("reports the separately enforced catalog lookup ceiling for capped validation", async () => {
+  const request = new Request("https://orbsie.test/api/config");
+  vi.stubEnv("ORBSIE_GENERATION_CONTINUATIONS", "0");
+  vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "");
+  expect((await (await GET(request)).json()).catalogLookupRounds).toBe(0);
+  vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "3");
+  const enabled = await (await GET(request)).json();
+  expect(enabled.catalogLookupRounds).toBe(3);
+  expect(enabled.generationContinuations).toBe(false);
+  vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "invalid");
+  expect((await (await GET(request)).json()).catalogLookupRounds).toBe(0);
+});
