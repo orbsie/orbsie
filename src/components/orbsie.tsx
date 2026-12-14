@@ -141,7 +141,11 @@ import {
 import { committed, projectSchema, type Project } from "@/lib/protocol";
 import { resolveEditorCatalogForProjects } from "@/lib/editor-catalog";
 import { deriveAssetPolicy } from "@/lib/asset-policy";
-import { catalogDraftInstruction } from "@/lib/catalog-draft";
+import {
+  catalogDraftInstruction,
+  catalogDraftScopeKey,
+  removeCatalogDraft,
+} from "@/lib/catalog-draft";
 import { createSceneBinding } from "@/lib/scene-binding";
 import {
   classifyOpenRouterOAuthCallback,
@@ -868,7 +872,7 @@ export default function Orbsie() {
       : undefined;
   const [prompt, setPrompt] = useState("");
   const [catalogOpen, setCatalogOpen] = useState(false);
-  const catalogDraft = useRef<{ projectId: string; text: string }>(null);
+  const catalogDraft = useRef<{ scopeKey: string; text: string }>(null);
   const [followUp, setFollowUpState] = useState<FollowUp | null>(null);
   const followUpRef = useRef<FollowUp | null>(null);
   const setFollowUp = useCallback((entry: FollowUp | null) => {
@@ -2465,12 +2469,19 @@ export default function Orbsie() {
   }, []);
   const landing = s.phase === "landing";
   const selected = editableEntities.find((e) => e.id === s.selected);
-  const previousCatalogDraft = catalogDraft.current;
-  const promptBeforeCatalog =
-    previousCatalogDraft?.projectId === s.project.id &&
-    prompt.endsWith(previousCatalogDraft.text)
-      ? prompt.slice(0, -previousCatalogDraft.text.length)
-      : prompt;
+  const catalogScopeKey = catalogDraftScopeKey({
+    projectId: s.project.id,
+    revision: s.project.revision,
+    sceneRevision: editProject.revision,
+    selectedId: selected?.id,
+    campaign: activeCampaignScope,
+  });
+  useLayoutEffect(() => {
+    const draft = catalogDraft.current;
+    if (!draft || draft.scopeKey === catalogScopeKey) return;
+    catalogDraft.current = null;
+    setPrompt((current) => removeCatalogDraft(current, draft.text));
+  }, [catalogScopeKey]);
   const total = playProject.entities.filter(
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   ).length;
@@ -5854,19 +5865,27 @@ export default function Orbsie() {
         <CatalogDialog
           selectedLabel={selected?.label}
           allowReuse={
-            deriveAssetPolicy(promptBeforeCatalog, selected?.id, {
-              entities: editableEntities,
-            }).requestAssetPolicy !== "new-only"
+            deriveAssetPolicy(
+              catalogDraft.current
+                ? removeCatalogDraft(prompt, catalogDraft.current.text)
+                : prompt,
+              selected?.id,
+              { entities: editableEntities },
+            ).requestAssetPolicy !== "new-only"
           }
           onClose={() => setCatalogOpen(false)}
           onDraft={(reference, mode) => {
+            const previous = catalogDraft.current;
+            const promptBeforeCatalog = previous
+              ? removeCatalogDraft(prompt, previous.text)
+              : prompt;
             const text =
               (promptBeforeCatalog ? "\n\n" : "") +
-              catalogDraftInstruction(reference, mode, Boolean(selected));
+              catalogDraftInstruction(reference, mode, selected?.id);
             if (promptBeforeCatalog.length + text.length > 4000)
               return "Shorten your draft to make room for the model instruction.";
             dictation.cancel();
-            catalogDraft.current = { projectId: s.project.id, text };
+            catalogDraft.current = { scopeKey: catalogScopeKey, text };
             setPrompt(promptBeforeCatalog + text);
             setCatalogOpen(false);
             window.requestAnimationFrame(() => textarea.current?.focus());

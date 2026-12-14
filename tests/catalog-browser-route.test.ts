@@ -3,7 +3,11 @@ import { POST as inspect } from "../src/app/api/catalog/inspect/route";
 import { POST as search } from "../src/app/api/catalog/search/route";
 import { assetManifest, installCatalogRelease } from "../src/lib/asset-catalog";
 import { deriveAssetPolicy, enforceAssetPolicy } from "../src/lib/asset-policy";
-import { catalogDraftInstruction } from "../src/lib/catalog-draft";
+import {
+  catalogDraftInstruction,
+  catalogDraftScopeKey,
+  removeCatalogDraft,
+} from "../src/lib/catalog-draft";
 import { catalogReferenceFor } from "../src/lib/catalog-reference";
 
 const origin = "http://localhost:3000";
@@ -204,10 +208,11 @@ describe("model catalog browser", () => {
 
   it("drafts a reference that activates the enforced original-only policy", () => {
     const reference = catalogReferenceFor(tree);
-    const draft = catalogDraftInstruction(reference, "reference", false);
+    const draft = catalogDraftInstruction(reference, "reference");
     const policy = deriveAssetPolicy(`Make a woodland scene.\n\n${draft}`);
     expect(policy.requestAssetPolicy).toBe("new-only");
-    expect(draft).not.toContain(tree.id);
+    expect(draft).toContain(tree.id);
+    expect(draft).toContain(tree.sha256);
     expect(() =>
       enforceAssetPolicy(
         { entities: [] },
@@ -223,8 +228,44 @@ describe("model catalog browser", () => {
         policy,
       ),
     ).toThrow(/cannot use a catalog asset/);
-    expect(catalogDraftInstruction(reference, "model", true)).toContain(
-      tree.id,
-    );
+    const swap = catalogDraftInstruction(reference, "model", "tree-1");
+    expect(swap).toContain("entity tree-1");
+    expect(swap).toContain(tree.id);
+    expect(swap).toContain(tree.sha256);
+  });
+
+  it("detects selection, campaign, world and revision changes and clears only the catalog addition", () => {
+    const scope = {
+      projectId: "world-1",
+      revision: 8,
+      sceneRevision: 3,
+      selectedId: "tree-1",
+      campaign: { kind: "level", id: "level-1" },
+    };
+    const initialScope = catalogDraftScopeKey(scope);
+    const text =
+      "\n\n" +
+      catalogDraftInstruction(
+        catalogReferenceFor(tree),
+        "model",
+        scope.selectedId,
+      );
+    const userText = "Cozy forest scene.\n\nKeep the walking path.";
+    const fullDraft = `Cozy forest scene.${text}\n\nKeep the walking path.`;
+    for (const change of [
+      { selectedId: "tree-2" },
+      { projectId: "world-2" },
+      { revision: 9 },
+      { sceneRevision: 4 },
+      { campaign: { kind: "level", id: "level-2" } },
+      { campaign: { kind: "shared-asset", id: "level-1" } },
+    ]) {
+      expect(catalogDraftScopeKey({ ...scope, ...change })).not.toBe(
+        initialScope,
+      );
+    }
+    expect(catalogDraftScopeKey({ ...scope })).toBe(initialScope);
+    expect(removeCatalogDraft(fullDraft, text)).toBe(userText);
+    expect(removeCatalogDraft(userText, text)).toBe(userText);
   });
 });

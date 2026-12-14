@@ -6,6 +6,9 @@ import { chromium, expect } from "@playwright/test";
 const directory = process.argv[2];
 if (!directory) throw Error("Specify a new evidence directory.");
 const origin = new URL(process.env.TEST_URL ?? "http://127.0.0.1:32743").origin;
+const assetId = "assetquest.mushroom.fly-agaric-basic";
+const assetLabel = "Mushroom / Fly Agaric Basic (textured)";
+const assetButton = { name: /Mushroom \/ Fly Agaric Basic/ };
 const executablePath = process.env.TEST_CHROMIUM;
 const browser = await chromium.launch({
   executablePath,
@@ -39,10 +42,15 @@ try {
     });
     const page = await context.newPage();
     page.on("pageerror", (error) => errors.push(`${name}: ${error.message}`));
+    const hydration = page.waitForResponse(
+      (response) => new URL(response.url()).pathname === "/api/config",
+      { timeout: 120_000 },
+    );
     await page.goto(origin, {
       waitUntil: "domcontentloaded",
       timeout: 120_000,
     });
+    await hydration;
     const prompt = page.locator("#prompt");
     await expect(prompt).toBeVisible({ timeout: 90_000 });
     await prompt.fill("Create a tiny woodland scene.");
@@ -54,9 +62,9 @@ try {
       name: "Search catalog models",
     });
     await expect(search).toBeFocused({ timeout: 90_000 });
-    await search.fill("kenney.nature.tree-default");
+    await search.fill(assetId);
     const model = dialog.getByRole("img", {
-      name: "Rendered 3D model of Tree / default",
+      name: `Rendered 3D model of ${assetLabel}`,
     });
     await expect(model).toBeVisible({ timeout: 60_000 });
     const front = dialog.getByRole("button", { name: "Front", exact: true });
@@ -78,9 +86,7 @@ try {
 
     await dialog.getByText("Model details and credits").click();
     await expect(dialog.getByRole("link", { name: "CC0-1.0" })).toBeVisible();
-    await expect(
-      dialog.getByText("kenney.nature.tree-default", { exact: true }),
-    ).toBeVisible();
+    await expect(dialog.getByText(assetId, { exact: true })).toBeVisible();
     await dialog.getByText("Model details and credits").click();
     await dialog
       .getByRole("button", { name: "Pin model", exact: true })
@@ -102,9 +108,7 @@ try {
 
     await trigger.click();
     await dialog.getByRole("button", { name: "Pinned", exact: true }).click();
-    await expect(
-      dialog.getByRole("button", { name: /Tree \/ default/ }),
-    ).toBeVisible();
+    await expect(dialog.getByRole("button", assetButton)).toBeVisible();
     await dialog
       .getByRole("button", { name: "Use as visual reference" })
       .click();
@@ -119,7 +123,7 @@ try {
     await dialog.getByRole("button", { name: "Pinned", exact: true }).click();
     await dialog.getByRole("button", { name: "Draft model placement" }).click();
     await expect(prompt).toHaveValue(
-      /^Create a tiny woodland scene\.\n\nPlace “Tree \/ default” using catalog asset kenney\.nature\.tree-default\.$/,
+      /^Create a tiny woodland scene\.\n\nPlace “Mushroom \/ Fly Agaric Basic \(textured\)” \(catalog asset assetquest\.mushroom\.fly-agaric-basic, SHA-256 [a-f0-9]{64}\)\.$/,
     );
 
     // The separate gallery reads the same local model preferences after navigation.
@@ -130,16 +134,15 @@ try {
     await expect(
       page.getByRole("heading", { name: "Model catalog", level: 1 }),
     ).toBeVisible();
+    await expect(page.getByRole("button", assetButton)).toBeVisible({
+      timeout: 60_000,
+    });
     await page.getByRole("button", { name: "Pinned", exact: true }).click();
-    await expect(
-      page.getByRole("button", { name: /Tree \/ default/ }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", assetButton)).toBeVisible();
     await page.getByRole("button", { name: "Hide model", exact: true }).click();
     await expect(page.getByText("Pin models to find them here.")).toBeVisible();
     await page.getByRole("button", { name: "Hidden", exact: true }).click();
-    await expect(
-      page.getByRole("button", { name: /Tree \/ default/ }),
-    ).toBeVisible();
+    await expect(page.getByRole("button", assetButton)).toBeVisible();
     await page.getByRole("button", { name: "Show model", exact: true }).click();
     await expect(page.getByText("Hidden models appear here.")).toBeVisible();
     await context.close();
