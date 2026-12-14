@@ -1,6 +1,8 @@
+import { findCatalogSceneKits } from "../catalog-scene-kits";
 import {
   activeCatalogRelease,
   findCatalogAsset,
+  promptMetadataFor,
   type AssetPromptMetadata,
   type CatalogAsset,
 } from "../asset-catalog";
@@ -137,15 +139,39 @@ export const catalogToolDefinitions = [
       ),
     },
   },
+  {
+    type: "function",
+    function: {
+      name: "search_scene_kits",
+      description:
+        "Find a coherent scene composition with pinned models, authored roles, palette, lighting and typed interaction templates. Suggestions never override the user's prompt.",
+      parameters: strictObject(
+        {
+          query: {
+            type: "string",
+            minLength: 1,
+            maxLength: MAX_QUERY_CHARACTERS,
+          },
+          limit: {
+            type: "integer",
+            minimum: 1,
+            maximum: 2,
+            description: "Return up to two scene kits; default one.",
+          },
+        },
+        ["query"],
+      ),
+    },
+  },
 ] as const satisfies readonly ChatCompletionFunctionTool[];
 
 /** Compact model-facing guidance that does not overstate catalog metadata. */
 export const catalogToolInstruction =
-  "Use search_assets for short object-role queries and inspect_asset for exact approved IDs. Search can filter by per-axis maximum size in meters and same kit, and returns up to six results. You may use IDs returned by search_assets in kind asset via assetId. Use at most one batch of two catalog tool calls. Pause only between complete NDJSON lines and before commit_revision. Inspect IDs from the supplied context, current world, or search results. Use the returned bounds and origin to calculate placement. If no suitable match appears, author procedural geometry.";
+  "Use search_scene_kits for a coherent composition and search_assets for short object-role queries and inspect_asset for exact approved IDs. Search can filter by per-axis maximum size in meters and same kit, and returns up to six results. You may use IDs returned by search_assets in kind asset via assetId. Use at most one batch of two catalog tool calls. Pause only between complete NDJSON lines and before commit_revision. Inspect IDs from the supplied context, current world, or search results. Use the returned bounds and origin to calculate placement. If no suitable match appears, author procedural geometry.";
 
 /** Native tools run before a new structured scene envelope begins. */
 export function catalogLookupInstruction(rounds: number) {
-  return `If an approved reusable mesh would help, identify the required object roles and query short role phrases with search_assets. Separate different roles with semicolons. Use inspect_asset to check dimensions, materials and resource cost for exact IDs in the supplied scene or search results. Tools are optional and limited to ${rounds} rounds of one call each. Make all tool calls before any scene content. After the last lookup, open one complete commands envelope and author the scene. Use exact asset IDs supplied in context or returned by search. If a lookup returns no match or an error, proceed from available context or author procedural geometry. A tagged use, collider, or source animation count does not verify gameplay behavior.`;
+  return `Use search_scene_kits when a coherent scene kit would help; keep explicit user constraints, original focal details and scoped edits authoritative. Kit roles marked authored need new geometry, and prefab role IDs must resolve to your real scene entity IDs. Build and verify the playable interaction before decorative refinement. If an approved reusable mesh would help, identify the required object roles and query short role phrases with search_assets. Separate different roles with semicolons. Use inspect_asset to check dimensions, materials and resource cost for exact IDs in the supplied scene or search results. Tools are optional and limited to ${rounds} rounds of one call each. Make all tool calls before any scene content. After the last lookup, open one complete commands envelope and author the scene. Use exact asset IDs supplied in context or returned by search. If a lookup returns no match or an error, proceed from available context or author procedural geometry. A tagged use, collider, or source animation count does not verify gameplay behavior.`;
 }
 
 type SearchArguments = {
@@ -485,6 +511,43 @@ export function createCatalogToolSession(
     return payload;
   }
 
+  function searchKits(args: { query: string; limit?: number }): string {
+    const available = new Map(
+      release.search.flatMap(({ id }) => {
+        const asset = findCatalogAsset(id);
+        return asset &&
+          catalogAssetSupported(
+            id,
+            options.runtimeProfile,
+            options.materialProfile,
+            options.detailFamily,
+          )
+          ? [[id, asset.sha256] as const]
+          : [];
+      }),
+    );
+    const kits = [
+      ...findCatalogSceneKits({
+        query: args.query,
+        limit: args.limit ?? 1,
+        availableAssetIds: new Set(available.keys()),
+        availableAssetDigests: available,
+      }),
+    ];
+    let payload = JSON.stringify({ catalogVersion: release.version, kits });
+    while (utf8Length(payload) > MAX_RESULT_BYTES && kits.length) {
+      kits.pop();
+      payload = JSON.stringify({ catalogVersion: release.version, kits });
+    }
+    for (const kit of kits)
+      for (const role of kit.roles) {
+        if (role.source !== "catalog") continue;
+        inspectableIds.add(role.asset.id);
+        discovered.set(role.asset.id, promptMetadataFor(role.asset.id));
+      }
+    return payload;
+  }
+
   function inspect(args: InspectArguments): string {
     if (!inspectableIds.has(args.assetId))
       return errorResult("asset_not_available");
@@ -499,6 +562,21 @@ export function createCatalogToolSession(
           const parsed = readArguments(argumentsJSON, isSearchArguments);
           return parsed.ok
             ? search(parsed.value)
+            : errorResult("invalid_arguments");
+        }
+        if (name === "search_scene_kits") {
+          const parsed = readArguments(
+            argumentsJSON,
+            (value): value is { query: string; limit?: number } =>
+              isRecord(value) &&
+              Object.keys(value).every(
+                (key) => key === "query" || key === "limit",
+              ) &&
+              isSearchArguments(value) &&
+              (value.limit === undefined || Number(value.limit) <= 2),
+          );
+          return parsed.ok
+            ? searchKits(parsed.value)
             : errorResult("invalid_arguments");
         }
         if (name === "inspect_asset") {

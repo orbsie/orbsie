@@ -1089,7 +1089,11 @@ export function findCatalogSceneKits(options: {
       ),
     )
     .map((kit) => {
-      const score = kit.searchTerms.reduce((best, term) => {
+      const score = [
+        kit.label,
+        kit.id.replaceAll("-", " "),
+        ...kit.searchTerms,
+      ].reduce((best, term) => {
         const terms = words(term);
         if (!terms.every((word) => queryWords.has(word))) return best;
         const exact = queryPhrase.includes(" " + terms.join(" ") + " ");

@@ -1,3 +1,4 @@
+import { catalogSceneKits } from "../src/lib/catalog-scene-kits";
 import { CATALOG_DETAIL_FAMILY } from "../src/lib/catalog-detail-family.mjs";
 import { CATALOG_SURFACE_PROFILE } from "../src/lib/catalog-material-profile.mjs";
 import { deriveAssetPolicy } from "../src/lib/asset-policy";
@@ -91,6 +92,52 @@ function execute(
 }
 
 describe("bounded asset catalog tools", () => {
+  it("returns only current hash-pinned scene kits and grants inspection of their model roles", () => {
+    const kit = catalogSceneKits[0];
+    const roles = kit.roles.filter((role) => role.source === "catalog");
+    const models = roles.map((role) => ({
+      ...fixtureAsset(role.id, sourceA.sourceId),
+      id: role.asset.id,
+      sha256: role.asset.sha256,
+      path: `/models/catalog/${role.asset.sha256}.glb`,
+    }));
+    installFixtureRelease("scene-kit-fixture", models);
+    const session = createCatalogToolSession([]);
+    const result = execute(session, "search_scene_kits", {
+      query: kit.label,
+      limit: 1,
+    });
+    expect(JSON.stringify(result)).toContain(kit.id);
+    expect(
+      new TextEncoder().encode(JSON.stringify(result)).length,
+    ).toBeLessThanOrEqual(8192);
+    expect(
+      execute(session, "inspect_asset", { assetId: roles[0].asset.id }),
+    ).not.toHaveProperty("error");
+    expect(
+      execute(session, "search_scene_kits", { query: kit.label, limit: 3 }),
+    ).toEqual({ error: "invalid_arguments" });
+    expect(
+      execute(session, "search_scene_kits", {
+        query: kit.label,
+        unchecked: true,
+      }),
+    ).toEqual({ error: "invalid_arguments" });
+    const required = roles.find((role) => role.required)!;
+    installFixtureRelease(
+      "scene-kit-hidden",
+      models,
+      models.filter(({ id }) => id !== required.asset.id).map(({ id }) => id),
+    );
+    expect(
+      JSON.stringify(
+        execute(createCatalogToolSession([]), "search_scene_kits", {
+          query: kit.label,
+        }),
+      ),
+    ).not.toContain(`"id":"${kit.id}"`);
+  });
+
   it("gates detail families independently in search, shortlist and inspection", () => {
     const base = fixtureAsset("Detailed", sourceA.sourceId);
     const detailed = {
@@ -247,7 +294,7 @@ describe("bounded asset catalog tools", () => {
   it("declares strict OpenAI Chat Completions tools and compact guidance", () => {
     expect(
       catalogToolDefinitions.map(({ function: tool }) => tool.name),
-    ).toEqual(["search_assets", "inspect_asset"]);
+    ).toEqual(["search_assets", "inspect_asset", "search_scene_kits"]);
     for (const { function: tool } of catalogToolDefinitions) {
       expect(tool.parameters).toMatchObject({
         type: "object",

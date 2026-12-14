@@ -113,6 +113,15 @@ describe("catalog scene kits", () => {
         availableAssetDigests: digests,
       });
       expect(match?.id).toBe(kit.id);
+      expect(
+        findCatalogSceneKits({
+          query: kit.label,
+          limit: 1,
+          availableAssetIds: available,
+          availableAssetDigests: digests,
+        })[0]?.id,
+      ).toBe(kit.id);
+
       expect(match?.schemaVersion).toBe(CATALOG_SCENE_KIT_VERSION);
       expect(match?.materials).toBe(kit.materials);
       expect(match?.prefabs).toEqual(kit.prefabs);

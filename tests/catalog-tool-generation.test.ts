@@ -111,7 +111,7 @@ describe("catalog tools in the connected provider stream", () => {
       first.tools
         .map((entry: { function: { name: string } }) => entry.function.name)
         .sort(),
-    ).toEqual(["inspect_asset", "search_assets"]);
+    ).toEqual(["inspect_asset", "search_assets", "search_scene_kits"]);
     expect(
       JSON.parse(first.messages[1].content).assetCatalog.map(
         (a: { id: string }) => a.id,
