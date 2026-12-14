@@ -1,3 +1,12 @@
+import sharp from "sharp";
+import {
+  MAX_CATALOG_SURFACE_REGION_DIMENSION,
+  MAX_CATALOG_SURFACE_PREPARED_VERTICES,
+} from "../../src/lib/catalog-material-profile.mjs";
+import {
+  catalogMaterialRegions,
+  planCatalogMaterialTriangles,
+} from "../../src/lib/catalog-material-regions.mjs";
 import { parseCatalogRuntimeProfile } from "../../src/lib/catalog-runtime-profile.mjs";
 import { transformedCatalogSourceBounds } from "./catalog-source-bounds.mjs";
 import {
@@ -37,24 +46,74 @@ function validateBounds(bounds) {
   return { min: [...min], max: [...max], size };
 }
 
+async function decodeRegionImage(bytes) {
+  if (!bytes) return undefined;
+  const { data, info } = await sharp(bytes, {
+    limitInputPixels: MAX_CATALOG_SURFACE_REGION_DIMENSION ** 2,
+  })
+    .toColourspace("srgb")
+    .ensureAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  return { pixels: data, width: info.width, height: info.height };
+}
+
+function sourceGeometryUv(geometry) {
+  const index = geometry.index;
+  const uv = geometry.getAttribute("uv");
+  return {
+    count: index?.count ?? geometry.getAttribute("position").count,
+    vertex: (offset) => index?.getX(offset) ?? offset,
+    uv: (vertex) => [uv?.getX(vertex), uv?.getY(vertex)],
+  };
+}
+
 /** Inspect a small, self-contained GLB for offline catalog admission. */
 export async function inspectCatalogGlb(bytes, options) {
-  const { gltf, selectedNodes, runtimeProfile } = inspectCatalogGlbDocument(
-    bytes,
-    options,
-  );
+  const {
+    gltf,
+    selectedNodes,
+    runtimeProfile,
+    materialProfile,
+    materialImages,
+  } = inspectCatalogGlbDocument(bytes, options);
   let source;
+  const sources = [];
   try {
     source = await transformedCatalogSourceBounds(
       bytes,
       "/models/catalog-inspection.glb",
       selectedNodes?.map(({ index }) => index),
+      materialProfile &&
+        ((geometry) => sources.push(sourceGeometryUv(geometry))),
     );
   } catch (error) {
     reject(
       `transformed scene geometry could not be inspected (${error.message}).`,
     );
   }
+  if (materialImages) {
+    try {
+      const [mask, emitter] = await Promise.all([
+        decodeRegionImage(materialImages.mask),
+        decodeRegionImage(materialImages.emitter),
+      ]);
+      const regions = catalogMaterialRegions({
+        mask,
+        emitter,
+        alphaCutoff: materialProfile.alphaCutoff,
+        emissiveFactor: materialImages.emissiveFactor,
+      });
+      planCatalogMaterialTriangles(
+        sources,
+        regions,
+        MAX_CATALOG_SURFACE_PREPARED_VERTICES,
+      );
+    } catch (error) {
+      reject(error.message);
+    }
+  }
+
   const nodes = selectedNodes?.map(({ id, name, index }) => {
     const matrix = source.nodeMatrices?.get(index);
     if (!matrix) reject("requested attachment node could not be measured.");
@@ -71,5 +130,6 @@ export async function inspectCatalogGlb(bytes, options) {
     gltf,
     bounds: validateBounds(source.bounds),
     ...(profile ? { runtimeProfile: profile } : {}),
+    ...(materialProfile ? { materialProfile } : {}),
   };
 }

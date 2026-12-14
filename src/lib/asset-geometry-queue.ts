@@ -1,4 +1,9 @@
 import * as THREE from "three";
+import {
+  CATALOG_EMISSION_ATTRIBUTE,
+  MAX_CATALOG_SURFACE_PREPARED_VERTICES,
+  MAX_CATALOG_SURFACE_REGION_DIMENSION,
+} from "./catalog-material-profile.mjs";
 import { AssetGeometryError } from "./asset-geometry-error";
 import type {
   AssetTextureTransfer,
@@ -158,10 +163,24 @@ function reconstructSurface(value: unknown): AssetSurfaceTransfer | undefined {
   const surface = value as AssetSurfaceTransfer;
   const normalTexture = reconstructCatalogTexture(surface.normalTexture);
   const packedTexture = reconstructCatalogTexture(surface.packedTexture);
+  const emissiveTexture = reconstructCatalogTexture(surface.emissiveTexture);
   const inRange = (factor: number, max = 1) =>
     Number.isFinite(factor) && factor >= 0 && factor <= max;
   if (
-    (!normalTexture && !packedTexture) ||
+    (!normalTexture &&
+      !packedTexture &&
+      !emissiveTexture &&
+      surface.alphaCutoff === undefined) ||
+    (surface.alphaCutoff !== undefined &&
+      (!inRange(surface.alphaCutoff) || surface.alphaCutoff === 0)) ||
+    (emissiveTexture &&
+      (emissiveTexture.colorSpace !== "srgb" ||
+        emissiveTexture.width > MAX_CATALOG_SURFACE_REGION_DIMENSION ||
+        emissiveTexture.height > MAX_CATALOG_SURFACE_REGION_DIMENSION ||
+        !Array.isArray(surface.emissiveFactor) ||
+        surface.emissiveFactor.length !== 3 ||
+        !surface.emissiveFactor.every((value) => inRange(value)))) ||
+    (!emissiveTexture && surface.emissiveFactor !== undefined) ||
     (normalTexture && normalTexture.colorSpace !== "") ||
     (packedTexture && packedTexture.colorSpace !== "") ||
     !inRange(surface.roughness) ||
@@ -174,7 +193,7 @@ function reconstructSurface(value: unknown): AssetSurfaceTransfer | undefined {
       "parse-failed",
       "Invalid catalog surface maps or factors.",
     );
-  return { ...surface, normalTexture, packedTexture };
+  return { ...surface, normalTexture, packedTexture, emissiveTexture };
 }
 
 /** Reconstruct the geometry on the calling thread. */
@@ -237,6 +256,25 @@ export function reconstructAssetGeometry(
         "parse-failed",
         "Catalog surface maps require sRGB base-color pixels.",
       );
+    if (surface?.alphaCutoff !== undefined || surface?.emissiveTexture) {
+      const position = geometry.getAttribute("position");
+      const emission = geometry.getAttribute(CATALOG_EMISSION_ATTRIBUTE);
+      if (
+        !position ||
+        position.count > MAX_CATALOG_SURFACE_PREPARED_VERTICES ||
+        (surface.alphaCutoff !== undefined &&
+          (baseColorTexture!.width > MAX_CATALOG_SURFACE_REGION_DIMENSION ||
+            baseColorTexture!.height > MAX_CATALOG_SURFACE_REGION_DIMENSION)) ||
+        (surface.emissiveTexture &&
+          (!emission ||
+            emission.count !== position.count ||
+            emission.itemSize !== 3))
+      )
+        throw new AssetGeometryError(
+          "parse-failed",
+          "Invalid prepared catalog material geometry.",
+        );
+    }
     return {
       geometry,
       ...(baseColorTexture ? { baseColorTexture } : {}),

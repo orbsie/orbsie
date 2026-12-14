@@ -853,6 +853,7 @@ function disposeFormationAppearance(
   appearance.texture?.dispose();
   appearance.surface?.normal?.dispose();
   appearance.surface?.packed?.dispose();
+  appearance.surface?.emissive?.dispose();
   for (const material of appearance.slotMaterials ?? []) {
     material.map?.dispose();
     material.normalMap?.dispose();
@@ -1685,19 +1686,21 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         group.current.visible = false;
       }
     }
-    material.emissive.set(
-      entity.stage !== "ready" || pendingAsset
-        ? "#9debd4"
-        : selected
-          ? "#497d6c"
-          : "#000000",
-    );
-    material.emissiveIntensity =
-      entity.stage !== "ready" || pendingAsset
-        ? 0.3 + Math.sin(clock.elapsedTime * 3) * 0.15
-        : selected
-          ? 0.18
-          : 0;
+    if (!surface?.emissive) {
+      material.emissive.set(
+        entity.stage !== "ready" || pendingAsset
+          ? "#9debd4"
+          : selected
+            ? "#497d6c"
+            : "#000000",
+      );
+      material.emissiveIntensity =
+        entity.stage !== "ready" || pendingAsset
+          ? 0.3 + Math.sin(clock.elapsedTime * 3) * 0.15
+          : selected
+            ? 0.18
+            : 0;
+    }
     for (const slotMaterial of slotMaterials ?? []) {
       slotMaterial.emissive.copy(material.emissive);
       slotMaterial.emissiveIntensity = material.emissiveIntensity;

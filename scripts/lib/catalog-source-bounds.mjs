@@ -150,6 +150,7 @@ export async function transformedCatalogSourceBounds(
   bytes,
   expectedPath,
   selectedNodeIndices = [],
+  visitGeometry,
 ) {
   const manager = new THREE.LoadingManager();
   manager.setURLModifier((url) => {
@@ -179,6 +180,7 @@ export async function transformedCatalogSourceBounds(
       if (!object.isMesh) return;
       const bounds = activeMeshBounds(object);
       if (!bounds) return;
+      visitGeometry?.(object.geometry);
       const index = object.geometry.index;
       const triangles =
         (index?.count ?? object.geometry.getAttribute("position").count) / 3;

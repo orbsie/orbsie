@@ -1,3 +1,4 @@
+import type { CatalogMaterialProfile } from "./catalog-material-profile.mjs";
 import type { CatalogRuntimeProfile } from "./catalog-runtime-profile.mjs";
 
 export const MAX_CATALOG_BOUND: number;
@@ -5,12 +6,19 @@ export function inspectCatalogGlbDocument(
   bytes: Uint8Array,
   options?: {
     runtimeProfile?: string;
+    materialProfile?: string;
     defaultClip?: string | null;
     nodeIndices?: readonly number[];
     editableNodeIndices?: readonly number[];
   },
 ): {
   runtimeProfile?: CatalogRuntimeProfile;
+  materialProfile?: CatalogMaterialProfile;
+  materialImages?: {
+    mask?: Uint8Array;
+    emitter?: Uint8Array;
+    emissiveFactor?: readonly [number, number, number];
+  };
   selectedNodes?: readonly { id: string; index: number; name: string }[];
   gltf: {
     version: "2.0";

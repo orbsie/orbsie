@@ -7,6 +7,9 @@ import type {
 export interface CatalogSurfaceTextures {
   readonly normal?: THREE.DataTexture;
   readonly packed?: THREE.DataTexture;
+  readonly emissive?: THREE.DataTexture;
+  readonly emissiveFactor?: readonly [number, number, number];
+  readonly alphaCutoff?: number;
   readonly metalness: number;
   readonly roughness: number;
   readonly normalScale: number;
@@ -20,18 +23,20 @@ export function catalogTextureBytes(
   return (
     (base?.pixels.byteLength ?? 0) +
     (surface?.normalTexture?.pixels.byteLength ?? 0) +
-    (surface?.packedTexture?.pixels.byteLength ?? 0)
+    (surface?.packedTexture?.pixels.byteLength ?? 0) +
+    (surface?.emissiveTexture?.pixels.byteLength ?? 0)
   );
 }
 
 export function createCatalogSurface(
   surface: AssetSurfaceTransfer,
 ): CatalogSurfaceTextures {
-  const { normalTexture, packedTexture, ...factors } = surface;
+  const { normalTexture, packedTexture, emissiveTexture, ...factors } = surface;
   return {
     ...factors,
     normal: normalTexture && createAssetDataTexture(normalTexture),
     packed: packedTexture && createAssetDataTexture(packedTexture),
+    emissive: emissiveTexture && createAssetDataTexture(emissiveTexture),
   };
 }
 
@@ -39,6 +44,16 @@ export function applyCatalogSurface(
   material: THREE.MeshStandardMaterial,
   surface?: CatalogSurfaceTextures,
 ): void {
+  const hadEmissiveMap = material.emissiveMap !== null;
+  material.emissiveMap = surface?.emissive ?? null;
+  if (surface?.emissive && surface.emissiveFactor) {
+    material.emissive.setRGB(...surface.emissiveFactor);
+    material.emissiveIntensity = 1;
+  } else if (hadEmissiveMap) {
+    material.emissive.setRGB(0, 0, 0);
+    material.emissiveIntensity = 0;
+  }
+  material.alphaTest = surface?.alphaCutoff ?? 0;
   material.normalMap = surface?.normal ?? null;
   material.roughnessMap = surface?.packed ?? null;
   material.metalnessMap = surface?.packed ?? null;

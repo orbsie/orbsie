@@ -1,3 +1,11 @@
+import {
+  CATALOG_SURFACE_PROFILE,
+  MAX_CATALOG_SURFACE_DECODED_BYTES,
+  MAX_CATALOG_SURFACE_REGION_DIMENSION,
+  MAX_CATALOG_SURFACE_SOURCE_VERTICES,
+  MAX_CATALOG_SURFACE_TEXTURE_DIMENSION,
+  parseCatalogMaterialProfile,
+} from "./catalog-material-profile.mjs";
 import { inspectCatalogArticulation } from "./catalog-articulation-validation.mjs";
 import {
   CATALOG_ARTICULATION_PROFILE,
@@ -266,20 +274,30 @@ function validateContainers(json, binary) {
   return { bufferViews, accessors };
 }
 
-function validateMaterials(json, binary, bufferViews) {
+function validateMaterials(json, binary, bufferViews, surfaceProfile) {
   const materials = array(json.materials ?? [], "materials");
   const textures = array(json.textures ?? [], "textures");
   const images = array(json.images ?? [], "images");
   const samplers = array(json.samplers ?? [], "samplers");
-  if (textures.length > 3 || images.length > 3)
-    reject("textured assets may use at most three embedded PNG textures.");
+  const textureLimit = surfaceProfile ? 4 : 3;
+  if (textures.length > textureLimit || images.length > textureLimit)
+    reject(
+      `textured assets may use at most ${textureLimit} embedded PNG textures.`,
+    );
 
   const materialTextureSets = [];
   let hasPbrMaps = false;
   for (let index = 0; index < materials.length; index++) {
     const material = object(materials[index], `materials[${index}]`);
-    if (material.alphaMode !== undefined && material.alphaMode !== "OPAQUE")
-      reject("only OPAQUE alpha mode is supported.");
+    const alphaMode = material.alphaMode ?? "OPAQUE";
+    if (alphaMode !== "OPAQUE" && !(surfaceProfile && alphaMode === "MASK"))
+      reject(
+        surfaceProfile
+          ? "surface profiles allow OPAQUE or MASK alpha only."
+          : "only OPAQUE alpha mode is supported.",
+      );
+    if (!surfaceProfile && material.emissiveTexture !== undefined)
+      reject("emissiveTexture maps are unsupported.");
     if (
       material.doubleSided !== undefined &&
       typeof material.doubleSided !== "boolean"
@@ -295,6 +313,7 @@ function validateMaterials(json, binary, bufferViews) {
       ["normal", material.normalTexture],
       ["metallicRoughness", pbr.metallicRoughnessTexture],
       ["occlusion", material.occlusionTexture],
+      ["emissive", material.emissiveTexture],
     ]) {
       if (infoValue === undefined) continue;
       const info = object(infoValue, `${role}Texture`);
@@ -313,8 +332,6 @@ function validateMaterials(json, binary, bufferViews) {
       }
       textureReferences[role] = textureIndex;
     }
-    if (material.emissiveTexture !== undefined)
-      reject("emissiveTexture maps are unsupported.");
     if (
       textureReferences.normal !== undefined ||
       textureReferences.metallicRoughness !== undefined ||
@@ -348,7 +365,7 @@ function validateMaterials(json, binary, bufferViews) {
     )
       reject("material baseColorFactor must contain finite numbers.");
   }
-  if (hasPbrMaps) {
+  if (hasPbrMaps || surfaceProfile) {
     for (const material of materials) {
       const pbr = material.pbrMetallicRoughness ?? {};
       const baseColorFactor = pbr.baseColorFactor ?? [1, 1, 1, 1];
@@ -371,6 +388,8 @@ function validateMaterials(json, binary, bufferViews) {
   );
   if (!textures.length && (images.length || textureIndices.size))
     reject("image and material texture references must be complete.");
+  if (surfaceProfile && !textures.length)
+    reject("surface profiles require embedded textures.");
   if (!textures.length)
     return {
       materials,
@@ -386,16 +405,69 @@ function validateMaterials(json, binary, bufferViews) {
     reject("extensions are unsupported for textured catalog assets.");
   if (!materialTextureSets.length)
     reject("textured assets require material definitions.");
-  if (!hasPbrMaps && (textures.length !== 1 || images.length !== 1))
+  if (
+    !surfaceProfile &&
+    !hasPbrMaps &&
+    (textures.length !== 1 || images.length !== 1)
+  )
     reject("legacy textured assets require one embedded base-color PNG.");
   if (textureIndices.size !== textures.length)
     reject("all textures must be referenced by catalog materials.");
-  if (!textureIndices.has(0) && !hasPbrMaps)
+  if (!textureIndices.has(0) && !hasPbrMaps && !surfaceProfile)
     reject("legacy base-color texture must use texture index 0.");
+
+  let materialProfile;
+  let maskIndex;
+  let emitterIndex;
+  if (surfaceProfile) {
+    const first = materials[0];
+    const set = materialTextureSets[0];
+    const alphaCutoff =
+      first.alphaMode === "MASK" ? (first.alphaCutoff ?? 0.5) : undefined;
+    const emissiveMap = set.emissive === undefined ? undefined : true;
+    try {
+      materialProfile = parseCatalogMaterialProfile({
+        schemaVersion: CATALOG_SURFACE_PROFILE,
+        alphaCutoff,
+        emissiveMap,
+      });
+    } catch (error) {
+      reject(error.message);
+    }
+    const { baseColor, normal, metallicRoughness, emissive } = set;
+    const mapped = [baseColor, normal, metallicRoughness, emissive].filter(
+      (index) => index !== undefined,
+    );
+    if (baseColor === undefined || new Set(mapped).size !== mapped.length)
+      reject("surface profiles require distinct maps including base color.");
+    if (
+      emissiveMap &&
+      (!Array.isArray(first.emissiveFactor) ||
+        first.emissiveFactor.length !== 3 ||
+        !first.emissiveFactor.every((factor) => factor >= 0 && factor <= 1) ||
+        !first.emissiveFactor.some((factor) => factor > 0))
+    )
+      reject("emissive maps require a nonzero emissiveFactor within [0, 1].");
+    maskIndex = alphaCutoff === undefined ? undefined : baseColor;
+    emitterIndex = emissive;
+  }
 
   const referencedImages = new Set();
   for (let index = 0; index < textures.length; index++) {
     const texture = object(textures[index], `textures[${index}]`);
+    if (index === maskIndex || index === emitterIndex) {
+      const sampler = samplers[texture.sampler];
+      if (
+        !sampler ||
+        sampler.magFilter !== 9728 ||
+        sampler.minFilter !== 9728 ||
+        sampler.wrapS !== 33071 ||
+        sampler.wrapT !== 33071
+      )
+        reject(
+          "cutout and emissive maps require nearest sampling and clamp-to-edge.",
+        );
+    }
     const source = integer(texture.source, `textures[${index}].source`);
     if (source >= images.length)
       reject("texture image source is out of range.");
@@ -425,6 +497,14 @@ function validateMaterials(json, binary, bufferViews) {
   }
   if (referencedImages.size !== images.length)
     reject("all embedded images must be referenced by catalog textures.");
+  if (surfaceProfile && textures.length !== images.length)
+    reject("surface profile maps require distinct embedded images.");
+  const maskSource = textures[maskIndex]?.source;
+  const emitterSource = textures[emitterIndex]?.source;
+  const materialImages = {};
+  let decodedBytes = 0;
+  let maskSize;
+  let emitterSize;
   const colorSources = new Set(
     materialTextureSets.map(({ baseColor }) => textures[baseColor]?.source),
   );
@@ -440,7 +520,9 @@ function validateMaterials(json, binary, bufferViews) {
       reject("external and data URI images are unsupported.");
     const jpeg =
       image.mimeType === "image/jpeg" &&
-      hasPbrMaps &&
+      (hasPbrMaps || surfaceProfile) &&
+      index !== maskSource &&
+      index !== emitterSource &&
       colorSources.has(index) &&
       !dataSources.has(index);
     if (image.mimeType !== "image/png" && !jpeg)
@@ -462,6 +544,15 @@ function validateMaterials(json, binary, bufferViews) {
         reject(
           "embedded JPEG must have valid baseline dimensions within 1024px.",
         );
+      if (surfaceProfile) {
+        if (
+          dimensions.some(
+            (axis) => axis > MAX_CATALOG_SURFACE_TEXTURE_DIMENSION,
+          )
+        )
+          reject("surface profile texture exceeds its dimension limit.");
+        decodedBytes += dimensions[0] * dimensions[1] * 4;
+      }
       continue;
     }
     if (
@@ -488,11 +579,42 @@ function validateMaterials(json, binary, bufferViews) {
       width * height > 1024 * 1024
     )
       reject("embedded PNG dimensions are invalid or exceed the 1024px limit.");
-    if (hasPbrMaps && (colorType !== 2 || hasPngTransparencyChunk(imageBytes)))
-      reject("PBR catalog PNG images must use opaque RGB pixels.");
+    if (surfaceProfile) {
+      const region = index === maskSource || index === emitterSource;
+      const limit = region
+        ? MAX_CATALOG_SURFACE_REGION_DIMENSION
+        : MAX_CATALOG_SURFACE_TEXTURE_DIMENSION;
+      if (width > limit || height > limit)
+        reject("surface profile texture exceeds its dimension limit.");
+      decodedBytes += width * height * 4;
+    }
+    if (index === maskSource) {
+      if (colorType !== 6 || imageBytes[24] !== 8)
+        reject("catalog cutout PNG must contain 8-bit RGBA pixels.");
+      materialImages.mask = imageBytes;
+      maskSize = `${width}x${height}`;
+    } else {
+      if (
+        (hasPbrMaps || surfaceProfile) &&
+        (colorType !== 2 || hasPngTransparencyChunk(imageBytes))
+      )
+        reject("PBR catalog PNG images must use opaque RGB pixels.");
+      if (index === emitterSource) {
+        if (imageBytes[24] !== 8)
+          reject("catalog emissive PNG must contain 8-bit RGB pixels.");
+        materialImages.emitter = imageBytes;
+        materialImages.emissiveFactor = materials[0].emissiveFactor;
+        emitterSize = `${width}x${height}`;
+      }
+    }
   }
+  if (decodedBytes > MAX_CATALOG_SURFACE_DECODED_BYTES)
+    reject("surface profile exceeds the aggregate decoded texture budget.");
+  if (maskSize && emitterSize && maskSize !== emitterSize)
+    reject("combined cutout and emissive maps require matching dimensions.");
   return {
     materials,
+    ...(materialProfile ? { materialProfile, materialImages } : {}),
     materialTextureSets,
     pbr: hasPbrMaps,
     textureCount: textureIndices.size,
@@ -600,7 +722,7 @@ function validateSceneGraph(json, primitiveTriangleVertices, articulation) {
     reject(
       `active scene exceeds ${maxTriangleVertices.toLocaleString()} triangle vertices.`,
     );
-  return { activeNodes, parents };
+  return { activeNodes, parents, activeTriangleVertices };
 }
 
 function validateGeometry(json, accessors, textureCount, articulation) {
@@ -745,6 +867,7 @@ function validateMaterialReferences(
   const meshItems = array(json.meshes ?? [], "meshes");
   const { materials, materialTextureSets } = materialData;
   const isPbrProfile = materialData.pbr;
+  const surfaceProfile = materialData.materialProfile;
   const doubleSided = materials.some(
     (material) => material.doubleSided === true,
   );
@@ -754,6 +877,11 @@ function validateMaterialReferences(
     reject("double-sided assets require a base-color texture.");
   for (const mesh of meshItems) {
     for (const primitive of mesh.primitives) {
+      if (
+        surfaceProfile &&
+        json.accessors[primitive.attributes.COLOR_0]?.type === "VEC4"
+      )
+        reject("surface profiles do not support vertex alpha.");
       if (
         primitive.material !== undefined &&
         primitive.material >= materials.length
@@ -776,7 +904,18 @@ function validateMaterialReferences(
           JSON.stringify(sharedTextureSet) !== JSON.stringify(textureSet)
         )
           reject("textured primitives must share one material texture set.");
-        if (isPbrProfile) {
+        if (isPbrProfile || surfaceProfile) {
+          if (
+            surfaceProfile &&
+            ((material.alphaMode === "MASK"
+              ? (material.alphaCutoff ?? 0.5)
+              : undefined) !== surfaceProfile.alphaCutoff ||
+              (textureSet.emissive !== undefined) !==
+                Boolean(surfaceProfile.emissiveMap))
+          )
+            reject(
+              "surface profile primitives must share cutout and emission settings.",
+            );
           const coefficients = {
             baseColorFactor: pbr.baseColorFactor ?? [1, 1, 1, 1],
             metallicFactor: pbr.metallicFactor ?? 1,
@@ -796,7 +935,7 @@ function validateMaterialReferences(
       }
     }
   }
-  if (isPbrProfile && textureCount && textureCount > 3)
+  if (isPbrProfile && !surfaceProfile && textureCount && textureCount > 3)
     reject("PBR catalog assets may use at most three textures.");
 }
 
@@ -805,9 +944,20 @@ export function inspectCatalogGlbDocument(bytes, options = {}) {
   const articulation = options.runtimeProfile === CATALOG_ARTICULATION_PROFILE;
   if (options.runtimeProfile !== undefined && !articulation)
     reject("runtime profile is unsupported.");
+  const surfaceProfile = options.materialProfile === CATALOG_SURFACE_PROFILE;
+  if (
+    options.materialProfile !== undefined &&
+    (!surfaceProfile || articulation)
+  )
+    reject("material profile is unsupported for this asset.");
   const { json, binary } = parseCatalogGlb(bytes);
   const { bufferViews, accessors } = validateContainers(json, binary);
-  const materialData = validateMaterials(json, binary, bufferViews);
+  const materialData = validateMaterials(
+    json,
+    binary,
+    bufferViews,
+    surfaceProfile,
+  );
   const geometry = validateGeometry(
     json,
     accessors,
@@ -825,6 +975,11 @@ export function inspectCatalogGlbDocument(bytes, options = {}) {
     geometry.primitiveTriangleVertices,
     articulation,
   );
+  if (
+    surfaceProfile &&
+    graph.activeTriangleVertices > MAX_CATALOG_SURFACE_SOURCE_VERTICES
+  )
+    reject("surface profile exceeds the source triangle limit.");
   let runtimeProfile;
   let selectedNodes;
   if (options.nodeIndices !== undefined) {
@@ -909,6 +1064,12 @@ export function inspectCatalogGlbDocument(bytes, options = {}) {
   return {
     runtimeProfile,
     selectedNodes,
+    ...(materialData.materialProfile
+      ? {
+          materialProfile: materialData.materialProfile,
+          materialImages: materialData.materialImages,
+        }
+      : {}),
     gltf: {
       version: "2.0",
       meshes: geometry.meshes.length,

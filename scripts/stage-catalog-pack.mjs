@@ -1,3 +1,4 @@
+import { CATALOG_SURFACE_PROFILE } from "../src/lib/catalog-material-profile.mjs";
 import { createHash } from "node:crypto";
 import { mkdir, readFile, stat, writeFile } from "node:fs/promises";
 import {
@@ -94,6 +95,7 @@ const packSchema = z
     storage: z.literal("gcs").optional(),
     runtimeProfile: z.literal("orbsie.catalog-articulation/v1").optional(),
     wholeRigScale: z.number().finite().positive().optional(),
+    materialProfile: z.literal(CATALOG_SURFACE_PROFILE).optional(),
     format: z
       .enum([
         "external-gltf",
@@ -107,28 +109,40 @@ const packSchema = z
     assets: z.array(reviewedModel).min(1).max(MAX_PACK_ASSETS),
   })
   .strict()
-  .refine(({ format, atlas, assets, runtimeProfile, wholeRigScale }) => {
-    if (
-      !runtimeProfile &&
-      (wholeRigScale !== undefined ||
-        assets.some(
-          ({ defaultClip, clipNames, nodeIndices, editableNodeIndices }) =>
-            defaultClip || clipNames || nodeIndices || editableNodeIndices,
-        ))
-    )
-      return false;
-    if (runtimeProfile && !["external-glb", "original-glb"].includes(format))
-      return false;
-    if (format === "external-gltf")
+  .refine(
+    ({
+      format,
+      atlas,
+      assets,
+      runtimeProfile,
+      wholeRigScale,
+      materialProfile,
+    }) => {
+      if (materialProfile && (runtimeProfile || format !== "original-glb"))
+        return false;
+      if (
+        !runtimeProfile &&
+        (wholeRigScale !== undefined ||
+          assets.some(
+            ({ defaultClip, clipNames, nodeIndices, editableNodeIndices }) =>
+              defaultClip || clipNames || nodeIndices || editableNodeIndices,
+          ))
+      )
+        return false;
+      if (runtimeProfile && !["external-glb", "original-glb"].includes(format))
+        return false;
+      if (format === "external-gltf")
+        return (
+          Boolean(atlas) &&
+          assets.every(({ file }) => sourceStem.safeParse(file).success)
+        );
       return (
-        Boolean(atlas) &&
-        assets.every(({ file }) => sourceStem.safeParse(file).success)
+        Boolean(atlas) === (format === "external-glb") &&
+        assets.every(({ file }) => file.endsWith(".glb"))
       );
-    return (
-      Boolean(atlas) === (format === "external-glb") &&
-      assets.every(({ file }) => file.endsWith(".glb"))
-    );
-  }, "Use exact GLB filenames or glTF source stems, and pin the PNG atlas when it is external.");
+    },
+    "Use exact GLB filenames or glTF source stems, and pin the PNG atlas when it is external.",
+  );
 
 const args = process.argv.slice(2);
 const candidateMode = args[0] === "--candidate";
@@ -292,17 +306,18 @@ const models = [];
 const rejected = [];
 async function inspectModel(asset) {
   const { bytes, archiveEntry, sourceFiles } = await stageModel(asset);
-  const { gltf, bounds, runtimeProfile } = await inspectCatalogGlb(
-    bytes,
-    pack.runtimeProfile && {
-      runtimeProfile: pack.runtimeProfile,
-      defaultClip: asset.defaultClip,
-      ...(asset.nodeIndices ? { nodeIndices: asset.nodeIndices } : {}),
-      ...(asset.editableNodeIndices
-        ? { editableNodeIndices: asset.editableNodeIndices }
-        : {}),
-    },
-  );
+  const { gltf, bounds, runtimeProfile, materialProfile } =
+    await inspectCatalogGlb(bytes, {
+      ...(pack.runtimeProfile && {
+        runtimeProfile: pack.runtimeProfile,
+        defaultClip: asset.defaultClip,
+        ...(asset.nodeIndices ? { nodeIndices: asset.nodeIndices } : {}),
+        ...(asset.editableNodeIndices
+          ? { editableNodeIndices: asset.editableNodeIndices }
+          : {}),
+      }),
+      ...(pack.materialProfile && { materialProfile: pack.materialProfile }),
+    });
   if (
     pack.runtimeProfile &&
     runtimeProfile?.schemaVersion !== pack.runtimeProfile
@@ -359,6 +374,7 @@ async function inspectModel(asset) {
     sha256,
     gltf,
     ...(runtimeProfile ? { runtimeProfile } : {}),
+    ...(materialProfile ? { materialProfile } : {}),
     bounds: { ...bounds, origin: `source scene origin; bottom Y=${minY}` },
     scale: {
       axis: "Y-up",

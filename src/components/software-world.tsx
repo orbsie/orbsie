@@ -1,5 +1,7 @@
 "use client";
 
+import { CATALOG_EMISSION_ATTRIBUTE } from "@/lib/catalog-material-profile.mjs";
+
 import { createBrowserRigidBodySession } from "../lib/game-rigid-body-loader";
 import {
   useCallback,
@@ -317,6 +319,7 @@ function textureSample(
 export function bakeSoftwareTextureColors(
   geometry: THREE.BufferGeometry,
   texture: THREE.DataTexture | undefined,
+  sampleTriangleCenter = false,
 ): THREE.BufferGeometry {
   if (!texture) return geometry;
   const sample = textureSample(texture);
@@ -325,13 +328,21 @@ export function bakeSoftwareTextureColors(
   if (!sample || !position || !uv || uv.itemSize < 2) return geometry;
   const sourceColors = geometry.getAttribute("color");
   const colors = new Float32Array(position.count * 3);
+  const sourceIndex = (index: number) =>
+    sampleTriangleCenter ? index - (index % 3) : index;
   for (let index = 0; index < position.count; index++) {
     const source = readColor(sourceColors, index);
+    const first = sourceIndex(index);
+    const center =
+      sampleTriangleCenter && first + 2 < uv.count
+        ? ([
+            (uv.getX(first) + uv.getX(first + 1) + uv.getX(first + 2)) / 3,
+            (uv.getY(first) + uv.getY(first + 1) + uv.getY(first + 2)) / 3,
+          ] as const)
+        : ([uv.getX(index), uv.getY(index)] as const);
     const sampled =
-      index < uv.count &&
-      Number.isFinite(uv.getX(index)) &&
-      Number.isFinite(uv.getY(index))
-        ? sampleTexture(sample, [uv.getX(index), uv.getY(index)])
+      index < uv.count && center.every(Number.isFinite)
+        ? sampleTexture(sample, center)
         : ([1, 1, 1] as const);
     colors[index * 3] = source[0] * sampled[0];
     colors[index * 3 + 1] = source[1] * sampled[1];
@@ -431,6 +442,8 @@ function SoftwareEntity({
   );
   const loaded = recipe?.kind === "generated" ? generated : catalog;
   const loadedTexture = recipe?.kind === "asset" ? catalog?.texture : undefined;
+  const cutout =
+    recipe?.kind === "asset" && catalog?.surface?.alphaCutoff !== undefined;
   const {
     wholeSurface,
     spans: slotSpans,
@@ -455,7 +468,7 @@ function SoftwareEntity({
     const geometry = loaded?.geometry?.clone();
     let entry: SoftwareGeometryEntry = geometry
       ? {
-          geometry: bakeSoftwareTextureColors(geometry, loadedTexture),
+          geometry: bakeSoftwareTextureColors(geometry, loadedTexture, cutout),
           articulation:
             recipe?.kind === "asset" ? catalog?.articulation : undefined,
           tint: recipe?.tint,
@@ -518,6 +531,7 @@ function SoftwareEntity({
     loaded?.geometry,
     catalog?.articulation,
     loadedTexture,
+    cutout,
     onChange,
     recipe?.tint,
     pendingSurface,
@@ -562,6 +576,7 @@ type SoftwareFace = {
   points: readonly ProjectedPoint[];
   color: string;
   depth: number;
+  readonly catalogSurface?: true;
 };
 
 type SoftwareDecalPlane = { id: string; plane: THREE.Plane };
@@ -1247,6 +1262,7 @@ function drawEntity(
   const position = geometry.getAttribute("position");
   if (!position) return;
   const colors = geometry.getAttribute("color");
+  const emission = geometry.getAttribute(CATALOG_EMISSION_ATTRIBUTE);
   const index = geometry.index;
   const triangles = Math.floor((index?.count ?? position.count) / 3);
   const a = new THREE.Vector3();
@@ -1328,6 +1344,12 @@ function drawEntity(
           lit[2] += rgb[2] * light.color.b * gain;
         }
       }
+      if (emission) {
+        // Region compilation gives all three vertices the same texel emission.
+        lit[0] += emission.getX(ia);
+        lit[1] += emission.getY(ia);
+        lit[2] += emission.getZ(ia);
+      }
       faces.push({
         entityId: entity.id,
         points: clipped.points,
@@ -1341,6 +1363,9 @@ function drawEntity(
             : lit,
         ),
         depth: clipped.depth,
+        ...(geometry.userData.orbsieCatalogSurface === true && {
+          catalogSurface: true,
+        }),
       });
     }
   }
@@ -2409,6 +2434,10 @@ function drawScene(
     ctx.closePath();
     ctx.fillStyle = face.color;
     ctx.fill();
+    // A second pass closes antialias seams between adjacent texel regions
+    // without expanding the polygon into discarded cutout pixels.
+    if (face.catalogSurface) ctx.fill();
+
     if (
       pendingAuthoringEntities.has(face.entityId) &&
       softwareFaceHasVisibleArea(face.points)

@@ -18,6 +18,7 @@ import type {
 } from "./asset-geometry-core";
 import { AssetGeometryError } from "./asset-geometry-error";
 import { catalogTextureBytes } from "./asset-texture";
+import { MAX_CATALOG_SURFACE_BYTES } from "./catalog-material-profile.mjs";
 import { MAX_ARTICULATION_BYTES } from "./catalog-runtime-profile.mjs";
 import type { CatalogArticulationSource } from "./catalog-articulation";
 
@@ -494,9 +495,12 @@ export class AssetGeometryLoader {
         }
         const maxAssetBytes = asset.runtimeProfile
           ? Math.min(this.#maxAssetBytes, MAX_ARTICULATION_BYTES)
-          : this.#maxAssetBytes;
+          : asset.materialProfile
+            ? Math.min(this.#maxAssetBytes, MAX_CATALOG_SURFACE_BYTES)
+            : this.#maxAssetBytes;
         const verifyManifest =
-          Boolean(asset.runtimeProfile) || this.#verifyManifest;
+          Boolean(asset.runtimeProfile || asset.materialProfile) ||
+          this.#verifyManifest;
         const raw = this.#fetchBytes
           ? await this.#fetchBytes(url, pending.controller.signal)
           : await defaultFetchBytes(

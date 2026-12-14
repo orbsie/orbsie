@@ -61,7 +61,9 @@ for (const root of roots) {
               Number(id.slice(5)),
             ),
           }
-        : undefined,
+        : asset.materialProfile
+          ? { materialProfile: asset.materialProfile.schemaVersion }
+          : undefined,
     );
     assert.deepEqual(
       measured.gltf,
@@ -72,6 +74,11 @@ for (const root of roots) {
       measured.runtimeProfile,
       asset.runtimeProfile,
       `Runtime measurements differ: ${asset.id}`,
+    );
+    assert.deepEqual(
+      measured.materialProfile,
+      asset.materialProfile,
+      `Material measurements differ: ${asset.id}`,
     );
     for (const key of ["min", "max", "size"])
       measured.bounds[key].forEach((value, axis) =>

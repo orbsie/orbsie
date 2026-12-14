@@ -1,3 +1,4 @@
+import { CATALOG_EMISSION_ATTRIBUTE } from "./catalog-material-profile.mjs";
 import * as THREE from "three";
 import { GLTFExporter } from "three/addons/exporters/GLTFExporter.js";
 import { createTransformAnimationClips } from "./animated-model-export";
@@ -323,6 +324,7 @@ async function loadAppearance(
     let material: THREE.MeshStandardMaterial | undefined;
     try {
       geometry = loaded.geometry.clone();
+      geometry.deleteAttribute(CATALOG_EMISSION_ATTRIBUTE);
       if (recipe.tint) tintVertexColors(geometry, recipe.tint);
       else if (loaded.baseColorTexture)
         textures.push(createAssetDataTexture(loaded.baseColorTexture));
@@ -335,6 +337,7 @@ async function loadAppearance(
       const surface = loaded.surface && createCatalogSurface(loaded.surface);
       if (surface?.normal) textures.push(surface.normal);
       if (surface?.packed) textures.push(surface.packed);
+      if (surface?.emissive) textures.push(surface.emissive);
       applyCatalogSurface(material, surface);
       return {
         geometry,

@@ -7,6 +7,12 @@ import {
   requirePlaybackAsset,
   type PlaybackAsset,
 } from "./asset-playback-catalog";
+import { inspectCatalogGlbDocument } from "./catalog-glb-validation.mjs";
+import {
+  MAX_CATALOG_SURFACE_BYTES,
+  type CatalogMaterialProfile,
+} from "./catalog-material-profile.mjs";
+import { prepareCatalogMaterialGeometry } from "./catalog-material-geometry";
 import { AssetGeometryError } from "./asset-geometry-error";
 import { catalogJpegDimensions } from "./catalog-jpeg.mjs";
 import {
@@ -63,6 +69,9 @@ export interface AssetTextureTransfer {
 export interface AssetSurfaceTransfer {
   readonly normalTexture?: AssetTextureTransfer;
   readonly packedTexture?: AssetTextureTransfer;
+  readonly emissiveTexture?: AssetTextureTransfer;
+  readonly emissiveFactor?: readonly [number, number, number];
+  readonly alphaCutoff?: number;
   readonly roughness: number;
   readonly metalness: number;
   readonly normalScale: number;
@@ -373,12 +382,13 @@ interface EmbeddedTextureInfo {
 
 type SurfaceFactors = Omit<
   AssetSurfaceTransfer,
-  "normalTexture" | "packedTexture"
+  "normalTexture" | "packedTexture" | "emissiveTexture"
 >;
 type MaterialTextureSet = SurfaceFactors & {
   baseColor: number;
   normal?: number;
   packed?: number;
+  emissive?: number;
 };
 
 function pngDimensions(png: Uint8Array): [number, number] {
@@ -520,8 +530,13 @@ function materialFactor(value: unknown, label: string, max = 1): number {
 function materialTextureSet(
   material: JsonObject,
   allowUntexturedDoubleSided: boolean,
+  profile?: CatalogMaterialProfile,
 ): MaterialTextureSet | undefined {
-  if (material.alphaMode !== undefined && material.alphaMode !== "OPAQUE")
+  if (
+    !profile &&
+    material.alphaMode !== undefined &&
+    material.alphaMode !== "OPAQUE"
+  )
     throw new AssetGeometryError(
       "parse-failed",
       "Only OPAQUE alpha mode is supported for textured catalog assets.",
@@ -534,7 +549,7 @@ function materialTextureSet(
       "parse-failed",
       "Catalog material sidedness must be a boolean.",
     );
-  if (material.emissiveTexture !== undefined)
+  if (!profile && material.emissiveTexture !== undefined)
     throw new AssetGeometryError(
       "parse-failed",
       "Emissive catalog texture maps are unsupported.",
@@ -544,6 +559,7 @@ function materialTextureSet(
   rejectTextureExtensions(pbr, "Catalog metallic-roughness material");
   const baseColor = catalogTextureIndex(pbr.baseColorTexture, "Base-color");
   const normal = catalogTextureIndex(material.normalTexture, "Normal");
+  const emissive = catalogTextureIndex(material.emissiveTexture, "Emissive");
   const packed = catalogTextureIndex(
     pbr.metallicRoughnessTexture,
     "Metallic-roughness",
@@ -554,7 +570,8 @@ function materialTextureSet(
       "parse-failed",
       "Occlusion must share the metallic-roughness texture.",
     );
-  const surface = normal !== undefined || packed !== undefined;
+  const surface =
+    normal !== undefined || packed !== undefined || profile !== undefined;
   if (baseColor === undefined) {
     if (
       surface ||
@@ -578,6 +595,19 @@ function materialTextureSet(
     baseColor,
     normal,
     packed,
+    emissive,
+    ...(emissive !== undefined
+      ? {
+          emissiveFactor: material.emissiveFactor as readonly [
+            number,
+            number,
+            number,
+          ],
+        }
+      : {}),
+    ...(profile?.alphaCutoff !== undefined
+      ? { alphaCutoff: profile.alphaCutoff }
+      : {}),
     roughness: surface ? materialFactor(pbr.roughnessFactor, "Roughness") : 1,
     metalness: surface ? materialFactor(pbr.metallicFactor, "Metalness") : 1,
     normalScale: materialFactor(
@@ -695,12 +725,14 @@ function validateEmbeddedTextures(
   binary: Uint8Array,
   maxAssetBytes: number,
   allowUntexturedDoubleSided = false,
+  profile?: CatalogMaterialProfile,
 ) {
   // Keep material-array positions intact for primitive references.
   const materials = jsonArray(json.materials).map(jsonObject);
   const textureSets = materials.map(
     (material) =>
-      material && materialTextureSet(material, allowUntexturedDoubleSided),
+      material &&
+      materialTextureSet(material, allowUntexturedDoubleSided, profile),
   );
   const set = textureSets.find((candidate) => candidate !== undefined);
   if (!set) return;
@@ -712,7 +744,7 @@ function validateEmbeddedTextures(
       "parse-failed",
       "glTF extensions are unsupported for textured catalog assets.",
     );
-  const indices = [set.baseColor, set.normal, set.packed].filter(
+  const indices = [set.baseColor, set.normal, set.packed, set.emissive].filter(
     (index) => index !== undefined,
   );
   const textures = jsonArray(json.textures);
@@ -773,7 +805,9 @@ function validateEmbeddedTextures(
         maxAssetBytes,
         index,
         index === set.baseColor &&
-          (set.normal !== undefined || set.packed !== undefined),
+          (Boolean(profile) ||
+            set.normal !== undefined ||
+            set.packed !== undefined),
       ),
     ),
   };
@@ -837,6 +871,7 @@ function mergeSourceGeometry(
   maxGeometryBytes: number,
   preserveUv: boolean,
   particleTexture?: AssetTextureTransfer,
+  surface?: AssetSurfaceTransfer,
 ): THREE.BufferGeometry {
   gltf.scene.updateMatrixWorld(true);
   const parts: THREE.BufferGeometry[] = [];
@@ -924,6 +959,17 @@ function mergeSourceGeometry(
         "parse-failed",
         `Could not merge ${asset.id} geometry.`,
       );
+    if (asset.materialProfile && surface) {
+      const original = merged;
+      merged = prepareCatalogMaterialGeometry(
+        original,
+        particleTexture,
+        surface,
+        maxVertices,
+        maxGeometryBytes - catalogTextureBytes(particleTexture, surface),
+      );
+      original.dispose();
+    }
     merged.computeBoundingBox();
     merged.computeBoundingSphere();
     prepareFormationParticles(
@@ -981,12 +1027,25 @@ export async function loadCatalogSourceScene(
   maxAssetBytes: number,
   geometryLimit: number,
 ) {
+  if (asset.materialProfile) {
+    const { materialProfile } = inspectCatalogGlbDocument(bytes, {
+      materialProfile: asset.materialProfile.schemaVersion,
+    });
+    if (
+      JSON.stringify(materialProfile) !== JSON.stringify(asset.materialProfile)
+    )
+      throw new AssetGeometryError(
+        "integrity-failed",
+        "Catalog material profile does not match the pinned GLB.",
+      );
+  }
   const { json, binary } = parseGlb(bytes);
   const textureInfo = validateEmbeddedTextures(
     json,
     binary,
     maxAssetBytes,
     Boolean(asset.runtimeProfile),
+    asset.materialProfile,
   );
   const decodedBytes =
     textureInfo?.textures.reduce(
@@ -999,6 +1058,7 @@ export async function loadCatalogSourceScene(
       `${asset.id} decoded catalog textures exceed the ${geometryLimit} byte limit.`,
     );
   const loaderTextures = new Map<number, THREE.DataTexture>();
+  const sceneTextures: THREE.Texture[] = [];
   let baseColorTexture: AssetTextureTransfer | undefined;
   let surface: AssetSurfaceTransfer | undefined;
   try {
@@ -1023,14 +1083,16 @@ export async function loadCatalogSourceScene(
       }));
     }
     if (textureInfo) {
-      const { baseColor, normal, packed, ...factors } = textureInfo.set;
+      const { baseColor, normal, packed, emissive, ...factors } =
+        textureInfo.set;
       const prepared = new Map<number, AssetTextureTransfer>();
       for (const info of textureInfo.textures) {
+        const color = info.mapIndex === baseColor || info.mapIndex === emissive;
         const texture: AssetTextureTransfer = {
-          pixels: await decodeTextureRgba(info, info.mapIndex !== baseColor),
+          pixels: await decodeTextureRgba(info, !color),
           width: info.width,
           height: info.height,
-          colorSpace: info.mapIndex === baseColor ? "srgb" : "",
+          colorSpace: color ? "srgb" : "",
           wrapS: info.wrapS,
           wrapT: info.wrapT,
           magFilter: info.magFilter,
@@ -1044,7 +1106,11 @@ export async function loadCatalogSourceScene(
         loaderTextures.set(info.mapIndex, createAssetDataTexture(texture));
       }
       baseColorTexture = prepared.get(baseColor);
-      if (normal !== undefined || packed !== undefined) {
+      if (
+        normal !== undefined ||
+        packed !== undefined ||
+        asset.materialProfile
+      ) {
         surface = {
           ...factors,
           ...(normal !== undefined
@@ -1053,13 +1119,18 @@ export async function loadCatalogSourceScene(
           ...(packed !== undefined
             ? { packedTexture: prepared.get(packed) }
             : {}),
+          ...(emissive !== undefined
+            ? { emissiveTexture: prepared.get(emissive) }
+            : {}),
         };
       }
       loader.register(() => ({
         name: "orbsie-embedded-catalog-textures",
         loadTexture(textureIndex) {
-          const texture = loaderTextures.get(textureIndex);
-          return texture ? Promise.resolve(texture.clone()) : null;
+          const texture = loaderTextures.get(textureIndex)?.clone();
+          if (!texture) return null;
+          sceneTextures.push(texture);
+          return Promise.resolve(texture);
         },
       }));
     }
@@ -1070,6 +1141,9 @@ export async function loadCatalogSourceScene(
       surface,
       doubleSided: textureInfo?.doubleSided,
     };
+  } catch (error) {
+    for (const texture of sceneTextures) texture.dispose();
+    throw error;
   } finally {
     for (const texture of loaderTextures.values()) texture.dispose();
   }
@@ -1091,16 +1165,20 @@ export async function decodeAssetGeometry(
     throw unknownAsset(id);
   }
   const bytes = asBytes(value);
-  const maxAssetBytes = positiveBound(
+  const downloadLimit = positiveBound(
     options.maxAssetBytes ?? catalogAssetByteBudget,
     "maxAssetBytes",
   );
+  const maxAssetBytes = asset.materialProfile
+    ? Math.min(downloadLimit, MAX_CATALOG_SURFACE_BYTES)
+    : downloadLimit;
   if (bytes.byteLength > maxAssetBytes)
     throw new AssetGeometryError(
       "too-large",
       `Asset ${asset.id} is larger than the ${maxAssetBytes} byte read limit.`,
     );
-  const verifyManifest = options.verifyManifest ?? true;
+  const verifyManifest =
+    asset.materialProfile !== undefined || (options.verifyManifest ?? true);
   if (verifyManifest) {
     if (bytes.byteLength !== asset.sizeBytes)
       throw new AssetGeometryError(
@@ -1135,6 +1213,7 @@ export async function decodeAssetGeometry(
         geometryLimit,
         baseColorTexture !== undefined,
         baseColorTexture,
+        surface,
       );
       if (doubleSided) geometry.userData.orbsieAssetDoubleSided = true;
       const box = geometry.boundingBox;
@@ -1208,6 +1287,7 @@ export function transferableAssetGeometryBuffers(
     decoded.baseColorTexture,
     decoded.surface?.normalTexture,
     decoded.surface?.packedTexture,
+    decoded.surface?.emissiveTexture,
   ]) {
     const buffer = texture?.pixels.buffer;
     if (buffer instanceof ArrayBuffer) buffers.add(buffer);
