@@ -61,6 +61,9 @@ export function catalogReferenceFor(
       recommendedCollider: asset.collision.recommended,
       embeddedCollider: asset.collision.embedded,
       ...(asset.runtimeProfile ? { runtimeProfile: asset.runtimeProfile } : {}),
+      ...(asset.materialProfile
+        ? { materialProfile: asset.materialProfile }
+        : {}),
     },
   };
 }

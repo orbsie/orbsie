@@ -1,3 +1,4 @@
+import { parseCatalogMaterialProfile } from "./catalog-material-profile.mjs";
 import { z } from "zod";
 import {
   MAX_ARTICULATION_CLIPS,
@@ -11,6 +12,18 @@ const runtimeProfile = z.unknown().transform((input, context) => {
     context.addIssue({
       code: "custom",
       message: "Invalid catalog runtime profile",
+    });
+    return z.NEVER;
+  }
+});
+
+const materialProfile = z.unknown().transform((input, context) => {
+  try {
+    return parseCatalogMaterialProfile(input);
+  } catch {
+    context.addIssue({
+      code: "custom",
+      message: "Invalid catalog material profile",
     });
     return z.NEVER;
   }
@@ -51,6 +64,7 @@ export const catalogAssetSchema = z
     sizeBytes: count.positive().max(2 * 1024 * 1024),
     sha256,
     runtimeProfile: runtimeProfile.optional(),
+    materialProfile: materialProfile.optional(),
     gltf: z
       .object({
         version: z.literal("2.0"),
@@ -90,6 +104,18 @@ export const catalogAssetSchema = z
       .strict(),
   })
   .strict()
+  .refine(
+    (asset) =>
+      !asset.materialProfile ||
+      (!asset.runtimeProfile &&
+        asset.gltf.embeddedTextures &&
+        asset.gltf.textureCount >= (asset.materialProfile.emissiveMap ? 2 : 1)),
+    {
+      message:
+        "Catalog surface profiles require a compatible static textured asset.",
+      path: ["materialProfile"],
+    },
+  )
   .refine((asset) => asset.path === `/models/catalog/${asset.sha256}.glb`)
   .refine(
     (asset) =>

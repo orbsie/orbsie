@@ -1,3 +1,4 @@
+import type { CatalogMaterialProfile } from "./catalog-material-profile.mjs";
 import type { CatalogRuntimeProfile } from "./catalog-runtime-profile.mjs";
 import rawManifest from "../../assets/catalog/manifest.json";
 import {
@@ -38,6 +39,7 @@ export interface CatalogAsset {
   readonly sizeBytes: number;
   readonly sha256: string;
   readonly runtimeProfile?: CatalogRuntimeProfile;
+  readonly materialProfile?: CatalogMaterialProfile;
   readonly gltf: {
     readonly version: string;
     readonly meshes: number;

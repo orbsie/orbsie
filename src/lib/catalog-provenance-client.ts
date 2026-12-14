@@ -109,6 +109,8 @@ export async function readCatalogProvenance(
       model.sizeBytes !== known.sizeBytes ||
       JSON.stringify(model.runtimeProfile) !==
         JSON.stringify(known.runtimeProfile) ||
+      JSON.stringify(model.materialProfile) !==
+        JSON.stringify(known.materialProfile) ||
       model.bounds.min.some(
         (value, axis) => value !== known.bounds.min[axis],
       ) ||

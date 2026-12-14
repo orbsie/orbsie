@@ -1,3 +1,8 @@
+import {
+  MAX_CATALOG_SURFACE_BYTES,
+  parseCatalogMaterialProfile,
+  type CatalogMaterialProfile,
+} from "./catalog-material-profile.mjs";
 import rawPlaybackCatalog from "@/lib/bundled-playback-catalog";
 import {
   MAX_ARTICULATION_BYTES,
@@ -27,6 +32,7 @@ export interface PlaybackAsset {
   };
   readonly tags: readonly string[];
   readonly runtimeProfile?: CatalogRuntimeProfile;
+  readonly materialProfile?: CatalogMaterialProfile;
 }
 
 export const catalogAssetByteBudget =
@@ -170,6 +176,17 @@ export function parsePlaybackAsset(value: unknown): PlaybackAsset {
     }
   }
 
+  let materialProfile: CatalogMaterialProfile | undefined;
+  if (value.materialProfile !== undefined) {
+    if (runtimeProfile || (sizeBytes as number) > MAX_CATALOG_SURFACE_BYTES)
+      registryFail("invalid-asset");
+    try {
+      materialProfile = parseCatalogMaterialProfile(value.materialProfile);
+    } catch {
+      registryFail("invalid-asset");
+    }
+  }
+
   return Object.freeze({
     id: id as AssetId,
     path,
@@ -181,6 +198,7 @@ export function parsePlaybackAsset(value: unknown): PlaybackAsset {
     }),
     tags: Object.freeze(playbackTags),
     ...(runtimeProfile ? { runtimeProfile } : {}),
+    ...(materialProfile ? { materialProfile } : {}),
   });
 }
 
@@ -192,7 +210,9 @@ const bundledPlaybackAssets =
 let playbackAssetsById = new Map<string, PlaybackAsset>(
   bundledPlaybackAssets.map((asset) => [
     asset.id as string,
-    asset.runtimeProfile === undefined ? asset : parsePlaybackAsset(asset),
+    asset.runtimeProfile || asset.materialProfile
+      ? parsePlaybackAsset(asset)
+      : asset,
   ]),
 );
 
