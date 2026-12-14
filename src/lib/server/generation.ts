@@ -510,6 +510,7 @@ function providerCatalogShortlist(
   observation?: GenerationObservation,
   runtimeProfile?: string,
   materialProfile?: string,
+  detailFamily?: string,
 ) {
   const started = performance.now();
   const assets = assetCatalogForGeneration(
@@ -517,6 +518,7 @@ function providerCatalogShortlist(
     policy,
     runtimeProfile,
     materialProfile,
+    detailFamily,
   );
   observation?.noteCatalogShortlist(assets.length, performance.now() - started);
   return assets;
@@ -774,6 +776,7 @@ export async function generateCommands({
   catalogTools = false,
   catalogRuntimeProfile,
   catalogMaterialProfile,
+  catalogDetailFamily,
   catalogLookupRounds = MAX_CATALOG_LOOKUP_ROUNDS,
   streamCatalogPlayback = false,
   streamAssemblyParameters = true,
@@ -815,6 +818,7 @@ export async function generateCommands({
   /** Validated client playback capability; absent clients receive static assets. */
   catalogRuntimeProfile?: string;
   catalogMaterialProfile?: string;
+  catalogDetailFamily?: string;
   catalogLookupRounds?: number;
   streamCatalogPlayback?: boolean;
   streamAssemblyParameters?: boolean;
@@ -1004,6 +1008,7 @@ export async function generateCommands({
     observation,
     catalogRuntimeProfile,
     catalogMaterialProfile,
+    catalogDetailFamily,
   );
   const catalogSession = useCatalogTools
     ? createCatalogToolSession(
@@ -1014,6 +1019,7 @@ export async function generateCommands({
         {
           runtimeProfile: catalogRuntimeProfile,
           materialProfile: catalogMaterialProfile,
+          detailFamily: catalogDetailFamily,
         },
       )
     : undefined;
@@ -1398,6 +1404,7 @@ export async function generateCommands({
               command.geometry.assetId,
               catalogRuntimeProfile,
               catalogMaterialProfile,
+              catalogDetailFamily,
             )
           )
             throw new Error(
@@ -1867,6 +1874,7 @@ export async function generateCommands({
               command.geometry.assetId,
               catalogRuntimeProfile,
               catalogMaterialProfile,
+              catalogDetailFamily,
             )
           )
             throw new Error(

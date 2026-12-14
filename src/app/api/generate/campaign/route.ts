@@ -1,4 +1,8 @@
 import {
+  CATALOG_DETAIL_FAMILY,
+  CATALOG_DETAIL_HEADER,
+} from "@/lib/catalog-detail-family.mjs";
+import {
   CATALOG_SURFACE_PROFILE,
   CATALOG_MATERIAL_PROFILE_HEADER,
 } from "@/lib/catalog-material-profile.mjs";
@@ -533,6 +537,10 @@ export async function POST(request: Request) {
     ]);
     try {
       const candidate = await generateCampaignStage({
+        catalogDetailFamily:
+          request.headers.get(CATALOG_DETAIL_HEADER) === CATALOG_DETAIL_FAMILY
+            ? CATALOG_DETAIL_FAMILY
+            : undefined,
         catalogMaterialProfile:
           request.headers.get(CATALOG_MATERIAL_PROFILE_HEADER) ===
           CATALOG_SURFACE_PROFILE

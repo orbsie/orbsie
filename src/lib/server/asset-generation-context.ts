@@ -1,3 +1,4 @@
+import { CATALOG_DETAIL_FAMILY } from "../catalog-detail-family.mjs";
 import { CATALOG_SURFACE_PROFILE } from "../catalog-material-profile.mjs";
 import {
   activeCatalogRelease,
@@ -40,13 +41,15 @@ export function catalogAssetSupported(
   assetId: string,
   runtimeProfile?: string,
   materialProfile?: string,
+  detailFamily?: string,
 ) {
   const asset = findCatalogAsset(assetId);
   return Boolean(
     asset &&
     (!asset.runtimeProfile ||
       runtimeProfile === CATALOG_ARTICULATION_PROFILE) &&
-    (!asset.materialProfile || materialProfile === CATALOG_SURFACE_PROFILE),
+    (!asset.materialProfile || materialProfile === CATALOG_SURFACE_PROFILE) &&
+    (!asset.detailFamily || detailFamily === CATALOG_DETAIL_FAMILY),
   );
 }
 
@@ -55,9 +58,15 @@ export function searchCatalogAssets(
   limit = MAX_CATALOG_CANDIDATES,
   runtimeProfile?: string,
   materialProfile?: string,
+  detailFamily?: string,
 ) {
   return activeCatalogSearchIndex().search(query, limit, (asset) =>
-    catalogAssetSupported(asset.id, runtimeProfile, materialProfile),
+    catalogAssetSupported(
+      asset.id,
+      runtimeProfile,
+      materialProfile,
+      detailFamily,
+    ),
   );
 }
 
@@ -67,6 +76,7 @@ export function assetCatalogForGeneration(
   policy: AssetPolicyContext,
   runtimeProfile?: string,
   materialProfile?: string,
+  detailFamily?: string,
 ): readonly AssetPromptMetadata[] {
   if (policy.requestAssetPolicy === "new-only") return [];
 
@@ -76,7 +86,12 @@ export function assetCatalogForGeneration(
     if (
       geometry?.kind !== "asset" ||
       results.has(geometry.assetId) ||
-      !catalogAssetSupported(geometry.assetId, runtimeProfile, materialProfile)
+      !catalogAssetSupported(
+        geometry.assetId,
+        runtimeProfile,
+        materialProfile,
+        detailFamily,
+      )
     )
       return false;
     results.set(geometry.assetId, promptMetadataFor(geometry.assetId));
@@ -92,6 +107,7 @@ export function assetCatalogForGeneration(
     MAX_CATALOG_CANDIDATES,
     runtimeProfile,
     materialProfile,
+    detailFamily,
   )) {
     if (results.size >= MAX_CATALOG_CANDIDATES) break;
     results.set(asset.id, asset);

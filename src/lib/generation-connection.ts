@@ -1,4 +1,8 @@
 import {
+  CATALOG_DETAIL_FAMILY,
+  CATALOG_DETAIL_HEADER,
+} from "./catalog-detail-family.mjs";
+import {
   CATALOG_SURFACE_PROFILE,
   CATALOG_MATERIAL_PROFILE_HEADER,
 } from "./catalog-material-profile.mjs";
@@ -135,6 +139,7 @@ export function generationRequest(
         [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
         [CATALOG_RUNTIME_PROFILE_HEADER]: CATALOG_ARTICULATION_PROFILE,
         [CATALOG_MATERIAL_PROFILE_HEADER]: CATALOG_SURFACE_PROFILE,
+        [CATALOG_DETAIL_HEADER]: CATALOG_DETAIL_FAMILY,
         ...(options.authoringNotes ? { [AUTHORING_NOTES_HEADER]: "1" } : {}),
         ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"

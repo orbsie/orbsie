@@ -89,6 +89,7 @@ it("sends only a validated client run correlation header", () => {
     "X-Orbsie-Catalog-Playback": "1",
     "X-Orbsie-Catalog-Runtime-Profile": "orbsie.catalog-articulation/v1",
     "X-Orbsie-Catalog-Material-Profile": "orbsie.catalog-surface/v1",
+    "X-Orbsie-Catalog-Detail-Family": "orbsie.catalog-detail-family/v1",
   });
   const invalid = generationRequest(
     { provider: "free", model: "", key: "" },
@@ -100,6 +101,7 @@ it("sends only a validated client run correlation header", () => {
     "X-Orbsie-Catalog-Playback": "1",
     "X-Orbsie-Catalog-Runtime-Profile": "orbsie.catalog-articulation/v1",
     "X-Orbsie-Catalog-Material-Profile": "orbsie.catalog-surface/v1",
+    "X-Orbsie-Catalog-Detail-Family": "orbsie.catalog-detail-family/v1",
   });
 });
 

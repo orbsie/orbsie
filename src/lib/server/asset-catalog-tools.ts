@@ -388,7 +388,11 @@ function inspectFacts(assetId: string) {
 export function createCatalogToolSession(
   initialCandidates: readonly AssetPromptMetadata[],
   existingAssetIds: readonly string[] = [],
-  options: { runtimeProfile?: string; materialProfile?: string } = {},
+  options: {
+    runtimeProfile?: string;
+    materialProfile?: string;
+    detailFamily?: string;
+  } = {},
 ) {
   const release = activeCatalogRelease();
   const searchIndex = activeCatalogSearchIndex(release);
@@ -400,6 +404,7 @@ export function createCatalogToolSession(
         candidate.id,
         options.runtimeProfile,
         options.materialProfile,
+        options.detailFamily,
       )
     )
       inspectableIds.add(candidate.id);
@@ -410,6 +415,7 @@ export function createCatalogToolSession(
         assetId,
         options.runtimeProfile,
         options.materialProfile,
+        options.detailFamily,
       )
     )
       inspectableIds.add(assetId);
@@ -436,6 +442,7 @@ export function createCatalogToolSession(
             candidate.id,
             options.runtimeProfile,
             options.materialProfile,
+            options.detailFamily,
           )
         )
           return false;

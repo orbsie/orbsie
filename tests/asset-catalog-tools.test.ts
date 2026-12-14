@@ -1,3 +1,4 @@
+import { CATALOG_DETAIL_FAMILY } from "../src/lib/catalog-detail-family.mjs";
 import { CATALOG_SURFACE_PROFILE } from "../src/lib/catalog-material-profile.mjs";
 import { deriveAssetPolicy } from "../src/lib/asset-policy";
 import { createHash } from "node:crypto";
@@ -90,6 +91,66 @@ function execute(
 }
 
 describe("bounded asset catalog tools", () => {
+  it("gates detail families independently in search, shortlist and inspection", () => {
+    const base = fixtureAsset("Detailed", sourceA.sourceId);
+    const detailed = {
+      ...base,
+      detailFamily: {
+        schemaVersion: CATALOG_DETAIL_FAMILY,
+        geometrySha256: "a".repeat(64),
+        variants: ["mobile", "standard", "hero"].map((tier, i) => {
+          const sha256 = i
+            ? createHash("sha256").update(tier).digest("hex")
+            : base.sha256;
+          return {
+            tier,
+            assetId: i ? `${base.id}.${tier}` : base.id,
+            sha256,
+            path: `/models/catalog/${sha256}.glb`,
+            sizeBytes: 1024,
+            decodedTextureBytes: 1024,
+          };
+        }),
+      },
+    };
+    installFixtureRelease("detail-capability", [detailed]);
+    const candidate = promptMetadataFor(base.id);
+    const old = createCatalogToolSession([candidate], [base.id], {
+      runtimeProfile: CATALOG_ARTICULATION_PROFILE,
+      materialProfile: CATALOG_SURFACE_PROFILE,
+    });
+    expect(execute(old, "inspect_asset", { assetId: base.id })).toEqual({
+      error: "asset_not_available",
+    });
+    expect(
+      JSON.stringify(execute(old, "search_assets", { query: "blue widget" })),
+    ).not.toContain(base.id);
+    const policy = deriveAssetPolicy("blue widget");
+    expect(
+      assetCatalogForGeneration({ entities: [] }, policy).map(({ id }) => id),
+    ).not.toContain(base.id);
+    expect(
+      assetCatalogForGeneration(
+        { entities: [] },
+        policy,
+        undefined,
+        undefined,
+        CATALOG_DETAIL_FAMILY,
+      ).map(({ id }) => id),
+    ).toContain(base.id);
+    const current = createCatalogToolSession([candidate], [], {
+      detailFamily: CATALOG_DETAIL_FAMILY,
+    });
+    expect(
+      execute(current, "inspect_asset", { assetId: base.id }),
+    ).toMatchObject({
+      reference: {
+        family: { inferred: false },
+        capabilities: { detailFamily: { geometrySha256: "a".repeat(64) } },
+      },
+    });
+  });
+
   it("requires the separate material capability for cutout/emissive records", () => {
     const cutout = {
       ...fixtureAsset("Cutout", sourceA.sourceId),

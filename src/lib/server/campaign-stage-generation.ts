@@ -32,6 +32,7 @@ export async function generateCampaignStage({
   capturePlan,
   catalogRuntimeProfile,
   catalogMaterialProfile,
+  catalogDetailFamily,
   selected,
   signal,
 }: {
@@ -46,6 +47,7 @@ export async function generateCampaignStage({
   capturePlan: boolean;
   catalogRuntimeProfile?: string;
   catalogMaterialProfile?: string;
+  catalogDetailFamily?: string;
   selected?: string;
   signal: AbortSignal;
 }) {
@@ -73,6 +75,7 @@ export async function generateCampaignStage({
     capabilities,
     catalogRuntimeProfile,
     catalogMaterialProfile,
+    catalogDetailFamily,
     browserModeling: true,
     surfaceSlotEditing: true,
     authoringNotes: true,

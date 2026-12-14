@@ -30,7 +30,7 @@ export function catalogReferenceFor(
 
   return {
     schemaVersion: CATALOG_REFERENCE_VERSION,
-    family: { id: asset.id, inferred: true },
+    family: { id: asset.id, inferred: !asset.detailFamily },
     variant: { assetId: asset.id, sha256: asset.sha256, format: asset.format },
     descriptive: {
       label: asset.label,
@@ -58,6 +58,7 @@ export function catalogReferenceFor(
       sizeBytes: asset.sizeBytes,
     },
     capabilities: {
+      ...(asset.detailFamily ? { detailFamily: asset.detailFamily } : {}),
       recommendedCollider: asset.collision.recommended,
       embeddedCollider: asset.collision.embedded,
       ...(asset.runtimeProfile ? { runtimeProfile: asset.runtimeProfile } : {}),
