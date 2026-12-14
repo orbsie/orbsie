@@ -3239,7 +3239,7 @@
         },
         "notes": "Mesh buffers and transforms are unchanged. The bundled PNG atlas was downsampled to at most 256\u00d7256 with nearest-neighbor filtering (Sharp 0.35.4); both resources are embedded in each GLB. Redundant default UV transform declarations were removed. The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers."
       },
-      "manifestSha256": "300d338437dfb1fd5ff5bcc24fce9c40f0760a332fecc6a9dfc60acd9b4006e6",
+      "manifestSha256": "5f01ffd3219309392e572d1442d2472986ad7bd9117d09544fb0b30de1afec7c",
       "assets": [
         {
           "id": "kenney.cube-pets.animal-beaver",
@@ -4018,7 +4018,29 @@
                 "durationSeconds": 0.25
               }
             ],
-            "defaultClip": "clip-0"
+            "defaultClip": "clip-0",
+            "parts": [
+              {
+                "id": "node-3",
+                "name": "tail"
+              },
+              {
+                "id": "node-4",
+                "name": "leg-back-left"
+              },
+              {
+                "id": "node-5",
+                "name": "leg-back-right"
+              },
+              {
+                "id": "node-6",
+                "name": "leg-front-left"
+              },
+              {
+                "id": "node-7",
+                "name": "leg-front-right"
+              }
+            ]
           }
         },
         {

@@ -353,6 +353,13 @@
         "dance",
         "gesture-positive",
         "gesture-negative"
+      ],
+      "editableNodeIndices": [
+        3,
+        4,
+        5,
+        6,
+        7
       ]
     },
     {

@@ -5,7 +5,10 @@ import { tmpdir } from "node:os";
 import { basename, join, resolve } from "node:path";
 import { zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
-import { retainCatalogAnimationClips } from "../scripts/lib/catalog-animation-derivative.mjs";
+import {
+  retainCatalogAnimationClips,
+  scaleCatalogAnimationRig,
+} from "../scripts/lib/catalog-animation-derivative.mjs";
 import { catalogShapeFingerprint } from "../scripts/lib/catalog-shape-fingerprint.mjs";
 import { packCatalogGlb } from "../scripts/lib/catalog-glb-atlas.mjs";
 import { parseCatalogGlb } from "../scripts/lib/catalog-glb-inspection.mjs";
@@ -121,6 +124,22 @@ describe("catalog batch admission", () => {
     expect(Buffer.from(derivative.binary)).toEqual(
       Buffer.concat([encoded.subarray(0, 72), encoded.subarray(104)]),
     );
+  });
+
+  it("adds a whole-rig scale while retaining exact mesh and clip data", () => {
+    const source = modelFixture();
+    const { json, binary } = parseCatalogGlb(source);
+    json.animations = [{ name: "Source clip", channels: [], samplers: [] }];
+    const result = parseCatalogGlb(
+      scaleCatalogAnimationRig(packCatalogGlb(json, binary), 0.2),
+    );
+    expect(result.json.nodes).toEqual([
+      { mesh: 0 },
+      { name: "Catalog scale", children: [0], scale: [0.2, 0.2, 0.2] },
+    ]);
+    expect(result.json.scenes).toEqual([{ nodes: [1] }]);
+    expect(result.json.animations).toEqual(json.animations);
+    expect(result.binary).toEqual(binary);
   });
 
   it.each([

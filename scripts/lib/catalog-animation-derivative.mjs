@@ -131,3 +131,27 @@ export function retainCatalogAnimationClips(bytes, names) {
   json.buffers[0].byteLength = packed.length;
   return packCatalogGlb(json, packed);
 }
+
+export function scaleCatalogAnimationRig(bytes, factor) {
+  if (!Number.isFinite(factor) || factor <= 0)
+    throw Error("Expected a finite positive whole-rig scale.");
+  const { json, binary } = sourceChunks(bytes);
+  if (
+    json.scenes?.length !== 1 ||
+    !Array.isArray(json.scenes[0].nodes) ||
+    !json.scenes[0].nodes.length ||
+    !Array.isArray(json.nodes)
+  )
+    throw Error(
+      "Whole-rig scaling requires one active scene with source roots.",
+    );
+  const scene = json.scenes[0];
+  const index = json.nodes.length;
+  json.nodes.push({
+    name: "Catalog scale",
+    children: scene.nodes,
+    scale: [factor, factor, factor],
+  });
+  scene.nodes = [index];
+  return packCatalogGlb(json, binary);
+}

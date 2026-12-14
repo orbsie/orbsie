@@ -19,6 +19,7 @@ import {
 import {
   MAX_ANIMATION_SOURCE_BYTES,
   retainCatalogAnimationClips,
+  scaleCatalogAnimationRig,
 } from "./lib/catalog-animation-derivative.mjs";
 import { hasCatalogCc0License } from "./lib/catalog-cc0-license.mjs";
 import { inspectCatalogGlb } from "./lib/catalog-glb-inspection.mjs";
@@ -60,6 +61,12 @@ const reviewedModel = z
       .max(8)
       .refine((indices) => new Set(indices).size === indices.length)
       .optional(),
+    editableNodeIndices: z
+      .array(z.number().int().nonnegative())
+      .min(2)
+      .max(8)
+      .refine((indices) => new Set(indices).size === indices.length)
+      .optional(),
     defaultClip: z
       .string()
       .regex(/^clip-[0-9]+$/)
@@ -86,6 +93,7 @@ const packSchema = z
     licenseSha256: digest,
     storage: z.literal("gcs").optional(),
     runtimeProfile: z.literal("orbsie.catalog-articulation/v1").optional(),
+    wholeRigScale: z.number().finite().positive().optional(),
     format: z
       .enum([
         "external-gltf",
@@ -99,13 +107,14 @@ const packSchema = z
     assets: z.array(reviewedModel).min(1).max(MAX_PACK_ASSETS),
   })
   .strict()
-  .refine(({ format, atlas, assets, runtimeProfile }) => {
+  .refine(({ format, atlas, assets, runtimeProfile, wholeRigScale }) => {
     if (
       !runtimeProfile &&
-      assets.some(
-        ({ defaultClip, clipNames, nodeIndices }) =>
-          defaultClip || clipNames || nodeIndices,
-      )
+      (wholeRigScale !== undefined ||
+        assets.some(
+          ({ defaultClip, clipNames, nodeIndices, editableNodeIndices }) =>
+            defaultClip || clipNames || nodeIndices || editableNodeIndices,
+        ))
     )
       return false;
     if (runtimeProfile && !["external-glb", "original-glb"].includes(format))
@@ -211,12 +220,18 @@ async function stageExternalAtlas(path) {
 const atlases = new Map();
 
 async function stageModel({ file, directory, clipNames }) {
-  const compactClips = (source) =>
-    clipNames ? retainCatalogAnimationClips(source, clipNames) : source;
+  const prepareAnimationSource = (source) => {
+    const selected = clipNames
+      ? retainCatalogAnimationClips(source, clipNames)
+      : source;
+    return pack.wholeRigScale
+      ? scaleCatalogAnimationRig(selected, pack.wholeRigScale)
+      : selected;
+  };
   if (!pack.atlas) {
     const archiveEntry = entry(file, directory);
     const original = sourceBytes(archiveEntry);
-    let bytes = compactClips(original);
+    let bytes = prepareAnimationSource(original);
     if (pack.format === "embedded-glb") {
       try {
         bytes = await optimizeCatalogEmbeddedAtlas(original);
@@ -243,7 +258,7 @@ async function stageModel({ file, directory, clipNames }) {
     try {
       return {
         bytes: embedCatalogGlbAtlas(
-          compactClips(original),
+          prepareAnimationSource(original),
           atlas.bytes,
           pack.atlas,
         ),
@@ -283,6 +298,9 @@ async function inspectModel(asset) {
       runtimeProfile: pack.runtimeProfile,
       defaultClip: asset.defaultClip,
       ...(asset.nodeIndices ? { nodeIndices: asset.nodeIndices } : {}),
+      ...(asset.editableNodeIndices
+        ? { editableNodeIndices: asset.editableNodeIndices }
+        : {}),
     },
   );
   if (
@@ -300,6 +318,15 @@ async function inspectModel(asset) {
   )
     throw Error(
       "The requested attachment nodes are unavailable in this inspector.",
+    );
+  if (
+    asset.editableNodeIndices &&
+    !asset.editableNodeIndices.every((index) =>
+      runtimeProfile?.parts?.some(({ id }) => id === `node-${index}`),
+    )
+  )
+    throw Error(
+      "The requested editable parts are unavailable in this inspector.",
     );
   if (pack.format === "color-glb" && gltf.textureCount !== 0)
     throw Error(`Texture-free GLB expected in ${archiveEntry}.`);
@@ -337,7 +364,9 @@ async function inspectModel(asset) {
       axis: "Y-up",
       units: "glTF source meters",
       sourceToRuntime: 1,
-      normalization: "identity; preserve source origin and proportions",
+      normalization: pack.wholeRigScale
+        ? `uniform whole-rig scale ×${pack.wholeRigScale}; source origin and proportions preserved`
+        : "identity; preserve source origin and proportions",
     },
     collision: {
       recommended: asset.collision,
@@ -382,6 +411,14 @@ if (pack.assets.some(({ clipNames }) => clipNames))
       ? "Source mesh data and transforms are unchanged."
       : notes) +
     " The derivative retains the selected source animation clips and their original sampled transforms, removing unused animation buffers.";
+if (pack.wholeRigScale) {
+  if (
+    pack.format === "original-glb" &&
+    !pack.assets.some(({ clipNames }) => clipNames)
+  )
+    notes = "The original geometry, materials and rigging are preserved.";
+  notes += ` The complete scene rig was uniformly rescaled by ×${pack.wholeRigScale} for the catalog. The same scene-root transform applies to its animation.`;
+}
 const source = {
   sourceId: pack.sourceId,
   title: pack.title,
