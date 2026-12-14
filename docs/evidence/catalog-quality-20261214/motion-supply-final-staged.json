@@ -1,0 +1,656 @@
+{
+  "schemaVersion": "orbsie.catalog-stage-verification/v1",
+  "modelCount": 108,
+  "animationCount": 108,
+  "licenseCount": 13,
+  "reports": [
+    {
+      "id": "gobkit.animal.anglerfish",
+      "sha256": "b0ebf7e73aac95888f943b2f516c45222011a419b09cea73fca32eaa5dc0c43d",
+      "sizeBytes": 86864,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal.bat",
+      "sha256": "f13bc340bafb2f84c8dfebc5119267056f2707447670479e2bb55cff0c088d5c",
+      "sizeBytes": 92520,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal.corgi",
+      "sha256": "006a6087d8264bc8ffce1f22d3d6660461a6b4421cc568f7139902810d5eae0a",
+      "sizeBytes": 102728,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal.duck",
+      "sha256": "2552aff61106d95443d19c3a353ebad2d08235b64f7be8d7c16bc6857680e39c",
+      "sizeBytes": 99316,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal.hippo",
+      "sha256": "b308b54cf83262665a738c88936e953829969fe940e2358eb15c7cc447a84699",
+      "sizeBytes": 95516,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal.jellyfish",
+      "sha256": "183df6a6486f1c8d88df9248c6eedf1f57b1affabfa318f5e350ccef90398987",
+      "sizeBytes": 96196,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal.platypus",
+      "sha256": "c870add34e3a9355460039746b18146bdeb86142092773273a658e39b3ed5af9",
+      "sizeBytes": 103824,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal.red",
+      "sha256": "474a49edeb69931760504cbda46f8512a130b2d0784332437fa57c50d5a5c360",
+      "sizeBytes": 106304,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal.rhino",
+      "sha256": "b9bc79f7fc27edf779ee101cf65d8c25a5df334859fce7d2cf998eb8d7540191",
+      "sizeBytes": 99576,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal.shark",
+      "sha256": "6b8a32b2e6ce019fa53694c57f77ef5e6db03a37bef35a32c8f9c30517a6af71",
+      "sizeBytes": 90832,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal006.bluetang",
+      "sha256": "39b7cf230fe35bcdc647efab682771cff23f50c20ae073bb55f975bd31943a3e",
+      "sizeBytes": 97668,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal006.doe",
+      "sha256": "2b22578848270b2b6e0aff13ae81192ebefef00dd2ffb19f177cf8c3ed63549c",
+      "sizeBytes": 94812,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal006.elephant",
+      "sha256": "ac00988c0907bca75f4b9ed31498c78da9cf01118303842d1df819e165eb0b48",
+      "sizeBytes": 97424,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal006.fox",
+      "sha256": "f9e019076a05bd451698fa933c054eabc915a1d98030f740e4e89ecdec0cfb1b",
+      "sizeBytes": 95388,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal006.goose",
+      "sha256": "a2df0571ed8995b4a23d04c2db7940edd8a227656d09ad4a34ad14d8f4da9072",
+      "sizeBytes": 92084,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal006.hare",
+      "sha256": "acf8a0d38ebb4b379b0f516e9b342c01d9aae465fed2f678b90fe7678dec2022",
+      "sizeBytes": 99904,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal006.hedgehog",
+      "sha256": "19320c21f980ef6606ecd6b0ebc1320f7ef854f3fe6cd7ca8f6c9e231185433b",
+      "sizeBytes": 102844,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal006.lion",
+      "sha256": "26ee8d4fea990355c3bc6f7f40e5679993b560aad8a83e17175853e25ddf042d",
+      "sizeBytes": 99388,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal006.squirrel",
+      "sha256": "4e55e31f253418fb223229fa9ad0cf7d38ebb6d3bb882d5c11de3187dc2979a1",
+      "sizeBytes": 99476,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal006.zebra",
+      "sha256": "8b3b576f06ad0e746afb45f7d3ca030b6fde8be4fa6c7b04bb34ecb8bc0e947b",
+      "sizeBytes": 102576,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal007.chick",
+      "sha256": "8c2dadc38087c3112527c79ea63a7a6cf7adf17e8b52a7953d38059f0fa400ee",
+      "sizeBytes": 90168,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal007.dingo",
+      "sha256": "9378a30434e06c568d38ab7e4bda0c808a4ce2b936b37891c414ad1c92219d5d",
+      "sizeBytes": 93928,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal007.koala",
+      "sha256": "0ce9109dd6727dd356336b4298b00fe77c5b6d9bb9866ddbbf6c6451dfc6a7a0",
+      "sizeBytes": 104780,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal007.mole",
+      "sha256": "12d8a2f2596e89121406cdea62f1f644c7875ccf8b501ccec1f36147b14ce74a",
+      "sizeBytes": 99836,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal007.narwhal",
+      "sha256": "be3c5ec722a79a87d9e392e98b66bd5f5c02407c744982b30b606a8a78c32af3",
+      "sizeBytes": 98984,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal007.quail",
+      "sha256": "e84b685eb6c7da08adf8fbab5477686b06c3582d1427e5509ee17708702c3313",
+      "sizeBytes": 96568,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal007.scorpion",
+      "sha256": "07a8542dfcbf24a79fdbe3641f49bf5dbcb278f27dbca56e8321aee559f095c7",
+      "sizeBytes": 104768,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal007.seaotter",
+      "sha256": "e100c5fd0b321aefe822cd944a74bc3bd40723dca69ff254089ff453d88bb796",
+      "sizeBytes": 102956,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal007.seagull",
+      "sha256": "ca5b15809e912ddc8e3a3f310e5aa9e56f71fd0cec302b1ecce63da63da72200",
+      "sizeBytes": 90772,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal007.tasmaniandevil",
+      "sha256": "bfcd95f165dd2de52e86570f257351620b33aae0638092879fd4e57f69c41e24",
+      "sizeBytes": 100452,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal008.aye-aye",
+      "sha256": "1fc82f62392df93784ed826d50741c3e333ae25dc954620944732b5ce70b8fda",
+      "sizeBytes": 107072,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal008.beaver",
+      "sha256": "4dba8a2638c231052e7a062e25e33b391839e4b305f54c8214159e8b74e33c8f",
+      "sizeBytes": 101748,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal008.chihuahua",
+      "sha256": "503e2162a1becad130d0155c8f277a99b15b993413d40c92337d2632be3c4346",
+      "sizeBytes": 95968,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal008.chinchilla",
+      "sha256": "2f3f790e802c5645387d37245657151119829f560aba85f4e7f7ea5c59377936",
+      "sizeBytes": 100448,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal008.hoopoe",
+      "sha256": "497db6b6d5b5bc72bfa542504dfcd5622eaf431d82eddde7bdb4169553bf6acc",
+      "sizeBytes": 101064,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal008.manatee",
+      "sha256": "3b49810e97c0fd31922bb7f836c967b5e2c6e6b140a227507a5d6b2e7de13962",
+      "sizeBytes": 92252,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal008.parrotfish",
+      "sha256": "6a0f85aaa4471104b0817f1d542a8aba4cebf130ad891a59dd252bde0640c9b8",
+      "sizeBytes": 99740,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal008.proboscismonkey",
+      "sha256": "830a37e6def4c989e2797eb5a97f2d6c030e7ac632bdabebff0923263f78022e",
+      "sizeBytes": 102820,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal008.sawfish",
+      "sha256": "a6673aec8b2cdb120a2b8157e37bc0fd3bc868655daa329eec05e0a669b8e53f",
+      "sizeBytes": 94120,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal008.tiger",
+      "sha256": "552c021568831bf24f4aa9eca85f5cd07f63af64cbfc4919e48879bb93cc2035",
+      "sizeBytes": 106876,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal009.archerfish",
+      "sha256": "f8dd5974ca0d62674c6b06145430afe5705f1649e7115ad5aec23ffdc3287add",
+      "sizeBytes": 96412,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal009.bird-of-paradise",
+      "sha256": "a5de276c73fb5c2714b40c0d7d1805714f9d95c77417598ff3088e08261d0721",
+      "sizeBytes": 92508,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal009.brahmachicken",
+      "sha256": "8f56dadb9e7ae4ae23c2a8da6e58e4f7e198c92e7e3bc60ac3cefffb57b1db59",
+      "sizeBytes": 97800,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal009.eland",
+      "sha256": "5de668f9dc5f797bd7a9327a152cb66e2b37bace05567214381abff55ec56d9c",
+      "sizeBytes": 101280,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal009.kingfisher",
+      "sha256": "19fd0fd21bea464fc27e1122749a890d5ab2dbec6d84825735c492b972813e6b",
+      "sizeBytes": 89380,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal009.moorishidol",
+      "sha256": "b130977f098a6158ff28dd19798c078397be168375636f3ea5f987129bfbec49",
+      "sizeBytes": 93140,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal009.poitoudonkey",
+      "sha256": "c8374a7956f5c2960077dfb66135d69e0db91dad0908118e4ad38fd46290fae2",
+      "sizeBytes": 98764,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal009.tarsier",
+      "sha256": "3de1ded5b49235cd5803716527552b56ff5df547e540d3c3a0506c78cd925d18",
+      "sizeBytes": 100816,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal011.budgie",
+      "sha256": "46b1de35766d779b4b0a97d176109cfe4a6216cc070228a15a5cf3b24feab21e",
+      "sizeBytes": 102132,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal011.gruntsculpin",
+      "sha256": "f78f4c55d29e613f8893af635e14a6598c79b43b514f978ce5379682acea47d4",
+      "sizeBytes": 89972,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal011.mouflon",
+      "sha256": "794c4d544a37b4a42e4e9d8473659d027501b8d2bdd92216a9da0aaa92e15d7d",
+      "sizeBytes": 96436,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal011.razorbill",
+      "sha256": "b37a2a4e4498abe566338051f62a3e9ff0a7ad842c0108605512a758c4015785",
+      "sizeBytes": 91164,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal011.skulldeer",
+      "sha256": "405785a98eb37f4389f3c7da2b1e157e07e44bdbfbb911bd083afc64fc529dc7",
+      "sizeBytes": 98460,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal011.sturgeon",
+      "sha256": "ba736aa65326d8ce54689a500290deede73d67020b2099008e06204da728ba0d",
+      "sizeBytes": 89604,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal011.sweetlips",
+      "sha256": "42f2eafb548d6623b078e47380b83133ec1f965d0af669f26e4b24a36555dc8e",
+      "sizeBytes": 100324,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal012.babygorilla",
+      "sha256": "295af9b7323aa2079fa871650ae64f88b10ab3d2b40f7c3954cb384d5567be87",
+      "sizeBytes": 99604,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal012.blueswan",
+      "sha256": "c5257d725085f1e78a6e04041f2055812408670ee31137e7bcd33acd3d75a59c",
+      "sizeBytes": 88036,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal012.chimaera",
+      "sha256": "83b314afcabb10aa13a4f9d9b7fb615dc6d9b7cf02ec8e1b25f8a6f172c56ac3",
+      "sizeBytes": 87752,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal012.elephantnosefish",
+      "sha256": "5144ecfcba2255540aa0b31fdeac6bf51b0c0f908682894ab24f7a2dab91a69f",
+      "sizeBytes": 94248,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal012.glassfrog",
+      "sha256": "c4fb0d976ca976939705b82441ab43da14931fc6252ee3397c4676fa230e9daf",
+      "sizeBytes": 103824,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal012.largemouthbass",
+      "sha256": "b25a7c39464776dcda7ae50d0fa619e576fb1a214d0f64b481a610426fe775e2",
+      "sizeBytes": 99452,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal012.palominohorse",
+      "sha256": "be82307815c106d5b75a703418a53dc20761dbce8aa7433e4d6d6039d0605d81",
+      "sizeBytes": 93336,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal012.redhornedowl",
+      "sha256": "3d666054641024567b4ee09921fa7899244ab00850096cc33d9e645c51ba6713",
+      "sizeBytes": 102656,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal012.wildboar",
+      "sha256": "3a67f52bf493b7a3961941bdfd50f318964bc32a0a2281a1deaeb845c4ca476e",
+      "sizeBytes": 93372,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal013.barnowl",
+      "sha256": "9bc5c2d1197cbcc5319a55d7538f6cbaeaae58671e048390f52d5ec2367725b2",
+      "sizeBytes": 91848,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal013.frigatebird",
+      "sha256": "167629a4083dee160914ca1421b05950e97605dca6b72670e0d7606b805cf88b",
+      "sizeBytes": 87792,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal013.goldenpheasant",
+      "sha256": "e3d5a9edf2f3fd614fad58677dc1633c9f2c4c1f33a55bd89f4e1a269ea4e363",
+      "sizeBytes": 97476,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal013.greathornbill",
+      "sha256": "bab060fe0041dd6be2518781ac554848800e83d5a8fabf653da601843d05506f",
+      "sizeBytes": 90588,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal013.ostrich",
+      "sha256": "9ac45543f979ab3ebfa00a4f8c86a2f9b745eecb8bdf60f53c8e5ff702cef584",
+      "sizeBytes": 93904,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal013.pigeon",
+      "sha256": "acb80d58b1a67a7732f77edd1eefa3808a08f1730e963ff182d38c41042c7932",
+      "sizeBytes": 92832,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal013.puffin",
+      "sha256": "9ea4213d0122a899a250d740e3da84b0b43993308c87fbdca911bedfa3503671",
+      "sizeBytes": 90912,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animal013.turaco",
+      "sha256": "f0d58f3b017a3003cedbfd25fde7a1c35fca67dbc22afa79dccf37bdb5693e90",
+      "sizeBytes": 98188,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animalb.bee",
+      "sha256": "7e91ea64305e397c7cd8ecbc144b6d6d7ca9186dd40bd2367adda169d7f49fc6",
+      "sizeBytes": 154724,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animalb.blue",
+      "sha256": "ad387bd90da312dc379eefabc0b4bf29465b32849a26df5062557bf8cb73fa86",
+      "sizeBytes": 162740,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animalb.fugu",
+      "sha256": "66e6c1fb72ceb1954435bae3864b2d8009863e32acce8bdc98f9519e35b1be3c",
+      "sizeBytes": 150152,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animalb.goat",
+      "sha256": "8f52e1bc9392d6cc55509677d5a9465aa00d78b8d50dc424cce3bf2e77f10017",
+      "sizeBytes": 163876,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animalb.marmot",
+      "sha256": "f8c3f8451b5714bdc21e17dc842afd78e657298bcef4bb34fc42cf8cef186f4a",
+      "sizeBytes": 163728,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animalb.rat",
+      "sha256": "1a8d2b6c1bf0ebf2025dab64899c037cd62f9089c1378a8b78ec6640e1311078",
+      "sizeBytes": 152928,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animalb.seal",
+      "sha256": "e7ec63144b01b4981c975a53ed46ac13e056c35ad20272d1390c32d2ec76510b",
+      "sizeBytes": 163552,
+      "animated": true
+    },
+    {
+      "id": "gobkit.animalb.whale",
+      "sha256": "b08ebf6ee177886b174b20a0b3fe1cad196e831c68462691c9945800228759be",
+      "sizeBytes": 149248,
+      "animated": true
+    },
+    {
+      "id": "gobkit.birds.eagle",
+      "sha256": "e6f17b234681aae08c4a890edc14902103fe674c285922eab779b7d72a1502fa",
+      "sizeBytes": 90632,
+      "animated": true
+    },
+    {
+      "id": "gobkit.birds.flamingo",
+      "sha256": "67f1161a31db27eac8b1d01f1388fa16734f030a7e1f83ac3bc8d4b6e8b7721a",
+      "sizeBytes": 89400,
+      "animated": true
+    },
+    {
+      "id": "gobkit.birds.hummingbird",
+      "sha256": "013e4302d3d648cb4b4f71267e6791ecac0b10ecee04d0cbed740b2b379f55f6",
+      "sizeBytes": 83812,
+      "animated": true
+    },
+    {
+      "id": "gobkit.birds.kiwi",
+      "sha256": "ab03f79f6065533f2f13e009ca48eccadd8cd59382ecc4877f4cc3216169e522",
+      "sizeBytes": 90700,
+      "animated": true
+    },
+    {
+      "id": "gobkit.birds.macaw",
+      "sha256": "2c540a246261fdc872338e37076aa7e383776c79b2b54b7e43e3825b655a23aa",
+      "sizeBytes": 92716,
+      "animated": true
+    },
+    {
+      "id": "gobkit.birds.peacock",
+      "sha256": "fee9501102342fc020de97985169feec126d4d478d5ce538375929aad4be148b",
+      "sizeBytes": 100564,
+      "animated": true
+    },
+    {
+      "id": "gobkit.birds.pelican",
+      "sha256": "7760264c41f18c8ae416a96f4e7662c85550deb1db08944338a6e83eb97d153e",
+      "sizeBytes": 88748,
+      "animated": true
+    },
+    {
+      "id": "gobkit.birds.penguin",
+      "sha256": "bb63a584c17436750d4c1699969b633c459b99408f01fa9ea7b20d5ac84fffd5",
+      "sizeBytes": 89552,
+      "animated": true
+    },
+    {
+      "id": "gobkit.birds.rooster",
+      "sha256": "5e33d1d10a2c2fbebc51813d5070e008fe9cde85cd34578226c22ec8996a1840",
+      "sizeBytes": 94856,
+      "animated": true
+    },
+    {
+      "id": "gobkit.birds.toucan",
+      "sha256": "b7703e75511fd8874e51e421d1d685b6e57fb9f960510f3b2f9d6a21f09624f1",
+      "sizeBytes": 89856,
+      "animated": true
+    },
+    {
+      "id": "gobkit.dino.ankylosaurus",
+      "sha256": "117dd0f2c4ebef41e7f323e03c69ce41e308b2c625d785c312ff7d8835e18dfa",
+      "sizeBytes": 157684,
+      "animated": true
+    },
+    {
+      "id": "gobkit.dino.carnotaurus",
+      "sha256": "287ec1167a16b4e974dc0d390dcc2fd0912626a4673ded50232368580cf40606",
+      "sizeBytes": 159392,
+      "animated": true
+    },
+    {
+      "id": "gobkit.dino.oviraptor",
+      "sha256": "b161ec9da05382df105ebf9172806378e070a11ba4b218a09974315c7a3cb228",
+      "sizeBytes": 185144,
+      "animated": true
+    },
+    {
+      "id": "gobkit.dino.pachycephalosaurus",
+      "sha256": "038f60f059996e6e71b9b942e8900c841561cc9061f733822456ff5ef4da6774",
+      "sizeBytes": 157024,
+      "animated": true
+    },
+    {
+      "id": "gobkit.dino.plesiosaurus",
+      "sha256": "ce3d546efb3dcd081b514efeee454f37c87deab0e20d16572432761b93448617",
+      "sizeBytes": 155344,
+      "animated": true
+    },
+    {
+      "id": "gobkit.dino.pterodactylus",
+      "sha256": "42acca1f40b20f7f9675b9919cac956366f6e1810dc5106c4a3274eccafe350f",
+      "sizeBytes": 188684,
+      "animated": true
+    },
+    {
+      "id": "gobkit.dino.spinosaurus",
+      "sha256": "9d16724a5759edf1ffde672fed95f41af90dacda97f85d6435e9d26ec390d4e8",
+      "sizeBytes": 156664,
+      "animated": true
+    },
+    {
+      "id": "gobkit.dino.stegosaurus",
+      "sha256": "5ad3c037edadf700dbb97bb14b469b063859276c3b32abe08345ee7348706e7f",
+      "sizeBytes": 168736,
+      "animated": true
+    },
+    {
+      "id": "gobkit.dino.trex",
+      "sha256": "899d71cb521bc0de99eea33f3b4a5704e3c5aaab1251bae48d76d7cb778735f2",
+      "sizeBytes": 152992,
+      "animated": true
+    },
+    {
+      "id": "gobkit.dino.triceratops",
+      "sha256": "3c69277db89a545de3b7d716d75c97e724705dd72e3b6455ede5db14929c499e",
+      "sizeBytes": 162984,
+      "animated": true
+    },
+    {
+      "id": "gobkit.farm.highlandcow",
+      "sha256": "ae0e83bf40bb67274ca63ceb0ad0dca9d164f4cede4790b20c437dc36b88638e",
+      "sizeBytes": 103680,
+      "animated": true
+    },
+    {
+      "id": "gobkit.farm.holsteincow",
+      "sha256": "d9e4938b5265836212ece95afb3813017e883aeab9150b04c66c1d1460c9084f",
+      "sizeBytes": 102992,
+      "animated": true
+    },
+    {
+      "id": "gobkit.farm.pig",
+      "sha256": "328a0afbf291a693b6d326b314a268189d0cd13170961c16508959d5958af40e",
+      "sizeBytes": 95956,
+      "animated": true
+    },
+    {
+      "id": "gobkit.farm.sheep",
+      "sha256": "184b1e79a69fc1f7a334302b7e184e31ff93b84219a62d566c34245ddac50953",
+      "sizeBytes": 107480,
+      "animated": true
+    },
+    {
+      "id": "kaykit.adventurers.barbarian",
+      "sha256": "e955763a174b64f8cbf9561b6b3974a5256776e97e8f582e10d550f6f944d4a4",
+      "sizeBytes": 458248,
+      "animated": true
+    },
+    {
+      "id": "kaykit.adventurers.knight",
+      "sha256": "aa7e95aa557485ecb6824158a690651487ddcbb1ddf87eecc1d478897961e6d1",
+      "sizeBytes": 504168,
+      "animated": true
+    },
+    {
+      "id": "kaykit.adventurers.mage",
+      "sha256": "9dc16f63b3c0c2a66dca232216e69730e85ffd8846212c34ba2659061e8caa95",
+      "sizeBytes": 434672,
+      "animated": true
+    },
+    {
+      "id": "kaykit.adventurers.rogue-hooded",
+      "sha256": "3d886b8edd1b2d6f7fded56adfcd491d327e29282b11718100b06f915ae74fe5",
+      "sizeBytes": 442816,
+      "animated": true
+    }
+  ]
+}

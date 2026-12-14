@@ -98,15 +98,38 @@ async function readStaged(object) {
   return bytes;
 }
 
-function gcloud(args, maxBuffer) {
+function gcloudOnce(args, maxBuffer) {
   return new Promise((resolve, reject) => {
     execFile(
       "gcloud",
       ["--quiet", "storage", ...args],
       { encoding: "buffer", maxBuffer, timeout: 45_000 },
-      (error, stdout) => (error ? reject(error) : resolve(stdout)),
+      (error, stdout, stderr) => {
+        if (error) {
+          error.stderr = String(stderr ?? "");
+          reject(error);
+        } else resolve(stdout);
+      },
     );
   });
+}
+
+// Only read-back is retried: an interrupted create-only write is resolved by its
+// exact content hash. A digest mismatch is never retried or accepted.
+async function gcloud(args, maxBuffer) {
+  for (let attempt = 0; ; attempt++) {
+    try {
+      return await gcloudOnce(args, maxBuffer);
+    } catch (error) {
+      const transient =
+        (error.killed === true && error.signal === "SIGTERM") ||
+        /\b(?:408|429|500|502|503|504)\b|timed? out|ECONNRESET|EAI_AGAIN|temporarily|service unavailable/i.test(
+          `${error.message} ${error.stderr}`,
+        );
+      if (args[0] !== "cat" || !transient || attempt >= 2) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 150 * (attempt + 1)));
+    }
+  }
 }
 
 // Validate each staged copy before using a single remote object for matching digests.

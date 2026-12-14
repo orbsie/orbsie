@@ -47,6 +47,10 @@ if (command === "objects" && args.shift() === "describe") {
 } else if (command === "cat") {
   const { object, generation } = split(args[0]); const found = state.objects[object];
   if (!found || (generation && found.generation !== generation)) missing(object);
+  if (process.env.MOCK_TRANSIENT_MODEL && object.includes("/models/") && !state.transientRead) {
+    state.transientRead = true; fs.writeFileSync(stateFile, JSON.stringify(state));
+    process.stderr.write("503 service unavailable"); process.exit(1);
+  }
   process.stdout.write(Buffer.from(found.bytes, "base64"));
 } else if (command === "cp") {
   const conditionArg = args.find((arg) => arg.startsWith("--if-generation-match="));
@@ -312,3 +316,19 @@ it("verifies every staged source before promoting multiple packs as one snapshot
   expect(corrupt.status).not.toBe(0);
   expect(corrupt.stderr).toContain("Catalog object failed verification");
 }, 10_000);
+
+it("retries a transient immutable model read before publishing the release pointer", async () => {
+  const directory = await mkdtemp(join(tmpdir(), "orbsie-release-transient-"));
+  temporary.push(directory);
+  const mock = await setupMock(directory);
+  const pack = await stagePack(directory, "transient");
+  await seedPack(mock.stateFile, pack);
+  const result = run(["promote", bucket, "2026.12.transient", pack.staged], {
+    ...mock.env,
+    MOCK_TRANSIENT_MODEL: "1",
+  });
+  expect(result.status, result.stderr).toBe(0);
+  expect(JSON.parse(await readFile(mock.stateFile, "utf8")).transientRead).toBe(
+    true,
+  );
+});

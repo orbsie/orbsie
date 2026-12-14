@@ -98,7 +98,7 @@ describe("bounded asset catalog tools", () => {
       detailFamily: {
         schemaVersion: CATALOG_DETAIL_FAMILY,
         geometrySha256: "a".repeat(64),
-        variants: ["mobile", "standard", "hero"].map((tier, i) => {
+        variants: (["mobile", "standard", "hero"] as const).map((tier, i) => {
           const sha256 = i
             ? createHash("sha256").update(tier).digest("hex")
             : base.sha256;
