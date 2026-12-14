@@ -1,4 +1,8 @@
 import {
+  EDITOR_SCENE_STREAM_HEADER,
+  EDITOR_SCENE_STREAM_VERSION,
+} from "./editor-scene-stream";
+import {
   CATALOG_DETAIL_FAMILY,
   CATALOG_DETAIL_HEADER,
 } from "./catalog-detail-family.mjs";
@@ -137,6 +141,7 @@ export function generationRequest(
       headers: {
         "Content-Type": "application/json",
         [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
+        [EDITOR_SCENE_STREAM_HEADER]: EDITOR_SCENE_STREAM_VERSION,
         [CATALOG_RUNTIME_PROFILE_HEADER]: CATALOG_ARTICULATION_PROFILE,
         [CATALOG_MATERIAL_PROFILE_HEADER]: CATALOG_SURFACE_PROFILE,
         [CATALOG_DETAIL_HEADER]: CATALOG_DETAIL_FAMILY,

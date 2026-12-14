@@ -28,6 +28,11 @@ vi.mock("../src/lib/server/trial", async () => ({
 }));
 
 import { afterEach, expect, it, vi } from "vitest";
+import {
+  EDITOR_SCENE_STREAM_HEADER,
+  EDITOR_SCENE_STREAM_VERSION,
+  EDITOR_UPDATE_REQUIRED,
+} from "../src/lib/editor-scene-stream";
 import { blankProject } from "../src/lib/protocol";
 import { HttpError } from "../src/lib/server/auth";
 import { TrialExhausted } from "../src/lib/server/trial";
@@ -79,6 +84,7 @@ function request(
     path?: string;
     signal?: AbortSignal;
     profile?: string;
+    headers?: Record<string, string>;
   } = {},
 ) {
   const linked = provider !== "free";
@@ -93,6 +99,7 @@ function request(
         ...(options.profile
           ? { "X-Orbsie-Authoring-Profile": options.profile }
           : {}),
+        ...options.headers,
       },
       body: JSON.stringify({
         priorRunId: PRIOR_RUN_ID,
@@ -107,6 +114,73 @@ function request(
     },
   );
 }
+
+const clientHeaders = { "X-Orbsie-Client-Run-Id": NEW_RUN_ID };
+
+it("blocks stale editor review admission while allowing a supported client", async () => {
+  setup();
+  const obsolete = await POST(request("free", {}, { headers: clientHeaders }));
+  expect(obsolete.status).toBe(409);
+  expect(obsolete.headers.get("Set-Cookie")).toBeNull();
+  expect(await obsolete.json()).toMatchObject({
+    code: EDITOR_UPDATE_REQUIRED,
+    error: "Reload Orbsie to continue. No additional review call was used.",
+  });
+  expect(deps.preflight).not.toHaveBeenCalled();
+  expect(deps.trialAvailable).not.toHaveBeenCalled();
+  expect(deps.trialIdentity).not.toHaveBeenCalled();
+  expect(deps.admit).not.toHaveBeenCalled();
+  expect(deps.resume).not.toHaveBeenCalled();
+  const current = await POST(
+    request(
+      "free",
+      {},
+      {
+        headers: {
+          ...clientHeaders,
+          [EDITOR_SCENE_STREAM_HEADER]: EDITOR_SCENE_STREAM_VERSION,
+        },
+      },
+    ),
+  );
+  expect(current.status).toBe(200);
+  expect(deps.admit).toHaveBeenCalledOnce();
+});
+
+it.each(["inspect", "restore"])(
+  "keeps old editor %s available",
+  async (replayMode) => {
+    setup();
+    deps.resume.mockResolvedValueOnce({
+      runId: PRIOR_RUN_ID,
+      remainingCalls: 0,
+      expiresAt: 1_800_000_000_000,
+      trialRemaining: null,
+    });
+    const response = await POST(
+      request(
+        "openrouter",
+        {},
+        {
+          profile: "extended",
+          headers: {
+            ...clientHeaders,
+            "X-Orbsie-Authoring-Replay": replayMode,
+          },
+        },
+      ),
+    );
+    expect(response.status).toBe(200);
+    expect(deps.resume).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        priorRunId: PRIOR_RUN_ID,
+        replayMode,
+      }),
+    );
+    expect(deps.admit).not.toHaveBeenCalled();
+    if (replayMode === "inspect") expect(deps.preflight).not.toHaveBeenCalled();
+  },
+);
 
 it("resumes the existing OpenRouter run with its remaining calls and original deadline", async () => {
   setup();

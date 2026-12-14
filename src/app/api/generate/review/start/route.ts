@@ -1,3 +1,7 @@
+import {
+  editorSceneStreamUnsupported,
+  editorSceneStreamUpdateResponse,
+} from "@/lib/editor-scene-stream";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { z } from "zod";
 import {
@@ -82,6 +86,19 @@ export async function POST(request: Request) {
     checkOrigin(request);
     if (new URL(request.url).search)
       throw new HttpError(400, "Invalid review request.");
+    const replayMode = request.headers.get("X-Orbsie-Authoring-Replay");
+    if (
+      replayMode !== "inspect" &&
+      replayMode !== "restore" &&
+      editorSceneStreamUnsupported(request.headers, "review")
+    ) {
+      observation.terminal({
+        reason: "parser-failure",
+        failureCode: "invalid-input",
+        httpStatus: 409,
+      });
+      return respond(editorSceneStreamUpdateResponse("review"));
+    }
     if (!authoringReviewConfigured())
       throw new HttpError(
         503,
@@ -100,7 +117,6 @@ export async function POST(request: Request) {
       input.provider,
       true,
     );
-    const replayMode = request.headers.get("X-Orbsie-Authoring-Replay");
     const inspect = replayMode === "inspect";
     if (
       replayMode !== null &&

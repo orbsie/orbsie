@@ -1,4 +1,10 @@
 import {
+  EDITOR_SCENE_STREAM_HEADER,
+  EDITOR_SCENE_STREAM_VERSION,
+  EDITOR_UPDATE_REQUIRED,
+  EditorUpdateRequiredError,
+} from "./editor-scene-stream";
+import {
   CATALOG_DETAIL_FAMILY,
   CATALOG_DETAIL_HEADER,
 } from "./catalog-detail-family.mjs";
@@ -213,6 +219,7 @@ async function campaignFetch(
     headers: {
       "Content-Type": "application/json",
       [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
+      [EDITOR_SCENE_STREAM_HEADER]: EDITOR_SCENE_STREAM_VERSION,
       [CATALOG_RUNTIME_PROFILE_HEADER]: CATALOG_ARTICULATION_PROFILE,
       [CATALOG_MATERIAL_PROFILE_HEADER]: CATALOG_SURFACE_PROFILE,
       [CATALOG_DETAIL_HEADER]: CATALOG_DETAIL_FAMILY,
@@ -230,7 +237,14 @@ async function campaignFetch(
 
 async function campaignPost(body: object, signal: AbortSignal) {
   const response = await campaignFetch(body, signal);
-  if (!response.ok) throw new CampaignRequestError(response.status);
+  if (!response.ok) {
+    if (response.status === 409) {
+      const error = await response.json().catch(() => undefined);
+      if (error?.code === EDITOR_UPDATE_REQUIRED)
+        throw new EditorUpdateRequiredError();
+    }
+    throw new CampaignRequestError(response.status);
+  }
   const json: unknown = await response.json();
   signal.throwIfAborted();
   return json;
@@ -1123,6 +1137,7 @@ async function buildCampaign(
       resume: saved && crypto.randomUUID(),
     });
   } catch (error) {
+    if (error instanceof EditorUpdateRequiredError) throw error;
     const conflict =
       saved && error instanceof CampaignRequestError && error.status === 409;
     return initialFailure(
@@ -1474,7 +1489,10 @@ export async function editCampaignFromPrompt(
     AbortSignal.timeout(CAMPAIGN_TIME_LIMIT_MS),
   ]);
   const budget = await startCampaign(input, operationSignal, { scope }).catch(
-    () => undefined,
+    (error: unknown) => {
+      if (error instanceof EditorUpdateRequiredError) throw error;
+      return undefined;
+    },
   );
   if (!budget)
     return input.signal.aborted

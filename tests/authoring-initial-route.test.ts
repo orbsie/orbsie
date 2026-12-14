@@ -33,6 +33,12 @@ vi.mock("@/lib/server/durable-authoring-review", async () => ({
 }));
 
 import { afterEach, expect, it, vi } from "vitest";
+import { CATALOG_PLAYBACK_STREAM_HEADER } from "../src/lib/asset-playback-catalog";
+import {
+  EDITOR_SCENE_STREAM_HEADER,
+  EDITOR_SCENE_STREAM_VERSION,
+  EDITOR_UPDATE_REQUIRED,
+} from "../src/lib/editor-scene-stream";
 import { blankProject } from "../src/lib/protocol";
 import {
   OPENAI_FREE_MODEL,
@@ -96,6 +102,78 @@ function setup() {
     }),
   );
 }
+
+it.each([false, true])(
+  "fences the deployed obsolete editor before free admission (review %s)",
+  async (authoringReview) => {
+    setup();
+    deps.configured.mockReturnValue(true);
+    const response = await POST(
+      request(
+        "free",
+        { authoringReview },
+        {
+          [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
+          "X-Orbsie-Surface-Slots": "1",
+        },
+      ),
+    );
+    expect(response.status).toBe(409);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+    expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBeNull();
+    expect(response.headers.get("X-Orbsie-Request-Id")).toBeTruthy();
+    expect(await response.json()).toEqual({
+      code: EDITOR_UPDATE_REQUIRED,
+      error: "Reload Orbsie to continue. No free build was used.",
+    });
+    expect(deps.preflight).not.toHaveBeenCalled();
+    expect(deps.identity).not.toHaveBeenCalled();
+    expect(deps.claim).not.toHaveBeenCalled();
+    expect(deps.admit).not.toHaveBeenCalled();
+    expect(deps.generate).not.toHaveBeenCalled();
+  },
+);
+
+it("rejects an unknown editor stream version before provider admission", async () => {
+  setup();
+  const response = await POST(
+    request(
+      "openai",
+      {},
+      {
+        [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
+        [EDITOR_SCENE_STREAM_HEADER]: "99",
+      },
+    ),
+  );
+  expect(response.status).toBe(409);
+  expect(await response.json()).toMatchObject({ code: EDITOR_UPDATE_REQUIRED });
+  expect(deps.preflight).not.toHaveBeenCalled();
+  expect(deps.generate).not.toHaveBeenCalled();
+});
+
+it("admits the supported editor stream version", async () => {
+  setup();
+  deps.claim.mockResolvedValue(2);
+  const response = await POST(
+    request(
+      "free",
+      {},
+      {
+        [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
+        [EDITOR_SCENE_STREAM_HEADER]: EDITOR_SCENE_STREAM_VERSION,
+      },
+    ),
+  );
+  expect(response.status).toBe(200);
+  await response.text();
+  expect(deps.preflight).toHaveBeenCalledOnce();
+  expect(deps.claim).toHaveBeenCalledOnce();
+  expect(deps.generate).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ streamCatalogPlayback: true }),
+  );
+});
 
 it("keeps the legacy one-call route when review admission is disabled", async () => {
   setup();

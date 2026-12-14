@@ -1,3 +1,7 @@
+import {
+  EDITOR_SCENE_STREAM_HEADER,
+  EDITOR_SCENE_STREAM_VERSION,
+} from "./editor-scene-stream";
 import { compactSceneGeometry, type Project } from "./protocol";
 import type { SceneReviewImage } from "./review-image";
 import type { SceneReviewPhase } from "./scene-review";
@@ -81,6 +85,7 @@ export function authoringReviewStartRequest(
       headers: {
         "Content-Type": "application/json",
         "X-Orbsie-Client-Run-Id": validatedClientId,
+        [EDITOR_SCENE_STREAM_HEADER]: EDITOR_SCENE_STREAM_VERSION,
         ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"
           ? {
@@ -149,6 +154,7 @@ export function authoringReviewRequest(
       headers: {
         "Content-Type": "application/json",
         "X-Orbsie-Client-Run-Id": validatedClientId,
+        [EDITOR_SCENE_STREAM_HEADER]: EDITOR_SCENE_STREAM_VERSION,
         ...(input.browserModeling ? { "X-Orbsie-Surface-Slots": "1" } : {}),
         ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"

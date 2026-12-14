@@ -1,4 +1,8 @@
 import {
+  editorSceneStreamUnsupported,
+  editorSceneStreamUpdateResponse,
+} from "@/lib/editor-scene-stream";
+import {
   CATALOG_DETAIL_FAMILY,
   CATALOG_DETAIL_HEADER,
 } from "@/lib/catalog-detail-family.mjs";
@@ -266,8 +270,13 @@ export async function POST(request: Request) {
         400,
         "Check the campaign request and its current revision.",
       );
-    await ensureCatalogRelease();
     const data = parsed.data;
+    if (
+      (data.action === "start" || data.action === "generate") &&
+      editorSceneStreamUnsupported(request.headers)
+    )
+      return editorSceneStreamUpdateResponse();
+    await ensureCatalogRelease();
     const identity = await resolveCampaignRunIdentity(request);
     trialCookie = identity.trialCookie;
     if (data.action === "start") {

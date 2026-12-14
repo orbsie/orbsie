@@ -23,6 +23,11 @@ vi.mock("../src/lib/server/trial", async () => ({
 }));
 
 import { afterEach, expect, it, vi } from "vitest";
+import {
+  EDITOR_SCENE_STREAM_HEADER,
+  EDITOR_SCENE_STREAM_VERSION,
+  EDITOR_UPDATE_REQUIRED,
+} from "../src/lib/editor-scene-stream";
 import { blankProject } from "../src/lib/protocol";
 import {
   OPENAI_FREE_MODEL,
@@ -91,13 +96,24 @@ function setup() {
   });
 }
 
-function request(body: Record<string, unknown>, clientRunId?: string) {
+function request(
+  body: Record<string, unknown>,
+  clientRunId?: string,
+  streamVersion: string | false = EDITOR_SCENE_STREAM_VERSION,
+) {
   return new Request("https://orbsie.test/api/generate/review", {
     method: "POST",
     headers: {
       origin: "https://orbsie.test",
       "Content-Type": "application/json",
-      ...(clientRunId ? { "X-Orbsie-Client-Run-Id": clientRunId } : {}),
+      ...(clientRunId
+        ? {
+            "X-Orbsie-Client-Run-Id": clientRunId,
+            ...(streamVersion
+              ? { [EDITOR_SCENE_STREAM_HEADER]: streamVersion }
+              : {}),
+          }
+        : {}),
     },
     body: JSON.stringify({
       runId: "11111111-1111-4111-8111-111111111111",
@@ -109,6 +125,30 @@ function request(body: Record<string, unknown>, clientRunId?: string) {
     }),
   });
 }
+
+it.each([
+  { phase: "review", version: false },
+  { phase: "final-review", version: "99" },
+] as const)(
+  "rejects incompatible editor $phase before its next call",
+  async ({ phase, version }) => {
+    setup();
+    const response = await POST(
+      request({ phase }, "22222222-2222-4222-8222-222222222222", version),
+    );
+    expect(response.status).toBe(409);
+    expect(response.headers.get("Cache-Control")).toBe("no-store");
+    expect(response.headers.get("Set-Cookie")).toBeNull();
+    expect(await response.json()).toEqual({
+      code: EDITOR_UPDATE_REQUIRED,
+      error: "Reload Orbsie to continue. No additional review call was used.",
+    });
+    expect(deps.preflight).not.toHaveBeenCalled();
+    expect(deps.trialIdentity).not.toHaveBeenCalled();
+    expect(deps.admit).not.toHaveBeenCalled();
+    expect(deps.execute).not.toHaveBeenCalled();
+  },
+);
 
 it("preflights and admits free review through OpenRouter without charging the trial again", async () => {
   const provider = "openrouter";

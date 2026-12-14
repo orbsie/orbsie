@@ -164,6 +164,24 @@ beforeEach(async () => {
 afterEach(() => vi.unstubAllGlobals());
 
 describe("generation continuation records", () => {
+  it("tells an incompatible editor to reload without changing its saved scene", async () => {
+    const fetcher = vi.fn(async () =>
+      Response.json(
+        { code: "EDITOR_UPDATE_REQUIRED", error: "untrusted response text" },
+        { status: 409 },
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    await useOrb.getState().run(prompt, connection);
+    const state = useOrb.getState();
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(state.project).toEqual(before);
+    expect(state.generationErrorCode).toBe("EDITOR_UPDATE_REQUIRED");
+    expect(state.error).toBe(
+      "Reload Orbsie to continue. No free build was used.",
+    );
+  });
+
   it("shows a waiting update through two compactions without replaying scene operations", async () => {
     const feed = stream();
     const fetcher = vi.fn(async () => feed.response);

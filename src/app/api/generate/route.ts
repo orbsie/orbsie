@@ -1,4 +1,8 @@
 import {
+  editorSceneStreamUnsupported,
+  editorSceneStreamUpdateResponse,
+} from "@/lib/editor-scene-stream";
+import {
   CATALOG_DETAIL_FAMILY,
   CATALOG_DETAIL_HEADER,
 } from "@/lib/catalog-detail-family.mjs";
@@ -165,6 +169,14 @@ export async function POST(request: Request) {
     ReturnType<typeof createGenerationObservation> | undefined;
   try {
     checkOrigin(request);
+    if (editorSceneStreamUnsupported(request.headers)) {
+      routeObservation.terminal({
+        reason: "parser-failure",
+        failureCode: "invalid-input",
+        httpStatus: 409,
+      });
+      return respond(editorSceneStreamUpdateResponse());
+    }
     const parsed = z
       .object({
         provider: z.enum(["openrouter", "openai", "free"]),

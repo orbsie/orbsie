@@ -1,4 +1,8 @@
-"use client";
+import {
+  EDITOR_UPDATE_REQUIRED,
+  EditorUpdateRequiredError,
+} from "./editor-scene-stream";
+("use client");
 
 import { sceneGameplayVerificationPlans } from "./interaction-prefabs";
 
@@ -212,6 +216,7 @@ import {
 } from "./local-build-checkpoint";
 
 const generationErrorCodes = new Set([
+  EDITOR_UPDATE_REQUIRED,
   "FREE_LIMIT_REACHED",
   "FREE_PROVIDER_UNAVAILABLE",
   "PROVIDER_AUTH_REJECTED",
@@ -2565,6 +2570,11 @@ export const useOrb = create<State>((setState, getState) => ({
       const startBody = await startResponse.json().catch(() => ({}));
       signal.throwIfAborted();
       if (!startResponse.ok) {
+        if (
+          startResponse.status === 409 &&
+          startBody?.code === EDITOR_UPDATE_REQUIRED
+        )
+          throw new EditorUpdateRequiredError("review");
         if (extended && !inspect && startResponse.status === 410)
           resumeUnavailable = true;
         if (extended && startResponse.status === 409) resumeBusy = true;
@@ -2669,8 +2679,11 @@ export const useOrb = create<State>((setState, getState) => ({
         if (!response.ok && failureKind) refreshPriorRunId = true;
         const body = await response.json().catch(() => ({}));
         signal.throwIfAborted();
-        if (!response.ok)
+        if (!response.ok) {
+          if (response.status === 409 && body?.code === EDITOR_UPDATE_REQUIRED)
+            throw new EditorUpdateRequiredError("review");
           throw new AuthoringReviewRequestError(failureKind, body?.error);
+        }
         refreshPriorRunId = true;
         await resolveEditorCatalogForCommands(body?.corrections, signal);
         if (!currentAt(project.revision))
@@ -3469,13 +3482,15 @@ export const useOrb = create<State>((setState, getState) => ({
             await journal.promoteVerified(latest, signal).catch(() => {});
           return { projectId: latest.id, revision: latest.revision };
         }
-      } catch {
+      } catch (error) {
         if (current()) {
           rollbackOnFailure =
             !resumingCampaign &&
             getState().project.revision === before.revision;
           const message =
-            "The campaign build was interrupted. Your last saved levels are safe.";
+            error instanceof EditorUpdateRequiredError
+              ? error.message
+              : "The campaign build was interrupted. Your last saved levels are safe.";
           if (resumingCampaign) notify("failed", message);
           setState({ error: message });
         }
@@ -4662,11 +4677,14 @@ export const useOrb = create<State>((setState, getState) => ({
         if (body?.code === BACKGROUND_REVIEW_READY_CODE)
           backgroundReviewStatus = "ready";
       }
-      if (!response.ok)
+      if (!response.ok) {
+        if (response.status === 409 && body?.code === EDITOR_UPDATE_REQUIRED)
+          throw new EditorUpdateRequiredError("review");
         throw new AuthoringReviewRequestError(
           response.headers.get(REVIEW_FAILURE_KIND_HEADER),
           body?.error,
         );
+      }
       await resolveEditorCatalogForCommands(body?.corrections, reviewSignal);
       reviewSignal.throwIfAborted();
       if (
@@ -5160,6 +5178,8 @@ export const useOrb = create<State>((setState, getState) => ({
             setState({
               generationErrorCode: validatedGenerationErrorCode(body.code),
             });
+          if (response.status === 409 && body.code === EDITOR_UPDATE_REQUIRED)
+            throw new EditorUpdateRequiredError();
           throw Error("Generation request failed.");
         }
         if (signal.aborted || active !== controller) return;
@@ -6119,30 +6139,33 @@ export const useOrb = create<State>((setState, getState) => ({
               : undefined,
           interruptedReviewContinuation,
           ...(pausedAtOutputLimit ? { notice: pauseMessage } : {}),
-          error: pausedAtOutputLimit
-            ? ""
-            : heldBuildRecovery
-              ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-              : localEditFailure
-                ? error.message
-                : correctionRejected
-                  ? REVIEW_CORRECTION_GEOMETRY_ERROR
-                  : reviewStarted ||
-                      interruptedReviewContinuation?.reviewProfile ===
-                        "extended"
-                    ? (reviewFailureCopy ??
-                      "Scene saved, but review could not finish. Your world is safe.")
-                    : buildRecovery
-                      ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-                      : stale
-                        ? "Generation stopped after the account changed. Your last working scene is safe."
-                        : catalogMissing
-                          ? "A catalog model could not be loaded. Your last working scene is safe."
-                          : generationFailureCopy(
-                              failureReason ?? "parser-failure",
-                              sceneFailure?.application?.reason,
-                              sceneFailure,
-                            ),
+          error:
+            error instanceof EditorUpdateRequiredError
+              ? error.message
+              : pausedAtOutputLimit
+                ? ""
+                : heldBuildRecovery
+                  ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
+                  : localEditFailure
+                    ? error.message
+                    : correctionRejected
+                      ? REVIEW_CORRECTION_GEOMETRY_ERROR
+                      : reviewStarted ||
+                          interruptedReviewContinuation?.reviewProfile ===
+                            "extended"
+                        ? (reviewFailureCopy ??
+                          "Scene saved, but review could not finish. Your world is safe.")
+                        : buildRecovery
+                          ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
+                          : stale
+                            ? "Generation stopped after the account changed. Your last working scene is safe."
+                            : catalogMissing
+                              ? "A catalog model could not be loaded. Your last working scene is safe."
+                              : generationFailureCopy(
+                                  failureReason ?? "parser-failure",
+                                  sceneFailure?.application?.reason,
+                                  sceneFailure,
+                                ),
         });
         if (pausedAtOutputLimit)
           publishActivity("paused", pauseMessage, checkpoint.revision);

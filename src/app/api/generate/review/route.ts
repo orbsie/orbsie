@@ -1,4 +1,8 @@
 import {
+  editorSceneStreamUnsupported,
+  editorSceneStreamUpdateResponse,
+} from "@/lib/editor-scene-stream";
+import {
   MAX_SCENE_GAMEPLAY_SUITES,
   sceneGameplayVerificationPlans,
 } from "@/lib/interaction-prefabs";
@@ -236,6 +240,14 @@ export async function POST(request: Request) {
     checkOrigin(request);
     if (new URL(request.url).search)
       throw new HttpError(400, "Invalid review request.");
+    if (editorSceneStreamUnsupported(request.headers, "review")) {
+      observation.terminal({
+        reason: "parser-failure",
+        failureCode: "invalid-input",
+        httpStatus: 409,
+      });
+      return respond(editorSceneStreamUpdateResponse("review"));
+    }
     if (!authoringReviewConfigured())
       throw new HttpError(
         503,

@@ -17,6 +17,11 @@ import {
   editCampaignFromPrompt,
 } from "../src/lib/campaign-client";
 import { campaignLevelProject } from "../src/lib/campaign-world";
+import {
+  EDITOR_SCENE_STREAM_HEADER,
+  EDITOR_SCENE_STREAM_VERSION,
+  EDITOR_UPDATE_REQUIRED,
+} from "../src/lib/editor-scene-stream";
 import { gameProgramSchema } from "../src/lib/game-program";
 import type { GameVerificationPlan } from "../src/lib/game-verification-plan";
 import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
@@ -156,7 +161,12 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function post(body: object, cookie?: string, signal?: AbortSignal) {
+function post(
+  body: object,
+  cookie?: string,
+  signal?: AbortSignal,
+  extraHeaders?: Record<string, string>,
+) {
   return POST(
     new Request(`${app}/api/generate/campaign`, {
       method: "POST",
@@ -164,6 +174,7 @@ function post(body: object, cookie?: string, signal?: AbortSignal) {
         origin: app,
         "Content-Type": "application/json",
         ...(cookie && { cookie }),
+        ...extraHeaders,
       },
       body: JSON.stringify(body),
       signal,
@@ -219,6 +230,46 @@ function initialScene(handle: object) {
     capturePlan: true,
   };
 }
+
+it("rejects obsolete campaign starts and generation before reserving work", async () => {
+  const obsolete = { [CATALOG_PLAYBACK_STREAM_HEADER]: "1" };
+  const startBody = {
+    ...startRequest(),
+    provider: "openai",
+    model: openaiModel,
+  };
+  const response = await post(startBody, undefined, undefined, obsolete);
+  expect(response.status).toBe(409);
+  expect(response.headers.get("set-cookie")).toBeNull();
+  expect(await response.json()).toMatchObject({ code: EDITOR_UPDATE_REQUIRED });
+  expect(startRun).not.toHaveBeenCalled();
+  expect(openaiDiscovery).not.toHaveBeenCalled();
+  expect(claim).not.toHaveBeenCalled();
+  expect(inference).not.toHaveBeenCalled();
+
+  // A headerless integration can still start a run. An obsolete editor must
+  // not spend an inference slot even when it already holds a valid handle.
+  const { handle, cookie } = await start();
+  const rejected = await post(
+    initialScene(handle),
+    cookie,
+    undefined,
+    obsolete,
+  );
+  expect(rejected.status).toBe(409);
+  expect(await rejected.json()).toMatchObject({ code: EDITOR_UPDATE_REQUIRED });
+  expect(claim).not.toHaveBeenCalled();
+  expect(inference).not.toHaveBeenCalled();
+
+  const current = {
+    ...obsolete,
+    [EDITOR_SCENE_STREAM_HEADER]: EDITOR_SCENE_STREAM_VERSION,
+  };
+  const admitted = await post(initialScene(handle), cookie, undefined, current);
+  expect(admitted.status).toBe(200);
+  expect(claim).toHaveBeenCalledOnce();
+  expect(inference).toHaveBeenCalledOnce();
+});
 
 it("starts an anonymous run on the exact world without opening an inference slot", async () => {
   const { response, handle, setCookie, remainingCalls, expiry } = await start();
@@ -504,7 +555,9 @@ it("does not start a second OpenRouter call after an incomplete provider stream"
 
 it("cancels the run under the cookie owner without touching OpenRouter", async () => {
   const { handle, authority, cookie } = await start();
-  const response = await post({ action: "cancel", handle }, cookie);
+  const response = await post({ action: "cancel", handle }, cookie, undefined, {
+    [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
+  });
   expect(response.status).toBe(200);
   expect(await response.json()).toEqual({ status: "cancelled" });
   expect(cancelRun).toHaveBeenCalledExactlyOnceWith(authority);
@@ -694,6 +747,9 @@ it("carries exact catalog models through both stages and a selected shared-asset
     if (url !== "/api/generate/campaign") return providerFetch(url, options);
     const headers = new Headers(options.headers);
     expect(headers.get(CATALOG_PLAYBACK_STREAM_HEADER)).toBe("1");
+    expect(headers.get(EDITOR_SCENE_STREAM_HEADER)).toBe(
+      EDITOR_SCENE_STREAM_VERSION,
+    );
     headers.set("origin", app);
     if (cookie) headers.set("cookie", cookie);
     const browserAssets = descriptors.filter(({ id }) => isAssetId(id));
@@ -1073,6 +1129,8 @@ it("only finishes a verified continuation and preserves every saved stage, proof
     post(
       { action: "finish", handle, project, baseProject: saved, ...extra },
       cookie,
+      undefined,
+      { [CATALOG_PLAYBACK_STREAM_HEADER]: "1" },
     );
   expect((await finish(completed, { followUp: true })).status).toBe(409);
   expect((await finish(completed, { baseProject: undefined })).status).toBe(

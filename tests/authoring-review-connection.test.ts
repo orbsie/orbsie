@@ -44,6 +44,7 @@ describe("authoring review request", () => {
     expect(request.init.headers).toEqual({
       "Content-Type": "application/json",
       "X-Orbsie-Client-Run-Id": clientRunId,
+      "X-Orbsie-Editor-Scene-Stream": "1",
     });
     expect(JSON.parse(request.init.body as string)).toEqual({
       priorRunId: runId,
@@ -90,6 +91,7 @@ describe("authoring review request", () => {
     expect(request.init.headers).toEqual({
       "Content-Type": "application/json",
       "X-Orbsie-Client-Run-Id": clientRunId,
+      "X-Orbsie-Editor-Scene-Stream": "1",
       "X-Orbsie-Surface-Slots": "1",
     });
     expect(request.init.credentials).toBe("same-origin");

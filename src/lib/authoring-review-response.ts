@@ -1,3 +1,4 @@
+import { EditorUpdateRequiredError } from "./editor-scene-stream";
 import { MAX_CATALOG_LOOKUP_ROUNDS } from "./generation-rounds";
 import { z } from "zod";
 import {
@@ -39,6 +40,7 @@ export function savedAuthoringReviewFailureCopy(
   error: unknown,
   retryProfile?: AuthoringReviewProfile,
 ): string | undefined {
+  if (error instanceof EditorUpdateRequiredError) return error.message;
   if (!(error instanceof AuthoringReviewRequestError)) return;
   let reason: string;
   switch (error.kind) {
