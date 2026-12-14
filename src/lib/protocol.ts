@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { entityLightSchema, MAX_ENTITY_LIGHTS } from "./entity-light";
 import { gameCampaignManifestSchema } from "./game-campaign";
 import {
   campaignPlanSchema,
@@ -199,6 +200,10 @@ const rampGeometrySchema = z
   );
 export const assetGeometrySchema = z.object({
   kind: z.literal("asset"),
+  animationClip: z
+    .string()
+    .regex(/^clip-[0-9]{1,2}$/)
+    .optional(),
   assetId: z
     .string()
     .max(MAX_CATALOG_ASSET_ID_LENGTH)
@@ -328,6 +333,7 @@ export const entitySchema = z.object({
   parentId: sceneParentIdSchema.optional(),
   color: color.default("#6ead60"),
   materialRole: materialRoleSchema.optional(),
+  light: entityLightSchema.optional(),
   surface: namedSurfaceAssignmentSchema.optional(),
   surfaceSlots: z
     .array(surfaceSlotAssignmentSchema)
@@ -410,6 +416,12 @@ function restoreLinkedGeometry<T extends WorldScene>(project: T): T {
 }
 
 function validateWorldScene(project: WorldScene, context: z.RefinementCtx) {
+  if (project.entities.filter(({ light }) => light).length > MAX_ENTITY_LIGHTS)
+    context.addIssue({
+      code: "custom",
+      path: ["entities"],
+      message: `A world supports at most ${MAX_ENTITY_LIGHTS} local lights.`,
+    });
   if (project.levelLayouts?.length) {
     const groupIds = new Set(project.groups?.map(({ id }) => id));
     const seenLayouts = new Set<string>();
@@ -439,6 +451,19 @@ function validateWorldScene(project: WorldScene, context: z.RefinementCtx) {
     return;
   }
   const entitiesById = new Map(project.entities.map((e) => [e.id, e]));
+  for (const [ruleIndex, rule] of (project.game?.rules ?? []).entries()) {
+    for (const [actionIndex, action] of rule.actions.entries()) {
+      if (
+        action.type === "set_light" &&
+        !entitiesById.get(action.entityId)?.light
+      )
+        context.addIssue({
+          code: "custom",
+          path: ["game", "rules", ruleIndex, "actions", actionIndex],
+          message: "Light actions need an object with an authored local light.",
+        });
+    }
+  }
   for (const [index, entity] of project.entities.entries()) {
     if (
       entity.geometry?.kind === "ramp" &&
@@ -719,6 +744,11 @@ const patchGameModuleCommandSchema = z.strictObject({
   type: z.literal("patch_game_module"),
   ...gameModuleEditSchema.shape,
 });
+const setLightCommandSchema = z.strictObject({
+  type: z.literal("set_light"),
+  id: z.string().regex(/^[\w-]{1,80}$/),
+  light: entityLightSchema.nullable(),
+});
 const setMaterialCommandSchema = z
   .object({
     type: z.literal("set_material"),
@@ -874,6 +904,7 @@ export const commandSchema = z.discriminatedUnion("type", [
   reserveEntityCommandSchema(entitySchema),
   setGeometryCommandSchema(geometrySchema),
   setMaterialCommandSchema,
+  setLightCommandSchema,
   setSurfaceCommandSchema,
   setSurfaceDecalCommandSchema,
   setLabelCommandSchema,
@@ -962,6 +993,7 @@ export function modelCommandSchemaForCapabilities(
     reserveEntity,
     setGeometry,
     setMaterialCommandSchema,
+    setLightCommandSchema,
     surfaceSlotEditing ? setSurfaceCommandSchema : setWholeSurfaceCommandSchema,
     setSurfaceDecalCommandSchema,
     setLabelCommandSchema,
@@ -1770,7 +1802,19 @@ export function applyOperation(
   } else {
     const existing = entities.find((e) => e.id === c.id);
     if (!existing) throw Error("That object no longer exists.");
-    if (c.type === "set_label") {
+    if (c.type === "set_light") {
+      if (
+        c.light &&
+        !existing.light &&
+        entities.filter(({ light }) => light).length >= MAX_ENTITY_LIGHTS
+      )
+        throw Error("This world already has eight local lights.");
+      entities = entities.map((entity) =>
+        entity.id === c.id
+          ? { ...entity, light: c.light ?? undefined }
+          : entity,
+      );
+    } else if (c.type === "set_label") {
       entities = entities.map((entity) =>
         entity.id === c.id ? { ...entity, label: c.label } : entity,
       );

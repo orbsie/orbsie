@@ -38,6 +38,11 @@ const traversalWaypointSchema = z.discriminatedUnion("type", [
 ]);
 const checkSchema = z.discriminatedUnion("type", [
   z.strictObject({ type: z.literal("input-response") }),
+  z.strictObject({
+    type: z.literal("light-intensity"),
+    entityId,
+    ...numericExpectation,
+  }),
   z.strictObject({ type: z.literal("jump") }),
   z.strictObject({
     type: z.literal("outcome"),
@@ -191,6 +196,8 @@ export function gameVerificationCheckLabel(check: GameVerificationCheck) {
       return check.phase === "enter" ? "object contact" : "object separation";
     case "countdown-expirations":
       return "countdown timing";
+    case "light-intensity":
+      return "light intensity";
     case "variable":
       return "game progress";
     case "module-state":

@@ -76,6 +76,8 @@ const sceneCommandTypes = [
   "set_geometry",
   "patch_model_recipe",
   "set_material",
+  "set_light",
+  "bind_interaction_prefab",
   "set_surface",
   "set_surface_decal",
   "set_label",

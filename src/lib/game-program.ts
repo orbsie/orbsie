@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { entityLightIntensitySchema } from "./entity-light";
 import {
   GAME_MODULE_LIMITS,
   applyGameModuleAction,
@@ -241,6 +242,11 @@ export const gameProgramActionSchema = z.discriminatedUnion("type", [
   z.object({ type: z.literal("lose") }),
   z.object({ type: z.literal("reset") }),
   z.object({ type: z.literal("set_color"), entityId, color }),
+  z.strictObject({
+    type: z.literal("set_light"),
+    entityId,
+    intensity: entityLightIntensitySchema,
+  }),
   z.object({
     type: z.literal("set_visibility"),
     entityId,
@@ -633,6 +639,7 @@ export type GameProgramTransform = Partial<
 export type GameProgramEntityOverride = GameProgramTransform & {
   color?: string;
   visible?: boolean;
+  lightIntensity?: number;
 };
 export type GameProgramAnimationState = {
   action: TransformAnimation;
@@ -721,6 +728,7 @@ function collectReferences(program: GameProgram) {
         addVariable(action.name);
       if (
         action.type === "set_color" ||
+        action.type === "set_light" ||
         action.type === "apply_impulse" ||
         action.type === "set_visibility" ||
         action.type === "set_position" ||
@@ -1007,6 +1015,7 @@ export function stepGameProgram(
     const next: GameProgramEntityOverride = { ...previous, ...patch };
     if (
       previous.color === next.color &&
+      previous.lightIntensity === next.lightIntensity &&
       previous.visible === next.visible &&
       transformChannels.every((channel) =>
         samePosition(previous[channel], next[channel]),
@@ -1138,6 +1147,9 @@ export function stepGameProgram(
         break;
       case "reset":
         reset();
+        break;
+      case "set_light":
+        setOverride(action.entityId, { lightIntensity: action.intensity });
         break;
       case "set_color":
         setOverride(action.entityId, { color: action.color });

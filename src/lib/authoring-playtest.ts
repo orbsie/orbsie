@@ -1,3 +1,4 @@
+import { resolvedEntityLightIntensity } from "./entity-light";
 import {
   authoringPlaytestInputSchema,
   type AuthoringPlaytestInput,
@@ -1289,6 +1290,25 @@ async function verifyGameScenarios(
                 ? "passed"
                 : "failed";
           break;
+        case "light-intensity": {
+          const target = project.entities.find(
+            ({ id }) => id === check.entityId,
+          );
+          status =
+            !target?.light || !state
+              ? "inconclusive"
+              : checkComparison(
+                    resolvedEntityLightIntensity(
+                      target,
+                      state.entityOverrides[check.entityId],
+                    ),
+                    check.comparison,
+                    check.value,
+                  )
+                ? "passed"
+                : "failed";
+          break;
+        }
         case "variable":
           status =
             !state ||
