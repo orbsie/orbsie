@@ -139,9 +139,16 @@ import {
 } from "../generation-rounds";
 import {
   OPENAI_CHAT_COMPLETIONS_URL,
+  OPENAI_RESPONSES_URL,
   openAICompletionParameters,
   validOpenAIAPIKey,
 } from "./openai-api";
+import {
+  buildOpenAIResponsesRequest,
+  createOpenAIResponsesToChatStream,
+  type ChatCompletionRequestPayload,
+  type OpenAIResponsesReasoningItem,
+} from "./openai-responses-adapter";
 import {
   generationDiagnostic,
   safeSceneCommandType,
@@ -962,11 +969,6 @@ export async function generateCommands({
     streamSignal,
     () => ({ project: latestProject, provenance, initialReview }),
   );
-  const endpoint = directOpenAI
-    ? OPENAI_CHAT_COMPLETIONS_URL
-    : provider === "openrouter"
-      ? "https://openrouter.ai/api/v1/chat/completions"
-      : "https://ai-gateway.vercel.sh/v1/chat/completions";
   const providerRouting =
     provider === "openrouter" ? openrouterProviderRouting(model) : undefined;
   const deepSeekCorePass = model === DEEPSEEK_FLASH_1017_MODEL;
@@ -1027,6 +1029,18 @@ export async function generateCommands({
         },
       )
     : undefined;
+  const useOpenAIResponses = directOpenAI && Boolean(catalogSession);
+  const endpoint = directOpenAI
+    ? useOpenAIResponses
+      ? OPENAI_RESPONSES_URL
+      : OPENAI_CHAT_COMPLETIONS_URL
+    : provider === "openrouter"
+      ? "https://openrouter.ai/api/v1/chat/completions"
+      : "https://ai-gateway.vercel.sh/v1/chat/completions";
+  const responsesReasoningByCallId = new Map<
+    string,
+    readonly OpenAIResponsesReasoningItem[]
+  >();
   const messageOptions = {
     prompt,
     project,
@@ -1144,7 +1158,15 @@ export async function generateCommands({
     outputFormat,
   });
   async function fetchProvider(body: string, requestSignal: AbortSignal) {
-    captureInput("provider-input", ++providerRound, body);
+    const wireBody = useOpenAIResponses
+      ? JSON.stringify(
+          buildOpenAIResponsesRequest(
+            JSON.parse(body) as ChatCompletionRequestPayload,
+            responsesReasoningByCallId,
+          ),
+        )
+      : body;
+    captureInput("provider-input", ++providerRound, wireBody);
     try {
       return await fetch(endpoint, {
         method: "POST",
@@ -1155,7 +1177,7 @@ export async function generateCommands({
             ? { "HTTP-Referer": "https://orbsie.com", "X-Title": "Orbsie" }
             : {}),
         },
-        body,
+        body: wireBody,
         signal: requestSignal,
         ...(directOpenAI ? { cache: "no-store", redirect: "error" } : {}),
       });
@@ -2105,7 +2127,25 @@ export async function generateCommands({
         ndjsonRecoveryBlocked = false;
         const capture = captureResponse("sse");
         let providerEof = false;
-        const reader = body.getReader();
+        const streamBody = useOpenAIResponses
+          ? body
+              .pipeThrough(
+                new TransformStream<Uint8Array, Uint8Array>({
+                  transform(chunk, transformController) {
+                    capture?.append(chunk);
+                    observation?.noteInputBytes(chunk.byteLength);
+                    observation?.phase("first-byte");
+                    transformController.enqueue(chunk);
+                  },
+                }),
+              )
+              .pipeThrough(
+                createOpenAIResponsesToChatStream((callId, items) => {
+                  responsesReasoningByCallId.set(callId, items);
+                }),
+              )
+          : body;
+        const reader = streamBody.getReader();
         const decoder = new TextDecoder();
         const cancelReader = () => {
           void reader.cancel().catch(() => {});
@@ -2164,9 +2204,11 @@ export async function generateCommands({
                 !streamSignal.aborted && !providerFinishGraceExpired;
               break;
             }
-            capture?.append(value);
-            observation?.noteInputBytes(value.byteLength);
-            observation?.phase("first-byte");
+            if (!useOpenAIResponses) {
+              capture?.append(value);
+              observation?.noteInputBytes(value.byteLength);
+              observation?.phase("first-byte");
+            }
             maybeEmitKeepalive();
             buffer += decoder.decode(value, { stream: true });
             const lines = buffer.split("\n");

@@ -179,6 +179,21 @@ async function recordDoor(page, project, trigger, door, open) {
   const click = await clickTrigger(page, project, trigger);
   const opened = await position(door, open);
   await page.screenshot({ path: join(evidence, `${project.id}-open.png`) });
+  await page.getByRole("region", { name: "Gameplay area" }).focus();
+  await page.keyboard.down("ArrowUp");
+  let passedThrough;
+  try {
+    passedThrough = await observed(
+      page,
+      () => {
+        const p = window.__ORBSIE_GAMEPLAY_READ__?.()?.player?.position;
+        return p && p[2] < -1.2 && p;
+      },
+      null,
+    );
+  } finally {
+    await page.keyboard.up("ArrowUp");
+  }
   await clickTrigger(page, project, trigger);
   const closed = await position(door, source);
   const generation = (await frame(page)).sessionGeneration;
@@ -195,6 +210,7 @@ async function recordDoor(page, project, trigger, door, open) {
     trigger,
     click,
     opened,
+    passedThrough,
     closed,
     restarted: await position(door, source),
   };
@@ -552,6 +568,10 @@ try {
       if (id === "factory-workshop")
         witnesses.push(
           await recordLamp(page, starter.project, "panel", [1.52, 0.04, -0.32]),
+        );
+      if (id === "harbor-lantern")
+        witnesses.push(
+          await recordLamp(page, starter.project, "switch", [1.45, 0.5, -2.02]),
         );
       if (id === "cave-expedition")
         witnesses.push(

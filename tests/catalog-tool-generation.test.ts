@@ -300,18 +300,109 @@ function generateNative(
   });
 }
 
+function responsesStream(...events: object[]) {
+  return new Response(
+    events
+      .map(
+        (event) =>
+          `event: ${(event as { type: string }).type}\ndata: ${JSON.stringify(event)}\n\n`,
+      )
+      .join(""),
+  );
+}
+
+function responsesCompleted(outputTokens?: number) {
+  return {
+    type: "response.completed",
+    response: {
+      status: "completed",
+      ...(outputTokens === undefined
+        ? {}
+        : { usage: { output_tokens: outputTokens } }),
+    },
+  };
+}
+
+function responsesIncomplete(outputTokens?: number) {
+  return {
+    type: "response.incomplete",
+    response: {
+      status: "incomplete",
+      incomplete_details: { reason: "max_output_tokens" },
+      ...(outputTokens === undefined
+        ? {}
+        : { usage: { output_tokens: outputTokens } }),
+    },
+  };
+}
+
+function responsesTextDelta(deltaText: string) {
+  return { type: "response.output_text.delta", delta: deltaText };
+}
+
+function responsesToolEvents(
+  id: string,
+  name: string,
+  args: string,
+  itemId = `fc_${id}`,
+  reasoningEncrypted?: string,
+) {
+  return [
+    ...(reasoningEncrypted
+      ? [
+          {
+            type: "response.output_item.done",
+            item: {
+              id: `rs_${id}`,
+              type: "reasoning",
+              summary: [],
+              encrypted_content: reasoningEncrypted,
+            },
+          },
+        ]
+      : []),
+    {
+      type: "response.output_item.added",
+      item: { id: itemId, type: "function_call", call_id: id, name },
+    },
+    ...(args
+      ? [
+          {
+            type: "response.function_call_arguments.delta",
+            item_id: itemId,
+            delta: args,
+          },
+        ]
+      : []),
+    {
+      type: "response.output_item.done",
+      item: {
+        id: itemId,
+        type: "function_call",
+        call_id: id,
+        name,
+        arguments: args,
+      },
+    },
+  ];
+}
+
 function nativeToolResponse(
   id: string,
   name: string,
   args: unknown,
   tokens?: number,
+  reasoningEncrypted?: string,
 ) {
-  return providerResponse(
-    delta({
-      tool_calls: [{ ...tool(name, JSON.stringify(args)), id }],
-    }),
-    finished("tool_calls"),
-    ...(tokens === undefined ? [] : [usage(tokens)]),
+  return responsesStream(
+    ...responsesToolEvents(
+      id,
+      name,
+      JSON.stringify(args),
+      `fc_${id}`,
+      reasoningEncrypted,
+    ),
+    responsesCompleted(tokens),
   );
 }
 
@@ -319,6 +410,8 @@ const searchBridge = (id = "call_search", tokens = 60) =>
   nativeToolResponse(id, "search_assets", { query: bridgeId }, tokens);
 const envelope = (...commands: object[]) =>
   delta({ content: JSON.stringify({ commands }) });
+const responsesEnvelope = (...commands: object[]) =>
+  responsesTextDelta(JSON.stringify({ commands }));
 const nativeRequest = (fetch: ReturnType<typeof vi.fn>, round: number) =>
   JSON.parse(fetch.mock.calls[round - 1][1].body);
 const nativeRecords = async (stream: ReadableStream<Uint8Array>) =>
@@ -334,18 +427,46 @@ describe("direct Astra catalog lookup", () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(
-        providerResponse(
-          delta({
-            reasoning_content: "not part of a native assistant message",
-          }),
-          delta({ tool_calls: [tool("search_assets", '{"que')] }),
-          delta({
-            tool_calls: [
-              { index: 0, function: { arguments: `ry":"${bridgeId}"}` } },
-            ],
-          }),
-          finished("tool_calls"),
-          usage(100),
+        responsesStream(
+          {
+            type: "response.output_item.done",
+            item: {
+              id: "rs_round1",
+              type: "reasoning",
+              summary: [],
+              encrypted_content: "enc_round1",
+            },
+          },
+          {
+            type: "response.output_item.added",
+            item: {
+              id: "fc_0",
+              type: "function_call",
+              call_id: "call_0",
+              name: "search_assets",
+            },
+          },
+          {
+            type: "response.function_call_arguments.delta",
+            item_id: "fc_0",
+            delta: '{"que',
+          },
+          {
+            type: "response.function_call_arguments.delta",
+            item_id: "fc_0",
+            delta: `ry":"${bridgeId}"}`,
+          },
+          {
+            type: "response.output_item.done",
+            item: {
+              id: "fc_0",
+              type: "function_call",
+              call_id: "call_0",
+              name: "search_assets",
+              arguments: JSON.stringify({ query: bridgeId }),
+            },
+          },
+          responsesCompleted(100),
         ),
       )
       .mockResolvedValueOnce(
@@ -358,10 +479,9 @@ describe("direct Astra catalog lookup", () => {
       )
       .mockResolvedValueOnce(searchBridge("call_recheck", 60))
       .mockResolvedValueOnce(
-        providerResponse(
-          envelope(reserve, geometry, commit),
-          finished("stop"),
-          usage(230),
+        responsesStream(
+          responsesEnvelope(reserve, geometry, commit),
+          responsesCompleted(230),
         ),
       );
     vi.stubGlobal("fetch", fetch);
@@ -393,49 +513,49 @@ describe("direct Astra catalog lookup", () => {
     for (const [index, expectedTokens] of [900, 800, 725, 665].entries()) {
       const request = nativeRequest(fetch, index + 1);
       expect(fetch.mock.calls[index][0]).toBe(
-        "https://api.openai.com/v1/chat/completions",
+        "https://api.openai.com/v1/responses",
       );
       expect(request).toMatchObject({
-        max_completion_tokens: expectedTokens,
+        max_output_tokens: expectedTokens,
         parallel_tool_calls: false,
-        response_format: { type: "json_object" },
-        stream_options: { include_usage: true },
+        text: { format: { type: "json_object" } },
         service_tier: "default",
-        reasoning_effort: "low",
+        reasoning: { effort: "low" },
+        include: ["reasoning.encrypted_content"],
         store: false,
       });
       expect(request).not.toHaveProperty("max_tokens");
-      expect(request.messages).toHaveLength(2 + index * 2);
+      expect(request).not.toHaveProperty("max_completion_tokens");
+      expect(request.tools.every((t: { strict: boolean }) => t.strict === false)).toBe(true);
       expect(
-        request.messages.filter(
-          ({ role }: { role: string }) => role === "user",
+        request.input.filter(
+          (item: { type: string; role?: string }) =>
+            item.type === "message" && item.role === "user",
         ),
       ).toHaveLength(1);
       expect(request.tool_choice).toBe(
         [undefined, "auto", "auto", "none"][index],
       );
     }
-    const finalMessages = nativeRequest(fetch, 4).messages;
-    expect(finalMessages[2]).toEqual({
-      role: "assistant",
-      content: null,
-      tool_calls: [
-        {
-          id: "call_0",
-          type: "function",
-          function: {
-            name: "search_assets",
-            arguments: JSON.stringify({ query: bridgeId }),
-          },
-        },
-      ],
+    const finalInput = nativeRequest(fetch, 4).input;
+    expect(finalInput[1]).toEqual({
+      type: "reasoning",
+      id: "rs_round1",
+      summary: [],
+      encrypted_content: "enc_round1",
     });
-    expect(finalMessages[3]).toMatchObject({
-      role: "tool",
-      tool_call_id: "call_0",
+    expect(finalInput[2]).toEqual({
+      type: "function_call",
+      call_id: "call_0",
+      name: "search_assets",
+      arguments: JSON.stringify({ query: bridgeId }),
     });
-    expect(JSON.parse(finalMessages[3].content).results[0].id).toBe(bridgeId);
-    expect(JSON.parse(finalMessages[5].content)).toMatchObject({
+    expect(finalInput[3]).toMatchObject({
+      type: "function_call_output",
+      call_id: "call_0",
+    });
+    expect(JSON.parse(finalInput[3].output).results[0].id).toBe(bridgeId);
+    expect(JSON.parse(finalInput[5].output)).toMatchObject({
       id: bridgeId,
       sha256: expect.stringMatching(/^[a-f0-9]{64}$/),
     });
@@ -459,13 +579,13 @@ describe("direct Astra catalog lookup", () => {
       .fn()
       .mockResolvedValueOnce(searchBridge())
       .mockResolvedValueOnce(
-        providerResponse(
-          envelope({
+        responsesStream(
+          responsesEnvelope({
             ...commit,
             playtest: { present: false },
             verification: { present: false },
           }),
-          finished("stop"),
+          responsesCompleted(),
         ),
       );
     vi.stubGlobal("fetch", fetch);
@@ -475,12 +595,12 @@ describe("direct Astra catalog lookup", () => {
       }),
     );
     expect(records.at(-1)).toEqual(commit);
-    const format = nativeRequest(fetch, 1).response_format;
+    const format = nativeRequest(fetch, 1).text.format;
     expect(format).toMatchObject({
       type: "json_schema",
-      json_schema: { strict: true },
+      strict: true,
     });
-    expect(nativeRequest(fetch, 2).response_format).toEqual(format);
+    expect(nativeRequest(fetch, 2).text.format).toEqual(format);
   });
 
   it.each([undefined, 0, 773])(
@@ -524,15 +644,21 @@ describe("direct Astra catalog lookup", () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(
-        providerResponse(
-          delta({ content: '{"commands":[{"type":"reserve' }),
-          delta({ tool_calls: [tool("search_assets", '{"query":"bridge"}')] }),
-          finished("tool_calls"),
-          usage(150),
+        responsesStream(
+          responsesTextDelta('{"commands":[{"type":"reserve'),
+          ...responsesToolEvents(
+            "call_0",
+            "search_assets",
+            '{"query":"bridge"}',
+          ),
+          responsesCompleted(150),
         ),
       )
       .mockResolvedValueOnce(
-        providerResponse(envelope(reserve, geometry, commit), finished("stop")),
+        responsesStream(
+          responsesEnvelope(reserve, geometry, commit),
+          responsesCompleted(),
+        ),
       );
     vi.stubGlobal("fetch", fetch);
     const claim = vi.fn(async () => ({ remainingReviewCalls: 2 }));
@@ -554,14 +680,12 @@ describe("direct Astra catalog lookup", () => {
     const second = nativeRequest(fetch, 2);
     expect(second).toMatchObject({
       tool_choice: "none",
-      max_completion_tokens: 750,
-      response_format: { type: "json_object" },
+      max_output_tokens: 750,
+      text: { format: { type: "json_object" } },
     });
-    expect(second.messages.map(({ role }: { role: string }) => role)).toEqual([
-      "system",
-      "user",
-      "system",
-    ]);
+    expect(
+      second.input.map((item: { role?: string }) => item.role),
+    ).toEqual(["user", "developer"]);
   });
 
   it("offers procedural fallback after malformed or oversize tool arguments without echoing them", async () => {
@@ -569,20 +693,19 @@ describe("direct Astra catalog lookup", () => {
     const fetch = vi
       .fn()
       .mockResolvedValueOnce(
-        providerResponse(
-          delta({ tool_calls: [tool("search_assets", invalid)] }),
-          finished("tool_calls"),
-          usage(160),
+        responsesStream(
+          ...responsesToolEvents("call_0", "search_assets", invalid),
+          responsesCompleted(160),
         ),
       )
       .mockResolvedValueOnce(
-        providerResponse(envelope(reserve, commit), finished("stop")),
+        responsesStream(responsesEnvelope(reserve, commit), responsesCompleted()),
       );
     vi.stubGlobal("fetch", fetch);
     const records = await nativeRecords(await generateNative());
     expect(records.slice(1)).toEqual([reserve, commit]);
     expect(nativeRequest(fetch, 2)).toMatchObject({
-      max_completion_tokens: 740,
+      max_output_tokens: 740,
       tool_choice: "none",
     });
     expect(fetch.mock.calls[1][1].body).not.toContain(invalid);
@@ -590,13 +713,12 @@ describe("direct Astra catalog lookup", () => {
 
   it("rejects a tool call after a scene prefix was streamed without rebuilding the prefix", async () => {
     const fetch = vi.fn().mockResolvedValueOnce(
-      providerResponse(
-        delta({
-          content: `{"commands":[${JSON.stringify(reserve)},{"type":"partial`,
-        }),
-        delta({ tool_calls: [tool("search_assets", '{"query":"bridge"}')] }),
-        finished("tool_calls"),
-        usage(150),
+      responsesStream(
+        responsesTextDelta(
+          `{"commands":[${JSON.stringify(reserve)},{"type":"partial`,
+        ),
+        ...responsesToolEvents("call_0", "search_assets", '{"query":"bridge"}'),
+        responsesCompleted(150),
       ),
     );
     vi.stubGlobal("fetch", fetch);
@@ -617,16 +739,18 @@ describe("direct Astra catalog lookup", () => {
       .fn()
       .mockResolvedValueOnce(searchBridge())
       .mockResolvedValueOnce(
-        providerResponse(
-          delta({
-            content: `{"commands":[${JSON.stringify(reserve)},{"type":"partial`,
-          }),
-          finished("length"),
-          usage(840),
+        responsesStream(
+          responsesTextDelta(
+            `{"commands":[${JSON.stringify(reserve)},{"type":"partial`,
+          ),
+          responsesIncomplete(840),
         ),
       )
       .mockResolvedValueOnce(
-        providerResponse(envelope(geometry, commit), finished("stop")),
+        responsesStream(
+          responsesEnvelope(geometry, commit),
+          responsesCompleted(),
+        ),
       );
     vi.stubGlobal("fetch", fetch);
     const claims = ["catalog", "compact"];
@@ -663,16 +787,16 @@ describe("direct Astra catalog lookup", () => {
     ]);
     expect(nativeRequest(fetch, 2)).toMatchObject({
       tool_choice: "none",
-      max_completion_tokens: 840,
+      max_output_tokens: 840,
     });
     const compacted = nativeRequest(fetch, 3);
     expect(compacted).not.toHaveProperty("tools");
     expect(compacted).not.toHaveProperty("parallel_tool_calls");
     expect(compacted).toMatchObject({
-      max_completion_tokens: 900,
-      response_format: { type: "json_object" },
+      max_output_tokens: 900,
+      text: { format: { type: "json_object" } },
     });
-    const resumed = JSON.parse(compacted.messages[1].content);
+    const resumed = JSON.parse(compacted.input[0].content[0].text);
     expect(resumed.continuation.acceptedCommands).toBe(1);
     expect(resumed.project.entities).toMatchObject([
       { id: "bridge", stage: "seed" },
@@ -680,8 +804,8 @@ describe("direct Astra catalog lookup", () => {
     expect(resumed.assetCatalog.map(({ id }: { id: string }) => id)).toContain(
       bridgeId,
     );
-    expect(compacted.messages).toHaveLength(2);
-    expect(JSON.stringify(compacted.messages)).not.toContain('"partial');
+    expect(compacted.input).toHaveLength(1);
+    expect(JSON.stringify(compacted.input)).not.toContain('"partial');
   });
 
   it.each(["TimeoutError", "AbortError"])(
@@ -746,7 +870,7 @@ it("admits explicitly configured catalog lookups while keeping output compaction
     .fn()
     .mockResolvedValueOnce(searchBridge())
     .mockResolvedValueOnce(
-      providerResponse(envelope(reserve), finished("length")),
+      responsesStream(responsesEnvelope(reserve), responsesIncomplete()),
     );
   vi.stubGlobal("fetch", fetch);
   const catalogClaim = vi.fn(async () => true);

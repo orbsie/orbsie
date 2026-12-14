@@ -3,6 +3,7 @@ import { HttpError } from "./auth";
 
 export const OPENAI_CHAT_COMPLETIONS_URL =
   "https://api.openai.com/v1/chat/completions";
+export const OPENAI_RESPONSES_URL = "https://api.openai.com/v1/responses";
 const OPENAI_MODELS_URL = "https://api.openai.com/v1/models";
 export const MAX_OPENAI_API_KEY_LENGTH = 1024;
 
