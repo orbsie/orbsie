@@ -1,5 +1,7 @@
 # Interactive world plan failure
 
+Live on https://orbsie.com from source `b9c35a72cb3954fb618b5bfa5c0b21b8966c9537`, deployment `dpl_8Mscd1z8GVF53REW81ogWANqsgyt`. Optimized build, disconnected 202-file source rebuild and public browser/asset/config checks passed. [Release report](evidence/interactive-world-plan-20261214/production/report.json).
+
 The reported session `violet-maple-ub21ajzs17bqjsdpoq00rdmvkw` failed on request `37d30223-bd20-4500-991c-be93648bfa49`, before any scene commands were applied. Automatic session diagnostics and private retained provider output identified the rejected first record without a new model call. The exact plan passed its strict schema, but the compiler rejected its one interaction verification suite because its intent was `world` rather than `game`.
 
 The request was to build the Little Prince planet with nighttime light switching. Its plan described an open-ended world, a spherical planet, the prince and a lantern, with click traces checking a `lampOn` variable and reset. That is a legitimate world interaction; a win/loss objective is unnecessary.
