@@ -513,7 +513,7 @@ export function createCatalogToolSession(
   }
 
   function searchKits(args: { query: string; limit?: number }): string {
-    const available = new Map(
+    const available = new Map<string, string>(
       release.search.flatMap(({ id }) => {
         const asset = findCatalogAsset(id);
         return asset &&
