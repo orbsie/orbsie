@@ -1126,3 +1126,31 @@ it("forwards a validated viewport screenshot to vision-capable DeepSeek on follo
     { type: "image_url", image_url: { url: png1x1 } },
   ]);
 });
+
+it("rejects a stale catalog visual reference before claiming free usage", async () => {
+  const { findCatalogAsset } = await import("../src/lib/asset-catalog");
+  const asset = findCatalogAsset("kenney.nature.bridge-wood")!;
+  const project = blankProject();
+  const response = await POST(
+    request({
+      project,
+      catalogVisualReference: {
+        version: 1,
+        assetId: asset.id,
+        sha256: asset.sha256,
+        projectId: project.id,
+        revision: project.revision + 1,
+        images: [
+          {
+            angle: "front",
+            image:
+              "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=",
+          },
+        ],
+      },
+    }),
+  );
+  expect(response.status).toBe(400);
+  expect(quota.claim).not.toHaveBeenCalled();
+  expect(quota.admitAuthoring).not.toHaveBeenCalled();
+});

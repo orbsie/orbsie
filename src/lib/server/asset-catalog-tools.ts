@@ -368,18 +368,30 @@ function inspectFacts(assetId: string) {
 export function createCatalogToolSession(
   initialCandidates: readonly AssetPromptMetadata[],
   existingAssetIds: readonly string[] = [],
-  options: { runtimeProfile?: string } = {},
+  options: { runtimeProfile?: string; materialProfile?: string } = {},
 ) {
   const release = activeCatalogRelease();
   const searchIndex = activeCatalogSearchIndex(release);
   const discovered = new Map<string, AssetPromptMetadata>();
   const inspectableIds = new Set<string>();
   for (const candidate of initialCandidates) {
-    if (catalogAssetSupported(candidate.id, options.runtimeProfile))
+    if (
+      catalogAssetSupported(
+        candidate.id,
+        options.runtimeProfile,
+        options.materialProfile,
+      )
+    )
       inspectableIds.add(candidate.id);
   }
   for (const assetId of existingAssetIds) {
-    if (catalogAssetSupported(assetId, options.runtimeProfile))
+    if (
+      catalogAssetSupported(
+        assetId,
+        options.runtimeProfile,
+        options.materialProfile,
+      )
+    )
       inspectableIds.add(assetId);
   }
 
@@ -400,7 +412,11 @@ export function createCatalogToolSession(
         const asset = findCatalogAsset(candidate.id);
         if (
           !asset ||
-          !catalogAssetSupported(candidate.id, options.runtimeProfile)
+          !catalogAssetSupported(
+            candidate.id,
+            options.runtimeProfile,
+            options.materialProfile,
+          )
         )
           return false;
         if (kitSourceId !== undefined && asset.sourceId !== kitSourceId)

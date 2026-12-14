@@ -1,4 +1,8 @@
 import {
+  CATALOG_SURFACE_PROFILE,
+  CATALOG_MATERIAL_PROFILE_HEADER,
+} from "./catalog-material-profile.mjs";
+import {
   CATALOG_ARTICULATION_PROFILE,
   CATALOG_RUNTIME_PROFILE_HEADER,
 } from "./catalog-runtime-profile.mjs";
@@ -101,6 +105,7 @@ export function generationRequest(
         "Content-Type": "application/json",
         [CATALOG_PLAYBACK_STREAM_HEADER]: "1",
         [CATALOG_RUNTIME_PROFILE_HEADER]: CATALOG_ARTICULATION_PROFILE,
+        [CATALOG_MATERIAL_PROFILE_HEADER]: CATALOG_SURFACE_PROFILE,
         ...(options.authoringNotes ? { [AUTHORING_NOTES_HEADER]: "1" } : {}),
         ...(isExtendedAuthoringProvider(connection.provider) &&
         connection.authoringReviewProfile === "extended"

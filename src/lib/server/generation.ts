@@ -246,6 +246,7 @@ export const authoringPromptSections = {
   stagedAuthoring: `STAGED AUTHORING: For composable games, use set_game with the complete data-only program: optional world-space player-center spawn, variables, ordered rules, start/click/collision/collect/input/timer triggers, conditions, and actions including score, win/lose/reset, and movement paths. For a distant game, set game.spawn near its reachable route; keep objectives and movement paths reachable from that spawn. If omitted, authored games keep the default player start. For generated geometry, reserve first, optionally provide a procedural coarse preview, then send one refined generated job; objects referenced by project.game receive refined replacements directly so saved gameplay remains valid. Built-in procedural kinds may carry custom parts in the same object; use them for visible defining details attached to the base shape. Each custom part accepts optional roughness and metalness in [0,1] (for example glossy water roughness 0.1, metallic gold/brass metalness 0.85 and roughness 0.22, satin fabric roughness 0.4, stone/wood roughness 0.82) so distinct surfaces read naturally instead of uniform plastic. A segment custom part uses local-space from/to endpoints and a positive bounded radius; use it for stems, branches, or other visible supports, placing each endpoint at its actual contact point. Custom-part geometry is part-local: apply part scale/rotation/position, then entity/parent transforms before checking world-space contacts. For a root entity at Y=0 with unit scale and no rotation, a unit-height support cylinder top is partY + scaleY/2; a lathe bottom is partY + scaleY*minProfileY (for partY=0.8, scaleY=2, minProfileY=0.1, bottom Y=1.0). When attachment is intended, align transformed detail/support contact bounds with slight overlap and place details on the camera-facing outer/upper surface, not hidden underneath. Preserve intentional floating gaps and embedded forms. Use a lathe for tapered or curved silhouettes and separately colored attached details; its profile points are [radius,height] revolved about part-local Y. On an unrotated root lathe, a surface detail at horizontal distance d from the lathe axis belongs at Y = partY + scaleY*h, where h is the upper profile height interpolated at radius d/scaleX; keep d inside the outer radius so the detail protrudes from the visible upper surface instead of sinking inside. For a pointed fruit shape, put the broad shoulder above the middle and taper the lower profile toward a small tip; a symmetric oval remains round even when made with a lathe. Join a visible leafy cap and stem to the fruit and visibly attach the stem to its support. Build leaves, petals, and leafy tops from several separate thin parts radiating from their attachment point (flattened cones, boxes, or segments), not one flat disc. Use kind custom when no base kind fits. Finish referenced entities to ready before set_game. Replace or clear rules with set_game before removing a referenced object; game:null removes the program. Keep unrelated rules when editing, using current project.game as the baseline. Conclude with commit_revision with a brief friendly message.`,
   supportedCapabilitiesAndOutput: `SUPPORTED CAPABILITIES AND OUTPUT: Entity and group position components may use finite parent-local coordinates from -1,000,000 to 1,000,000 meters; prefer practical nearby values because extreme coordinates have coarser renderer precision. Keep local custom-part positions, scales, and rotations within their bounded schema. Use at most 70 objects. Aim for at most 16 custom parts per object for useful, bounded authoring; the custom-parts geometry schema hard limit is 32 parts per object. Never include arbitrary code, URLs, credentials, scripts, or external assets. The only code-like output permitted is the typed browser-procedural source object when browserModeling is true and its capability instructions explicitly permit it. You may use known local catalog IDs supplied in assetCatalog via kind asset and assetId. Prefer a useful mix of catalog models and newly generated procedural/custom shapes, alternating where they fit; never force an unsuitable substitution. Explicit new-only policy prohibits catalog reuse for that scope, including follow-up edits. Catalog materials keep their authored colors; entity.color alone does not recolor them. If its silhouette conflicts, use procedural/custom geometry; if only its palette conflicts, do likewise unless the user requests supported recoloring with set_material. For object edits preserve all unrelated entities. Return only scene command JSON without Markdown. Each command must match the provided command schema; syntax and validation remain authoritative.`,
   completionBudget: `COMMIT BUDGET: The final command must be one model-issued commit_revision; reserve enough output budget for it. Satisfy the request with the smallest complete set of scene commands, omitting optional decoration or geometry detail before the response budget gets tight. Once all requested entities and game rules are complete, emit commit_revision immediately.`,
+  catalogMotion: `CATALOG MOTION AND ATTACHMENTS: inspect_asset reports exact admitted runtimeProfile.clips and optional nodes with checked source names/rest matrices. To select a starting clip set asset geometry.animationClip to its clip-N ID. Game rules can use {type:"set_animation",entityId,clipId:"clip-N",blendSeconds:0.2}; use only clips actually admitted for that asset. A node named arm-right is an arm pivot, not an inferred hand socket. Attach a ready prop using set_transform with attachment:{parentEntityId:"character-id",nodeId:"node-N"}; its position, rotation and scale are then local to that source node, including the parent's placement/scale. Supply a measured offset to reach the hand rather than leaving an object at the arm pivot. At most eight attachments are supported; attached children cannot also have a group parent or host further attachments. To detach, set attachment:null; preserve the existing world placement unless the requested edit moves it. A clip, tag or attachment alone does not implement input behavior; bind tested game rules and verify requested transitions.`,
   planetController: `SPHERICAL PLANETS: For walking around a real small planet choose game.controller:{type:"planet",center:[0,0,0],radius:4}, with radius from 1 to 128 meters. Create matching visual spherical terrain centered there; do not mark the entire sphere solid because the controller supplies its walkable surface. game.spawn is a world position whose direction from center fixes the starting surface point; the player is projected to radius plus its half-height. Omit spawn to start at the north pole. Movement follows the tangent plane and jump/gravity follow local radial up; the play camera and avatar follow around the whole sphere. Orient surface props using their radial normal, keep paths clear, and use bounded solid props only for actual obstacles. A decorative globe with a flat controller does not provide this experience. Keep an existing controller on unrelated edits.`,
   gridController: `GRID MOVEMENT: Choose game.controller:{type:"grid",cellSize:1.5,stepSeconds:0.2,repeat:"hold"} for cardinal motion at spawn height. Right moves +X and up moves -Z. Align cell centers with the spawn lattice and leave room for the 0.44 m player in passages. Use solid geometry in blocked cells and put interactive objects at reachable cell centers. repeat:"press" needs a fresh press per step; release before repeating a key. repeat:"hold" repeats at the chosen cadence. Jump input can still trigger a rule. Omit controller for continuous movement, gravity, and jumping. Keep existing controls unless requested otherwise.`,
   connectedLevels: `CONNECTED SPACES: For continuous games with multiple reachable areas, use build_level_layout to create named zones, physical connections, and routes. A zone needs id, label, center [x,z] relative to origin, size [width,depth], and optional elevation. Use a flat floor or stepped terrain. A connector names its from/to zoneId and kind; use a bridge for matching heights or stairs for a gradual climb. For straight stairs with N steps, the riser is the elevation change divided by N+1, and the tread is the clear edge-to-edge span divided by N. For walk traversal, each riser must be at most ${LEVEL_PHYSICS.walkStepUpMax} m and each tread at least ${LEVEL_PHYSICS.walkStepMinTread} m. For jump traversal, the limits are ${LEVEL_PHYSICS.jumpStepUpMax} m per riser and ${LEVEL_PHYSICS.jumpStepMinTread} m per tread. Give the stairs more horizontal space or split the climb with an intermediate landing when no step count fits. Preserve the requested movement mode. Name spawn, checkpoint and goal endpoints and request return routes where the objective needs backtracking. Read the saved levelLayouts entry and preserve other zones when replacing one zone via revise_level_zone. Add gameplay and verify controls, the actual route, and the objective before committing. Use this for connected continuous spaces in one scene. Save independent games and simple scenes with the usual commands.`,
@@ -508,9 +509,15 @@ function providerCatalogShortlist(
   policy: ReturnType<typeof deriveAssetPolicy>,
   observation?: GenerationObservation,
   runtimeProfile?: string,
+  materialProfile?: string,
 ) {
   const started = performance.now();
-  const assets = assetCatalogForGeneration(project, policy, runtimeProfile);
+  const assets = assetCatalogForGeneration(
+    project,
+    policy,
+    runtimeProfile,
+    materialProfile,
+  );
   observation?.noteCatalogShortlist(assets.length, performance.now() - started);
   return assets;
 }
@@ -766,6 +773,7 @@ export async function generateCommands({
   surfaceSlotEditing = false,
   catalogTools = false,
   catalogRuntimeProfile,
+  catalogMaterialProfile,
   catalogLookupRounds = MAX_CATALOG_LOOKUP_ROUNDS,
   streamCatalogPlayback = false,
   streamAssemblyParameters = true,
@@ -806,6 +814,7 @@ export async function generateCommands({
   catalogTools?: boolean;
   /** Validated client playback capability; absent clients receive static assets. */
   catalogRuntimeProfile?: string;
+  catalogMaterialProfile?: string;
   catalogLookupRounds?: number;
   streamCatalogPlayback?: boolean;
   streamAssemblyParameters?: boolean;
@@ -994,6 +1003,7 @@ export async function generateCommands({
     assetPolicy,
     observation,
     catalogRuntimeProfile,
+    catalogMaterialProfile,
   );
   const catalogSession = useCatalogTools
     ? createCatalogToolSession(
@@ -1001,7 +1011,10 @@ export async function generateCommands({
         project.entities.flatMap(({ geometry }) =>
           geometry?.kind === "asset" ? [geometry.assetId] : [],
         ),
-        { runtimeProfile: catalogRuntimeProfile },
+        {
+          runtimeProfile: catalogRuntimeProfile,
+          materialProfile: catalogMaterialProfile,
+        },
       )
     : undefined;
   const messageOptions = {
@@ -1384,6 +1397,7 @@ export async function generateCommands({
             !catalogAssetSupported(
               command.geometry.assetId,
               catalogRuntimeProfile,
+              catalogMaterialProfile,
             )
           )
             throw new Error(
@@ -1852,6 +1866,7 @@ export async function generateCommands({
             !catalogAssetSupported(
               command.geometry.assetId,
               catalogRuntimeProfile,
+              catalogMaterialProfile,
             )
           )
             throw new Error(

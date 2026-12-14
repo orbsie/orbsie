@@ -1,3 +1,4 @@
+import { CATALOG_SURFACE_PROFILE } from "../catalog-material-profile.mjs";
 import {
   activeCatalogRelease,
   catalogAssetIds,
@@ -38,11 +39,14 @@ export function activeCatalogSearchIndex(
 export function catalogAssetSupported(
   assetId: string,
   runtimeProfile?: string,
+  materialProfile?: string,
 ) {
   const asset = findCatalogAsset(assetId);
   return Boolean(
     asset &&
-    (!asset.runtimeProfile || runtimeProfile === CATALOG_ARTICULATION_PROFILE),
+    (!asset.runtimeProfile ||
+      runtimeProfile === CATALOG_ARTICULATION_PROFILE) &&
+    (!asset.materialProfile || materialProfile === CATALOG_SURFACE_PROFILE),
   );
 }
 
@@ -50,9 +54,10 @@ export function searchCatalogAssets(
   query: string,
   limit = MAX_CATALOG_CANDIDATES,
   runtimeProfile?: string,
+  materialProfile?: string,
 ) {
   return activeCatalogSearchIndex().search(query, limit, (asset) =>
-    catalogAssetSupported(asset.id, runtimeProfile),
+    catalogAssetSupported(asset.id, runtimeProfile, materialProfile),
   );
 }
 
@@ -61,6 +66,7 @@ export function assetCatalogForGeneration(
   project: Pick<Project, "entities">,
   policy: AssetPolicyContext,
   runtimeProfile?: string,
+  materialProfile?: string,
 ): readonly AssetPromptMetadata[] {
   if (policy.requestAssetPolicy === "new-only") return [];
 
@@ -70,7 +76,7 @@ export function assetCatalogForGeneration(
     if (
       geometry?.kind !== "asset" ||
       results.has(geometry.assetId) ||
-      !catalogAssetSupported(geometry.assetId, runtimeProfile)
+      !catalogAssetSupported(geometry.assetId, runtimeProfile, materialProfile)
     )
       return false;
     results.set(geometry.assetId, promptMetadataFor(geometry.assetId));
@@ -85,6 +91,7 @@ export function assetCatalogForGeneration(
     policy.prompt,
     MAX_CATALOG_CANDIDATES,
     runtimeProfile,
+    materialProfile,
   )) {
     if (results.size >= MAX_CATALOG_CANDIDATES) break;
     results.set(asset.id, asset);

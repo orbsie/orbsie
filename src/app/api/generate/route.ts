@@ -1,4 +1,13 @@
 import {
+  catalogVisualReferenceSchema,
+  validateCatalogVisualReference,
+} from "@/lib/catalog-visual-reference";
+import { findCatalogAsset } from "@/lib/asset-catalog";
+import {
+  CATALOG_SURFACE_PROFILE,
+  CATALOG_MATERIAL_PROFILE_HEADER,
+} from "@/lib/catalog-material-profile.mjs";
+import {
   CATALOG_ARTICULATION_PROFILE,
   CATALOG_RUNTIME_PROFILE_HEADER,
 } from "@/lib/catalog-runtime-profile.mjs";
@@ -166,7 +175,7 @@ export async function POST(request: Request) {
         assemblyFit: assemblyFitSchema.optional(),
         generationFeedback: generationFeedbackSchema.optional(),
         reviewImage: z.unknown().optional(),
-        catalogVisualReference: z.unknown().optional(),
+        catalogVisualReference: catalogVisualReferenceSchema.optional(),
         authoringReview: z.boolean().default(false),
         authoringPlan: z.boolean().optional(),
         authoringCheckpoints: z.boolean().optional(),
@@ -196,6 +205,26 @@ export async function POST(request: Request) {
       }
     }
     await ensureCatalogRelease();
+    if (parsed.data.catalogVisualReference) {
+      const reference = parsed.data.catalogVisualReference;
+      const asset = findCatalogAsset(reference.assetId);
+      if (!asset)
+        throw new HttpError(400, "This catalog reference is unavailable.");
+      try {
+        validateCatalogVisualReference(reference, {
+          projectId: parsed.data.project.id,
+          revision: parsed.data.project.revision,
+          selectedId: parsed.data.selected,
+          assetId: asset.id,
+          sha256: asset.sha256,
+        });
+      } catch {
+        throw new HttpError(
+          400,
+          "Choose the catalog reference again for this edit.",
+        );
+      }
+    }
     if (parsed.data.authoringReview && !authoringReviewConfigured())
       throw new HttpError(
         503,
@@ -274,6 +303,11 @@ export async function POST(request: Request) {
     admittedModelId = catalogModel.id;
     admittedReviewImageInput =
       catalogModel.capabilities?.imageInput?.supported === true;
+    if (parsed.data.catalogVisualReference && !admittedReviewImageInput)
+      throw new HttpError(
+        400,
+        "Choose a model that accepts images to use this visual reference.",
+      );
     const outputFormat: GenerationOutputFormat = resolveGenerationOutputFormat({
       provider: connection.provider,
       model: connection.model,
@@ -412,6 +446,11 @@ export async function POST(request: Request) {
       capabilities: catalogModel.capabilities,
       reviewImage: validatedReviewImage,
       maxTokens: requestedOutputTokens,
+      catalogMaterialProfile:
+        request.headers.get(CATALOG_MATERIAL_PROFILE_HEADER) ===
+        CATALOG_SURFACE_PROFILE
+          ? CATALOG_SURFACE_PROFILE
+          : undefined,
       catalogRuntimeProfile:
         request.headers.get(CATALOG_RUNTIME_PROFILE_HEADER) ===
         CATALOG_ARTICULATION_PROFILE

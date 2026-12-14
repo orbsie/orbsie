@@ -1,3 +1,4 @@
+import { CATALOG_SURFACE_PROFILE } from "../src/lib/catalog-material-profile.mjs";
 import { deriveAssetPolicy } from "../src/lib/asset-policy";
 import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
@@ -89,6 +90,34 @@ function execute(
 }
 
 describe("bounded asset catalog tools", () => {
+  it("requires the separate material capability for cutout/emissive records", () => {
+    const cutout = {
+      ...fixtureAsset("Cutout", sourceA.sourceId),
+      materialProfile: {
+        schemaVersion: CATALOG_SURFACE_PROFILE,
+        alphaCutoff: 0.5,
+      },
+    };
+    installFixtureRelease("catalog-material-capability", [cutout]);
+    const candidate = promptMetadataFor(cutout.id);
+    const old = createCatalogToolSession([candidate], [], {
+      runtimeProfile: CATALOG_ARTICULATION_PROFILE,
+    });
+    expect(execute(old, "inspect_asset", { assetId: cutout.id })).toEqual({
+      error: "asset_not_available",
+    });
+    expect(
+      JSON.stringify(execute(old, "search_assets", { query: "blue widget" })),
+    ).not.toContain(cutout.id);
+    const current = createCatalogToolSession([candidate], [], {
+      materialProfile: CATALOG_SURFACE_PROFILE,
+    });
+    expect(
+      execute(current, "inspect_asset", { assetId: cutout.id }),
+    ).toMatchObject({
+      reference: { capabilities: { materialProfile: { alphaCutoff: 0.5 } } },
+    });
+  });
   it("keeps animated records out of older client shortlists and tools", () => {
     const animated = {
       ...fixtureAsset("Animated", sourceA.sourceId),

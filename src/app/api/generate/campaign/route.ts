@@ -1,4 +1,8 @@
 import {
+  CATALOG_SURFACE_PROFILE,
+  CATALOG_MATERIAL_PROFILE_HEADER,
+} from "@/lib/catalog-material-profile.mjs";
+import {
   CATALOG_ARTICULATION_PROFILE,
   CATALOG_RUNTIME_PROFILE_HEADER,
 } from "@/lib/catalog-runtime-profile.mjs";
@@ -529,6 +533,11 @@ export async function POST(request: Request) {
     ]);
     try {
       const candidate = await generateCampaignStage({
+        catalogMaterialProfile:
+          request.headers.get(CATALOG_MATERIAL_PROFILE_HEADER) ===
+          CATALOG_SURFACE_PROFILE
+            ? CATALOG_SURFACE_PROFILE
+            : undefined,
         catalogRuntimeProfile:
           request.headers.get(CATALOG_RUNTIME_PROFILE_HEADER) ===
           CATALOG_ARTICULATION_PROFILE
