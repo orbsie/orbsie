@@ -210,7 +210,7 @@ export function terrainHazeRange(
   const focus =
     Number.isFinite(focusDistance) && focusDistance > 0 ? focusDistance : 40;
   // A close play camera still sees a play area's worth of clear ground.
-  return [Math.max(focus * 1.1, 36), Math.max(focus * 1.6, 72)];
+  return [Math.max(focus * 1.1, 36), Math.max(focus * 1.6, 60)];
 }
 
 export function worldFogAmount(

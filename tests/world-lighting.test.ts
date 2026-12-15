@@ -229,7 +229,10 @@ describe("key light shadow follow", () => {
     );
     const along = new THREE.Vector3(...unit);
     expect(
-      delta.clone().sub(along.multiplyScalar(delta.dot(along))).length(),
+      delta
+        .clone()
+        .sub(along.multiplyScalar(delta.dot(along)))
+        .length(),
     ).toBeLessThan(1e-9);
   });
 
