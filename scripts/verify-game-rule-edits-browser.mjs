@@ -108,9 +108,12 @@ try {
   await expect(page.getByText("Rules updated.", { exact: true })).toBeVisible();
   await expect(page.locator(".game-hud strong")).toHaveText("0");
   report.changedRulesResetScore = true;
-  await expect(page.getByRole("status")).toContainText(
-    "Rules changed. Play restarted",
-  );
+  // The notice's own status; the shell's creation status is always mounted.
+  await expect(
+    page
+      .getByRole("status")
+      .filter({ hasText: "Rules changed. Play restarted" }),
+  ).toContainText("Rules changed. Play restarted");
   report.resetNoticeVisible = true;
   await page.keyboard.press("d", { delay: 100 });
   await expect(page.locator(".game-hud strong")).toHaveText("5");

@@ -23,6 +23,7 @@ import {
   ArrowUp,
   ArrowUpRight,
   Box,
+  Check,
   ChevronDown,
   ChevronLeft,
   Download,
@@ -52,6 +53,7 @@ import {
   type ElementSlot,
 } from "./shell/element-slot";
 import { OrbSlice } from "./shell/orb-slice";
+import { isLaunchWait, ShellAnnouncer } from "./shell/shell-announcer";
 import {
   createPromptStore,
   PromptHasText,
@@ -78,6 +80,15 @@ import {
   authoringEntityLabel,
   type AuthoringActivity,
 } from "@/lib/authoring-activity";
+import {
+  authoringActivityCopy,
+  isInitialAuthoringWait,
+} from "@/lib/authoring-activity-summary";
+import {
+  isLaunchBuild,
+  keptDraftRequestEdit,
+  splitKeptDraftContinuation,
+} from "@/lib/kept-draft-continuation";
 import { connectionNoticeCopy } from "@/lib/connection-messages";
 import { formatWait } from "@/lib/generation-http-failure";
 import { CHATGPT_STALE_CONNECTION_CODE } from "@/lib/chatgpt-connection-errors";
@@ -727,6 +738,36 @@ function useCompactSheet() {
   );
 }
 
+/** Progress lines a build keeps in view; older ones leave the chat. */
+const VISIBLE_PROGRESS_LINES = 3;
+// Read only while idle: a build's own objects arrive while it runs.
+const idleLaunchBuildOf = (state: OrbState) =>
+  !state.building && isLaunchBuild(state);
+
+// Play is the next step after a world's first build until it is played once
+// in this tab. Storage can be unavailable; the set then lasts for the page.
+const PLAYED_SESSION_PREFIX = "orbsie.played:";
+const playedThisPage = new Set<string>();
+function playedInSession(projectId: string) {
+  if (playedThisPage.has(projectId)) return true;
+  try {
+    if (sessionStorage.getItem(PLAYED_SESSION_PREFIX + projectId) !== "1")
+      return false;
+  } catch {
+    return false;
+  }
+  playedThisPage.add(projectId);
+  return true;
+}
+function markPlayedInSession(projectId: string) {
+  playedThisPage.add(projectId);
+  try {
+    sessionStorage.setItem(PLAYED_SESSION_PREFIX + projectId, "1");
+  } catch {
+    // The page-lifetime set still holds it.
+  }
+}
+
 /** A short quote of a request for tooltips and chat markers. */
 function requestQuote(text: string) {
   const line = text.replace(/\s+/g, " ").trim();
@@ -1169,6 +1210,32 @@ export default function Orbsie() {
   const [rendererRetryToken, setRendererRetryToken] = useState(0);
   const rendererAvailabilityRef = useRef<RendererAvailability>("initializing");
   const submittedPrompt = useRef<string | null>(null);
+  // The composer can hold a kept build's own request in place of the
+  // instruction that continues it. Sending that request, as it is or edited,
+  // still continues from the kept objects; clearing the composer or a newer
+  // recovery forgets it.
+  const keptRequestDraft = useRef<{
+    projectId: string;
+    continuation: string;
+  } | null>(null);
+  const rememberKeptRequest = useCallback(() => {
+    const { generationRecovery: recovery, project } = useOrb.getState();
+    const kept = recovery && splitKeptDraftContinuation(recovery.prompt);
+    keptRequestDraft.current =
+      recovery &&
+      kept?.continuation &&
+      recovery.projectId === project.id &&
+      promptStore.get().trim() === kept.request
+        ? { projectId: recovery.projectId, continuation: recovery.prompt }
+        : null;
+  }, [promptStore]);
+  useEffect(
+    () =>
+      promptStore.subscribe(() => {
+        if (!promptStore.get().trim()) keptRequestDraft.current = null;
+      }),
+    [promptStore],
+  );
   const setRendererState = useCallback((next: RendererAvailability) => {
     rendererAvailabilityRef.current = next;
     setRendererAvailability(next);
@@ -1205,14 +1272,17 @@ export default function Orbsie() {
       setGraphicsHelpVisible(true);
       parcelTransitionController.markRendererUnavailable();
       if (wasBuilding) current.stop();
-      setPrompt((draft) =>
-        draft.trim() ? draft : wasBuilding ? (interruptedPrompt ?? "") : draft,
-      );
+      // The user's own request, never the instruction that continues a
+      // kept build.
+      if (wasBuilding && !promptStore.get().trim()) {
+        setPrompt(splitKeptDraftContinuation(interruptedPrompt ?? "").request);
+        rememberKeptRequest();
+      }
       useOrb.getState().set({ notice: "" });
       if (useOrb.getState().phase === "descending")
         useOrb.getState().set({ phase: "editing" });
     },
-    [setRendererState],
+    [promptStore, rememberKeptRequest, setPrompt, setRendererState],
   );
   const retryRenderer = useCallback(() => {
     if (rendererAvailabilityRef.current !== "unavailable" && !graphicsAdvisory)
@@ -3224,6 +3294,22 @@ export default function Orbsie() {
     (state) =>
       latestTerminalActivityOf(state)?.revision === state.project.revision,
   );
+  // A world built from nothing hands over to Play with its first build's
+  // reply as a card. The run's persisted outcome line may follow the reply;
+  // it is not one.
+  const launchBuild = useOrb(idleLaunchBuildOf);
+  const lastReply = messagesAfterActivity.findLast(
+    ({ text }) => text !== latestTerminalActivity?.message,
+  );
+  const completionReply =
+    !s.building &&
+    launchBuild &&
+    latestTerminalActivity?.kind === "completed" &&
+    latestTerminalActivity.projectId === s.projectId &&
+    lastReply?.role === "assistant" &&
+    !historyNoteKind(lastReply)
+      ? lastReply
+      : undefined;
   const interruptedReviewCanResume =
     s.interruptedReviewContinuation?.backgroundConfirmation === true ||
     !hasActivity ||
@@ -3255,7 +3341,8 @@ export default function Orbsie() {
       ? s.interruptedReviewContinuation
       : undefined;
   // Stop returns the prompt to an empty composer at once, even while the
-  // aborted stream is still settling.
+  // aborted stream is still settling. The composer shows the user's own
+  // request, never the instruction that continues a kept draft.
   const refilledStop = useRef(s.stoppedAttempt);
   useEffect(() => {
     const attempt = s.stoppedAttempt;
@@ -3268,8 +3355,9 @@ export default function Orbsie() {
       textarea.current?.value.trim()
     )
       return;
-    setPrompt(attempt.prompt);
-  }, [s.stoppedAttempt]);
+    setPrompt(splitKeptDraftContinuation(attempt.prompt).request);
+    rememberKeptRequest();
+  }, [s.stoppedAttempt, rememberKeptRequest]);
   const editStoppedPrompt = () => {
     const current = useOrb.getState();
     const attempt = current.stoppedAttempt;
@@ -3279,12 +3367,29 @@ export default function Orbsie() {
       current.project.entities.some(({ id }) => id === attempt.selected)
     )
       current.set({ selected: attempt.selected });
-    setPrompt(attempt.prompt);
+    setPrompt(splitKeptDraftContinuation(attempt.prompt).request);
+    rememberKeptRequest();
     window.requestAnimationFrame(() => {
       const field = textarea.current;
       field?.focus();
       field?.setSelectionRange(field.value.length, field.value.length);
     });
+  };
+  // The completion card's way back to the composer.
+  const editAfterBuild = () => {
+    setSheet(true);
+    window.requestAnimationFrame(() => textarea.current?.focus());
+  };
+  // Whether a request asks again for the user's request before a position
+  // in the transcript (the end, for a pending one).
+  const repeatsEarlierRequest = (request: string, index: number) => {
+    const earlier = (
+      index < 0 ? s.projectMessages : s.projectMessages.slice(0, index)
+    ).findLast(({ role }) => role === "user");
+    return (
+      earlier !== undefined &&
+      splitKeptDraftContinuation(earlier.text).request === request
+    );
   };
   const renderProjectMessage = (
     m: (typeof s.projectMessages)[number],
@@ -3292,18 +3397,30 @@ export default function Orbsie() {
     stopped = stoppedAttempt?.messageIndex === index,
     // An Undo or Redo note; the latest one offers Redo while it can apply.
     historyStep = index >= 0 ? historyNoteKind(m) : undefined,
+    // A turn that continues a kept draft carries an instruction, not the
+    // user's words: it reads as a short marker when it asks again for the
+    // request it continues, and as the user's words when they edited the
+    // request or when it is the stopped prompt.
+    continued = m.role === "user"
+      ? splitKeptDraftContinuation(m.text)
+      : undefined,
+    continuation = continued?.continuation === true &&
+      !stopped &&
+      repeatsEarlierRequest(continued.request, index),
   ) => (
     <div
       key={`message-${index}`}
-      className={`message ${m.role}${stopped ? " is-stopped" : ""}${index < 0 ? " is-pending" : ""}${historyStep ? " history-marker" : ""}`}
+      className={`message ${m.role}${stopped ? " is-stopped" : ""}${index < 0 ? " is-pending" : ""}${historyStep ? " history-marker" : ""}${continuation ? " is-continuation" : ""}`}
       data-testid={
         stopped
           ? "stopped-prompt"
           : index < 0
             ? "pending-prompt"
-            : historyStep
-              ? "history-marker"
-              : undefined
+            : continuation
+              ? "continuation-marker"
+              : historyStep
+                ? "history-marker"
+                : undefined
       }
     >
       {m.role === "assistant" &&
@@ -3350,7 +3467,11 @@ export default function Orbsie() {
             }
           </OrbSlice>
         )}
-        <p>{m.text}</p>
+        <p>
+          {continuation
+            ? "Continuing your build…"
+            : (continued?.request ?? m.text)}
+        </p>
         {historyStep && index === s.projectMessages.length - 1 && s.canRedo && (
           <button
             type="button"
@@ -3390,15 +3511,15 @@ export default function Orbsie() {
         <span className="assistant-icon" aria-hidden="true">
           {latest && s.building ? <span className="pulse-orb" /> : "✧"}
         </span>
+        {/* The shell's status region announces updates (ShellAnnouncer). */}
         <div className="authoring-activity-copy">
-          <div
-            role={latest ? "status" : undefined}
-            aria-live={latest ? "polite" : undefined}
-            aria-atomic={latest ? "true" : undefined}
-            aria-label={latest ? "Latest creation update" : undefined}
-          >
-            <p>{activity.message}</p>
-          </div>
+          <p>
+            {authoringActivityCopy(
+              activity,
+              isInitialAuthoringWait(activity) &&
+                isLaunchWait(activity, useOrb.getState()),
+            )}
+          </p>
           {latest &&
             activity.kind === "waiting" &&
             s.building &&
@@ -4315,12 +4436,42 @@ export default function Orbsie() {
     )
       return;
     if (!queued && !campaignResume) cancelDictation.current();
-    const instruction = text.trim();
-    if (!instruction) return;
+    const typed = text.trim();
+    if (!typed) return;
+    // The composer shows a kept build's own request; sending it unchanged
+    // continues from the kept objects, as Continue building does.
+    const recovery = current.generationRecovery;
     const continuedBuild =
-      current.generationRecovery?.prompt === instruction
-        ? current.generationRecovery
+      recovery &&
+      (recovery.prompt === typed ||
+        (recovery.projectId === current.project.id &&
+          splitKeptDraftContinuation(recovery.prompt).continuation &&
+          splitKeptDraftContinuation(recovery.prompt).request === typed))
+        ? recovery
         : undefined;
+    // An edit of that request still continues from the kept objects, with
+    // the user's new words, so they are not built again beside them.
+    const keptRequest = keptRequestDraft.current;
+    const editsKeptRequest =
+      !continuedBuild &&
+      !queued &&
+      !campaignResume &&
+      keptRequest !== null &&
+      keptRequest.projectId === current.project.id &&
+      recovery?.projectId === current.project.id &&
+      recovery.prompt === keptRequest.continuation;
+    const instruction =
+      continuedBuild?.prompt ??
+      (editsKeptRequest
+        ? keptDraftRequestEdit(keptRequest.continuation, typed)
+        : typed);
+    // A request that does not start gives the user's words back, still
+    // continuing the kept build they belong to.
+    const giveBack = () => {
+      setPrompt(typed);
+      if (editsKeptRequest) keptRequestDraft.current = keptRequest;
+      else rememberKeptRequest();
+    };
     const localCloudResume = continuedBuild?.cloudBuildResume;
     const pendingAccountSave = continuedBuild?.pendingAccountSave;
     const buildOwner =
@@ -4509,7 +4660,7 @@ export default function Orbsie() {
         )
           return;
         if (!allowance.enabled || allowance.remaining < 1) {
-          if (!sending && !textarea.current?.value) setPrompt(instruction);
+          if (!sending && !textarea.current?.value) giveBack();
           if (allowance.offline) {
             useOrb.getState().set({
               error: connectionNoticeCopy("offline", {
@@ -4787,8 +4938,7 @@ export default function Orbsie() {
       const outcome = await generation;
       if (isRunRejection(outcome)) {
         // A refused prompt never reached the conversation; give it back.
-        if (!sending && !campaignResume && !textarea.current?.value)
-          setPrompt(instruction);
+        if (!sending && !campaignResume && !textarea.current?.value) giveBack();
         return;
       }
       saved = outcome;
@@ -4804,8 +4954,10 @@ export default function Orbsie() {
         generationWorld() &&
         followUpRef.current?.after !== sequence &&
         !textarea.current?.value
-      )
-        setPrompt(failedRecovery.prompt);
+      ) {
+        setPrompt(splitKeptDraftContinuation(failedRecovery.prompt).request);
+        rememberKeptRequest();
+      }
       const providerFailure = useOrb.getState().generationErrorCode;
       if (
         selectedConnection.provider === "chatgpt-hosted" &&
@@ -4821,7 +4973,7 @@ export default function Orbsie() {
           effort: undefined,
           key: "",
         });
-        if (!campaignResume && !textarea.current?.value) setPrompt(instruction);
+        if (!campaignResume && !textarea.current?.value) giveBack();
         setModal("settings");
       }
       if (
@@ -4846,7 +4998,7 @@ export default function Orbsie() {
             { signedIn: Boolean(user) },
           ),
         );
-        if (!campaignResume && !textarea.current?.value) setPrompt(instruction);
+        if (!campaignResume && !textarea.current?.value) giveBack();
         setModal("settings");
       }
       const freeCode = useOrb.getState().generationErrorCode;
@@ -4863,7 +5015,7 @@ export default function Orbsie() {
           connectionVersion.current === selectedConnectionVersion &&
           submission.current.sequence === sequence
         ) {
-          if (!textarea.current?.value) setPrompt(instruction);
+          if (!textarea.current?.value) giveBack();
           setModalNotice(
             connectionNoticeCopy(
               freeCode === "FREE_POOL_AT_CAPACITY"
@@ -5178,6 +5330,34 @@ export default function Orbsie() {
           ({ id }) => !checkpointResume.completedStepIds.includes(id),
         )
       : undefined;
+  // Play, from the toolbar or a finished build's card.
+  const playDisabled =
+    (s.awaitingCheckedBuild && !checkedBuild) ||
+    ((s.awaitingCheckedBuild || checkedBuild !== undefined) &&
+      rendererAvailability !== "ready");
+  const startPlaying = () => {
+    if (!s.playCheckedBuild()) campaign.play();
+    setSheet(false);
+    focusGameplayRegion();
+  };
+  // A completed build makes Play the primary action until the world is
+  // played once in this tab; Share returns to primary after that. Leaving
+  // Play renders the shell, so marking the play needs no render of its own.
+  useEffect(() => {
+    if (s.playing && !landing && !publicView) markPlayedInSession(s.projectId);
+  }, [s.playing, landing, publicView, s.projectId]);
+  const idleWorldHasObjects = useOrb(
+    (state) => !state.building && state.project.entities.length > 0,
+  );
+  const playInvited =
+    !landing &&
+    !publicView &&
+    !s.playing &&
+    !playDisabled &&
+    idleWorldHasObjects &&
+    latestTerminalActivity?.kind === "completed" &&
+    latestTerminalActivity.projectId === s.projectId &&
+    !playedInSession(s.projectId);
   // Dismissing clears the message. A kept build stays ready to continue
   // from the chat.
   const dismissGenerationFailure = () => {
@@ -5255,8 +5435,11 @@ export default function Orbsie() {
         ? recovery.selected
         : undefined;
     current.set({ selected: selectedId, error: "", notice: "" });
-    setPrompt(recovery.prompt);
-    void submit(recovery.prompt, {
+    // The composer shows the user's request; submit() sends the recovery's
+    // full continuation for it.
+    const request = splitKeptDraftContinuation(recovery.prompt).request;
+    setPrompt(request);
+    void submit(request, {
       selectedOverride: selectedId ?? null,
       retrying: true,
     });
@@ -5460,7 +5643,7 @@ export default function Orbsie() {
     focusGameplayRegion();
   };
   /** Leave a finished round for Edit, with the composer ready to type. */
-  const changeSomething = () => {
+  const leavePlayToEdit = () => {
     countdownHud.update();
     s.set({
       playing: false,
@@ -6199,7 +6382,7 @@ export default function Orbsie() {
                 <Globe2 size={17} />
               </button>
               <button
-                className="primary small"
+                className={`primary small${playInvited ? " is-quiet" : ""}`}
                 onClick={() => setModal("share")}
               >
                 <ArrowUpRight size={16} />
@@ -6295,16 +6478,9 @@ export default function Orbsie() {
             </button>
             <button
               className={s.playing ? "active" : ""}
-              disabled={
-                (s.awaitingCheckedBuild && !checkedBuild) ||
-                ((s.awaitingCheckedBuild || checkedBuild !== undefined) &&
-                  rendererAvailability !== "ready")
-              }
-              onClick={() => {
-                if (!s.playCheckedBuild()) campaign.play();
-                setSheet(false);
-                focusGameplayRegion();
-              }}
+              data-invited={playInvited || undefined}
+              disabled={playDisabled}
+              onClick={startPlaying}
             >
               <Play size={14} fill="currentColor" />
               {newerCheckedBuild
@@ -6385,6 +6561,11 @@ export default function Orbsie() {
               <div
                 id="world-chat"
                 className="chat-messages"
+                // The shell's status region speaks new updates and replies,
+                // so the conversation log itself stays quiet.
+                role="log"
+                aria-label="Conversation"
+                aria-live="off"
                 inert={sheetCollapsed}
                 ref={chat}
                 tabIndex={0}
@@ -6445,11 +6626,29 @@ export default function Orbsie() {
                   )}
                 <OrbSlice select={authoringActivityOf}>
                   {({ activity, wait }) => {
-                    const nonterminalActivity = activity.filter(
-                      (entry) => !isTerminalActivity(entry),
-                    );
+                    // The initial wait gives way to the run's first update,
+                    // a line that repeats the next one is shown once, and
+                    // only the latest progress lines stay in view: a current
+                    // summary, not a log.
+                    const nonterminalActivity = activity
+                      .filter(
+                        (entry, index) =>
+                          !isTerminalActivity(entry) &&
+                          !(
+                            isInitialAuthoringWait(entry) &&
+                            activity
+                              .slice(index + 1)
+                              .some(({ runId }) => runId === entry.runId)
+                          ),
+                      )
+                      .filter(
+                        (entry, index, progress) =>
+                          progress[index + 1]?.runId !== entry.runId ||
+                          progress[index + 1]?.message !== entry.message,
+                      )
+                      .slice(-VISIBLE_PROGRESS_LINES);
                     const terminalCount =
-                      activity.length - nonterminalActivity.length;
+                      activity.filter(isTerminalActivity).length;
                     return nonterminalActivity.map((entry, index) =>
                       renderAuthoringActivity(
                         entry,
@@ -6470,6 +6669,8 @@ export default function Orbsie() {
                     terminalRevisionCurrent
                   )
                     return null;
+                  // The first build's reply closes the turn as its card.
+                  if (message === completionReply) return null;
                   return renderProjectMessage(
                     message,
                     messagesBeforeActivity.length + index,
@@ -6487,6 +6688,33 @@ export default function Orbsie() {
                     );
                   }}
                 </OrbSlice>
+                {completionReply && (
+                  <div
+                    className="message assistant completion-card"
+                    data-testid="completion-card"
+                  >
+                    <span className="completion-mark" aria-hidden="true">
+                      <Check size={14} strokeWidth={2.5} />
+                    </span>
+                    <div>
+                      <p>{completionReply.text}</p>
+                      <div className="completion-actions">
+                        <button
+                          type="button"
+                          className="primary"
+                          disabled={playDisabled}
+                          onClick={startPlaying}
+                        >
+                          <Play size={13} fill="currentColor" />
+                          Play now
+                        </button>
+                        <button type="button" onClick={editAfterBuild}>
+                          Change something
+                        </button>
+                      </div>
+                    </div>
+                  </div>
+                )}
                 {submitting !== null &&
                   !s.building &&
                   renderProjectMessage({ role: "user", text: submitting }, -1)}
@@ -6563,21 +6791,32 @@ export default function Orbsie() {
                     </button>
                   </div>
                 )}
-                {!s.building && suggestions.length > 0 && (
-                  <div className="suggested-edits">
-                    {suggestions.map(({ label, prompt: suggestion }) => (
-                      <button
-                        key={suggestion}
-                        type="button"
-                        onClick={() => {
-                          setPrompt(suggestion);
-                          textarea.current?.focus();
-                        }}
-                      >
-                        {label} <Plus size={12} />
-                      </button>
-                    ))}
-                  </div>
+                {!s.building && !s.playing && suggestions.length > 0 && (
+                  // Ideas for the next change while the composer is empty.
+                  <PromptHasText store={promptStore}>
+                    {(hasText) =>
+                      !hasText && (
+                        <div
+                          className="suggested-edits"
+                          role="group"
+                          aria-label="Ideas to try"
+                        >
+                          {suggestions.map(({ label, prompt: suggestion }) => (
+                            <button
+                              key={suggestion}
+                              type="button"
+                              onClick={() => {
+                                setPrompt(suggestion);
+                                textarea.current?.focus();
+                              }}
+                            >
+                              {label} <Plus size={12} aria-hidden="true" />
+                            </button>
+                          ))}
+                        </div>
+                      )
+                    }
+                  </PromptHasText>
                 )}
               </div>
             </>
@@ -6849,7 +7088,11 @@ export default function Orbsie() {
               </div>
             )}
             <label className="sr-only" htmlFor="prompt">
-              {selected ? "Change this object" : "What experience to build?"}
+              {selected
+                ? "Change this object"
+                : landing
+                  ? "What experience to build?"
+                  : "Describe a change"}
             </label>
             <ComposerPrompt
               store={promptStore}
@@ -6864,6 +7107,13 @@ export default function Orbsie() {
                     : "A little taller? A little more magical?"
               }
               rows={composerLanding ? 2 : 3}
+              focusOnFinePointer={
+                composerLanding &&
+                !publicView &&
+                !modal &&
+                !catalogOpen &&
+                rendererAvailability === "ready"
+              }
               onSubmitShortcut={submitComposer}
               referenceStatus={catalogPreviewStatusFor}
               leading={
@@ -7078,8 +7328,8 @@ export default function Orbsie() {
             <div
               className="scene-caption"
               data-building={nextBuildStep ? "true" : undefined}
-              // The collapsed chat cannot announce progress; the caption does.
-              role={sheetCollapsed ? "status" : undefined}
+              // Progress is announced by the shell's status region, which
+              // speaks whether the chat sheet is open or collapsed.
             >
               <Sun size={15} />
               {nextBuildStep
@@ -7312,7 +7562,7 @@ export default function Orbsie() {
                         type="button"
                         className={resultCardStyles.secondary}
                         onKeyDown={ignoreHeldKey}
-                        onClick={changeSomething}
+                        onClick={leavePlayToEdit}
                       >
                         <MousePointer2 size={14} />
                         Change something
@@ -7579,6 +7829,13 @@ export default function Orbsie() {
         ref={dialog}
         className={modal === "share" ? "modal share-modal" : "modal"}
         aria-label={modal === "share" ? "Share Orb" : undefined}
+        aria-labelledby={
+          modal === "settings"
+            ? "settings-dialog-title"
+            : modal === "account"
+              ? "account-dialog-title"
+              : undefined
+        }
         onCancel={closeDialog}
         onClick={(e) => {
           if (e.target === e.currentTarget) closeDialog();
@@ -7604,7 +7861,7 @@ export default function Orbsie() {
                   <Sparkles />
                 )}
               </span>
-              <h2>A little creative power</h2>
+              <h2 id="settings-dialog-title">A little creative power</h2>
               <p>
                 {connection.provider === "chatgpt-hosted"
                   ? "Your ChatGPT account is connected for this browser session."
@@ -8233,7 +8490,7 @@ export default function Orbsie() {
               <span className="modal-symbol">
                 <Globe2 />
               </span>
-              <h2>
+              <h2 id="account-dialog-title">
                 {user ? `Hello, ${user.name}.` : "A home for your worlds."}
               </h2>
               <p>
@@ -8625,6 +8882,7 @@ export default function Orbsie() {
         follows={chatFollowsLatest}
         scroll={scrollChatToLatest}
       />
+      <ShellAnnouncer />
     </main>
   );
 }

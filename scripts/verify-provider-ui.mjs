@@ -275,7 +275,14 @@ try {
   expect(await page.locator(".chat-messages .authoring-activity").count()).toBe(
     0,
   );
-  expect(await page.locator('.chat-messages [role="status"]').count()).toBe(1);
+  // The shell's one persistent status region speaks updates; the
+  // conversation itself has no live regions.
+  expect(await page.locator('.chat-messages [role="status"]').count()).toBe(0);
+  expect(
+    await page
+      .locator('#shell-status[role="status"]:not(.chat-messages *)')
+      .count(),
+  ).toBe(1);
   checks.flatProductionActivity = await page
     .locator(".chat-messages")
     .evaluate((element) => {
@@ -297,8 +304,9 @@ try {
     });
   expect(checks.flatProductionActivity.finalReplyAfterActivity).toBe(true);
   // This fixture commits immediately: intermediate applied events must be
-  // coalesced away, leaving the initial wait and immediate terminal result.
-  expect(checks.flatProductionActivity.activityCount).toBe(2);
+  // coalesced away, and the initial wait gives way to the run's terminal
+  // result, which is the one activity row left.
+  expect(checks.flatProductionActivity.activityCount).toBe(1);
   checks.immediateBurstCoalesced = true;
   await page.screenshot({ path: `${output}/flat-chat-phone.png` });
   expect(generations).toBe(1);

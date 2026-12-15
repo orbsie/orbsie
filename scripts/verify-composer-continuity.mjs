@@ -410,8 +410,11 @@ try {
   report.checks.followUpTypedWithoutRefocus = true;
 
   releaseGeneration();
+  // The shell's status region also speaks the reply; look in the chat.
   await expect(
-    page.getByText("Your island is alive!", { exact: false }),
+    page
+      .getByRole("log", { name: "Conversation" })
+      .getByText("Your island is alive!", { exact: false }),
   ).toBeVisible({ timeout: WAIT_TIMEOUT });
   await expect(
     page.locator(".authoring-activity-message .pulse-orb"),

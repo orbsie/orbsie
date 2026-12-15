@@ -1,6 +1,11 @@
 "use client";
 
-import { useLayoutEffect, type ReactNode, type RefObject } from "react";
+import {
+  useEffect,
+  useLayoutEffect,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { Mic, MicOff, Square } from "lucide-react";
 import { useDictation } from "@/lib/use-dictation";
 import { usePromptSelector, type PromptStore } from "./prompt-store";
@@ -24,6 +29,7 @@ export function ComposerPrompt({
   leading,
   tools,
   actions,
+  focusOnFinePointer = false,
 }: {
   store: PromptStore;
   textareaRef: RefObject<HTMLTextAreaElement | null>;
@@ -41,6 +47,11 @@ export function ComposerPrompt({
   tools: ReactNode;
   /** The submit, queue and stop controls for this draft. */
   actions: (prompt: string) => ReactNode;
+  /**
+   * Take focus when this becomes true on a mouse or trackpad, unless
+   * something else has it. Touch screens keep their keyboard closed.
+   */
+  focusOnFinePointer?: boolean;
 }) {
   const prompt = usePromptSelector(store, wholePrompt);
   const dictation = useDictation(prompt, store.set, onDictationError);
@@ -52,6 +63,14 @@ export function ComposerPrompt({
         cancelDictation.current = () => undefined;
     };
   }, [cancel, cancelDictation]);
+  useEffect(() => {
+    const field = textareaRef.current;
+    if (!focusOnFinePointer || !field) return;
+    if (!window.matchMedia?.("(pointer: fine)").matches) return;
+    const active = field.ownerDocument.activeElement;
+    if (active && active !== field.ownerDocument.body) return;
+    field.focus({ preventScroll: true });
+  }, [focusOnFinePointer, textareaRef]);
   const status = referenceStatus(prompt);
   return (
     <>

@@ -601,19 +601,23 @@ describe("store authoring activity", () => {
     const seed = getLantern()!;
     const projectId = useOrb.getState().project.id;
     expect(hasPendingAuthoringDraw(projectId, seed)).toBe(true);
+    // Each update reads as a plain summary linked to its object.
     expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
-      message: "Placed a seed for Lantern in the scene.",
+      message: "Planting a lantern…",
       entityId: seed.id,
       projectId,
       revision: useOrb.getState().project.revision,
     });
+    const afterSeed = activities().length;
     reportAuthoringDraw(projectId, { ...seed }, "seed");
     await vi.advanceTimersByTimeAsync(2_000);
-    expect(activities()).not.toContain("Lantern began to glow in the preview.");
+    // A draw of a copy is not the lantern's: nothing is announced.
+    expect(activities()).toHaveLength(afterSeed);
     reportAuthoringDraw(projectId, seed, "seed");
     await vi.advanceTimersByTimeAsync(0);
+    expect(activities()).toHaveLength(afterSeed + 1);
     expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
-      message: "Lantern began to glow in the preview.",
+      message: "Planting a lantern…",
       entityId: seed.id,
     });
 
@@ -623,17 +627,17 @@ describe("store authoring activity", () => {
     expect(hasPendingAuthoringDraw(projectId, seed)).toBe(false);
     expect(hasPendingAuthoringDraw(projectId, next)).toBe(true);
     expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
-      message: "Updated the shape for Lantern in the scene.",
+      message: "Shaping a lantern…",
       entityId: next.id,
     });
-    expect(activities()).not.toContain(
-      "The new shape for Lantern appeared in the preview.",
-    );
+    const afterGeometry = activities().length;
     reportAuthoringDraw(projectId, next, "forming");
     reportAuthoringDraw(projectId, next, "forming");
     await vi.advanceTimersByTimeAsync(2_000);
+    // The two draws of one revision are one update.
+    expect(activities()).toHaveLength(afterGeometry + 1);
     expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
-      message: "Lantern began to take shape in the preview.",
+      message: "Shaping a lantern…",
       entityId: next.id,
     });
 
@@ -644,11 +648,9 @@ describe("store authoring activity", () => {
     await run;
     await vi.advanceTimersByTimeAsync(4_000);
     // Stop keeps the finished lantern and folds the run's progress lines into
-    // its final message.
+    // its final message; the pending ready draw is never published.
     expect(activities().at(-1)).toBe("Stopped. Kept 1 finished object.");
-    expect(activities()).not.toContain(
-      "The new shape for Lantern appeared in the preview.",
-    );
+    expect(activities()).not.toContain("Shaping a lantern…");
   });
 
   it("guards queued entity actions through duplicate labels, removal and ID reuse", async () => {
@@ -691,7 +693,9 @@ describe("store authoring activity", () => {
     await vi.advanceTimersByTimeAsync(2_000);
     const state = useOrb.getState();
     const second = state.authoringActivity.at(-1)!;
-    expect(first.message).toBe(second.message);
+    // Two objects with one label read as two lanterns; links tell them apart.
+    expect(first.message).toBe("Planting a lantern…");
+    expect(second.message).toBe("Planting a second lantern…");
     expect(selectableAuthoringActivityEntity(first, state)?.id).toBe("lantern");
     expect(selectableAuthoringActivityEntity(second, state)?.id).toBe(
       "other-lantern",
@@ -734,7 +738,7 @@ describe("store authoring activity", () => {
     );
     expect(removed.selected).toBeUndefined();
     expect(removed.authoringActivity.at(-1)).toMatchObject({
-      message: "Updated the shape for Lantern in the scene.",
+      message: "Shaping a lantern…",
     });
     expect(removed.authoringActivity.at(-1)).not.toHaveProperty("entityId");
     expect(selectableAuthoringActivityEntity(first, removed)).toBeUndefined();
@@ -759,9 +763,7 @@ describe("store authoring activity", () => {
     reportAuthoringDraw(state.project.id, shaped, "ready");
     await vi.advanceTimersByTimeAsync(2_000);
     const ready = useOrb.getState().authoringActivity.at(-1)!;
-    expect(ready.message).toBe(
-      "The new shape for Lantern appeared in the preview.",
-    );
+    expect(ready.message).toBe("Shaping a lantern…");
     expect(selectableAuthoringActivityEntity(ready, useOrb.getState())).toBe(
       shaped,
     );
@@ -821,8 +823,8 @@ describe("store authoring activity", () => {
     expect(
       useOrb.getState().authoringActivity.map((event) => event.kind),
     ).toEqual(["waiting", "preparing"]);
-    expect(useOrb.getState().authoringActivity.at(-1)?.message).toContain(
-      "Lantern",
+    expect(useOrb.getState().authoringActivity.at(-1)?.message).toBe(
+      "Shaping a lantern…",
     );
 
     build.resolve(browserMetadata);
@@ -886,10 +888,14 @@ describe("store authoring activity", () => {
       useOrb
         .getState()
         .authoringActivity.some(
-          (event) =>
-            event.message === "Previewing changes to Giant pink mushroom.",
+          (event) => event.message === "Updating the mushroom…",
         ),
     ).toBe(true);
+    expect(
+      useOrb
+        .getState()
+        .authoringActivity.some(({ message }) => /^Updated\b/.test(message)),
+    ).toBe(false);
 
     finishStream.resolve();
     await run;

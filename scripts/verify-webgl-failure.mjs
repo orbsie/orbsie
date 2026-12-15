@@ -451,11 +451,13 @@ try {
   await activePrompt.fill("Keep this active generation draft");
   await activePage.getByRole("button", { name: "Create", exact: true }).click();
   await activeFixture.generationStarted;
-  const activeActivity = activePage.locator(
-    '.authoring-activity-message[role="status"]',
-  );
+  // The latest line reads as planning; the shell's status region speaks it.
+  const activeActivity = activePage.locator(".authoring-activity-latest");
   await expect(activeActivity).toBeVisible();
-  await expect(activeActivity).toContainText("Waiting for a response");
+  await expect(activeActivity).toContainText("Planning your world");
+  await expect(
+    activePage.getByRole("status", { name: "Latest creation update" }),
+  ).toContainText("Building your world");
   const injected = await triggerRendererError(
     activePage,
     "Synthetic renderer failure during generation.",
@@ -465,7 +467,7 @@ try {
     "Synthetic renderer failure during generation.",
   );
   const cancelledActivity = activePage.locator(
-    '.authoring-activity-message[role="status"].is-cancelled',
+    ".authoring-activity-message.is-cancelled",
   );
   await expect(cancelledActivity).toContainText(
     "Stopped before anything was finished.",
@@ -473,7 +475,7 @@ try {
   await expect(cancelledActivity).toBeVisible();
   await expect(
     activePage.locator(
-      '.authoring-activity-message[role="status"].is-waiting, .authoring-activity-message[role="status"].is-constructing, .authoring-activity-message[role="status"].is-preparing',
+      ".authoring-activity-message.is-waiting, .authoring-activity-message.is-constructing, .authoring-activity-message.is-preparing",
     ),
   ).toHaveCount(0);
   await expect(

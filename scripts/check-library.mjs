@@ -17,7 +17,9 @@ await p
   .fill("A tiny island treasure hunt");
 await p.getByRole("button", { name: "Create", exact: true }).click();
 await expect(
-  p.getByText("Your island is alive!", { exact: false }),
+  p
+    .getByRole("log", { name: "Conversation" })
+    .getByText("Your island is alive!", { exact: false }),
 ).toBeVisible({ timeout: 25000 });
 await p.getByRole("button", { name: "Back to planet" }).click();
 await p
@@ -25,7 +27,9 @@ await p
   .fill("A garden whose flowers open when clicked");
 await p.getByRole("button", { name: "Create", exact: true }).click();
 await expect(
-  p.getByText("Your little garden is ready.", { exact: false }),
+  p
+    .getByRole("log", { name: "Conversation" })
+    .getByText("Your little garden is ready.", { exact: false }),
 ).toBeVisible({ timeout: 25000 });
 await p.getByRole("button", { name: "Back to planet" }).click();
 await p.getByRole("button", { name: "Your worlds", exact: true }).click();

@@ -450,7 +450,8 @@ async function exercise(config, test) {
     await page.locator("#prompt").fill(modelPrompt);
     await button(page, "Create").click();
     await expect(status(page)).toHaveText(
-      "Generation complete. Changes are applied.",
+      // The status adds the run's reply after its outcome.
+      /^Generation complete\. Changes are applied\./,
       { timeout },
     );
     const initial = await saved(page);
@@ -546,7 +547,8 @@ async function exercise(config, test) {
       );
       assert.equal(records.at(-1)?.failure, "output-limit");
       await expect(status(page)).toHaveText(
-        "Build paused at the output limit. Continue building when you’re ready.",
+        // The status adds any reply of the run after its outcome.
+        /^Build paused at the output limit\. Continue building when you’re ready\./,
         { timeout },
       );
       await expect(button(page, "Stop")).toBeHidden();

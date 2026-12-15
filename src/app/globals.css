@@ -1,4 +1,6 @@
 :root {
+  /* The desktop chat column grows a little on wide screens. */
+  --chat-panel-width: clamp(342px, 24vw, 440px);
   --ink: #254f46;
   --muted: #678078;
   --green: #285d4d;
@@ -310,8 +312,8 @@ html:has(.published-orb) body {
   margin-top: 12px;
 }
 .mode-button {
-  font-size: 10px;
-  color: #7f8e7e;
+  font-size: 0.75rem;
+  color: #56695a;
   background: transparent;
   padding: 4px 0;
   gap: 5px;
@@ -566,7 +568,7 @@ html:has(.published-orb) body {
 .workspace-heading {
   position: absolute;
   z-index: 3;
-  left: 390px;
+  left: calc(var(--chat-panel-width) + 48px);
   right: 390px;
   top: 91px;
   display: flex;
@@ -590,9 +592,16 @@ html:has(.published-orb) body {
 .back-button:hover {
   background: #f1f6e6;
 }
+/* The title sits on a paper chip so it reads over any part of the world. */
 .workspace-heading h2 {
   flex: 0 1 auto;
+  width: fit-content;
+  max-width: 100%;
   min-width: 0;
+  padding: 3px 8px;
+  border-radius: 8px;
+  background: var(--paper);
+  color: var(--ink);
   font-family: "Manrope";
   font-size: 17px;
   font-weight: 600;
@@ -605,7 +614,7 @@ html:has(.published-orb) body {
   left: 20px;
   top: 88px;
   bottom: 22px;
-  width: 342px;
+  width: var(--chat-panel-width);
   border-radius: 19px;
   display: flex;
   flex-direction: column;
@@ -623,9 +632,9 @@ html:has(.published-orb) body {
 .message {
   display: flex;
   gap: 8px;
-  font-size: 12px;
-  line-height: 1.75;
-  margin-bottom: 22px;
+  font-size: 0.875rem;
+  line-height: 1.6;
+  margin-bottom: 20px;
 }
 .message.user {
   background: #edf0e3;
@@ -643,7 +652,7 @@ html:has(.published-orb) body {
   align-items: center;
   gap: 8px;
   margin-top: 6px;
-  font-size: 10px;
+  font-size: 0.75rem;
 }
 .stopped-marker {
   padding: 1px 7px;
@@ -660,9 +669,20 @@ html:has(.published-orb) body {
   text-underline-offset: 2px;
 }
 .message.assistant {
-  color: #6e806c;
-  font-size: 11px;
+  color: #56695a;
   padding-right: 3px;
+}
+/* A turn that continues a kept build is a marker, not the user's words. */
+.message.user.is-continuation {
+  align-items: center;
+  width: fit-content;
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border-color: transparent;
+  background: #e6ecdb;
+  color: #56695a;
+  font-size: 0.75rem;
 }
 .assistant-icon {
   font-size: 20px;
@@ -694,12 +714,11 @@ html:has(.published-orb) body {
   box-shadow: 0 0 15px #97c49f;
   animation: pulse 1.4s infinite;
 }
-.authoring-activity-message {
+.message.authoring-activity-message {
   align-items: flex-start;
   gap: 8px;
-  margin-bottom: 12px;
-  color: #617562;
-  font-size: 10px;
+  margin-bottom: 10px;
+  font-size: 0.8125rem;
   line-height: 1.45;
 }
 .authoring-activity-message .assistant-icon {
@@ -722,11 +741,11 @@ html:has(.published-orb) body {
   white-space: nowrap;
 }
 .authoring-activity-message.is-completed {
-  color: #427052;
+  color: #3c6a4c;
 }
 .authoring-activity-message.is-cancelled,
 .authoring-activity-message.is-failed {
-  color: #8b665c;
+  color: #84584c;
 }
 .authoring-activity-message .pulse-orb {
   display: block;
@@ -734,19 +753,73 @@ html:has(.published-orb) body {
   width: 10px;
   margin-top: 3px;
 }
-.suggested-edits {
+/* The completion card: the first build's reply and the way into Play. */
+.message.completion-card {
+  gap: 10px;
+  padding: 14px 14px 14px 12px;
+  border: 1px solid #d6e2c8;
+  border-radius: 14px;
+  background: #f3f7ea;
+  color: var(--ink);
+  font-size: 0.9375rem;
+  line-height: 1.55;
+}
+.completion-mark {
   display: grid;
-  gap: 7px;
-  margin-top: 25px;
+  flex: none;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: #315f4d;
+  color: #fffff1;
+}
+.completion-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 14px;
+  margin-top: 12px;
+}
+.completion-actions .primary {
+  gap: 6px;
+  padding: 9px 14px;
+  font-size: 0.8125rem;
+}
+.completion-actions .primary:disabled {
+  opacity: 0.55;
+}
+.completion-actions button:not(.primary) {
+  padding: 9px 2px;
+  background: transparent;
+  color: #3f6a52;
+  font-size: 0.8125rem;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  text-decoration-color: #3f6a5266;
+}
+.suggested-edits {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: -6px 0 8px 25px;
 }
 .suggested-edits button {
-  font-size: 10px;
-  justify-content: space-between;
-  border: 1px solid var(--border);
+  gap: 5px;
+  border: 1px solid #d6e0cb;
   background: #fafbf2;
-  border-radius: 8px;
-  padding: 9px 10px;
-  color: #829079;
+  border-radius: 999px;
+  padding: 6px 11px;
+  color: #3f5f4b;
+  font-size: 0.8125rem;
+  white-space: nowrap;
+}
+.suggested-edits button:hover {
+  background: #eef3e3;
+}
+.suggested-edits svg {
+  color: #6f8a6c;
 }
 .review-continuation {
   margin: 8px 0 14px 25px;
@@ -767,7 +840,7 @@ html:has(.published-orb) body {
   border-radius: 7px;
   background: #edf3e5;
   color: #48674f;
-  font-size: 11px;
+  font-size: 0.8125rem;
 }
 .review-continuation button {
   display: flex;
@@ -781,13 +854,13 @@ html:has(.published-orb) body {
   border-radius: 8px;
   background: #edf3e5;
   color: #48674f;
-  font-size: 11px;
+  font-size: 0.8125rem;
   text-align: left;
 }
 .review-continuation .review-continuation-cost {
   margin: 5px 2px 8px;
-  color: #74816d;
-  font-size: 10px;
+  color: #56695a;
+  font-size: 0.75rem;
   line-height: 1.35;
 }
 .chat-panel .prompt-form {
@@ -796,7 +869,7 @@ html:has(.published-orb) body {
   padding: 12px 5px;
 }
 .chat-panel textarea {
-  font-size: 12px;
+  font-size: 0.875rem;
   min-height: 70px;
 }
 /* Long prompts grow the field to about five lines before it scrolls. */
@@ -805,7 +878,7 @@ html:has(.published-orb) body {
   max-height: calc(5lh + 2px);
 }
 .chat-panel .create-button {
-  font-size: 10px;
+  font-size: 0.8125rem;
   padding: 10px;
 }
 /* The chat composer keeps its actions on one row and the provider chip on a
@@ -848,7 +921,7 @@ html:has(.published-orb) body {
 }
 .play-toolbar > button {
   background: transparent;
-  font-size: 11px;
+  font-size: 0.8125rem;
   border-radius: 8px;
   padding: 9px 12px;
   gap: 5px;
@@ -856,6 +929,43 @@ html:has(.published-orb) body {
 .play-toolbar > button.active {
   background: #315f4d;
   color: #fffff1;
+}
+/* After a first build, Play is the one filled action until it is pressed:
+   the current Edit tab steps back to a soft selected state. */
+.play-toolbar:has(> button[data-invited]) > button.active {
+  background: #e4ecda;
+  color: var(--ink);
+}
+.play-toolbar > button[data-invited] {
+  background: #315f4d;
+  color: #fffff1;
+  animation: play-invitation 2.6s ease-out 0.4s 4;
+}
+.play-toolbar > button[data-invited]:hover {
+  background: #38715c;
+}
+@keyframes play-invitation {
+  0% {
+    box-shadow: 0 0 0 0 #315f4d59;
+  }
+  70%,
+  100% {
+    box-shadow: 0 0 0 9px #315f4d00;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .play-toolbar > button[data-invited] {
+    animation: none;
+  }
+}
+/* Share waits as a quiet button while Play is the next step. */
+.header-actions .primary.is-quiet {
+  background: var(--paper);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px #d3ddc7;
+}
+.header-actions .primary.is-quiet:hover {
+  background: #f1f6e6;
 }
 /* Read-only tabs keep Undo and Redo focusable so their hint is readable. */
 .play-toolbar > button[aria-disabled="true"] {
@@ -976,7 +1086,7 @@ html:has(.published-orb) body {
   position: absolute;
   z-index: 3;
   bottom: 28px;
-  left: 390px;
+  left: calc(var(--chat-panel-width) + 48px);
   right: 27px;
   width: fit-content;
   margin-inline: auto;
@@ -1078,7 +1188,7 @@ html:has(.published-orb) body {
   position: absolute;
   z-index: 3;
   bottom: 58px;
-  left: 390px;
+  left: calc(var(--chat-panel-width) + 48px);
   right: 25px;
   width: fit-content;
   margin-inline: auto;
@@ -1133,7 +1243,7 @@ kbd {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 9px;
+  font-size: 0.75rem;
   padding: 5px 8px;
   border-radius: 6px;
   background: #e1ead2;
@@ -2080,7 +2190,7 @@ button.entity-chip:hover {
       flex-direction: column;
       gap: 2px;
       max-width: 64px;
-      font-size: 9px;
+      font-size: 11px;
       line-height: 1.05;
       text-align: center;
     }
@@ -2162,8 +2272,17 @@ button.entity-chip:hover {
     padding: 12px;
   }
   .message {
-    font-size: 11px;
+    font-size: 0.9375rem;
     margin-bottom: 12px;
+  }
+  /* The card fits the short sheet above the ideas row. */
+  .message.completion-card {
+    padding: 10px 12px 12px 10px;
+    font-size: 0.875rem;
+    line-height: 1.45;
+  }
+  .completion-actions {
+    margin-top: 8px;
   }
   .chat-panel .prompt-form {
     padding: 7px 5px;
@@ -2173,13 +2292,21 @@ button.entity-chip:hover {
     height: auto;
     /* Grow with the prompt while the sheet keeps room for the chat. */
     max-height: max(2lh, min(5lh, calc(max(43dvh, 270px) - 190px)));
-    font-size: 11px;
+    font-size: 0.875rem;
   }
   .composer-bottom {
     margin-top: 4px;
   }
+  /* Ideas sit in one scrolling row just above the composer. */
   .suggested-edits {
-    display: none;
+    position: sticky;
+    bottom: -12px;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    margin: 0 -12px -12px;
+    padding: 8px 12px 12px;
+    background: linear-gradient(#fbfcf200, #fbfcf2 10px);
+    scrollbar-width: none;
   }
   .scene-caption {
     bottom: calc(43dvh + 24px);
@@ -2202,7 +2329,7 @@ button.entity-chip:hover {
     font-size: 15px;
   }
   .game-hud > span:nth-child(3) {
-    font-size: 8px;
+    font-size: 11px;
   }
   .keyboard-hint {
     display: none;
@@ -2471,7 +2598,7 @@ button.entity-chip:hover {
     padding: 12px;
   }
   .message {
-    font-size: 11px;
+    font-size: 0.875rem;
     margin-bottom: 12px;
   }
   .chat-panel .prompt-form {
@@ -2480,7 +2607,7 @@ button.entity-chip:hover {
   .chat-panel textarea {
     min-height: 35px;
     height: 40px;
-    font-size: 11px;
+    font-size: 0.875rem;
   }
   .toast {
     position: fixed;
@@ -2642,20 +2769,10 @@ button.entity-chip:hover {
   opacity: 1;
   transition-duration: 0.65s;
 }
-.is-workspace:has([data-world-lighting="night"]) .workspace-heading h2 {
-  color: #f2f5ed;
-}
-.is-workspace:has([data-world-art-direction]) .workspace-heading h2,
 .is-workspace:has([data-world-art-direction]) .topbar .icon-button,
 .is-workspace:has([data-world-art-direction]) .software-world-status {
   background: var(--paper);
   color: var(--ink);
-}
-.is-workspace:has([data-world-art-direction]) .workspace-heading h2 {
-  width: fit-content;
-  max-width: 100%;
-  padding: 3px 8px;
-  border-radius: 8px;
 }
 .is-workspace:has([data-world-art-direction]) .software-world-status {
   padding: 4px 7px;
@@ -2776,9 +2893,6 @@ button.entity-chip:hover {
   display: none;
 }
 
-.is-workspace .suggested-edits {
-  display: none;
-}
 .is-workspace .saved {
   font-size: 0;
 }
@@ -3110,7 +3224,7 @@ button.entity-chip:hover {
 @media (min-width: 651px) {
   .is-workspace:not(.is-public) .graphics-error.is-advisory {
     /* Under the heading, clear of the chat panel and the score card. */
-    left: 390px;
+    left: calc(var(--chat-panel-width) + 48px);
     transform: none;
     width: max(200px, min(360px, calc(100% - 640px)));
   }

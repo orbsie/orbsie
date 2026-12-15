@@ -198,6 +198,7 @@ import {
   type AuthoringActivityDraft,
   type AuthoringActivityKind,
 } from "./authoring-activity";
+import { keptDraftContinuation } from "./kept-draft-continuation";
 import {
   beginClientGenerationDiagnostic,
   clearGenerationDiagnostics,
@@ -1202,11 +1203,7 @@ export type StoppedAttempt = {
   /** Index of the stopped prompt when kept objects keep it in the transcript. */
   messageIndex?: number;
 };
-/** Ask the next run to finish a kept draft instead of rebuilding it. */
-export function keptDraftContinuation(prompt: string) {
-  const continuation = `Continue this request from the kept objects. Preserve completed objects and finish only what remains: ${prompt}`;
-  return continuation.length <= 4000 ? continuation : prompt;
-}
+export { keptDraftContinuation };
 function matchingLocalBuildResume(
   history: LocalHistory | undefined,
   project: Project,

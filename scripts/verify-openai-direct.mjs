@@ -557,7 +557,8 @@ async function createGame() {
     report.desktop = await connect(page, false, modelPrompt);
     await button(page, "Create").click();
     await expect(status(page)).toHaveText(
-      "Generation complete. Changes are applied.",
+      // The status adds the run's reply after its outcome.
+      /^Generation complete\. Changes are applied\./,
       { timeout },
     );
     const baseline = await stored(page);

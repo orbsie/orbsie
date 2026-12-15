@@ -25,6 +25,10 @@ const callerStreams = [];
  * whatever its prompt. When `hold` (a promise) is given, the first build
  * waits for it before its last command, so a check can run while that
  * generation is still open.
+ *
+ * `options.pace` (or ORBSIE_FIXTURE_PACE), from 1 (default) to 20, slows
+ * every record by that factor, so objects arrive one at a time as a live
+ * model streams them.
  */
 export async function installFixtureGeneration(context, options = {}) {
   const stream = options.stream;
@@ -37,6 +41,9 @@ export async function installFixtureGeneration(context, options = {}) {
     : (options.fixture ?? process.env.ORBSIE_FIXTURE_VARIANT ?? "legacy");
   if (!stream && !FIXTURES.has(fixture))
     throw new Error(`Unknown generation fixture "${fixture}".`);
+  const pace = Number(options.pace ?? process.env.ORBSIE_FIXTURE_PACE ?? 1);
+  if (!Number.isFinite(pace) || pace < 1 || pace > 20)
+    throw new Error(`Fixture pace must be from 1 to 20, not "${pace}".`);
   if (!transport) {
     const bundled = await build({
       entryPoints: ["src/lib/fixtures.ts"],
@@ -55,6 +62,7 @@ export async function installFixtureGeneration(context, options = {}) {
       const { project, prompt, selected } = JSON.parse(body);
       const params = new URL(request.url ?? "/", "http://fixture").searchParams;
       const variant = params.get("fixture") ?? "legacy";
+      const pace = Math.min(20, Math.max(1, Number(params.get("pace")) || 1));
       const caller =
         variant === "stream" ? callerStreams[Number(params.get("id"))] : null;
       const editing = project.entities.length > 0;
@@ -93,7 +101,10 @@ export async function installFixtureGeneration(context, options = {}) {
       for (const command of commands) {
         if (response.destroyed) break;
         await new Promise((resolve) =>
-          setTimeout(resolve, command.type === "reserve_entity" ? 170 : 240),
+          setTimeout(
+            resolve,
+            (command.type === "reserve_entity" ? 170 : 240) * pace,
+          ),
         );
         if (caller?.hold && !editing && command === commands.at(-1)) {
           await caller.hold;
@@ -180,14 +191,15 @@ export async function installFixtureGeneration(context, options = {}) {
         editsServed: 0,
       }) - 1
     : null;
+  const query = new URLSearchParams();
+  if (stream) {
+    query.set("fixture", "stream");
+    query.set("id", String(streamId));
+  } else if (fixture !== "legacy") query.set("fixture", fixture);
+  if (pace !== 1) query.set("pace", String(pace));
   await context.route("**/api/generate", (route) =>
     route.continue({
-      url:
-        fixture === "legacy"
-          ? transport
-          : stream
-            ? `${transport}?fixture=stream&id=${streamId}`
-            : `${transport}?fixture=${encodeURIComponent(fixture)}`,
+      url: query.size ? `${transport}?${query}` : transport,
     }),
   );
 }

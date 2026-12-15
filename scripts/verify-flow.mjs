@@ -34,7 +34,9 @@ await page.getByRole("button", { name: "Create", exact: true }).click();
 await page.waitForTimeout(1800);
 await page.screenshot({ path: "docs/evidence/formation.png" });
 await expect(
-  page.getByText("Your island is alive!", { exact: false }),
+  page
+    .getByRole("log", { name: "Conversation" })
+    .getByText("Your island is alive!", { exact: false }),
 ).toBeVisible({ timeout: 25000 });
 const completeMs = Date.now() - started;
 await page.waitForTimeout(1600);
@@ -44,7 +46,9 @@ await page.getByRole("button", { name: "Friendly tree" }).click();
 await page.locator("#prompt").fill("Make this a giant pink mushroom");
 await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
 await expect(
-  page.getByText("Done. I kept the rest", { exact: false }),
+  page
+    .getByRole("log", { name: "Conversation" })
+    .getByText("Done. I kept the rest", { exact: false }),
 ).toBeVisible();
 await page.waitForTimeout(1500);
 await page.screenshot({ path: "docs/evidence/mushroom-edit.png" });
@@ -120,7 +124,9 @@ await mp
   .fill("A garden whose flowers open when clicked");
 await mp.getByRole("button", { name: "Create", exact: true }).click();
 await expect(
-  mp.getByText("Your little garden is ready.", { exact: false }),
+  mp
+    .getByRole("log", { name: "Conversation" })
+    .getByText("Your little garden is ready.", { exact: false }),
 ).toBeVisible({ timeout: 25000 });
 await mp.screenshot({ path: "docs/evidence/mobile-garden.png" });
 await mp.getByRole("button", { name: "Play", exact: true }).click();

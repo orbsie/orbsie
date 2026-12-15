@@ -9,6 +9,7 @@ vi.mock("idb-keyval", () => ({
   clear: async () => db.values.clear(),
 }));
 
+import { isInitialAuthoringWait } from "../src/lib/authoring-activity-summary";
 import { blankProject, type Project } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
 
@@ -183,6 +184,10 @@ it("says nothing was finished, restores the world, and keeps the prompt out of s
           ),
       ).toBe(true),
     { timeout: 10_000 },
+  );
+  // The chat shows this wait as planning; the two must name the same update.
+  expect(orb.getState().authoringActivity.some(isInitialAuthoringWait)).toBe(
+    true,
   );
   orb.getState().stop();
   await generation;

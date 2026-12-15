@@ -276,7 +276,8 @@ async function runEditor(failedConversion) {
     await page.locator("#prompt").fill(modelPrompt);
     await button(page, "Create").click();
     await expect(status(page)).toHaveText(
-      "Generation complete. Changes are applied.",
+      // The status adds the run's reply after its outcome.
+      /^Generation complete\. Changes are applied\./,
       { timeout },
     );
     await expect(button(page, "Stop")).toBeHidden();
@@ -295,7 +296,8 @@ async function runEditor(failedConversion) {
     await page.locator("#prompt").fill(gamePrompt);
     await button(page, /^(?:Change this|Send)$/).click();
     if (failedConversion) {
-      await expect(status(page)).toHaveText(outputLimitCopy, { timeout });
+      // The status adds any reply of the run after its outcome.
+      await expect(status(page)).toContainText(outputLimitCopy, { timeout });
       await expect(button(page, "Stop")).toBeHidden();
       await expect.poll(() => saved(page), { timeout }).toEqual(modelSnapshot);
       await page.screenshot({

@@ -637,9 +637,10 @@ async function staticIntent(page, scenario) {
   await submit(page, barePrompt);
   await expect.poll(() => scenario.requests[0]?.ended, { timeout }).toBe(true);
   await expect(stop(page)).toBeHidden();
+  // The status adds the run's reply after its outcome.
   await expect(status(page)).toHaveText(
     baseline
-      ? "Generation complete. Changes are applied."
+      ? /^Generation complete\. Changes are applied\./
       : /still needs gameplay rules/i,
   );
   const project = await saved(page);
@@ -683,7 +684,7 @@ function sceneCounts(project) {
 async function explicitModel(page) {
   await submit(page, modelPrompt);
   await expect(status(page)).toHaveText(
-    "Generation complete. Changes are applied.",
+    /^Generation complete\. Changes are applied\./,
   );
   const project = await saved(page);
   assert.equal(project.authoring.plan.intent, "object");

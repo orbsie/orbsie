@@ -1,4 +1,10 @@
 import { z } from "zod";
+import {
+  createAuthoringRunObjects,
+  describeAuthoringUpdates,
+  parseAuthoringEntityUpdate,
+  type AuthoringRunObjects,
+} from "./authoring-activity-summary";
 
 export const AUTHORING_ACTIVITY_LIMIT = 18;
 export const AUTHORING_ACTIVITY_INTERVAL_MS = 2_000;
@@ -112,7 +118,57 @@ const terminalActivityKinds = new Set<AuthoringActivityKind>([
   "failed",
 ]);
 
-/** Publish the first update immediately and coalesce later updates by run. */
+// A window rarely holds more than a few dozen updates; keep it bounded.
+const PENDING_ACTIVITY_LIMIT = 256;
+
+/**
+ * The one line a window of updates shows. A latest update that names no
+ * object (the world rules, a test, the final commit) is the current state and
+ * is shown as it is. Updates that name objects become one plain summary; a
+ * summary of one object keeps that object's link, a summary of several links
+ * to none. Given the run's objects, one object is told apart from earlier
+ * ones of its kind.
+ */
+export function coalesceAuthoringActivity(
+  events: readonly AuthoringActivityDraft[],
+  run: AuthoringRunObjects = createAuthoringRunObjects(),
+): AuthoringActivityDraft | undefined {
+  const latest = events.at(-1);
+  if (!latest || !parseAuthoringEntityUpdate(latest.message)) return latest;
+  const entityEvents = events.filter((event) =>
+    parseAuthoringEntityUpdate(event.message),
+  );
+  const described = describeAuthoringUpdates(
+    entityEvents.map((event) => ({
+      ...parseAuthoringEntityUpdate(event.message)!,
+      entityId: event.entityId,
+    })),
+    run,
+  );
+  if (!described) return latest;
+  const summary: AuthoringActivityDraft = {
+    runId: latest.runId,
+    projectId: latest.projectId,
+    revision: latest.revision,
+    kind: latest.kind,
+    message: described.message,
+  };
+  // One object: the summary links to it as its latest linked update did.
+  const linked =
+    described.objects === 1
+      ? entityEvents.findLast((event) => activityEntities.has(event))
+      : undefined;
+  if (!linked?.entityId) return summary;
+  const targeted = { ...summary, entityId: linked.entityId };
+  activityEntities.set(targeted, activityEntities.get(linked)!);
+  return targeted;
+}
+
+/**
+ * Publish the first update immediately; later updates of a run collect for
+ * up to two seconds and publish as one coalesced line. Object updates always
+ * read as plain summaries, also when a window holds a single one.
+ */
 export function createAuthoringActivityThrottle(
   publish: (event: AuthoringActivityDraft) => void,
   scheduler: ActivityScheduler = {},
@@ -126,10 +182,19 @@ export function createAuthoringActivityThrottle(
     scheduler.clearTimeout ??
     ((timer: ActivityTimer) => globalThis.clearTimeout(timer));
   let lastPublishedAt: number | undefined;
-  let pending:
-    { event: AuthoringActivityDraft; isCurrent?: () => boolean } | undefined;
+  let pending: { event: AuthoringActivityDraft; isCurrent?: () => boolean }[] =
+    [];
   let timer: ActivityTimer | undefined;
   let generation = 0;
+  // The objects the current run has named, for telling one from another.
+  let run: { runId: string; objects: AuthoringRunObjects } | undefined;
+  const coalesce = (events: readonly AuthoringActivityDraft[]) => {
+    const runId = events.at(-1)?.runId;
+    if (runId === undefined) return;
+    if (run?.runId !== runId)
+      run = { runId, objects: createAuthoringRunObjects() };
+    return coalesceAuthoringActivity(events, run.objects);
+  };
 
   const emit = (event: AuthoringActivityDraft) => {
     lastPublishedAt = now();
@@ -138,7 +203,7 @@ export function createAuthoringActivityThrottle(
   const flush = (expectedGeneration: number) => {
     if (expectedGeneration !== generation) return;
     timer = undefined;
-    if (!pending) return;
+    if (!pending.length) return;
     const remaining = Math.max(
       0,
       AUTHORING_ACTIVITY_INTERVAL_MS - (now() - (lastPublishedAt ?? 0)),
@@ -147,9 +212,14 @@ export function createAuthoringActivityThrottle(
       timer = schedule(() => flush(expectedGeneration), remaining);
       return;
     }
-    const { event, isCurrent } = pending;
-    pending = undefined;
-    if (!isCurrent || isCurrent()) emit(event);
+    const burst = pending;
+    pending = [];
+    const event = coalesce(
+      burst.flatMap(({ event, isCurrent }) =>
+        !isCurrent || isCurrent() ? [event] : [],
+      ),
+    );
+    if (event) emit(event);
   };
   const schedulePending = () => {
     if (timer !== undefined) return;
@@ -174,7 +244,7 @@ export function createAuthoringActivityThrottle(
         event.kind === "continuing" ||
         event.kind === "review-stage"
       ) {
-        pending = undefined;
+        pending = [];
         if (timer !== undefined) {
           cancel(timer);
           timer = undefined;
@@ -187,16 +257,18 @@ export function createAuthoringActivityThrottle(
         lastPublishedAt === undefined ||
         current - lastPublishedAt >= AUTHORING_ACTIVITY_INTERVAL_MS
       ) {
-        pending = undefined;
-        emit(event);
+        pending = [];
+        emit(coalesce([event]) ?? event);
       } else {
-        pending = { event, isCurrent };
+        pending.push({ event, isCurrent });
+        if (pending.length > PENDING_ACTIVITY_LIMIT) pending.shift();
         schedulePending();
       }
     },
     clear() {
       generation += 1;
-      pending = undefined;
+      pending = [];
+      run = undefined;
       if (timer !== undefined) cancel(timer);
       timer = undefined;
       lastPublishedAt = undefined;
