@@ -1,5 +1,5 @@
 import { beforeEach, expect, it, vi } from "vitest";
-import { blankProject } from "../src/lib/protocol";
+import { blankProject, projectSchema } from "../src/lib/protocol";
 const db = vi.hoisted(() => ({
   values: new Map<string, any>(),
   queue: Promise.resolve(),
@@ -377,38 +377,101 @@ it("keeps the conversation and the selection through undo and redo", async () =>
   expect(edited.entities[0].scale).toEqual([1.2, 2.4, 1.2]);
   const transcript = edited.messages;
   expect(transcript.map(({ text }) => text)).toContain(editedTree);
-  const { undoStepLabel, redoStepLabel } = await import("../src/lib/store");
+  const { undoStepLabel, redoStepLabel, historyNoteKind } =
+    await import("../src/lib/store");
+  const { authoringHistory } = await import("../src/lib/authoring-history");
   expect(undoStepLabel(orb.getState())).toBe(editedTree);
 
   orb.getState().undo();
   const undone = orb.getState();
   expect(undone.project.entities).toEqual(before.entities);
-  // The transcript keeps the request; an unsaved marker records the undo.
-  expect(undone.project.messages).toEqual(transcript);
-  expect(undone.historyMarkers).toEqual([
-    expect.objectContaining({ kind: "undo", label: editedTree }),
-  ]);
+  // The transcript keeps the request, and a saved note records the undo.
+  const undidNote = {
+    role: "assistant" as const,
+    text: `Undid “${editedTree}”.`,
+  };
+  expect(undone.project.messages).toEqual([...transcript, undidNote]);
+  expect(historyNoteKind(undidNote)).toBe("undo");
   expect(undone.authoringActivity).toEqual([]);
   expect(JSON.stringify(undone.project)).not.toContain(
     "Waiting for a response",
   );
   expect(undone.selected).toBe("tree-0");
   expect(redoStepLabel(undone)).toBe(editedTree);
-  await orb.getState().save();
-  expect(db.values.get("orbsie-library")[before.id].messages).toEqual(
-    transcript,
+  // The model's recent conversation says the edit was reversed.
+  expect(authoringHistory(undone.project, "Make it blue").at(-1)).toEqual(
+    undidNote,
   );
+  await orb.getState().save();
+  expect(db.values.get("orbsie-library")[before.id].messages).toEqual([
+    ...transcript,
+    undidNote,
+  ]);
 
   orb.getState().redo();
   const redone = orb.getState();
   expect(redone.project.entities).toEqual(edited.entities);
-  expect(redone.project.messages).toEqual(transcript);
-  expect(redone.selected).toBe("tree-0");
-  expect(redone.historyMarkers.map(({ kind }) => kind)).toEqual([
-    "undo",
-    "redo",
+  expect(redone.project.messages).toEqual([
+    ...transcript,
+    undidNote,
+    { role: "assistant", text: `Redid “${editedTree}”.` },
   ]);
+  expect(redone.selected).toBe("tree-0");
   expect(undoStepLabel(redone)).toBe(editedTree);
+
+  // A reload keeps both notes; Undo still names the change.
+  await orb.getState().save();
+  await orb
+    .getState()
+    .load(structuredClone(db.values.get("orbsie-library")[before.id]));
+  expect(orb.getState().project.messages.slice(-2)).toEqual(
+    redone.project.messages.slice(-2),
+  );
+});
+it("names undo and redo steps from saved notes after a reload", async () => {
+  const { undoStepLabel, redoStepLabel } = await import("../src/lib/store");
+  const world = { ...blankProject(), revision: 3 };
+  const note = (text: string) => ({
+    ...world,
+    messages: [
+      { role: "user" as const, text: editedTree },
+      { role: "assistant" as const, text: "Done." },
+      { role: "assistant" as const, text },
+    ],
+  });
+  // Restored stacks are new objects, so only the transcript can say.
+  const restored = { history: [{ ...world }], future: [{ ...world }] };
+  expect(
+    redoStepLabel({ ...restored, project: note(`Undid “${editedTree}”.`) }),
+  ).toBe(editedTree);
+  expect(
+    undoStepLabel({ ...restored, project: note(`Redid “${editedTree}”.`) }),
+  ).toBe(editedTree);
+  expect(
+    redoStepLabel({ ...restored, project: note("Undid the last change.") }),
+  ).toBeUndefined();
+  expect(
+    redoStepLabel({ ...restored, project: note(`Redid “${editedTree}”.`) }),
+  ).toBeUndefined();
+});
+it("adds an undo note to a full transcript without passing the cap", async () => {
+  await editFixtureTree();
+  const full = Array.from({ length: 500 }, (_, index) => ({
+    role: index % 2 ? ("assistant" as const) : ("user" as const),
+    text: `Message ${index}`,
+  }));
+  orb
+    .getState()
+    .set({ project: { ...orb.getState().project, messages: full } });
+  orb.getState().undo();
+  const { messages } = orb.getState().project;
+  expect(messages.length).toBeLessThanOrEqual(500);
+  // The replaced transcript no longer names the request.
+  expect(messages.at(-1)).toEqual({
+    role: "assistant",
+    text: "Undid the last change.",
+  });
+  expect(projectSchema.safeParse(orb.getState().project).success).toBe(true);
 });
 it("does not undo or redo while playing", async () => {
   await editFixtureTree();

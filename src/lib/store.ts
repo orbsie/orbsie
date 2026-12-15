@@ -1354,8 +1354,6 @@ interface State {
   selected?: string;
   history: Project[];
   future: Project[];
-  /** Undo and Redo notes shown at the end of the chat, never saved. */
-  historyMarkers: HistoryMarker[];
   score: string[];
   won: boolean;
   lost: boolean;
@@ -1729,14 +1727,6 @@ function clearActiveAuthoringRun() {
 function invalidatePendingLoad() {
   return ++loadEpoch;
 }
-export type HistoryMarker = {
-  id: string;
-  projectId: string;
-  /** The transcript length when the step ran; later messages retire it. */
-  messageCount: number;
-  kind: "undo" | "redo";
-  label?: string;
-};
 // Names of the requests that undo and redo steps reverse or repeat. They
 // are cached per snapshot object for this tab and never saved.
 const undoLabels = new WeakMap<Project, string>();
@@ -1758,13 +1748,19 @@ export function undoStepLabel(
   if (!snapshot) return;
   return (
     undoLabels.get(snapshot) ??
-    // Without a redo stack the current world is the snapshot's successor.
-    (state.future.length ? undefined : requestAfter(snapshot, state.project))
+    // Without a redo stack the current world is the snapshot's successor;
+    // after a Redo, its note names the change, also after a reload.
+    (state.future.length
+      ? latestHistoryNoteLabel(state.project, "redo")
+      : requestAfter(snapshot, state.project))
   );
 }
-export function redoStepLabel(state: Pick<State, "future">) {
+export function redoStepLabel(state: Pick<State, "future" | "project">) {
   const next = state.future[0];
-  return next && redoLabels.get(next);
+  return (
+    next &&
+    (redoLabels.get(next) ?? latestHistoryNoteLabel(state.project, "undo"))
+  );
 }
 /** Keep the selection through Undo and Redo while its object exists. */
 function selectionAfterHistoryStep(state: State, project: Project) {
@@ -1777,25 +1773,41 @@ function selectionAfterHistoryStep(state: State, project: Project) {
     ? state.selected
     : undefined;
 }
-function historyMarker(
-  state: State,
-  kind: HistoryMarker["kind"],
+const historyNotePattern = /^(Undid|Redid) (?:“.*”|the last change)\.$/;
+/** Whether an assistant message is the note an Undo or Redo left. */
+export function historyNoteKind(message: Project["messages"][number]) {
+  if (message.role !== "assistant") return;
+  const verb = historyNotePattern.exec(message.text)?.[1];
+  return verb === "Undid" ? "undo" : verb === "Redid" ? "redo" : undefined;
+}
+/** The request a transcript's closing Undo or Redo note quotes. */
+function latestHistoryNoteLabel(project: Project, kind: "undo" | "redo") {
+  const last = project.messages.at(-1);
+  return last && historyNoteKind(last) === kind
+    ? /“(.*)”\.$/.exec(last.text)?.[1]
+    : undefined;
+}
+/**
+ * The transcript after an Undo or Redo: it keeps every request and adds a
+ * short note, so the saved chat and the model's recent conversation say the
+ * change was reversed or repeated.
+ */
+function withHistoryNote(
+  project: Project,
+  kind: "undo" | "redo",
   label: string | undefined,
-): HistoryMarker[] {
-  const { id, messages } = state.project;
-  return [
-    ...state.historyMarkers.filter(
-      (marker) =>
-        marker.projectId === id && marker.messageCount === messages.length,
-    ),
-    {
-      id: crypto.randomUUID(),
-      projectId: id,
-      messageCount: messages.length,
-      kind,
-      ...(label && { label }),
-    },
-  ].slice(-6);
+): Project["messages"] {
+  const line = label?.replace(/\s+/g, " ").trim();
+  const text = `${kind === "undo" ? "Undid" : "Redid"} ${
+    line
+      ? `“${line.length > 80 ? `${line.slice(0, 79)}…` : line}”`
+      : "the last change"
+  }.`;
+  const { messages } =
+    project.messages.length < PROJECT_MESSAGE_LIMIT
+      ? project
+      : compactProjectMessages(project);
+  return [...messages, { role: "assistant", text }];
 }
 function finishActiveExperience(outcome: "success" | "error" | "cancelled") {
   const experience = activeExperience;
@@ -1811,7 +1823,6 @@ export const useOrb = create<State>((setState, getState) => ({
   building: false,
   history: [],
   future: [],
-  historyMarkers: [],
   score: [],
   won: false,
   lost: false,
@@ -2384,7 +2395,6 @@ export const useOrb = create<State>((setState, getState) => ({
       selected,
       history: history?.history ?? [],
       future: history?.future ?? [],
-      historyMarkers: [],
       recovered: undefined,
       generationRecovery: buildRecovery,
       modelingFeedback: undefined,
@@ -2621,8 +2631,8 @@ export const useOrb = create<State>((setState, getState) => ({
       void getState().save();
   },
   // Undo and Redo restore the world and keep the conversation: the request
-  // stays in the transcript and an unsaved marker records the step. Both
-  // wait while playing, which renders a separate round copy.
+  // stays in the transcript and a short note records the step. Both wait
+  // while playing, which renders a separate round copy.
   undo() {
     const s = getState();
     if (s.readOnly || s.building || s.playing || !s.history.length) return;
@@ -2637,7 +2647,7 @@ export const useOrb = create<State>((setState, getState) => ({
     if (label) redoLabels.set(s.project, label);
     const project = withoutStaleAuthoringProgress({
       ...snapshot,
-      messages: s.project.messages,
+      messages: withHistoryNote(s.project, "undo", label),
       revision: s.project.revision + 1,
     });
     setState({
@@ -2645,7 +2655,6 @@ export const useOrb = create<State>((setState, getState) => ({
       checkedBuild: undefined,
       future: [s.project, ...s.future].slice(0, HISTORY_LIMIT),
       history: s.history.slice(0, -1),
-      historyMarkers: historyMarker(s, "undo", label),
       authoringActivity: [],
       selected: selectionAfterHistoryStep(s, project),
       generationRecovery: undefined,
@@ -2663,7 +2672,7 @@ export const useOrb = create<State>((setState, getState) => ({
     if (label) undoLabels.set(s.project, label);
     const project = withoutStaleAuthoringProgress({
       ...s.future[0],
-      messages: s.project.messages,
+      messages: withHistoryNote(s.project, "redo", label),
       revision: s.project.revision + 1,
     });
     setState({
@@ -2671,7 +2680,6 @@ export const useOrb = create<State>((setState, getState) => ({
       checkedBuild: undefined,
       history: [...s.history, s.project].slice(-HISTORY_LIMIT),
       future: s.future.slice(1),
-      historyMarkers: historyMarker(s, "redo", label),
       authoringActivity: [],
       selected: selectionAfterHistoryStep(s, project),
       generationRecovery: undefined,

@@ -71,6 +71,7 @@ import {
 import {
   assertCloudJournalBaseline,
   authoringReviewEligibleForConnection,
+  historyNoteKind,
   isRunRejection,
   matchingKeptCloudBase,
   redoStepLabel,
@@ -2737,11 +2738,6 @@ export default function Orbsie() {
   const scopeCandidates = (visibleScopeHint?.candidateIds ?? []).flatMap(
     (id) => editableEntities.find((entity) => entity.id === id) ?? [],
   );
-  const historyMarkers = s.historyMarkers.filter(
-    (marker) =>
-      marker.projectId === s.project.id &&
-      marker.messageCount === s.project.messages.length,
-  );
   const catalogScopeKey = catalogDraftScopeKey({
     projectId: s.project.id,
     revision: s.project.revision,
@@ -3038,15 +3034,30 @@ export default function Orbsie() {
     m: (typeof s.project.messages)[number],
     index: number,
     stopped = stoppedAttempt?.messageIndex === index,
+    // An Undo or Redo note; the latest one offers Redo while it can apply.
+    historyStep = index >= 0 ? historyNoteKind(m) : undefined,
   ) => (
     <div
       key={`message-${index}`}
-      className={`message ${m.role}${stopped ? " is-stopped" : ""}${index < 0 ? " is-pending" : ""}`}
+      className={`message ${m.role}${stopped ? " is-stopped" : ""}${index < 0 ? " is-pending" : ""}${historyStep ? " history-marker" : ""}`}
       data-testid={
-        stopped ? "stopped-prompt" : index < 0 ? "pending-prompt" : undefined
+        stopped
+          ? "stopped-prompt"
+          : index < 0
+            ? "pending-prompt"
+            : historyStep
+              ? "history-marker"
+              : undefined
       }
     >
-      {m.role === "assistant" && <span className="assistant-icon">✧</span>}
+      {m.role === "assistant" &&
+        (historyStep ? (
+          <span className="assistant-icon" aria-hidden="true">
+            {historyStep === "undo" ? <Undo2 size={12} /> : <Redo2 size={12} />}
+          </span>
+        ) : (
+          <span className="assistant-icon">✧</span>
+        ))}
       <div>
         {m.entityId &&
           (editableEntities.some((entity) => entity.id === m.entityId) ? (
@@ -3068,6 +3079,19 @@ export default function Orbsie() {
             </span>
           ))}
         <p>{m.text}</p>
+        {historyStep &&
+          index === s.project.messages.length - 1 &&
+          s.future.length > 0 && (
+            <button
+              type="button"
+              className="history-marker-redo"
+              title={redoTitle}
+              disabled={s.building || s.playing || s.readOnly}
+              onClick={s.redo}
+            >
+              <Redo2 size={12} /> Redo
+            </button>
+          )}
         {stopped && (
           <span className="stopped-prompt-actions">
             <span className="stopped-marker">Stopped</span>
@@ -6082,41 +6106,6 @@ export default function Orbsie() {
                     )}
                   </div>
                 )}
-                {historyMarkers.map((marker, index) => (
-                  <div
-                    key={marker.id}
-                    className="message assistant history-marker"
-                    data-testid="history-marker"
-                  >
-                    <span className="assistant-icon" aria-hidden="true">
-                      {marker.kind === "undo" ? (
-                        <Undo2 size={12} />
-                      ) : (
-                        <Redo2 size={12} />
-                      )}
-                    </span>
-                    <div>
-                      <p>
-                        {marker.kind === "undo" ? "Undid" : "Redid"}{" "}
-                        {marker.label
-                          ? requestQuote(marker.label)
-                          : "the last change"}
-                      </p>
-                      {index === historyMarkers.length - 1 &&
-                        s.future.length > 0 && (
-                          <button
-                            type="button"
-                            className="history-marker-redo"
-                            title={redoTitle}
-                            disabled={s.building || s.playing || s.readOnly}
-                            onClick={s.redo}
-                          >
-                            <Redo2 size={12} /> Redo
-                          </button>
-                        )}
-                    </div>
-                  </div>
-                ))}
                 {canContinueBuild && !s.building && !(s.error || s.notice) && (
                   <div className="review-continuation">
                     <button
