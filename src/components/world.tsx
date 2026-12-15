@@ -231,7 +231,10 @@ import {
   parcelTransitionController,
   smoothTransition,
 } from "@/lib/parcel-transition";
-import { landingPlanetGeometry } from "@/lib/landing-orb-resource-cache";
+import {
+  landingPlanetGeometry,
+  retainLandingGeometry,
+} from "@/lib/landing-orb-resource-cache";
 import {
   createOrbCloudTexture,
   createOrbEnvironmentTexture,
@@ -642,8 +645,9 @@ function Planet({
     () => landingPlanetGeometry(theme, art, mapped, tier),
     [art, mapped, theme, tier],
   );
-  // Frees GPU buffers only; the cached mesh uploads again when reused.
-  useEffect(() => () => geometry.dispose(), [geometry]);
+  // Frees GPU buffers once nothing draws it; the cached mesh uploads again
+  // when reused.
+  useEffect(() => retainLandingGeometry(geometry), [geometry]);
   useLayoutEffect(() => {
     const canvas = gl.domElement;
     canvas.dataset.landingOrbTier = tier;
@@ -853,11 +857,19 @@ function sameFormationIndex(
   next: THREE.BufferAttribute,
 ): boolean {
   if (prior === next || prior.array === next.array) return true;
-  return (
-    prior.count === next.count &&
-    prior.array.length === next.array.length &&
-    formationIndexHash(prior) === formationIndexHash(next)
-  );
+  if (
+    prior.count !== next.count ||
+    prior.array.length !== next.array.length ||
+    formationIndexHash(prior) !== formationIndexHash(next)
+  )
+    return false;
+  // Equal hashes are only likely topology matches; confirm in place so a
+  // collision can never morph between mismatched vertices.
+  const priorValues = prior.array;
+  const nextValues = next.array;
+  for (let offset = 0; offset < priorValues.length; offset++)
+    if (priorValues[offset] !== nextValues[offset]) return false;
+  return true;
 }
 
 function disposeFormationAppearance(

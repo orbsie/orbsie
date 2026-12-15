@@ -6,7 +6,10 @@ import {
   orbLandmarkMaterial,
   orbLandmarkMatrix,
 } from "@/lib/landing-orb-geometry";
-import { landingLandmarkGeometry } from "@/lib/landing-orb-resource-cache";
+import {
+  landingLandmarkGeometry,
+  retainLandingGeometry,
+} from "@/lib/landing-orb-resource-cache";
 import type { OrbArt, OrbLandmark } from "@/lib/landing-orb-art-types";
 import type { LandingOrbTheme } from "@/lib/landing-orb-themes";
 import { landingOrbMotion } from "@/lib/landing-orb-presentation";
@@ -76,8 +79,9 @@ function LandmarkBatch({
       }
     }
   }, [envMap, envIntensity, materials]);
-  // Frees this mesh's GPU buffers; the cached CPU mesh uploads again on reuse.
-  useLayoutEffect(() => () => geometry.dispose(), [geometry]);
+  // Batches can share one cached mesh; the last one to unmount frees its GPU
+  // buffers, and the cached CPU mesh uploads again on reuse.
+  useLayoutEffect(() => retainLandingGeometry(geometry), [geometry]);
   useLayoutEffect(
     () => () => {
       for (const entry of materials) entry.dispose();

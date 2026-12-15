@@ -29,6 +29,7 @@ import {
 import {
   landingLandmarkGeometry,
   landingPlanetGeometry,
+  retainLandingGeometry,
 } from "../src/lib/landing-orb-resource-cache";
 import { LANDING_ORB_THEMES } from "../src/lib/landing-orb-themes";
 import { parcelFrame } from "../src/lib/parcel-transition";
@@ -473,6 +474,58 @@ describe("landing planet resources", () => {
       }
       posed.dispose();
     }
+  });
+
+  it("frees a shared landmark mesh only after its last batch releases it", async () => {
+    const art = landingOrbArt(LANDING_ORB_THEMES[0])!;
+    const geometry = landingLandmarkGeometry(
+      art.landmarks[0].shape,
+      true,
+      true,
+    );
+    let disposed = 0;
+    const count = () => disposed++;
+    geometry.addEventListener("dispose", count);
+    const lit = retainLandingGeometry(geometry);
+    const shadowed = retainLandingGeometry(geometry);
+    lit();
+    lit(); // A repeated cleanup releases only once.
+    await Promise.resolve();
+    expect(disposed).toBe(0);
+    // Unmount and remount in one commit keeps the buffers.
+    shadowed();
+    const remounted = retainLandingGeometry(geometry);
+    await Promise.resolve();
+    expect(disposed).toBe(0);
+    remounted();
+    await Promise.resolve();
+    expect(disposed).toBe(1);
+    // The CPU mesh stays cached for reuse.
+    expect(landingLandmarkGeometry(art.landmarks[0].shape, true, true)).toBe(
+      geometry,
+    );
+    geometry.removeEventListener("dispose", count);
+  });
+
+  it("keeps an evicted globe drawable until its mesh releases it", async () => {
+    const [first, ...others] = LANDING_ORB_THEMES;
+    const held = landingPlanetGeometry(first, undefined, false, "compact");
+    let disposed = 0;
+    const count = () => disposed++;
+    held.addEventListener("dispose", count);
+    const release = retainLandingGeometry(held);
+    // Four newer globes push the held one out of the cache.
+    for (const theme of others.slice(0, 4))
+      landingPlanetGeometry(theme, undefined, false, "compact");
+    expect(landingPlanetGeometry(first, undefined, false, "compact")).not.toBe(
+      held,
+    );
+    await Promise.resolve();
+    expect(disposed).toBe(0);
+    release();
+    await Promise.resolve();
+    expect(disposed).toBe(1);
+    held.removeEventListener("dispose", count);
   });
 });
 
