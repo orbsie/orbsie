@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { gameModuleIdSchema } from "./game-modules";
-import type { GameProgramState } from "./game-program";
+import type { GameProgramEvent, GameProgramState } from "./game-program";
+import type { Project } from "./protocol";
 
 const cueColor = z.string().regex(/^#[\da-f]{6}$/i);
 const cueTone = z.enum(["chime", "success", "warning", "pulse"]);
@@ -66,12 +67,35 @@ const DEFAULT_GAMEPLAY_FEEDBACK: GameplayFeedbackSettings = Object.freeze({
 });
 
 /**
- * Quiet built-in cues for worlds without authored feedback: a chime on each
- * score and a success tone on a win, with no screen flash. Authored feedback
- * always replaces them as a whole. The value is shared and frozen.
+ * Quiet built-in cues for worlds without authored feedback: a chime when the
+ * player scores and a success tone on a win, with no screen flash. Authored
+ * feedback always replaces them as a whole. The value is shared and frozen.
  */
 export function defaultGameplayFeedback(): GameplayFeedbackSettings {
   return DEFAULT_GAMEPLAY_FEEDBACK;
+}
+
+const gameplayOutcomes = new WeakMap<object, boolean>();
+
+/**
+ * Whether a world can score or end a round: it has a game program, or legacy
+ * collectibles or a portal. Only these get the built-in sounds and their mute
+ * button; a world to explore stays silent. Cached per project value.
+ */
+export function hasGameplayOutcomes(
+  project: Pick<Project, "game" | "entities">,
+): boolean {
+  let outcomes = gameplayOutcomes.get(project);
+  if (outcomes === undefined) {
+    outcomes =
+      project.game !== undefined ||
+      project.entities.some(
+        ({ behavior }) =>
+          behavior?.type === "collect" || behavior?.type === "portal",
+      );
+    gameplayOutcomes.set(project, outcomes);
+  }
+  return outcomes;
 }
 
 /** The player's sound choice, kept across games on this device. */
@@ -136,14 +160,57 @@ export function gameplayFeedbackEvent(
     return "score";
 }
 
+/**
+ * The built-in cue for a store change. Outcomes are as for authored cues, but
+ * the score chime is only for a pickup: other score gains come from rule
+ * steps, where builtInScoreFromStep tells a player's doing from a timer.
+ */
+export function builtInGameplayFeedbackEvent(
+  previous: GameplayFeedbackSnapshot,
+  current: GameplayFeedbackSnapshot,
+): GameplayFeedbackEvent | undefined {
+  const event = gameplayFeedbackEvent(previous, current);
+  return event === "score" && current.score.length <= previous.score.length
+    ? undefined
+    : event;
+}
+
 export type GameProgramFeedbackUpdate =
   | { type: "clear"; projectId: string }
   | {
       type: "transition";
       projectId: string;
+      /** The event whose rule step made this change. */
+      event?: GameProgramEvent["type"];
       previous: GameProgramState;
       current: GameProgramState;
     };
+
+/**
+ * Rule steps the player causes. Pickups ("collect") chime from the store, as
+ * they do in worlds without a program; timers, countdowns and the start never
+ * chime, so a survival or timer score stays quiet.
+ */
+const PLAYER_STEP_EVENTS: ReadonlySet<GameProgramEvent["type"]> = new Set([
+  "click",
+  "collision",
+  "input",
+  "object-contact",
+]);
+
+/** Whether a rule step raised the score because of something the player did. */
+export function builtInScoreFromStep(
+  update: GameProgramFeedbackUpdate,
+): boolean {
+  return (
+    update.type === "transition" &&
+    update.event !== undefined &&
+    PLAYER_STEP_EVENTS.has(update.event) &&
+    update.previous.status === "playing" &&
+    update.previous.resetCount === update.current.resetCount &&
+    update.current.score > update.previous.score
+  );
+}
 
 export type GameProgramFeedbackListener = (
   update: GameProgramFeedbackUpdate,

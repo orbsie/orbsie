@@ -4,8 +4,11 @@ import { Volume2, VolumeX } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import {
+  builtInGameplayFeedbackEvent,
+  builtInScoreFromStep,
   defaultGameplayFeedback,
   gameplayFeedbackEvent,
+  hasGameplayOutcomes,
   readGameplaySoundsMuted,
   semanticGameplayFeedback,
   writeGameplaySoundsMuted,
@@ -26,6 +29,8 @@ const tones: Record<GameplayFeedbackTone, readonly number[]> = {
 /** Built-in cues stay quieter and sparser than authored ones. */
 const AUTHORED_TONE = { gain: 0.05, interval: 120 } as const;
 const BUILT_IN_TONE = { gain: 0.03, interval: 200 } as const;
+/** A world with nothing to score or win has no built-in cues. */
+const NO_FEEDBACK: GameplayFeedbackSettings = Object.freeze({});
 
 function gameplaySoundStorage(): Storage | undefined {
   try {
@@ -73,9 +78,9 @@ const cueMessages = {
 };
 
 /**
- * Authored gameplay cues, or quiet built-in sounds when a world has none.
- * Audio starts only from a user gesture in Play (the Play press counts), and
- * the mute choice is remembered on this device.
+ * Authored gameplay cues, or quiet built-in sounds when a world that can be
+ * scored or won has none. Audio starts only from a user gesture in Play (the
+ * Play press counts), and the mute choice is remembered on this device.
  */
 export function GameplayFeedback({
   settings: authored,
@@ -84,7 +89,11 @@ export function GameplayFeedback({
   settings?: GameplayFeedbackSettings;
   source: GameProgramFeedbackSource;
 }) {
-  const settings = authored ?? defaultGameplayFeedback();
+  const outcomes = useOrb((state) =>
+    hasGameplayOutcomes(renderedProject(state)),
+  );
+  const settings =
+    authored ?? (outcomes ? defaultGameplayFeedback() : NO_FEEDBACK);
   const builtIn = authored === undefined;
   const playing = useOrb((state) => state.playing);
   const highlight = useRef<HTMLDivElement>(null);
@@ -145,7 +154,12 @@ export function GameplayFeedback({
       window.addEventListener("keydown", enableAudio, true);
     }
 
-    const present = (cues: GameplayFeedbackCue[], message?: string) => {
+    /** An outcome (win or loss) is never held back by an earlier cue. */
+    const present = (
+      cues: GameplayFeedbackCue[],
+      message?: string,
+      outcome = false,
+    ) => {
       if (message) {
         window.clearTimeout(noticeTimer);
         setNotice({ message, id: ++noticeId });
@@ -154,7 +168,12 @@ export function GameplayFeedback({
       const target = highlight.current;
       const now = performance.now();
       const color = cues.find((cue) => cue.color)?.color;
-      if (color && target && !motion.matches && now - lastFlashAt >= 360) {
+      if (
+        color &&
+        target &&
+        !motion.matches &&
+        (outcome || now - lastFlashAt >= 360)
+      ) {
         lastFlashAt = now;
         activeFlash?.cancel();
         target.style.boxShadow = `inset 0 0 48px ${color}`;
@@ -167,9 +186,11 @@ export function GameplayFeedback({
         tone &&
         !mutedRef.current &&
         audio?.state === "running" &&
-        now - lastToneAt >= toneStyle.interval
+        (outcome || now - lastToneAt >= toneStyle.interval)
       ) {
         lastToneAt = now;
+        // The win replaces a chime from the same moment, as the last pickup.
+        if (outcome) cancelTone();
         try {
           playTone(audio, tone, notes, toneStyle.gain);
         } catch {
@@ -201,13 +222,16 @@ export function GameplayFeedback({
         return;
       }
       if (document.hidden || activeCampaignView(current)?.paused) return;
-      const event = gameplayFeedbackEvent(previous, current);
+      const event = builtIn
+        ? builtInGameplayFeedbackEvent(previous, current)
+        : gameplayFeedbackEvent(previous, current);
       const cue = event && settings[event];
       // Reduced motion replaces an authored flash with a short notice.
       if (cue)
         present(
           [cue],
           motion.matches && !builtIn ? cueMessages[event] : undefined,
+          event !== "score",
         );
     });
 
@@ -226,6 +250,12 @@ export function GameplayFeedback({
         project.environment.artDirection?.feedback !== authored
       )
         return;
+      if (builtIn) {
+        // A click, touch or press that scored; never a timer's points.
+        if (settings.score && builtInScoreFromStep(update))
+          present([settings.score]);
+        return;
+      }
       const events = semanticGameplayFeedback(
         settings,
         update.previous,

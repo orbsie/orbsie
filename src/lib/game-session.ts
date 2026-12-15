@@ -1021,11 +1021,13 @@ export class GameSession {
         this.projectId !== undefined &&
         (previous.entityOverrides !== next.entityOverrides ||
           previous.modules !== next.modules ||
-          previous.steering !== next.steering)
+          previous.steering !== next.steering ||
+          previous.score !== next.score)
       )
         this.notifyFeedback({
           type: "transition",
           projectId: this.projectId,
+          event: event.type,
           previous,
           current: next,
         });
