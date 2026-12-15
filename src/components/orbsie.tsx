@@ -986,7 +986,10 @@ export default function Orbsie() {
     (state) => state.lossCountdownName,
   );
   const playResultOpen =
-    intermission || campaignComplete || s.lost || (s.won && !campaignProgress);
+    intermission ||
+    campaignComplete ||
+    s.lost ||
+    (s.won && !campaignProgress);
   const playResultAction = useRef<HTMLButtonElement>(null);
   // Move focus to the result's primary action unless someone is typing.
   useEffect(() => {
@@ -2751,7 +2754,10 @@ export default function Orbsie() {
   const [publicView, setPublicView] = useState(false);
   // Read-only play cannot build the missing level, so it ends the campaign.
   const campaignEndsEarly = Boolean(
-    intermission && nextLevel && !nextLevel.ready && (publicView || s.readOnly),
+    intermission &&
+    nextLevel &&
+    !nextLevel.ready &&
+    (publicView || s.readOnly),
   );
   const chat = useRef<HTMLDivElement>(null);
   const chatFollowsLatest = useRef(true);
@@ -4770,8 +4776,7 @@ export default function Orbsie() {
       selectedOverride: pending.selected,
       retrying: Boolean(pending.retrying),
       queued,
-      campaignResume:
-        pending.kind === "campaign" ? pending.campaignResume : undefined,
+      campaignResume: pending.kind === "campaign" ? pending.campaignResume : undefined,
       useFreeAccess: true,
     });
   };
