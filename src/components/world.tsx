@@ -538,14 +538,22 @@ function LandingSceneLights({
   );
 }
 
-/** Whether the built globe may stay resident (hidden) in the workspace. */
-function keepLandingPlanetWarm(tier: LandingOrbTier) {
-  if (tier === "high") return true;
-  const memory =
-    typeof navigator === "undefined"
-      ? undefined
-      : (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
-  return memory === undefined || memory >= 4;
+/**
+ * Whether the built globe may stay resident (hidden) in the workspace: on a
+ * device that reports at least 4 GB, or, where the browser reports no memory
+ * (Safari, Firefox), only on a desktop-class device with a fine pointer.
+ * Phones and tablets release it, as WebGL context loss is likeliest there.
+ */
+function keepLandingPlanetWarm() {
+  if (typeof navigator === "undefined") return false;
+  const memory = (navigator as Navigator & { deviceMemory?: number })
+    .deviceMemory;
+  if (typeof memory === "number" && Number.isFinite(memory)) return memory >= 4;
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: fine)").matches
+  );
 }
 
 // The visible globe is the theme art posed by parcelDescentPose for every
@@ -3686,13 +3694,13 @@ function Scene({
   const beaconHandoff = useRef(0);
   // Once built, the globe stays mounted (hidden) in the workspace, so 'Back
   // to planet' and the reopen arrival start from warm GPU textures and
-  // programs instead of rebuilding them on the first frame. A compact globe
-  // on a device that reports little memory is released instead; a direct
-  // open never builds it.
+  // programs instead of rebuilding them on the first frame. Phones, tablets
+  // and devices that report little memory release it instead; a direct open
+  // never builds it.
   const [planetBuilt, setPlanetBuilt] = useState(phase !== "editing");
   if (phase !== "editing" && !planetBuilt) setPlanetBuilt(true);
-  const planetMounted =
-    phase !== "editing" || (planetBuilt && keepLandingPlanetWarm(orbTier));
+  const [planetKeptWarm] = useState(keepLandingPlanetWarm);
+  const planetMounted = phase !== "editing" || (planetBuilt && planetKeptWarm);
   const landingPose = useMemo(
     () => worldNavigationCameraPose(navigation),
     [navigation],
@@ -3801,8 +3809,10 @@ function Scene({
       navigationRaycaster.near = camera.near;
       navigationRaycaster.far = camera.far;
       navigationRaycaster.setFromCamera(navigationNdc, camera);
+      // Hidden top-level groups, such as the globe kept warm in the
+      // workspace, are never hits, so they are not intersected at all.
       const intersections = navigationRaycaster.intersectObjects(
-        scene.children,
+        scene.children.filter((object) => object.visible),
         true,
       );
       const nearestRelevant = intersections.find((intersection) => {
@@ -4322,7 +4332,9 @@ function Scene({
           args={[lighting.fogColor, ...worldFogRange(navigation.distance)]}
         />
       )}
-      {phase !== "editing" && (
+      {/* The stars stay mounted (hidden) in the workspace, so 'Back to
+          planet' does not rebuild them on its first frame. */}
+      <group visible={phase !== "editing"}>
         <Stars
           radius={80}
           depth={50}
@@ -4332,7 +4344,7 @@ function Scene({
           fade
           speed={0}
         />
-      )}
+      </group>
       <LandingSceneLights
         progress={progress}
         theme={landingTheme}
