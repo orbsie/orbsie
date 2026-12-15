@@ -4710,11 +4710,12 @@ export default function World({
     WORLD_NAVIGATION_PLAY_MIN_DISTANCE;
   // Start continuous Play at the heading used by authored traversal checks.
   // A deliberate editor heading and the saved Edit pose take precedence.
+  // Standalone players keep this fixed movement basis, so their camera must
+  // start there too or Up would steer away from screen-up.
   const playWithDefaultHeading =
     playing &&
     !authoredCamera &&
     !project.game?.controller &&
-    STANDALONE_MOVEMENT_HEADING === undefined &&
     !(
       navigationProject.projectId === projectId &&
       navigationProject.headingChosen

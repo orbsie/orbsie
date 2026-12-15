@@ -9,8 +9,13 @@ const standalone = process.argv.includes("--standalone");
 const measureOnly = process.argv.includes("--measure-only");
 const defaultHeading = process.argv.includes("--default-heading");
 const resetNorth = process.argv.includes("--reset-north");
-const cameraHeading =
-  standalone || resetNorth ? 0 : defaultHeading ? (0.5 * 180) / Math.PI : 180;
+// Standalone players start Play on their fixed 0.5 rad movement basis, like
+// the editor's default heading, so screen-up and Up agree everywhere.
+const cameraHeading = resetNorth
+  ? 0
+  : standalone || defaultHeading
+    ? (0.5 * 180) / Math.PI
+    : 180;
 
 const fixture = `
 import { createRoot } from "react-dom/client";
@@ -261,15 +266,9 @@ try {
         ? sample.rightAlignment
         : sample.forwardAlignment;
       const drift = keyboard ? sample.forwardAlignment : sample.rightAlignment;
-      const expectedAlignment = standalone ? Math.cos(0.5) : 1;
-      const expectedDrift = standalone
-        ? (keyboard ? 1 : -1) * Math.sin(0.5)
-        : 0;
-      assert(
-        Math.abs(alignment - expectedAlignment) < 1e-5,
-        JSON.stringify(sample),
-      );
-      assert(Math.abs(drift - expectedDrift) < 1e-5, JSON.stringify(sample));
+      // Every renderer and runtime moves exactly along the camera's axes.
+      assert(Math.abs(alignment - 1) < 1e-5, JSON.stringify(sample));
+      assert(Math.abs(drift) < 1e-5, JSON.stringify(sample));
     }
   }
 } finally {

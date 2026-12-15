@@ -1,6 +1,11 @@
 * {
   box-sizing: border-box;
 }
+html,
+body {
+  /* No pull-to-refresh or scroll chaining out of a running game. */
+  overscroll-behavior: none;
+}
 body {
   margin: 0;
   font-family: system-ui, sans-serif;
@@ -47,6 +52,16 @@ main:has([data-world-art-direction]) footer {
 .gameplay-region:focus-visible {
   outline: 3px solid #a184cc;
   outline-offset: -3px;
+}
+/* While playing, game touches never zoom, select, or call up browser menus.
+   Model inspection leaves gestures to world navigation. */
+.gameplay-region[data-playing],
+.gameplay-region[data-playing] canvas {
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
 }
 header {
   position: absolute;
@@ -105,9 +120,16 @@ footer {
   bottom: calc(24px + var(--player-safe-bottom));
   left: var(--player-safe-left);
   right: var(--player-safe-right);
+  /* A readable pill over any world colour. */
+  width: fit-content;
+  max-width: calc(100% - 32px);
+  margin-inline: auto;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fffff0e0;
   text-align: center;
   font-size: 11px;
-  color: #6e8d7b;
+  color: #31594c;
   pointer-events: none;
 }
 .player-instructions {
@@ -133,6 +155,13 @@ footer {
   padding: 30px;
   text-align: center;
   min-width: 300px;
+}
+.message-progress {
+  display: block;
+  margin-top: 6px;
+  font-size: 12px;
+  color: #4d6f62;
+  font-variant-numeric: tabular-nums;
 }
 .graphics-player-error {
   width: min(520px, calc(100% - 32px));
@@ -210,6 +239,10 @@ footer {
 .win p {
   font-size: 12px;
 }
+.win button {
+  min-height: 44px;
+  padding-inline: 18px;
+}
 .controls {
   display: none;
 }
@@ -221,8 +254,11 @@ footer {
   text-align: center;
 }
 main.touch-layout {
-  --player-control-size: 45px;
-  --player-controls-bottom: calc(30px + var(--player-safe-bottom));
+  --touch-pad-size: 128px;
+  --touch-action-size: 72px;
+  /* The tallest touch control; HUD and notices stay above it. */
+  --player-control-size: var(--touch-pad-size);
+  --player-controls-bottom: calc(24px + var(--player-safe-bottom));
 }
 /* Give the countdowns the space above the movement and action buttons. */
 main.touch-layout .player-hud:has(.player-scoreboard > [role="list"]) {
@@ -251,32 +287,36 @@ main.touch-layout header {
 main.touch-layout header span {
   font-size: 10px;
 }
+/* Fingers need 44px targets even where the text is small. */
+main.touch-layout header :is(a, button),
+main.touch-layout .graphics-guidance button {
+  min-width: 44px;
+  min-height: 44px;
+}
+main.touch-layout header :is(a, button) {
+  flex: none;
+  white-space: nowrap;
+}
+main.touch-layout header a {
+  display: inline-flex;
+  align-items: center;
+}
 main.touch-layout .controls {
   display: flex;
   position: absolute;
   bottom: var(--player-controls-bottom);
   left: calc(20px + var(--player-safe-left));
   right: calc(20px + var(--player-safe-right));
+  align-items: flex-end;
+  justify-content: space-between;
   gap: 6px;
   pointer-events: none;
 }
-main.touch-layout .controls button {
-  width: var(--player-control-size);
-  height: var(--player-control-size);
-  padding: 0;
-  pointer-events: auto;
-  touch-action: none;
-  -webkit-user-select: none;
-  user-select: none;
-  -webkit-touch-callout: none;
-  font-size: 20px;
-}
-main.touch-layout .controls button[data-player-action] {
-  margin-left: auto;
-}
 main.touch-layout footer {
-  bottom: calc(90px + var(--player-safe-bottom));
-  font-size: 9px;
+  bottom: calc(
+    var(--player-controls-bottom) + var(--player-control-size) + 10px
+  );
+  font-size: 11px;
 }
 @media (max-width: 700px) and (pointer: fine),
   (max-width: 700px) and (pointer: none) {
@@ -344,7 +384,10 @@ main.touch-layout:has(.graphics-player-error .is-advisory details[open]) .win {
   }
 }
 main.touch-layout {
-  --graphics-advisory-bottom: calc(118px + var(--player-safe-bottom));
+  /* Above the touch controls and their help line. */
+  --graphics-advisory-bottom: calc(
+    var(--player-controls-bottom) + var(--player-control-size) + 40px
+  );
 }
 @media (orientation: portrait) {
   /* Share the space above the controls when countdowns and advice can scroll. */
@@ -455,7 +498,29 @@ main.touch-layout {
     display: none;
   }
   main.touch-layout {
-    --graphics-advisory-bottom: calc(86px + var(--player-safe-bottom));
+    --touch-pad-size: 112px;
+    --touch-action-size: 64px;
+    --player-controls-bottom: calc(16px + var(--player-safe-bottom));
+    /* Between the movement pad and the action button, not above them. */
+    --graphics-advisory-bottom: var(--player-controls-bottom);
+  }
+  main.touch-layout .graphics-player-error:has(.is-advisory) {
+    left: 50%;
+    transform: translateX(-50%);
+    width: min(
+      360px,
+      calc(
+        100% - 2 * (32px + var(--touch-pad-size)) - var(--player-safe-left) -
+          var(--player-safe-right)
+      )
+    );
+  }
+  /* Short screens: right-aligned countdowns only need to clear the action
+     button beneath them, not the movement pad on the left. */
+  main.touch-layout .player-hud:has(.player-scoreboard > [role="list"]) {
+    bottom: calc(
+      var(--player-controls-bottom) + var(--touch-action-size) + 8px
+    );
   }
   .world-navigation-controls {
     top: auto;

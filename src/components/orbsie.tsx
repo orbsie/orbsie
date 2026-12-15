@@ -4,6 +4,7 @@ import { isExtendedAuthoringProvider } from "@/lib/server/authoring-run-limits";
 import dynamic from "next/dynamic";
 import { markExperience } from "@/lib/experience-metrics";
 import { capturePublicationThumbnail } from "@/lib/publication-thumbnail";
+import { useStore } from "zustand";
 import {
   useCallback,
   useEffect,
@@ -13,6 +14,7 @@ import {
   useRef,
   useState,
   type FormEvent,
+  type KeyboardEvent,
 } from "react";
 import {
   ArrowUp,
@@ -38,9 +40,6 @@ import {
   LibraryBig,
   MousePointer2,
   Sun,
-  ArrowLeft,
-  ArrowRight,
-  ArrowDown,
   Mic,
   MicOff,
 } from "lucide-react";
@@ -75,11 +74,8 @@ import {
   matchingKeptCloudBase,
   useOrb,
 } from "@/lib/store";
-import {
-  beginPlayerPointerInput,
-  endPlayerPointerInput,
-} from "@/lib/player-input";
-import { playerSpaceControl } from "@/lib/player-controls";
+import { collectibleNoun, playerSpaceControl } from "@/lib/player-controls";
+import { TouchControls, type TouchMovementLabels } from "./touch-controls";
 import {
   activeCampaignEditView,
   activeCampaignGuidance,
@@ -182,6 +178,49 @@ import {
   decodeOAuthDraft,
   type OAuthDraft,
 } from "@/lib/oauth-draft";
+/** A key still held from gameplay must not activate a newly focused button. */
+function ignoreHeldKey(event: KeyboardEvent<HTMLButtonElement>) {
+  if (event.repeat) event.preventDefault();
+}
+type WorkspaceHistoryEntry = { orbsie: "workspace"; projectId: string };
+/** History entries Orbsie pushes for an open workspace (Back = planet). */
+function isWorkspaceHistoryEntry(
+  state: unknown,
+): state is WorkspaceHistoryEntry {
+  return (
+    typeof state === "object" &&
+    state !== null &&
+    (state as { orbsie?: unknown }).orbsie === "workspace" &&
+    typeof (state as { projectId?: unknown }).projectId === "string"
+  );
+}
+/**
+ * Add the workspace entry. Call only on entering a workspace or from a user
+ * action: Chromium marks the previous entry skippable for browser Back when
+ * an entry is added without user activation, so Back would leave Orbsie.
+ */
+function pushWorkspaceEntry(projectId: string) {
+  const entry: WorkspaceHistoryEntry = { orbsie: "workspace", projectId };
+  history.pushState(
+    entry,
+    "",
+    setOrbSession(new URL(location.href), projectId).href,
+  );
+}
+/** Replace the current entry with the planet URL (no session, no marker). */
+function replaceWithPlanetUrl() {
+  const url = new URL(location.href);
+  url.searchParams.delete(ORB_SESSION_PARAMETER);
+  // Next.js copies its router state into this entry.
+  history.replaceState({}, "", url.href);
+}
+// Touch control names kept stable for the existing browser checks.
+const EDITOR_TOUCH_LABELS: TouchMovementLabels = {
+  up: "Move w",
+  left: "Move a",
+  down: "Move s",
+  right: "Move d",
+};
 const OAUTH_DRAFT_KEY = "orbsie-openrouter-draft";
 const OAUTH_PENDING_KEY = "orbsie-openrouter-oauth";
 const OAUTH_STORAGE_MESSAGE =
@@ -870,6 +909,28 @@ export default function Orbsie() {
   const campaignComplete = campaignProgress?.status === "completed";
   const nextLevel = campaignProgress?.nextLevel;
   const spaceControl = playerSpaceControl(playProject);
+  const lossCountdownName = useStore(
+    countdownHud,
+    (state) => state.lossCountdownName,
+  );
+  const playResultOpen =
+    intermission ||
+    campaignComplete ||
+    s.lost ||
+    (s.won && !campaignProgress);
+  const playResultAction = useRef<HTMLButtonElement>(null);
+  // Move focus to the result's primary action unless someone is typing.
+  useEffect(() => {
+    if (!playResultOpen) return;
+    const active = document.activeElement;
+    if (
+      active instanceof HTMLElement &&
+      (active.isContentEditable ||
+        ["INPUT", "TEXTAREA", "SELECT"].includes(active.tagName))
+    )
+      return;
+    playResultAction.current?.focus({ preventScroll: true });
+  }, [playResultOpen, intermission, nextLevel?.ready]);
   const editView = activeCampaignEditView(s);
   const editProject = editView?.project ?? s.project;
   const editableEntities = editView?.sharedSourceId
@@ -2565,6 +2626,13 @@ export default function Orbsie() {
     closeObjectList();
   };
   const [publicView, setPublicView] = useState(false);
+  // Read-only play cannot build the missing level, so it ends the campaign.
+  const campaignEndsEarly = Boolean(
+    intermission &&
+    nextLevel &&
+    !nextLevel.ready &&
+    (publicView || s.readOnly),
+  );
   const chat = useRef<HTMLDivElement>(null);
   const chatFollowsLatest = useRef(true);
   const chatAutoScroll = useRef(false);
@@ -2654,6 +2722,7 @@ export default function Orbsie() {
       e.behavior?.type === "collect" &&
       s.score.includes(e.id),
   ).length;
+  const collectible = collectibleNoun(playProject.entities);
   const qualityOptions = modelQualityOptions(
     connection.provider,
     modelsProvider === connection.provider ? models : [],
@@ -2960,22 +3029,6 @@ export default function Orbsie() {
   useLayoutEffect(() => {
     if (!landing) parcelTransitionController.refreshUi();
   }, [landing, sheet]);
-  // Leaving during a build asks first; the confirmed action reruns the
-  // original control once the build has stopped.
-  const [leaveRequest, setLeaveRequest] = useState<"home" | "planet" | null>(
-    null,
-  );
-  const homeButton = useRef<HTMLButtonElement>(null);
-  const planetButton = useRef<HTMLButtonElement>(null);
-  useEffect(() => {
-    if (!s.building) setLeaveRequest(null);
-  }, [s.building]);
-  const confirmLeave = () => {
-    const target = leaveRequest;
-    setLeaveRequest(null);
-    useOrb.getState().stop();
-    (target === "home" ? homeButton : planetButton).current?.click();
-  };
   const readOnlyHint =
     "This world is open in another tab. Choose Edit here instead to make changes.";
   const [takingOver, setTakingOver] = useState(false);
@@ -3001,6 +3054,9 @@ export default function Orbsie() {
       setTakingOver(false);
     }
   };
+  const historyPhase = useRef(s.phase);
+  /** Whether this document pushed the current workspace history entry. */
+  const pushedWorkspaceEntry = useRef(false);
   const returnToPlanet = (resetReadOnly = false) => {
     parcelTransitionController.refreshUi();
     setSheet(true);
@@ -3010,6 +3066,107 @@ export default function Orbsie() {
       ...(resetReadOnly ? { readOnly: false } : {}),
     });
   };
+  // Leaving during a build asks first, whether from Back to planet, the
+  // wordmark, or the browser's Back; the choice remembers which one.
+  const [leaveBuildChoice, setLeaveBuildChoice] = useState<
+    false | "planet" | "home"
+  >(false);
+  /** Leave the workspace entry this document pushed, or clean the URL. */
+  const leaveWorkspaceHistory = () => {
+    if (pushedWorkspaceEntry.current && isWorkspaceHistoryEntry(history.state))
+      history.back();
+    else replaceWithPlanetUrl();
+  };
+  const stopAndReturnToPlanet = () => {
+    setLeaveBuildChoice(false);
+    s.stop();
+    returnToPlanet();
+    leaveWorkspaceHistory();
+  };
+  const goHome = () => {
+    setLeaveBuildChoice(false);
+    if (useOrb.getState().building) useOrb.getState().stop();
+    returnToPlanet(true);
+    setPublicView(false);
+    if (location.hash.startsWith("#orb=")) {
+      const url = new URL(location.href);
+      url.searchParams.delete(ORB_SESSION_PARAMETER);
+      url.hash = "";
+      history.replaceState(history.state, "", url.href);
+    } else leaveWorkspaceHistory();
+  };
+  const confirmLeaveBuild = () =>
+    leaveBuildChoice === "home" ? goHome() : stopAndReturnToPlanet();
+  const keepBuilding = () => {
+    setLeaveBuildChoice(false);
+    // If stepping forward did not restore the workspace entry, this choice
+    // is a user action, so adding it back keeps the planet entry reachable.
+    if (!isWorkspaceHistoryEntry(history.state)) {
+      pushWorkspaceEntry(useOrb.getState().project.id);
+      pushedWorkspaceEntry.current = true;
+    }
+  };
+  const reopenWorkspaceFromHistory = async (projectId: string) => {
+    const current = useOrb.getState();
+    const project =
+      current.recovered?.id === projectId
+        ? current.recovered
+        : current.project.id === projectId
+          ? current.project
+          : undefined;
+    try {
+      parcelTransitionController.refreshUi();
+      if (project && (await current.load(project))) return;
+      if (!project && (await current.openLocalOrb(projectId, () => true)))
+        return;
+    } catch {
+      // Fall through to the planet below.
+    }
+    if (useOrb.getState().phase !== "landing") return;
+    replaceWithPlanetUrl();
+    s.set({ notice: "That world is not saved on this device." });
+  };
+  const onHistoryPop = useEffectEvent((event: PopStateEvent) => {
+    const current = useOrb.getState();
+    if (isWorkspaceHistoryEntry(event.state)) {
+      // Forward from the planet reopens the same project explicitly.
+      if (current.phase === "landing") {
+        pushedWorkspaceEntry.current = true;
+        void reopenWorkspaceFromHistory(event.state.projectId);
+      }
+      return;
+    }
+    if (current.phase === "landing") {
+      replaceWithPlanetUrl();
+      return;
+    }
+    // Sharing belongs to the workspace being left.
+    if (modal === "share") closeDialog();
+    if (current.building && !leaveBuildChoice) {
+      // Ask first, and step forward onto the workspace entry this Back just
+      // left instead of pushing a new one: an entry pushed here has no user
+      // activation, so Chromium would let the next browser Back skip the
+      // planet and leave Orbsie. A second Back then confirms leaving.
+      setLeaveBuildChoice("planet");
+      history.forward();
+      return;
+    }
+    setLeaveBuildChoice(false);
+    if (current.building) current.stop();
+    returnToPlanet();
+    replaceWithPlanetUrl();
+  });
+  useEffect(() => {
+    if (publicView) return;
+    const listener = (event: PopStateEvent) => onHistoryPop(event);
+    window.addEventListener("popstate", listener);
+    return () => window.removeEventListener("popstate", listener);
+  }, [publicView]);
+  useEffect(() => {
+    // The choice only applies while this workspace is still building.
+    if (leaveBuildChoice && (!s.building || s.phase === "landing"))
+      setLeaveBuildChoice(false);
+  }, [leaveBuildChoice, s.building, s.phase]);
   useEffect(() => {
     const panel = composer.current;
     const field = textarea.current;
@@ -3374,11 +3531,30 @@ export default function Orbsie() {
       });
     return () => sessionRequest.abort();
   }, [restoreChatGPTStartupSession]);
+  // Entering a workspace from the planet adds one history entry, so the
+  // browser or Android Back gesture returns to the planet instead of
+  // leaving Orbsie. Shared play links never add entries.
+  useEffect(() => {
+    const previous = historyPhase.current;
+    historyPhase.current = s.phase;
+    if (previous !== "landing" || s.phase === "landing") return;
+    if (publicView || location.hash.startsWith("#orb=")) return;
+    if (isWorkspaceHistoryEntry(history.state)) return;
+    pushWorkspaceEntry(s.project.id);
+    pushedWorkspaceEntry.current = true;
+  }, [s.phase, s.project.id, publicView]);
   useEffect(() => {
     if (s.phase === "landing") return;
     const url = setOrbSession(new URL(location.href), s.project.id);
-    if (url.href !== location.href)
-      history.replaceState(history.state, "", url.href);
+    const state: unknown = history.state;
+    const staleEntry =
+      isWorkspaceHistoryEntry(state) && state.projectId !== s.project.id;
+    if (url.href !== location.href || staleEntry)
+      history.replaceState(
+        staleEntry ? { ...state, projectId: s.project.id } : state,
+        "",
+        url.href,
+      );
   }, [s.phase, s.project.id]);
   useEffect(() => {
     if (!chatFollowsLatest.current) return;
@@ -5285,6 +5461,7 @@ export default function Orbsie() {
         className="scene gameplay-region"
         role="region"
         aria-label="Gameplay area"
+        data-playing={s.playing && !landing ? "" : undefined}
         tabIndex={-1}
       >
         <World
@@ -5323,21 +5500,14 @@ export default function Orbsie() {
       )}
       <header className="topbar">
         <button
-          ref={homeButton}
           className="wordmark"
           aria-label="Orbsie home"
           onClick={() => {
-            if (useOrb.getState().building) {
-              setLeaveRequest("home");
+            if (useOrb.getState().building && !landing) {
+              setLeaveBuildChoice("home");
               return;
             }
-            if (s.building) s.stop();
-            returnToPlanet(true);
-            setPublicView(false);
-            const url = new URL(location.href);
-            url.searchParams.delete(ORB_SESSION_PARAMETER);
-            if (url.hash.startsWith("#orb=")) url.hash = "";
-            history.replaceState(history.state, "", url.href);
+            goHome();
           }}
         >
           <span className="brand-orb" />
@@ -5401,56 +5571,18 @@ export default function Orbsie() {
           )}
         </div>
       </header>
-      {leaveRequest && s.building && (
-        <div
-          className="leave-confirm"
-          role="alertdialog"
-          aria-modal="false"
-          aria-labelledby="leave-confirm-title"
-          data-testid="leave-confirm"
-          onKeyDown={(event) => {
-            if (event.key === "Escape") setLeaveRequest(null);
-          }}
-        >
-          <p id="leave-confirm-title">
-            Stop this build and go back? Finished objects are kept.
-          </p>
-          <div className="toast-actions">
-            <button
-              type="button"
-              className="toast-action retry"
-              autoFocus
-              onClick={() => setLeaveRequest(null)}
-            >
-              Keep building
-            </button>
-            <button
-              type="button"
-              className="toast-action"
-              onClick={confirmLeave}
-            >
-              Stop and go back
-            </button>
-          </div>
-        </div>
-      )}
       <h1 className="sr-only">Create a world</h1>
       {!landing && !publicView && (
         <>
           <div className="workspace-heading">
             <button
-              ref={planetButton}
               className="back-button"
               onClick={() => {
                 if (useOrb.getState().building) {
-                  setLeaveRequest("planet");
+                  setLeaveBuildChoice("planet");
                   return;
                 }
-                s.stop();
-                returnToPlanet();
-                const url = new URL(location.href);
-                url.searchParams.delete(ORB_SESSION_PARAMETER);
-                history.replaceState(history.state, "", url.href);
+                stopAndReturnToPlanet();
               }}
             >
               <ChevronLeft size={14} />
@@ -5458,6 +5590,37 @@ export default function Orbsie() {
             </button>
             <h2>{s.project.title}</h2>
           </div>
+          {leaveBuildChoice && (
+            <div
+              className="leave-build-choice"
+              role="alertdialog"
+              aria-modal="true"
+              aria-labelledby="leave-build-title"
+              aria-describedby="leave-build-detail"
+              onKeyDown={(event) => {
+                if (event.key === "Escape") keepBuilding();
+              }}
+            >
+              <h2 id="leave-build-title">Your world is still building</h2>
+              <p id="leave-build-detail">
+                Keep building here, or stop now and go back to the planet.
+                Finished objects stay saved.
+              </p>
+              <div>
+                <button type="button" onClick={confirmLeaveBuild}>
+                  Stop and go back
+                </button>
+                <button
+                  type="button"
+                  className="primary"
+                  autoFocus
+                  onClick={keepBuilding}
+                >
+                  Keep building
+                </button>
+              </div>
+            </div>
+          )}
           <div className="play-toolbar">
             <button
               className={!s.playing ? "active" : ""}
@@ -6239,23 +6402,28 @@ export default function Orbsie() {
                   </span>
                 )}
                 <div className="game-hud">
-                  <span className="crystal-symbol">◆</span>
-                  <strong>
-                    {playProject.game ? (
-                      s.gameScore
-                    ) : (
-                      <>
-                        {collected} <span>/ {total}</span>
-                      </>
-                    )}
-                  </strong>
-                  <span>
-                    {playProject.game
-                      ? "Score"
-                      : total
-                        ? "Crystals collected"
-                        : "Explore your garden"}
-                  </span>
+                  {playProject.game || total ? (
+                    <>
+                      <span className="crystal-symbol">◆</span>
+                      <strong>
+                        {playProject.game ? (
+                          s.gameScore
+                        ) : (
+                          <>
+                            {collected} <span>/ {total}</span>
+                          </>
+                        )}
+                      </strong>
+                      <span>
+                        {playProject.game
+                          ? "Score"
+                          : `${collectible.many.charAt(0).toLocaleUpperCase()}${collectible.many.slice(1)} collected`}
+                      </span>
+                    </>
+                  ) : (
+                    // Nothing to count: explore freely without a 0 / 0 goal.
+                    <span className="game-hud-explore">Explore freely</span>
+                  )}
                   <button
                     className="icon-button"
                     aria-label="Restart game"
@@ -6293,50 +6461,38 @@ export default function Orbsie() {
                   </>
                 )}
               </div>
-              <div className="touch-controls">
-                {[
-                  { key: "w", icon: ArrowUp },
-                  { key: "a", icon: ArrowLeft },
-                  { key: "s", icon: ArrowDown },
-                  { key: "d", icon: ArrowRight },
-                  {
-                    key: " ",
-                    icon: spaceControl === "Action" ? Sparkles : ArrowUpRight,
-                  },
-                ]
-                  .filter(({ key }) => key !== " " || spaceControl)
-                  .map(({ key, icon: Icon }) => (
-                    <button
-                      key={key}
-                      aria-label={key === " " ? spaceControl : `Move ${key}`}
-                      data-player-action={key === " " ? "" : undefined}
-                      onPointerDown={(e) => beginPlayerPointerInput(e, key)}
-                      onPointerUp={(e) => endPlayerPointerInput(e, key)}
-                      onPointerCancel={(e) => endPlayerPointerInput(e, key)}
-                      onLostPointerCapture={(e) =>
-                        endPlayerPointerInput(e, key)
-                      }
-                    >
-                      <Icon size={21} />
-                    </button>
-                  ))}
-              </div>
+              <TouchControls
+                className="touch-controls"
+                controller={
+                  playProject.game?.controller?.type === "grid"
+                    ? "dpad"
+                    : "stick"
+                }
+                action={spaceControl}
+                labels={EDITOR_TOUCH_LABELS}
+              />
             </>
           )}
-          {(intermission ||
-            campaignComplete ||
-            s.lost ||
-            (s.won && !campaignProgress)) && (
-            <div className="win-card">
-              <span>✧</span>
-              <h2>
-                {intermission
-                  ? `${campaignProgress.label} complete`
-                  : campaignComplete
-                    ? "Campaign complete"
-                    : s.lost
-                      ? "Try another adventure"
-                      : "Adventure complete"}
+          {playResultOpen && (
+            <div
+              className="win-card"
+              role="alertdialog"
+              aria-labelledby="play-result-title"
+              aria-describedby="play-result-detail"
+            >
+              <span aria-hidden="true">✧</span>
+              <h2 id="play-result-title">
+                {campaignEndsEarly
+                  ? "Campaign complete — more levels coming"
+                  : intermission
+                    ? `${campaignProgress.label} complete`
+                    : campaignComplete
+                      ? "Campaign complete"
+                      : s.lost
+                        ? lossCountdownName
+                          ? "Out of time — try again?"
+                          : "Try another adventure"
+                        : "Adventure complete"}
               </h2>
               {s.lost && (
                 <GameCountdownLossReason
@@ -6344,10 +6500,10 @@ export default function Orbsie() {
                   program={playProject.game}
                 />
               )}
-              <p>
+              <p id="play-result-detail">
                 {playProject.game
                   ? `Final score: ${s.gameScore}`
-                  : "You found every crystal and made it home."}
+                  : `You found every ${collectible.one} and made it home.`}
               </p>
               {intermission && campaignBuild && (
                 <CampaignBuildProgress
@@ -6365,18 +6521,29 @@ export default function Orbsie() {
                 />
               )}
               {intermission && nextLevel?.ready && (
-                <button className="primary" onClick={continueCampaign}>
+                <button
+                  ref={playResultAction}
+                  className="primary"
+                  onKeyDown={ignoreHeldKey}
+                  onClick={continueCampaign}
+                >
                   Continue to {nextLevel.label}
                 </button>
               )}
               {intermission &&
                 nextLevel &&
                 !nextLevel.ready &&
+                !campaignEndsEarly &&
                 !campaignBuild?.detail && (
                   <p role="status">{nextLevel.label} is pending.</p>
                 )}
               {(!intermission || !nextLevel?.ready) && (
-                <button className="primary" onClick={reset}>
+                <button
+                  ref={playResultAction}
+                  className="primary"
+                  onKeyDown={ignoreHeldKey}
+                  onClick={reset}
+                >
                   <RotateCcw size={15} />
                   {intermission
                     ? `Replay ${campaignProgress.label}`
