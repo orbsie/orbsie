@@ -278,8 +278,9 @@ function PlayerApp() {
   };
   const startPlay = () => {
     setCard(null);
-    // The world reports ready on its first gameplay frame; the card already
-    // showed it drawn, so do not flash the loading message in between.
+    // The world reports ready on its first gameplay frame. The renderer is
+    // already up behind the card, so do not flash the loading message in
+    // between.
     setSceneReady(true);
     campaign.play();
     focusGameplayRegion();
@@ -288,7 +289,9 @@ function PlayerApp() {
     startPlay();
     resetGame();
   };
-  // Before play the scene is ready once drawn; play waits for its first frame.
+  // With a start or pause card, ready (and main[data-ready]) means the
+  // renderer is up and the card can be pressed; objects may still be forming
+  // behind it. Without a card, play waits for its first gameplay frame.
   const ready = rendererReady && (sceneReady || card !== null);
   const showHud =
     ready &&
@@ -366,7 +369,10 @@ function PlayerApp() {
       });
     return () => controller.abort();
   }, []);
-  // Escape pauses a running game and resumes a paused one.
+  // Escape pauses a running game and resumes a paused one. Pausing leaves
+  // Play (playing=false), as a hidden tab does: the veiled world shows its
+  // idle view, and legacy moving platforms keep their clock, so the avatar
+  // can land somewhere else on Resume. A session-level freeze would fix that.
   const escape = useRef<(event: KeyboardEvent) => void>(undefined);
   escape.current = (event) => {
     if (event.key !== "Escape" || event.defaultPrevented || event.repeat)
