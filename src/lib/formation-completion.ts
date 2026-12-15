@@ -43,6 +43,20 @@ export function formationResourceMatchesRecipe(
   return resourceRecipeIdentity === recipeIdentity;
 }
 
+/**
+ * Whether a formation shows its finished shape: a ready entity whose shape on
+ * screen is the one its recipe asks for. A ready entity whose shape is still
+ * being prepared (queued behind other formations, or loading) keeps the seed
+ * look until that shape commits. A shape that failed to load settles as it is.
+ */
+export function formationShapeSettled(
+  stage: string | undefined,
+  resourceMatchesRecipe: boolean,
+  failedAsset: boolean,
+): boolean {
+  return stage === "ready" && (resourceMatchesRecipe || failedAsset);
+}
+
 export function formationCanHydrateComplete(
   records: ReadonlyMap<string, ReadonlyMap<string, string>>,
   projectId: string,

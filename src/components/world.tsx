@@ -196,6 +196,7 @@ import {
   formationCanHydrateComplete,
   formationRecipeIdentity,
   formationResourceMatchesRecipe,
+  formationShapeSettled,
   markFormationComplete,
   reconcileFormationCompletionRecords,
   type FormationCompletionRecords,
@@ -2088,6 +2089,13 @@ function Formation({
     resource.recipeIdentity,
     recipeIdentity,
   );
+  // Glow, collectible tint and ground emphasis follow the shape on screen,
+  // not the record: a ready shape still in the formation queue looks a seed.
+  const shapeSettled = formationShapeSettled(
+    entity.stage,
+    resourceMatchesRecipe,
+    failedAsset,
+  );
   const hydrateComplete = formationCanHydrateComplete(
     completionRecords,
     projectId,
@@ -2978,7 +2986,7 @@ function Formation({
     // Seeds and forming stages glow; the glow dies away as the finished
     // shape solidifies. Reduced motion keeps it steady.
     const glow =
-      entity.stage !== "ready" || pendingAsset
+      !shapeSettled || pendingAsset
         ? 1
         : 1 - THREE.MathUtils.smoothstep(progress.current.value, 0.35, 1);
     const pulse = reduced()
@@ -2990,7 +2998,7 @@ function Formation({
     // the selection, and a tint would misreport the colour being edited.
     const collectible =
       (entity.behavior?.type === "collect" || emphasis === "collectible") &&
-      entity.stage === "ready";
+      shapeSettled;
     // ...and their body takes a richer version of the same hue.
     if (collectible && !selected)
       material.color.lerpColors(collectibleBody, UNTINTED_BODY, glow);
@@ -3130,7 +3138,7 @@ function Formation({
             1 -
             THREE.MathUtils.smoothstep(depth, scene.fog.near, scene.fog.far);
         }
-        const emphasized = emphasis !== undefined && entity.stage === "ready";
+        const emphasized = emphasis !== undefined && shapeSettled;
         // Phones, and catalog copies drawn in one instanced batch, skip the
         // plain contact shadow under a solid shape: it costs a blended draw
         // per shape. Seeds keep their pool and collectibles and goals their
@@ -3880,6 +3888,30 @@ function Player({
       delta,
     });
   }, -1);
+  // Advance the avatar's squash spring and scale its parts to match.
+  const applyAvatarSquash = (delta: number) => {
+    advanceAvatarSquash(squash, delta);
+    const squashHeight = avatarSquashHeight(squash);
+    const squashWidth = avatarSquashWidth(squash);
+    squashAvatarPart(
+      bodyRef.current,
+      AVATAR_BODY_POSITION,
+      squashWidth,
+      squashHeight,
+    );
+    squashAvatarPart(
+      eyeRef.current,
+      AVATAR_EYE_POSITION,
+      squashWidth,
+      squashHeight,
+    );
+    squashAvatarPart(
+      glowRef.current,
+      AVATAR_GLOW_POSITION,
+      squashWidth,
+      squashHeight,
+    );
+  };
   useFrame(({ clock }, delta) => {
     if (!ref.current) return;
     ref.current.visible = playing;
@@ -3926,6 +3958,9 @@ function Player({
       inputs.current.clear();
       state.current = clearGridPressBuffer(state.current);
       countdownHud?.update();
+      // A landing that won the level must not leave the avatar squashed
+      // through the intermission: let the spring settle while paused.
+      applyAvatarSquash(delta);
       return;
     }
     const dt = Math.min(delta, 0.04);
@@ -4145,27 +4180,7 @@ function Player({
       }
       ref.current.rotation.set(0, flatFacing.current, 0);
     }
-    advanceAvatarSquash(squash, delta);
-    const squashHeight = avatarSquashHeight(squash);
-    const squashWidth = avatarSquashWidth(squash);
-    squashAvatarPart(
-      bodyRef.current,
-      AVATAR_BODY_POSITION,
-      squashWidth,
-      squashHeight,
-    );
-    squashAvatarPart(
-      eyeRef.current,
-      AVATAR_EYE_POSITION,
-      squashWidth,
-      squashHeight,
-    );
-    squashAvatarPart(
-      glowRef.current,
-      AVATAR_GLOW_POSITION,
-      squashWidth,
-      squashHeight,
-    );
+    applyAvatarSquash(delta);
   }, -1);
   return (
     <group ref={ref}>

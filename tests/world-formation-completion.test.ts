@@ -7,6 +7,7 @@ import {
   markFormationComplete,
   reconcileFormationCompletionRecords,
   type FormationCompletionRecords,
+  formationShapeSettled,
 } from "../src/lib/formation-completion";
 
 function entity(
@@ -231,5 +232,20 @@ describe("formation completion hydration", () => {
     reconcileFormationCompletionRecords(records, "project-b", new Map());
     expect([...records.keys()]).toEqual(["project-b"]);
     expect(records.get("project-b")?.size).toBe(0);
+  });
+});
+
+describe("formationShapeSettled", () => {
+  it("keeps a ready entity's queued or loading shape looking like a seed", () => {
+    // The record is ready but the displayed shape is the previous one.
+    expect(formationShapeSettled("ready", false, false)).toBe(false);
+    // Seeds and forming stages never settle, whatever is displayed.
+    expect(formationShapeSettled("seed", true, false)).toBe(false);
+    expect(formationShapeSettled("coarse", true, false)).toBe(false);
+  });
+
+  it("settles a ready shape once it is displayed, or when it failed to load", () => {
+    expect(formationShapeSettled("ready", true, false)).toBe(true);
+    expect(formationShapeSettled("ready", false, true)).toBe(true);
   });
 });
