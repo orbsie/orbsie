@@ -162,6 +162,12 @@ const GEOMETRY_EPSILON = 1e-6;
 const GAP_SEARCH_LENGTH = MODEL_SPACE_LIMIT * 4;
 const MAX_SEPARATION_PAIRS = 4_096;
 const DEFORMATION_REFINEMENT_DIVISIONS = 32;
+/** Twist fallback: Y-spanning edges are split into at least this many pieces. */
+const MIN_TWIST_VERTICAL_STEPS = 8;
+/** Twist preserves volume exactly; a refined result may differ by this much. */
+const MAX_TWIST_VOLUME_ERROR = 0.02;
+/** Finer subdivisions tried after a twist exceeds its volume tolerance. */
+const MAX_TWIST_REFINEMENTS = 2;
 
 /** A kernel rejection with a short machine-readable reason. */
 class BrowserModelKernelError extends BrowserModelGeometryError {
@@ -521,17 +527,22 @@ function composeSeparated(
   };
   let touchingPairs = 0;
   for (let first = 0; first < objects.length; first += 1)
-    for (let second = first + 1; second < objects.length; second += 1)
-      if (touchesOrOverlaps(objects[first], objects[second], nodeId, pairChecks)) {
+    for (let second = first + 1; second < objects.length; second += 1) {
+      const firstRoot = root(first);
+      const secondRoot = root(second);
+      // Inputs already in one cluster are merged regardless, so skip their
+      // costly gap check. All-separated inputs check every pair as before.
+      if (
+        firstRoot !== secondRoot &&
+        touchesOrOverlaps(objects[first], objects[second], nodeId, pairChecks)
+      ) {
         touchingPairs += 1;
-        const firstRoot = root(first);
-        const secondRoot = root(second);
-        if (firstRoot !== secondRoot)
-          parent[Math.max(firstRoot, secondRoot)] = Math.min(
-            firstRoot,
-            secondRoot,
-          );
+        parent[Math.max(firstRoot, secondRoot)] = Math.min(
+          firstRoot,
+          secondRoot,
+        );
       }
+    }
   let parts: readonly BrowserModelKernelManifold[] = objects;
   if (touchingPairs > 0) {
     const clusters = new Map<number, number[]>();
@@ -756,6 +767,10 @@ function deformedSolid(
     input.bounds.max[2] - input.bounds.min[2],
   );
   let length = extent / DEFORMATION_REFINEMENT_DIVISIONS;
+  // A twist turns each slice by a different angle, so flat inputs also need
+  // vertical subdivision; the volume check below catches a coarse result.
+  if (operation === "twist")
+    length = Math.min(length, height / MIN_TWIST_VERTICAL_STEPS);
   let estimate = refinedTriangleEstimate(input, length);
   for (let attempt = 0; attempt < 8 && estimate > outputLimit; attempt += 1) {
     length *= 2;
@@ -766,46 +781,69 @@ function deformedSolid(
     `node ${nodeId}: ${operation} input would need ${formatMeshCount(estimate)} triangles after subdivision > ${formatMeshCount(outputLimit)}; lower the input's segments or parts.`,
     "triangle-budget",
   );
-  let refined: BrowserModelKernelManifold;
-  try {
-    refined = inputObject.refineToLength(length);
-  } catch (cause) {
-    fail(`node ${nodeId} deformation subdivision failed.`, cause);
+  // Twist preserves volume exactly. Straight edges between warped vertices
+  // fold a coarsely split twist, so split finer while the output allows.
+  const volumeBefore = operation === "twist" ? inputObject.volume() : 0;
+  let warped: BrowserModelKernelManifold;
+  let warpedTriangles: number;
+  let volumeChange = 0;
+  for (let refinement = 0; ; refinement += 1) {
+    let refined: BrowserModelKernelManifold;
+    try {
+      refined = inputObject.refineToLength(length);
+    } catch (cause) {
+      fail(`node ${nodeId} deformation subdivision failed.`, cause);
+    }
+    refined = own(refined!, nodeId);
+    requireValid(
+      typeof refined.warp === "function",
+      `backend does not support deformation required by node ${nodeId}.`,
+    );
+    let warpedObject: BrowserModelKernelManifold;
+    let vertexIndex = 0;
+    try {
+      warpedObject = refined.warp((vertex) => {
+        const [x, y, z] = deformVertex(
+          vertex[0],
+          vertex[1],
+          vertex[2],
+          slice(vertex[1]),
+          centerX,
+          centerZ,
+          vertexIndex++,
+        );
+        vertex[0] = x;
+        vertex[1] = y;
+        vertex[2] = z;
+      });
+    } catch (cause) {
+      fail(`node ${nodeId} deformation warp failed.`, cause);
+    }
+    warped = own(warpedObject!, nodeId);
+    warpedTriangles = warped.numTri();
+    requireValid(
+      warpedTriangles <= outputLimit,
+      `node ${nodeId}: ${operation} produced ${formatMeshCount(warpedTriangles)} triangles > ${formatMeshCount(outputLimit)}; lower the input's segments or parts.`,
+      "triangle-budget",
+    );
+    assertSolid(warped, nodeId);
+    assertModelBounds(warped, nodeId);
+    if (operation !== "twist") break;
+    volumeChange = Math.abs(warped.volume() - volumeBefore) / volumeBefore;
+    // Halving the length roughly quadruples the triangles.
+    if (
+      !(volumeChange > MAX_TWIST_VOLUME_ERROR) ||
+      refinement >= MAX_TWIST_REFINEMENTS ||
+      warpedTriangles * 4 > outputLimit
+    )
+      break;
+    length /= 2;
   }
-  refined = own(refined!, nodeId);
   requireValid(
-    typeof refined.warp === "function",
-    `backend does not support deformation required by node ${nodeId}.`,
+    volumeChange <= MAX_TWIST_VOLUME_ERROR,
+    `node ${nodeId}: twist changed the input volume by ${Math.round(volumeChange * 100)}% after subdivision; make the input taller, simplify it, or lower the angle.`,
+    "deformation-accuracy",
   );
-  let warpedObject: BrowserModelKernelManifold;
-  let vertexIndex = 0;
-  try {
-    warpedObject = refined.warp((vertex) => {
-      const [x, y, z] = deformVertex(
-        vertex[0],
-        vertex[1],
-        vertex[2],
-        slice(vertex[1]),
-        centerX,
-        centerZ,
-        vertexIndex++,
-      );
-      vertex[0] = x;
-      vertex[1] = y;
-      vertex[2] = z;
-    });
-  } catch (cause) {
-    fail(`node ${nodeId} deformation warp failed.`, cause);
-  }
-  const warped = own(warpedObject!, nodeId);
-  const warpedTriangles = warped.numTri();
-  requireValid(
-    warpedTriangles <= outputLimit,
-    `node ${nodeId}: ${operation} produced ${formatMeshCount(warpedTriangles)} triangles > ${formatMeshCount(outputLimit)}; lower the input's segments or parts.`,
-    "triangle-budget",
-  );
-  assertSolid(warped, nodeId);
-  assertModelBounds(warped, nodeId);
   warn(
     `node ${nodeId}: ${operation} subdivided its input to ${formatMeshCount(warpedTriangles)} triangles because it could not move the original vertices (${browserModelGeometryReason(legacyFailure)}).`,
   );
@@ -1519,7 +1557,18 @@ export function evaluateBrowserModelRecipe(
       }
     }
   }
-  if (operationFailed) throw operationError;
+  if (operationFailed) {
+    // A failed cleanup may mean the WASM aborted, so a clean rejection must
+    // not tell the worker pool its state is intact.
+    if (
+      cleanupError !== undefined &&
+      isCleanBrowserModelGeometryError(operationError)
+    )
+      throw new Error("backend object cleanup failed after evaluation.", {
+        cause: operationError,
+      });
+    throw operationError;
+  }
   if (cleanupError !== undefined)
     throw new Error("backend object cleanup failed after evaluation.");
   requireValid(result, "backend evaluation produced no result.");

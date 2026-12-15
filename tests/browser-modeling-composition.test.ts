@@ -890,6 +890,7 @@ describe("browser modeling composition nodes", () => {
       );
     }
     minGap() {
+      this.log.push("minGap");
       return this.gap;
     }
     numVert() {
@@ -1009,6 +1010,38 @@ describe("browser modeling composition nodes", () => {
     expect(overlapLog).toContain("add");
     // The source box, its translated copy, and their merged result.
     expect(overlapLog.filter((entry) => entry === "delete")).toHaveLength(3);
+  });
+
+  it("checks each overlapping copy against its cluster once instead of every pair", () => {
+    const recipe = boxRecipe("array", [
+      { id: "box", kind: "box", size: [1, 1, 1] },
+      {
+        id: "array",
+        kind: "linear-array",
+        input: "box",
+        count: 8,
+        offset: [2, 0, 0],
+      },
+    ]);
+    const gapChecks = (gap: number) => {
+      const log: string[] = [];
+      const evaluation = evaluateBrowserModelRecipe(
+        recipe,
+        trackingKernel(log, 8, 12, gap),
+      );
+      return {
+        checks: log.filter((entry) => entry === "minGap").length,
+        warnings: evaluation.warnings ?? [],
+      };
+    };
+    // Seven checks join all eight mutually overlapping copies into one
+    // cluster; the 21 pairs already inside it are skipped.
+    expect(gapChecks(0)).toEqual({
+      checks: 7,
+      warnings: [expect.stringMatching(/^node array: merged touching/)],
+    });
+    // Separated copies still check every pair, exactly as before healing.
+    expect(gapChecks(1)).toEqual({ checks: 28, warnings: [] });
   });
 });
 

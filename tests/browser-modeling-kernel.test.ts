@@ -981,6 +981,91 @@ describe("browser modeling deformation fallback with Manifold", () => {
     ]);
   });
 
+  it("splits flat twist inputs vertically and rejects a twist that loses volume", async () => {
+    const wasm = await manifoldWasm();
+    const twisted = (size: number[]) => {
+      try {
+        return evaluateManifoldBrowserModelRecipe(
+          parseBrowserModelRecipe({
+            version: 1,
+            revision: 0,
+            output: "plate",
+            nodes: [
+              { id: "slab", kind: "box", size },
+              { id: "plate", kind: "twist", input: "slab", angle: Math.PI / 2 },
+            ],
+          }),
+          wasm,
+        );
+      } catch (error) {
+        return error;
+      }
+    };
+    // Twist preserves volume, so the subdivided result must as well.
+    const moderate = twisted([2, 0.5, 2]);
+    expect(moderate).not.toBeInstanceOf(Error);
+    const { vertices, indices, warnings } = moderate as Awaited<
+      ReturnType<typeof evaluateManifoldBrowserModelRecipe>
+    >;
+    expect(Math.abs(absoluteMeshVolume(vertices, indices) - 2) / 2).toBeLessThan(
+      0.02,
+    );
+    expect(warnings?.[0]).toMatch(/^node plate: twist subdivided/);
+
+    // A ring of columns folds at the first subdivision and is split finer.
+    const columns = evaluateManifoldBrowserModelRecipe(
+      parseBrowserModelRecipe({
+        version: 1,
+        revision: 0,
+        output: "spiral",
+        nodes: [
+          { id: "column", kind: "box", size: [0.4, 3, 0.4] },
+          {
+            id: "placed",
+            kind: "transform",
+            input: "column",
+            position: [1.5, 0, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+          },
+          {
+            id: "ring",
+            kind: "radial-array",
+            input: "placed",
+            center: [0, 0, 0],
+            axis: "y",
+            count: 6,
+            sweepDegrees: 360,
+            orientation: "rotate-with-array",
+          },
+          { id: "spiral", kind: "twist", input: "ring", angle: Math.PI / 2 },
+        ],
+      }),
+      wasm,
+    );
+    const columnVolume = 6 * 0.4 * 3 * 0.4;
+    expect(
+      Math.abs(absoluteMeshVolume(columns.vertices, columns.indices) - columnVolume) /
+        columnVolume,
+    ).toBeLessThan(0.02);
+    expect(columns.statistics.triangles).toBeLessThanOrEqual(
+      browserModelOutputLimits.maxTriangles,
+    );
+
+    // A thin wide slab cannot be split finely enough within the output budget;
+    // the coarse result pinches, so it is rejected rather than returned.
+    const thin = twisted([4, 0.1, 4]);
+    expect(thin).toBeInstanceOf(BrowserModelNodeError);
+    expect(thin).toMatchObject({
+      nodeId: "plate",
+      reason: "deformation-accuracy",
+    });
+    expect((thin as Error).message).toMatch(
+      /^\[browser-modeling-kernel\] node plate: twist changed the input volume by \d+% after subdivision/,
+    );
+    expect(isCleanBrowserModelGeometryError(thin)).toBe(true);
+  });
+
   it("tapers a separated trunk and canopy compose", async () => {
     const wasm = await manifoldWasm();
     const result = evaluateManifoldBrowserModelRecipe(
@@ -1190,6 +1275,53 @@ describe("browser modeling node diagnostics", () => {
     expect(error).not.toBeInstanceOf(BrowserModelNodeError);
     expect((error as Error).cause).toBe(wasmAbort);
     expect(isCleanBrowserModelGeometryError(error)).toBe(false);
+  });
+
+  it("does not report a clean rejection when backend cleanup then fails", () => {
+    const log: string[] = [];
+    const recipe = parseBrowserModelRecipe({
+      version: 1,
+      revision: 0,
+      output: "box",
+      nodes: [{ id: "box", kind: "box", size: [1, 1, 1] }],
+    });
+    const clean = (() => {
+      try {
+        evaluateBrowserModelRecipe(
+          recipe,
+          fakeKernel(log, triangleMesh, "NotManifold"),
+        );
+      } catch (error) {
+        return error;
+      }
+    })();
+    expect(isCleanBrowserModelGeometryError(clean)).toBe(true);
+
+    // A WASM abort during cleanup may leave the backend unusable, so the
+    // worker must not report itself healthy and stay pooled.
+    const cleanupAbort = Error("RuntimeError: Aborted()");
+    const failingCleanup: BrowserModelKernel = {
+      ...fakeKernel(log, triangleMesh, "NotManifold"),
+      cube: () => {
+        const object = new FakeManifold("cube", log, triangleMesh, "NotManifold");
+        object.delete = () => {
+          throw cleanupAbort;
+        };
+        return object;
+      },
+    };
+    let error: unknown;
+    try {
+      evaluateBrowserModelRecipe(recipe, failingCleanup);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).message).toBe(
+      "backend object cleanup failed after evaluation.",
+    );
+    expect(isCleanBrowserModelGeometryError(error)).toBe(false);
+    expect(isCleanBrowserModelGeometryError((error as Error).cause)).toBe(true);
   });
 
   it("keeps kernel messages that already name their node", () => {
