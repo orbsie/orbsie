@@ -7080,6 +7080,7 @@ export default function Orbsie() {
           <NoticeCopy
             key={s.error || s.notice}
             text={s.error || s.notice}
+            clampable={!s.error && !canContinueBuild}
             onExpandedChange={(expanded) =>
               setToastExpanded(expanded ? s.notice : "")
             }

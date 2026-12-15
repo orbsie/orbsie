@@ -10,9 +10,15 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
  */
 export function NoticeCopy({
   text,
+  clampable,
   onExpandedChange,
 }: {
   text: string;
+  /**
+   * False for errors and messages with actions: they are never clamped, so
+   * no "More" may cover their actions.
+   */
+  clampable: boolean;
   /** An expanded notice stays until the user closes or collapses it. */
   onExpandedChange?: (expanded: boolean) => void;
 }) {
@@ -21,7 +27,7 @@ export function NoticeCopy({
   const [expanded, setExpanded] = useState(false);
   useLayoutEffect(() => {
     const element = copy.current;
-    if (!element || expanded) return;
+    if (!element || expanded || !clampable) return;
     // The clamp hides lines only when the text is taller than its box; a
     // narrower or wider placement after a resize or rotation changes that.
     const measure = () =>
@@ -31,7 +37,7 @@ export function NoticeCopy({
     const observer = new ResizeObserver(measure);
     observer.observe(element);
     return () => observer.disconnect();
-  }, [expanded, text]);
+  }, [clampable, expanded, text]);
   // A notice that is replaced or closed while expanded releases its hold.
   const release = useRef<(() => void) | undefined>(undefined);
   release.current = expanded ? () => onExpandedChange?.(false) : undefined;
@@ -47,7 +53,7 @@ export function NoticeCopy({
       data-expanded={expanded || undefined}
     >
       {text}
-      {(clamped || expanded) && (
+      {clampable && (clamped || expanded) && (
         <button
           type="button"
           className="toast-more"

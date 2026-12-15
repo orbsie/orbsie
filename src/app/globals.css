@@ -1371,7 +1371,9 @@ button.entity-chip:hover {
   text-decoration: underline;
   text-underline-offset: 2px;
 }
-.toast .toast-copy:not([data-expanded]) > .toast-more {
+.toast:not(.error, :has(> .toast-actions))
+  > .toast-copy:not([data-expanded])
+  > .toast-more {
   position: absolute;
   inset: 0;
   display: flex;
@@ -1384,8 +1386,14 @@ button.entity-chip:hover {
   padding-left: 2.2em;
   background: linear-gradient(90deg, #fffff500, #fffff5 1.8em);
 }
+/* "Less" ends the text: padding gives it a touch target of at least 24px.
+   It hangs from the top of its line, reaching up over the line above, so it
+   adds room under the last line instead of overflowing the text, which
+   would make the notice scroll by that much. */
 .toast .toast-copy[data-expanded] > .toast-more {
-  margin-left: 0.35em;
+  vertical-align: top;
+  margin: -6px -4px 0 calc(0.35em - 4px);
+  padding: 6px 4px;
 }
 .toast-actions {
   display: flex;
@@ -3415,6 +3423,12 @@ button.entity-chip:hover {
 @media (max-width: 650px) and (orientation: landscape) and (pointer: fine) {
   .is-workspace:not(.is-public) .toast {
     max-height: calc(100% - 240px - max(43dvh, 270px) - 16px);
+  }
+  /* With the sheet closed they may grow down to it (as notices rest 60px
+     from the bottom), and stay in the window when the page is at its top. */
+  .is-workspace.sheet-closed:not(.is-public):not(:has(> .touch-controls))
+    > .toast {
+    max-height: min(calc(100% - 240px - 60px), calc(100dvh - 240px - 16px));
   }
 }
 
