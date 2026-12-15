@@ -13,7 +13,10 @@
 // Options (environment):
 //   LAUNCH_SIZES     desktop,phone (default: both)
 //   LAUNCH_RENDERER  gpu or swiftshader (default: swiftshader)
-//   LAUNCH_STOP=0    skip the Stop / Continue building run
+//   LAUNCH_STOP=0    skip the Stop runs (Continue building, an edited
+//                    request, a new request)
+//   LAUNCH_PACE=6    slow the first build's stream by this factor (1-20), so
+//                    objects arrive one at a time as a live model sends them
 //   LAUNCH_OBSERVE=1 record every check without failing (for a before run)
 import assert from "node:assert/strict";
 import { mkdir, writeFile } from "node:fs/promises";
@@ -34,6 +37,9 @@ const origin = process.env.TEST_URL ?? "http://127.0.0.1:3000";
 const renderer = process.env.LAUNCH_RENDERER ?? "swiftshader";
 const observe = process.env.LAUNCH_OBSERVE === "1";
 const runStop = process.env.LAUNCH_STOP !== "0";
+const pace = Number(process.env.LAUNCH_PACE ?? 1);
+if (!Number.isFinite(pace) || pace < 1 || pace > 20)
+  throw Error("LAUNCH_PACE must be from 1 to 20.");
 const FLAGSHIP =
   "Make a sunny little island game where I collect five glowing crystals, bounce across three moving platforms, and reach a portal. Add friendly trees and a pond.";
 const REPLY = "Your island is alive!";
@@ -75,6 +81,13 @@ const BLOCKED_WRITES = [
 ];
 const NARRATIVE_NOISE = /Previewing the shape for|Crystal \d|Flower \d/;
 const COUNTED = /\b\d+ \p{L}/u;
+// Objects of one kind told apart when they arrive one at a time.
+const TOLD_APART = /\b(?:second|third|fourth|fifth|another)\b/;
+// Every progress line is planning, continuing, a plain summary of objects or
+// the game being tested once the scene is applied (src/lib/store.ts).
+const PLAIN_PROGRESS =
+  /^(?:Planning your (?:world|change)|Continuing your build|(?:Planting|Shaping|Updating|Building|Adding) [^.]+|Testing the game [^.]+)…$/u;
+const KEPT_PREFIX = "Continue this request from the kept objects.";
 
 const report = {
   passed: false,
@@ -82,6 +95,7 @@ const report = {
   renderer,
   liveModelCalls: 0,
   fixture: "modern",
+  pace,
   checks: {},
   failures: [],
   external: [],
@@ -110,7 +124,7 @@ const launchArgs =
         "--enable-unsafe-swiftshader",
       ];
 
-async function openContext(browser, size) {
+async function openContext(browser, size, streamPace = 1) {
   const context = await browser.newContext({
     serviceWorkers: "block",
     ...SIZES[size],
@@ -135,7 +149,10 @@ async function openContext(browser, size) {
     }
     return route.fallback();
   });
-  await installFixtureGeneration(context, { fixture: "modern" });
+  await installFixtureGeneration(context, {
+    fixture: "modern",
+    pace: streamPace,
+  });
   await context.addInitScript(() => {
     window.__orbsieFormationVisibilityProbe = {};
   });
@@ -514,7 +531,7 @@ async function toolbarState(page) {
 
 async function launchMoment(browser, size) {
   const desktop = size === "desktop";
-  const { context, page } = await openContext(browser, size);
+  const { context, page } = await openContext(browser, size, pace);
   const result = (report.checks[size] = {});
   try {
     await openLanding(page);
@@ -570,10 +587,24 @@ async function launchMoment(browser, size) {
     check(`${size}: narrative names no technical steps`, noisy.length === 0, {
       noisy,
     });
-    check(
-      `${size}: narrative counts objects`,
-      recorded.progressSeen.some((line) => COUNTED.test(line)),
+    const unplain = recorded.progressSeen.filter(
+      (line) => !PLAIN_PROGRESS.test(line),
     );
+    check(`${size}: narrative is plain summaries`, unplain.length === 0, {
+      unplain,
+    });
+    // A fast stream groups several objects in a line; a live pace names one
+    // at a time and tells objects of a kind apart.
+    if (pace === 1)
+      check(
+        `${size}: narrative counts objects`,
+        recorded.progressSeen.some((line) => COUNTED.test(line)),
+      );
+    else
+      check(
+        `${size}: narrative tells objects apart`,
+        recorded.progressSeen.some((line) => TOLD_APART.test(line)),
+      );
     check(
       `${size}: no wait line after the first seed`,
       recorded.planningAfterSeed.length === 0 &&
@@ -805,8 +836,8 @@ async function launchMoment(browser, size) {
   }
 }
 
-async function stopAndContinue(browser) {
-  const { context, page } = await openContext(browser, "desktop");
+/** Records each generation request's prompt and the objects it sends. */
+function recordGenerationRequests(page) {
   const requests = [];
   page.on("request", (request) => {
     if (
@@ -823,19 +854,42 @@ async function stopAndContinue(browser) {
         requests.push({ unreadable: true });
       }
   });
+  return requests;
+}
+
+/** Starts the flagship build and stops it 2.6 s after Create. */
+async function buildAndStop(page) {
+  await openLanding(page);
+  await page.locator("#prompt").fill(FLAGSHIP);
+  const clicked = Date.now();
+  await page.getByRole("button", { name: "Create", exact: true }).click();
+  await page.waitForTimeout(Math.max(0, 2_600 - (Date.now() - clicked)));
+  await page.getByRole("button", { name: "Stop", exact: true }).click();
+  await page
+    .getByText(/^Stopped\. Kept \d+ finished object/)
+    .first()
+    .waitFor({ timeout: 20_000 });
+  await page.waitForTimeout(400);
+}
+
+async function waitForRun(page) {
+  await page
+    .locator(".authoring-activity-message .pulse-orb")
+    .first()
+    .waitFor({ timeout: 20_000 });
+  await page
+    .locator(".authoring-activity-message .pulse-orb")
+    .first()
+    .waitFor({ state: "detached", timeout: 90_000 });
+  await page.waitForTimeout(800);
+}
+
+async function stopAndContinue(browser) {
+  const { context, page } = await openContext(browser, "desktop");
+  const requests = recordGenerationRequests(page);
   const result = (report.checks.stop = {});
   try {
-    await openLanding(page);
-    await page.locator("#prompt").fill(FLAGSHIP);
-    const clicked = Date.now();
-    await page.getByRole("button", { name: "Create", exact: true }).click();
-    await page.waitForTimeout(Math.max(0, 2_600 - (Date.now() - clicked)));
-    await page.getByRole("button", { name: "Stop", exact: true }).click();
-    await page
-      .getByText(/^Stopped\. Kept \d+ finished object/)
-      .first()
-      .waitFor({ timeout: 20_000 });
-    await page.waitForTimeout(400);
+    await buildAndStop(page);
     const refill = await page.locator("#prompt").inputValue();
     await page.screenshot({ path: `${evidence}/stop-01-stopped.png` });
     check(
@@ -853,15 +907,7 @@ async function stopAndContinue(browser) {
       .getByRole("button", { name: "Continue building" })
       .first()
       .click();
-    await page
-      .locator(".authoring-activity-message .pulse-orb")
-      .first()
-      .waitFor({ timeout: 20_000 });
-    await page
-      .locator(".authoring-activity-message .pulse-orb")
-      .first()
-      .waitFor({ state: "detached", timeout: 90_000 });
-    await page.waitForTimeout(800);
+    await waitForRun(page);
     await page.screenshot({ path: `${evidence}/stop-02-continued.png` });
     const chat = await page.locator("#world-chat").innerText();
     const composer = await page.locator("#prompt").inputValue();
@@ -883,9 +929,7 @@ async function stopAndContinue(browser) {
     check(
       "stop: Continue building asks only for what remains",
       requests.length === 2 &&
-        continued.prompt?.startsWith(
-          "Continue this request from the kept objects.",
-        ) &&
+        continued.prompt?.startsWith(KEPT_PREFIX) &&
         kept.length > 0 &&
         kept.every((id) => continued.entities.includes(id)) &&
         kept.every((id) => after.filter((other) => other === id).length === 1),
@@ -903,10 +947,82 @@ async function stopAndContinue(browser) {
   }
 }
 
+/**
+ * After Stop, the composer holds the user's request. Sending it edited still
+ * continues from the kept objects, with the new words; clearing it and
+ * writing a new request sends just that request.
+ */
+async function stopThenSend(browser, kind) {
+  const { context, page } = await openContext(browser, "desktop");
+  const requests = recordGenerationRequests(page);
+  const name = `stop-${kind}`;
+  const result = (report.checks[name] = {});
+  try {
+    await buildAndStop(page);
+    const kept = (await storageSnapshot(page)).project.entities.map(
+      ({ id }) => id,
+    );
+    result.kept = kept.length;
+    const field = page.locator("#prompt");
+    const refill = await field.inputValue();
+    let typed;
+    if (kind === "edit") {
+      typed = refill.replace("five glowing crystals", "six glowing crystals");
+      await field.fill(typed);
+    } else {
+      typed = "Add a little wooden bridge over the pond.";
+      await field.fill("");
+      await field.pressSequentially(typed);
+    }
+    await field.press("Enter");
+    await waitForRun(page);
+    await page.screenshot({ path: `${evidence}/${name}-sent.png` });
+    const sent = requests.at(-1);
+    result.sent = sent?.prompt?.slice(0, 160);
+    const chat = await page.locator("#world-chat").innerText();
+    if (kind === "edit")
+      check(
+        `${name}: an edited request still continues the kept build`,
+        refill === FLAGSHIP &&
+          typed !== refill &&
+          requests.length === 2 &&
+          sent.prompt?.startsWith(KEPT_PREFIX) &&
+          sent.prompt.endsWith(`: ${typed}`) &&
+          kept.length > 0 &&
+          kept.every((id) => sent.entities.includes(id)) &&
+          chat.includes(typed) &&
+          !/Continue this request/.test(chat),
+        { kept: kept.length, chatTail: chat.slice(-300) },
+      );
+    else
+      check(
+        `${name}: a new request is sent as written`,
+        requests.length === 2 &&
+          sent.prompt === typed &&
+          chat.includes(typed) &&
+          !/Continue this request/.test(chat),
+        { chatTail: chat.slice(-300) },
+      );
+  } catch (error) {
+    check(`${name}: run`, false, {
+      error: String(error?.message ?? error).split("\n")[0],
+    });
+    await page
+      .screenshot({ path: `${evidence}/${name}-error.png` })
+      .catch(() => undefined);
+  } finally {
+    await context.close();
+  }
+}
+
 const browser = await chromium.launch({ headless: true, args: launchArgs });
 try {
   for (const size of sizeNames) await launchMoment(browser, size);
-  if (runStop) await stopAndContinue(browser);
+  if (runStop) {
+    await stopAndContinue(browser);
+    await stopThenSend(browser, "edit");
+    await stopThenSend(browser, "new");
+  }
 } finally {
   await browser.close();
 }

@@ -356,9 +356,10 @@ try {
     report.checks.connectedPlanBeforeAnyEntityCommand = true;
     sendReservation();
   }
-  const constructionMessage = grounded
-    ? "Lantern began to glow in the preview."
-    : "Building Lantern…";
+  // Progress names the object in plain words, as a summary; per-object
+  // steps (a seed, a glow, a drawn shape) stay in diagnostics.
+  const constructionMessage = "Planting a lantern…";
+  const shapingMessage = "Shaping a lantern…";
   await expect(
     page
       .locator(".authoring-activity-message")
@@ -372,16 +373,25 @@ try {
     report.checks.noWaitAfterConcreteActivity = true;
     sendGeometry();
   }
-  await expect(latestText).toHaveText("Preparing Lantern geometry…", {
+  await expect(latestText).toHaveText(shapingMessage, {
     timeout: 15000,
   });
   report.checks.geometryPreparation = true;
   if (grounded) {
-    await expect(latestText).toHaveText(
-      "The new shape for Lantern appeared in the preview.",
-      { timeout: 25000 },
-    );
-    report.checks.currentShapeDrawnBeforeCommit = true;
+    // The applied and drawn shape is a later update of the same lantern: a
+    // new line replaces the preparation line that read the same. The commit
+    // waits one throttle window more, so a drawn-shape update is published.
+    const preparation = await latest.elementHandle();
+    await expect
+      .poll(
+        () =>
+          latest.evaluate((node, previous) => node !== previous, preparation),
+        { timeout: 25000 },
+      )
+      .toBe(true);
+    await expect(latestText).toHaveText(shapingMessage);
+    await page.waitForTimeout(2_200);
+    report.checks.shapeUpdatedBeforeCommit = true;
     sendCommit();
   }
   await expect(latestText).toHaveText(
@@ -427,11 +437,15 @@ try {
   );
   assert(activityHistory.length <= 4);
   assert(activityHistory.at(-1).includes("Generation complete."));
-  const kept = [
-    constructionMessage,
-    "Preparing Lantern geometry…",
-    "Generation complete.",
-  ]
+  // No line claims what the preview shows or names a technical step.
+  assert(
+    !activityHistory.some((text) =>
+      /appeared|in the preview|began to glow|Previewing|Preparing|geometry/.test(
+        text,
+      ),
+    ),
+  );
+  const kept = [constructionMessage, shapingMessage, "Generation complete."]
     .map((message) =>
       activityHistory.findIndex((text) => text.includes(message)),
     )

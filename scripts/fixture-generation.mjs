@@ -16,12 +16,19 @@ const FIXTURES = new Set(["legacy", "modern", "late-rejection", "stream-cut"]);
  *   record, a scene_command_skips summary and a neutral commit; others get
  *   the legacy all-or-nothing error record;
  * - "stream-cut": ten ready objects, then the connection drops.
+ *
+ * `options.pace` (or ORBSIE_FIXTURE_PACE), from 1 (default) to 20, slows
+ * every record by that factor, so objects arrive one at a time as a live
+ * model streams them.
  */
 export async function installFixtureGeneration(context, options = {}) {
   const fixture =
     options.fixture ?? process.env.ORBSIE_FIXTURE_VARIANT ?? "legacy";
   if (!FIXTURES.has(fixture))
     throw new Error(`Unknown generation fixture "${fixture}".`);
+  const pace = Number(options.pace ?? process.env.ORBSIE_FIXTURE_PACE ?? 1);
+  if (!Number.isFinite(pace) || pace < 1 || pace > 20)
+    throw new Error(`Fixture pace must be from 1 to 20, not "${pace}".`);
   if (!transport) {
     const bundled = await build({
       entryPoints: ["src/lib/fixtures.ts"],
@@ -38,10 +45,9 @@ export async function installFixtureGeneration(context, options = {}) {
       let body = "";
       for await (const chunk of request) body += chunk;
       const { project, prompt, selected } = JSON.parse(body);
-      const variant =
-        new URL(request.url ?? "/", "http://fixture").searchParams.get(
-          "fixture",
-        ) ?? "legacy";
+      const search = new URL(request.url ?? "/", "http://fixture").searchParams;
+      const variant = search.get("fixture") ?? "legacy";
+      const pace = Math.min(20, Math.max(1, Number(search.get("pace")) || 1));
       const features = String(request.headers["x-orbsie-stream-features"])
         .split(",")
         .map((feature) => feature.trim());
@@ -64,7 +70,10 @@ export async function installFixtureGeneration(context, options = {}) {
       for (const command of commands) {
         if (response.destroyed) break;
         await new Promise((resolve) =>
-          setTimeout(resolve, command.type === "reserve_entity" ? 170 : 240),
+          setTimeout(
+            resolve,
+            (command.type === "reserve_entity" ? 170 : 240) * pace,
+          ),
         );
         operation += 1;
         if (!editing && command.type === "set_game") {
@@ -139,12 +148,12 @@ export async function installFixtureGeneration(context, options = {}) {
   await context.route("**/api/trial", (route) =>
     route.fulfill({ json: { enabled: true, remaining: 3, limit: 3 } }),
   );
+  const query = new URLSearchParams();
+  if (fixture !== "legacy") query.set("fixture", fixture);
+  if (pace !== 1) query.set("pace", String(pace));
   await context.route("**/api/generate", (route) =>
     route.continue({
-      url:
-        fixture === "legacy"
-          ? transport
-          : `${transport}?fixture=${encodeURIComponent(fixture)}`,
+      url: query.size ? `${transport}?${query}` : transport,
     }),
   );
 }
