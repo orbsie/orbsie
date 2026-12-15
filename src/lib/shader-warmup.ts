@@ -143,13 +143,18 @@ export function isSoftwareWebGLRenderer(rendererName: unknown): boolean {
   );
 }
 
+/** WebGL's RENDERER: Firefox reports the real renderer there. */
+const WEBGL_RENDERER = 0x1f01;
+
 function webglRendererName(renderer: ShaderWarmupRenderer): unknown {
   try {
     const context = renderer.getContext();
     const info = context.getExtension("WEBGL_debug_renderer_info") as {
       UNMASKED_RENDERER_WEBGL: number;
     } | null;
-    return info ? context.getParameter(info.UNMASKED_RENDERER_WEBGL) : "";
+    return context.getParameter(
+      info ? info.UNMASKED_RENDERER_WEBGL : WEBGL_RENDERER,
+    );
   } catch {
     return "";
   }

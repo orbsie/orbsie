@@ -36,10 +36,13 @@ type Compile = {
 function fakeRenderer({
   parallel = false,
   rendererName = "ANGLE (NVIDIA, NVIDIA GeForce RTX, Vulkan)",
+  debugInfo = true,
   ready = () => true,
 }: {
   parallel?: boolean;
   rendererName?: string;
+  /** Firefox reports the renderer without the debug extension. */
+  debugInfo?: boolean;
   ready?: () => boolean;
 } = {}) {
   const programs: FakeProgram[] = [];
@@ -55,10 +58,11 @@ function fakeRenderer({
     getContext: () => ({
       isContextLost: () => false,
       getExtension: (name) =>
-        name === "WEBGL_debug_renderer_info"
+        debugInfo && name === "WEBGL_debug_renderer_info"
           ? { UNMASKED_RENDERER_WEBGL: 0x9246 }
           : null,
-      getParameter: () => rendererName,
+      getParameter: (parameter) =>
+        parameter === (debugInfo ? 0x9246 : 0x1f01) ? rendererName : null,
     }),
     getRenderTarget: () => target,
     setRenderTarget: (next) => {
@@ -612,6 +616,14 @@ describe("shader warm-up session", () => {
         new ShaderWarmupSession(renderer, SHADER_WARMUP_MATERIALS).skipped,
       ).toBe(true);
     }
+    const firefox = fakeRenderer({
+      rendererName: "llvmpipe, or similar",
+      debugInfo: false,
+    });
+    expect(
+      new ShaderWarmupSession(firefox.renderer, SHADER_WARMUP_MATERIALS)
+        .skipped,
+    ).toBe(true);
     expect(
       isSoftwareWebGLRenderer(
         "ANGLE (NVIDIA, NVIDIA GeForce RTX 5080, Vulkan)",
