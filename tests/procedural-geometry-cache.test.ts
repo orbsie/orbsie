@@ -12,7 +12,6 @@ import {
   proceduralAppearance,
   proceduralGeometryCacheStats,
   proceduralGeometrySource,
-  proceduralLocalBounds,
 } from "../src/lib/procedural-geometry-cache";
 import { entitySchema, type Entity } from "../src/lib/protocol";
 
@@ -121,8 +120,9 @@ describe("procedural geometry cache", () => {
   it("makes zero entityGeometry or particle sampling calls for a recolor", () => {
     const tree = procedural("tree", fruitTree, "#43864c");
     const sample = vi.spyOn(particleModule, "formationParticles");
-    // Bounds never sample particles; the first Formation use samples once.
-    expect(proceduralLocalBounds(tree.geometry)).toBeDefined();
+    // Building the shared mesh does not sample particles; the first
+    // Formation use samples once.
+    expect(proceduralGeometrySource(tree.geometry).geometry).toBeDefined();
     expect(sample).not.toHaveBeenCalled();
     const appearance = proceduralAppearance(tree.geometry, tree.color);
     const source = proceduralGeometrySource(tree.geometry);
@@ -171,17 +171,7 @@ describe("procedural geometry cache", () => {
     for (const geometry of [large, again, small, expected]) geometry.dispose();
   });
 
-  it("matches entityGeometry bounds and shares the asset placeholder", () => {
-    const build = vi.spyOn(geometryModule, "entityGeometry");
-    const tree = procedural("tree", fruitTree);
-    const bounds = proceduralLocalBounds(tree.geometry)!;
-    build.mockRestore();
-    const reference = geometryModule.entityGeometry(tree);
-    reference.computeBoundingBox();
-    expect(bounds.min).toEqual(reference.boundingBox!.min.toArray());
-    expect(bounds.max).toEqual(reference.boundingBox!.max.toArray());
-    reference.dispose();
-
+  it("shares one placeholder build for unavailable asset models", () => {
     const placeholder = proceduralGeometrySource(undefined);
     expect(
       proceduralGeometrySource({
@@ -194,7 +184,10 @@ describe("procedural geometry cache", () => {
       [-0.5, 0.15, -0.5],
       [0.5, 1.15, 0.5],
     ];
-    [placeholder.bounds!.min, placeholder.bounds!.max].forEach((corner, side) =>
+    const box = new THREE.Box3().setFromBufferAttribute(
+      placeholder.geometry.getAttribute("position") as THREE.BufferAttribute,
+    );
+    [box.min.toArray(), box.max.toArray()].forEach((corner, side) =>
       corner.forEach((value, axis) =>
         expect(value).toBeCloseTo(expectedBounds[side][axis], 6),
       ),

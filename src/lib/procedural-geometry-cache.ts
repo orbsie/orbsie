@@ -3,20 +3,20 @@ import { formationRecipeIdentity } from "./formation-completion";
 import { formationParticles } from "./formation-particles";
 import { entityGeometry, type ProceduralColorSlot } from "./geometry";
 import type { Entity } from "./protocol";
-import type { LocalBounds } from "./scene-transform";
 
 /**
  * Procedural meshes depend only on their recipe, apart from per-part colors.
  * Build each distinct recipe once, keep the result immutable, and give every
- * entity an owned copy with its own colors. Navigation bounds, Formation and
- * particle preparation all share one build instead of rebuilding per command.
+ * entity an owned copy with its own colors. Formation and particle
+ * preparation share one build instead of rebuilding per command. Navigation
+ * bounds never build a mesh (see proceduralRecipeBounds), so only drawn
+ * objects fill this cache and server code never touches it.
  */
 export interface ProceduralGeometrySource {
   readonly key: string;
   /** Immutable template; never render or mutate it. */
   readonly geometry: THREE.BufferGeometry;
   readonly slots: readonly ProceduralColorSlot[];
-  readonly bounds: LocalBounds | undefined;
   /** Total local triangle area, for callers that size particles by area. */
   readonly area: number;
   /** Cached bytes, including the particle sample once it exists. */
@@ -31,7 +31,7 @@ interface ParticleSample {
 
 interface CachedSource extends ProceduralGeometrySource {
   bytes: number;
-  // Sampled on first Formation use per point budget; bounds never need it.
+  // Sampled on first Formation use per point budget.
   particles?: Map<number | undefined, ParticleSample>;
 }
 
@@ -109,21 +109,6 @@ function triangleArea(position: THREE.BufferAttribute): number {
   return Number.isFinite(area) ? area : 0;
 }
 
-function sourceBounds(geometry: THREE.BufferGeometry): LocalBounds | undefined {
-  geometry.computeBoundingBox();
-  const box = geometry.boundingBox;
-  if (!box) return undefined;
-  const min = box.min.toArray();
-  const max = box.max.toArray();
-  if (
-    !min.every(Number.isFinite) ||
-    !max.every(Number.isFinite) ||
-    min.some((value, axis) => value > max[axis])
-  )
-    return undefined;
-  return { min, max };
-}
-
 /**
  * Sample particles once per shape. Every procedural part is a run of
  * same-colored vertices, so a sampled point's color is its part's color.
@@ -163,7 +148,6 @@ function buildSource(key: string, recipe: ProceduralRecipe) {
     undefined,
     slots,
   );
-  const bounds = sourceBounds(geometry);
   const area = triangleArea(
     geometry.getAttribute("position") as THREE.BufferAttribute,
   );
@@ -171,7 +155,6 @@ function buildSource(key: string, recipe: ProceduralRecipe) {
     key,
     geometry,
     slots,
-    bounds,
     area,
     bytes: attributeBytes(geometry),
   } satisfies CachedSource;
@@ -217,13 +200,6 @@ export function proceduralGeometrySource(
   // caller is about to use it.
   evictOlderThan(key);
   return source;
-}
-
-/** Local bounds of a procedural or placeholder recipe, from the shared build. */
-export function proceduralLocalBounds(
-  recipe: ProceduralRecipe,
-): LocalBounds | undefined {
-  return proceduralGeometrySource(recipe).bounds;
 }
 
 /** Linear vertex colors per slot, matching entityGeometry's own colors. */

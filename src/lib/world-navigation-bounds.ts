@@ -1,6 +1,6 @@
 import type { Entity, Project } from "./protocol";
 import { requirePlaybackAsset } from "./asset-playback-catalog";
-import { proceduralLocalBounds } from "./procedural-geometry-cache";
+import { proceduralRecipeBounds } from "./geometry";
 import { resolveRuntimeScene } from "./scene-runtime";
 import {
   transformBounds,
@@ -53,9 +53,10 @@ function uncachedLocalEntityBounds(
   }
 
   // This is also the geometry used for procedural objects and for an asset
-  // placeholder while its model is unavailable. The shared procedural build
-  // is the one Formation displays, so it is built at most once per recipe.
-  const bounds = proceduralLocalBounds(
+  // placeholder while its model is unavailable. Bounds are measured from the
+  // recipe's primitives; no mesh is built, so objects that are never drawn
+  // (outside residency, or on the server) cost no geometry at all.
+  const bounds = proceduralRecipeBounds(
     recipe?.kind === "generated" ? undefined : recipe,
   );
   return bounds && normalizedBounds(bounds.min, bounds.max);
