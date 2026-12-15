@@ -5193,12 +5193,21 @@ function World({
                 ),
         };
         navigationProjectRef.current = next;
-        if (webgl)
+        if (webgl) {
           navigationMotion.retarget(
             projectId,
             navigation,
             input === "gesture" ? "instant" : "ease",
           );
+          // Report a started move at once rather than at the next frame, so
+          // automation that waits for a settled view sees this one.
+          const canvas =
+            !navigationMotion.settled &&
+            frameAnchorRef.current?.parentElement?.querySelector<HTMLElement>(
+              "canvas[data-navigation-settled]",
+            );
+          if (canvas) canvas.dataset.navigationSettled = "false";
+        }
         if (webgl && input !== "discrete") {
           // Continuous input: the camera reads the ref every frame; React
           // state follows when the gesture or wheel pauses.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
-import { mkdir, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { resolve, sep } from "node:path";
 import { build } from "esbuild";
 import { chromium, expect } from "@playwright/test";
 
@@ -170,8 +170,23 @@ const { outputFiles } = await build({
   write: false,
 });
 const bundle = outputFiles[0].contents;
-const server = createServer((request, response) => {
-  if (request.url === "/fixture.js") {
+const landingArt = resolve("public/landing-art");
+const server = createServer(async (request, response) => {
+  const path = new URL(request.url ?? "/", "http://fixture.test").pathname;
+  const art = path.startsWith("/landing-art/")
+    ? resolve("public", `.${decodeURIComponent(path)}`)
+    : undefined;
+  if (art?.startsWith(`${landingArt}${sep}`) && art.endsWith(".webp")) {
+    // The randomly chosen landing orb theme may load its compact art.
+    try {
+      const body = await readFile(art);
+      response.setHeader("Content-Type", "image/webp");
+      response.end(body);
+    } catch {
+      response.writeHead(404);
+      response.end();
+    }
+  } else if (request.url === "/fixture.js") {
     response.setHeader("Content-Type", "text/javascript");
     response.end(bundle);
   } else if (request.url === "/") {
@@ -348,6 +363,14 @@ try {
       { timeout: 10000 },
     )
     .toBe(true);
+  // The end-of-build frame eases in; sample the camera once it arrives.
+  await expect(
+    page.locator('canvas[data-navigation-settled="true"]'),
+  ).toHaveCount(1);
+  await page.evaluate(
+    () =>
+      new Promise((resolve) => requestAnimationFrame(() => resolve(undefined))),
+  );
   const reviewFailureCamera = await page.evaluate(() =>
     window.initialProjectFrameFixture.camera(),
   );
