@@ -231,6 +231,12 @@ function nextSprite(sprites: Sprite[]) {
   return oldest;
 }
 
+function anyLive(sprites: readonly Sprite[]): boolean {
+  for (const { sprite, age, life } of sprites)
+    if (sprite.visible && age < life) return true;
+  return false;
+}
+
 export class GameplayCuePool {
   readonly root = new THREE.Group();
   private readonly sparkles: Particles;
@@ -344,13 +350,11 @@ export class GameplayCuePool {
   }
 
   get busy(): boolean {
-    const live = ({ sprite, age, life }: Sprite) =>
-      sprite.visible && age < life;
     return (
       this.sparkles.active > 0 ||
       this.confetti.active > 0 ||
-      this.labels.some(live) ||
-      this.glints.some(live)
+      anyLive(this.labels) ||
+      anyLive(this.glints)
     );
   }
 
@@ -675,6 +679,19 @@ const motionQuery = () =>
     ? undefined
     : window.matchMedia?.("(prefers-reduced-motion: reduce)");
 
+/** Write the local up axis at a point into `target`: +Y, or off a planet. */
+function upAt(
+  target: THREE.Vector3,
+  planet: { center: readonly number[] } | undefined,
+  x: number,
+  y: number,
+  z: number,
+) {
+  if (!planet) return target.set(0, 1, 0);
+  target.set(x - planet.center[0], y - planet.center[1], z - planet.center[2]);
+  return target.lengthSq() > 1e-8 ? target.normalize() : target.set(0, 1, 0);
+}
+
 /**
  * Mount once inside the play scene, in the entities' frame, next to the
  * avatar: it watches the round each frame and celebrates collections and
@@ -693,6 +710,8 @@ export function GameplayCues3D({
   const scene = useThree((state) => state.scene);
   const size = useThree((state) => state.size);
   const [pool] = useState(() => new GameplayCuePool());
+  // One live query, read each frame.
+  const [motion] = useState(motionQuery);
   const [round] = useState(() => ({
     projectId: "",
     reset: -1,
@@ -784,22 +803,11 @@ export function GameplayCues3D({
       round.won = state.won;
       return;
     }
-    const reduced = motionQuery()?.matches === true;
+    const reduced = motion?.matches === true;
     const planet =
       project.game?.controller?.type === "planet"
         ? project.game.controller
         : undefined;
-    const upAt = (x: number, y: number, z: number) => {
-      if (!planet) return round.up.set(0, 1, 0);
-      round.up.set(
-        x - planet.center[0],
-        y - planet.center[1],
-        z - planet.center[2],
-      );
-      return round.up.lengthSq() > 1e-8
-        ? round.up.normalize()
-        : round.up.set(0, 1, 0);
-    };
     if (state.score !== round.collected) {
       const previous = round.collected;
       round.collected = state.score;
@@ -830,7 +838,13 @@ export function GameplayCues3D({
             movingEntityPosition(effective, clock.elapsedTime),
           );
         }
-        const up = upAt(round.origin.x, round.origin.y, round.origin.z);
+        const up = upAt(
+          round.up,
+          planet,
+          round.origin.x,
+          round.origin.y,
+          round.origin.z,
+        );
         round.origin.addScaledVector(up, 0.15);
         const perUnit = pixelsPerUnit(round.origin);
         const scale = scaleFor(perUnit);
@@ -840,7 +854,7 @@ export function GameplayCues3D({
     }
     if (state.won && !round.won) {
       const [x, y, z] = player.current.position;
-      const up = upAt(x, y, z);
+      const up = upAt(round.up, planet, x, y, z);
       round.origin.set(x, y, z).addScaledVector(up, 0.55);
       const perUnit = pixelsPerUnit(round.origin);
       const scale = scaleFor(perUnit);
