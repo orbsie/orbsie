@@ -1,0 +1,909 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Detail bench gallery</title><style>body{font:14px/1.45 system-ui,sans-serif;margin:0;background:#101214;color:#e8ecef}
+header{padding:16px 24px;border-bottom:1px solid #2a2f35}h1{font-size:20px;margin:0 0 4px}h2{font-size:16px;margin:24px 24px 8px}
+.meta{color:#9aa5b1}table{border-collapse:collapse;margin:0 24px 16px;font-variant-numeric:tabular-nums}
+td,th{padding:3px 8px;border-bottom:1px solid #22272d;text-align:right}th:first-child,td:first-child{text-align:left}
+.better{color:#6fd38a}.worse{color:#ff7b72}.noise{color:#7d8590}
+.grid{display:flex;flex-wrap:wrap;gap:16px;padding:0 24px 24px}.card{background:#171a1e;border:1px solid #2a2f35;border-radius:8px;padding:8px}
+.card h3{font-size:13px;margin:0 0 6px;font-weight:600}.cmp{position:relative;display:inline-block;line-height:0;user-select:none}
+.cmp img{max-width:min(720px,90vw);max-height:70vh;height:auto;display:block}.cmp .after{position:absolute;inset:0;overflow:hidden;width:50%;border-right:2px solid #fff}
+.cmp .after img{max-width:none}.cmp input{position:absolute;left:0;right:0;bottom:4px;width:100%;margin:0}
+.heat{display:flex;gap:6px;margin-top:6px}.heat img{max-width:calc(min(720px,90vw)/2 - 3px);max-height:35vh;height:auto}
+.tag{display:inline-block;font-size:11px;color:#9aa5b1;margin-left:6px}nav{padding:8px 24px}select{background:#171a1e;color:#e8ecef;border:1px solid #2a2f35}</style></head><body>
+<header><h1>Detail bench baseline</h1><div class="meta">before: 709e50ced0 (2026-12-15T22:59:26.392Z) · renderer gpu</div></header>
+<h2>Noise floor (two identical runs)</h2><table><tr><th>metric</th><th>captures</th><th>max relative</th><th>mean relative</th><th>delta bar</th></tr>
+<tr><td>E_half</td><td>216</td><td>0.3%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>E_full</td><td>216</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>HB</td><td>216</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>V</td><td>216</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>S</td><td>216</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>concavity</td><td>216</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>C</td><td>216</td><td>11.1%</td><td>0.1%</td><td>±33.3%</td></tr>
+<tr><td>F</td><td>216</td><td>0.3%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>blobIndex</td><td>216</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>band_E_half</td><td>215</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>band_HB</td><td>215</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>objectPixels</td><td>216</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>avatarCssHeight</td><td>64</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+<tr><td>wallTopFront</td><td>22</td><td>0.0%</td><td>0.0%</td><td>±5.0%</td></tr>
+</table><div class="meta" style="margin:0 24px">Per-image mean absolute difference: max 0.004/255, mean 0.000/255 over 216 images.</div>
+<h2>Summary-median noise</h2><table><tr><th>metric</th><th>desktop/all</th><th>desktop/play+zoom</th><th>phone/all</th><th>phone/play+zoom</th></tr>
+<tr><td>E_half</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+<tr><td>E_full</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+<tr><td>HB</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+<tr><td>V</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+<tr><td>S</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+<tr><td>concavity</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+<tr><td>C</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+<tr><td>F</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+<tr><td>blobIndex</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+<tr><td>band_E_half</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+<tr><td>avatarCssHeight</td><td>0.0%</td><td>0.0%</td><td>0.0%</td><td>0.0%</td></tr>
+</table>
+<nav>Filter <select id="filter"><option value="">all</option><option>astra/</option><option>courier/</option><option>clockwork-theatre/</option><option>lantern/</option><option>tidepool/</option><option>gateway-r5/</option><option>flagship-openrouter/</option><option>garden/</option><option>strawberry/</option><option>chatgpt-input-game/</option><option>post-residency/</option><option>seven-export/</option><option>solid-wall/</option><option>moving-bounce/</option><option>kind-gallery/</option><option>stress-96/</option><option>/desktop/</option><option>/phone/</option></select></nav><div class="grid">
+<div class="card" data-key="astra/desktop/overview/"><h3>astra/desktop/overview<span class="tag">E½ 0.099 HB 0.031 S 4.628 blob 0.431</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/desktop/overview.webp" alt="astra/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/desktop/zoom/"><h3>astra/desktop/zoom<span class="tag">E½ 0.055 HB 0.021 S 5.431 blob 0.594</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/desktop/zoom.webp" alt="astra/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/desktop/focus-1/"><h3>astra/desktop/focus-1<span class="tag">E½ 0.034 HB 0.018 S 3.376 blob 0.685</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/desktop/focus-1.webp" alt="astra/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/desktop/focus-2/"><h3>astra/desktop/focus-2<span class="tag">E½ 0.042 HB 0.019 S 3.875 blob 0.737</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/desktop/focus-2.webp" alt="astra/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/desktop/focus-3/"><h3>astra/desktop/focus-3<span class="tag">E½ 0.018 HB 0.014 S 2.130 blob 0.905</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/desktop/focus-3.webp" alt="astra/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/desktop/play-start/"><h3>astra/desktop/play-start<span class="tag">E½ 0.144 HB 0.040 S 4.897 blob 0.391</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/desktop/play-start.webp" alt="astra/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/desktop/play-walk/"><h3>astra/desktop/play-walk<span class="tag">E½ 0.131 HB 0.036 S 5.179 blob 0.403</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/desktop/play-walk.webp" alt="astra/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/phone/overview/"><h3>astra/phone/overview<span class="tag">E½ 0.105 HB 0.027 S 4.990 blob 0.473</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/phone/overview.webp" alt="astra/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/phone/zoom/"><h3>astra/phone/zoom<span class="tag">E½ 0.036 HB 0.015 S 4.380 blob 0.550</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/phone/zoom.webp" alt="astra/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/phone/focus-1/"><h3>astra/phone/focus-1<span class="tag">E½ 0.032 HB 0.015 S 2.839 blob 0.697</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/phone/focus-1.webp" alt="astra/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/phone/focus-2/"><h3>astra/phone/focus-2<span class="tag">E½ 0.028 HB 0.014 S 2.707 blob 0.650</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/phone/focus-2.webp" alt="astra/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/phone/focus-3/"><h3>astra/phone/focus-3<span class="tag">E½ 0.035 HB 0.025 S 3.452 blob 0.595</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/phone/focus-3.webp" alt="astra/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/phone/play-start/"><h3>astra/phone/play-start<span class="tag">E½ 0.080 HB 0.023 S 5.485 blob 0.616</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/phone/play-start.webp" alt="astra/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="astra/phone/play-walk/"><h3>astra/phone/play-walk<span class="tag">E½ 0.070 HB 0.022 S 5.758 blob 0.714</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/astra/phone/play-walk.webp" alt="astra/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/astra/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/desktop/overview/"><h3>courier/desktop/overview<span class="tag">E½ 0.141 HB 0.061 S 1.383 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/desktop/overview.webp" alt="courier/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/desktop/zoom/"><h3>courier/desktop/zoom<span class="tag">E½ 0.067 HB 0.030 S 1.702 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/desktop/zoom.webp" alt="courier/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/desktop/focus-1/"><h3>courier/desktop/focus-1<span class="tag">E½ 0.078 HB 0.042 S 1.466 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/desktop/focus-1.webp" alt="courier/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/desktop/focus-2/"><h3>courier/desktop/focus-2<span class="tag">E½ 0.108 HB 0.049 S 1.742 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/desktop/focus-2.webp" alt="courier/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/desktop/focus-3/"><h3>courier/desktop/focus-3<span class="tag">E½ 0.068 HB 0.029 S 1.938 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/desktop/focus-3.webp" alt="courier/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/desktop/play-start/"><h3>courier/desktop/play-start<span class="tag">E½ 0.494 HB 0.131 S 1.699 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/desktop/play-start.webp" alt="courier/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/desktop/play-walk/"><h3>courier/desktop/play-walk<span class="tag">E½ 0.404 HB 0.118 S 1.395 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/desktop/play-walk.webp" alt="courier/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/phone/overview/"><h3>courier/phone/overview<span class="tag">E½ 0.149 HB 0.057 S 1.520 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/phone/overview.webp" alt="courier/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/phone/zoom/"><h3>courier/phone/zoom<span class="tag">E½ 0.052 HB 0.030 S 1.490 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/phone/zoom.webp" alt="courier/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/phone/focus-1/"><h3>courier/phone/focus-1<span class="tag">E½ 0.086 HB 0.041 S 1.614 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/phone/focus-1.webp" alt="courier/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/phone/focus-2/"><h3>courier/phone/focus-2<span class="tag">E½ 0.118 HB 0.046 S 1.688 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/phone/focus-2.webp" alt="courier/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/phone/focus-3/"><h3>courier/phone/focus-3<span class="tag">E½ 0.049 HB 0.028 S 1.564 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/phone/focus-3.webp" alt="courier/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/phone/play-start/"><h3>courier/phone/play-start<span class="tag">E½ 0.431 HB 0.104 S 1.743 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/phone/play-start.webp" alt="courier/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="courier/phone/play-walk/"><h3>courier/phone/play-walk<span class="tag">E½ 0.381 HB 0.098 S 1.543 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/courier/phone/play-walk.webp" alt="courier/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/courier/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/desktop/overview/"><h3>clockwork-theatre/desktop/overview<span class="tag">E½ 0.077 HB 0.074 S 4.073 blob 0.354</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/desktop/overview.webp" alt="clockwork-theatre/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/desktop/zoom/"><h3>clockwork-theatre/desktop/zoom<span class="tag">E½ 0.031 HB 0.050 S 6.223 blob 0.606</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/desktop/zoom.webp" alt="clockwork-theatre/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/desktop/focus-1/"><h3>clockwork-theatre/desktop/focus-1<span class="tag">E½ 0.084 HB 0.080 S 4.391 blob 0.381</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/desktop/focus-1.webp" alt="clockwork-theatre/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/desktop/focus-2/"><h3>clockwork-theatre/desktop/focus-2<span class="tag">E½ 0.059 HB 0.063 S 5.739 blob 0.373</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/desktop/focus-2.webp" alt="clockwork-theatre/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/desktop/focus-3/"><h3>clockwork-theatre/desktop/focus-3<span class="tag">E½ 0.070 HB 0.051 S 4.115 blob 0.015</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/desktop/focus-3.webp" alt="clockwork-theatre/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/desktop/play-start/"><h3>clockwork-theatre/desktop/play-start<span class="tag">E½ 0.109 HB 0.105 S 6.663 blob 0.459</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/desktop/play-start.webp" alt="clockwork-theatre/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/desktop/play-walk/"><h3>clockwork-theatre/desktop/play-walk<span class="tag">E½ 0.086 HB 0.083 S 7.899 blob 0.414</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/desktop/play-walk.webp" alt="clockwork-theatre/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/phone/overview/"><h3>clockwork-theatre/phone/overview<span class="tag">E½ 0.081 HB 0.070 S 3.991 blob 0.368</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/phone/overview.webp" alt="clockwork-theatre/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/phone/zoom/"><h3>clockwork-theatre/phone/zoom<span class="tag">E½ 0.035 HB 0.042 S 3.985 blob 0.425</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/phone/zoom.webp" alt="clockwork-theatre/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/phone/focus-1/"><h3>clockwork-theatre/phone/focus-1<span class="tag">E½ 0.088 HB 0.076 S 4.204 blob 0.396</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/phone/focus-1.webp" alt="clockwork-theatre/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/phone/focus-2/"><h3>clockwork-theatre/phone/focus-2<span class="tag">E½ 0.065 HB 0.061 S 4.268 blob 0.385</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/phone/focus-2.webp" alt="clockwork-theatre/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/phone/focus-3/"><h3>clockwork-theatre/phone/focus-3<span class="tag">E½ 0.054 HB 0.043 S 4.423 blob 0.018</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/phone/focus-3.webp" alt="clockwork-theatre/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/phone/play-start/"><h3>clockwork-theatre/phone/play-start<span class="tag">E½ 0.111 HB 0.084 S 6.914 blob 0.462</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/phone/play-start.webp" alt="clockwork-theatre/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="clockwork-theatre/phone/play-walk/"><h3>clockwork-theatre/phone/play-walk<span class="tag">E½ 0.112 HB 0.077 S 5.078 blob 0.414</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/clockwork-theatre/phone/play-walk.webp" alt="clockwork-theatre/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/clockwork-theatre/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/desktop/overview/"><h3>lantern/desktop/overview<span class="tag">E½ 0.144 HB 0.061 S 1.383 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/desktop/overview.webp" alt="lantern/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/desktop/zoom/"><h3>lantern/desktop/zoom<span class="tag">E½ 0.072 HB 0.030 S 1.702 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/desktop/zoom.webp" alt="lantern/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/desktop/focus-1/"><h3>lantern/desktop/focus-1<span class="tag">E½ 0.080 HB 0.042 S 1.466 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/desktop/focus-1.webp" alt="lantern/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/desktop/focus-2/"><h3>lantern/desktop/focus-2<span class="tag">E½ 0.112 HB 0.049 S 1.742 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/desktop/focus-2.webp" alt="lantern/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/desktop/focus-3/"><h3>lantern/desktop/focus-3<span class="tag">E½ 0.072 HB 0.029 S 1.938 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/desktop/focus-3.webp" alt="lantern/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/desktop/play-start/"><h3>lantern/desktop/play-start<span class="tag">E½ 0.496 HB 0.129 S 1.699 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/desktop/play-start.webp" alt="lantern/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/desktop/play-walk/"><h3>lantern/desktop/play-walk<span class="tag">E½ 0.399 HB 0.115 S 1.395 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/desktop/play-walk.webp" alt="lantern/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/phone/overview/"><h3>lantern/phone/overview<span class="tag">E½ 0.155 HB 0.056 S 1.520 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/phone/overview.webp" alt="lantern/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/phone/zoom/"><h3>lantern/phone/zoom<span class="tag">E½ 0.057 HB 0.030 S 1.490 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/phone/zoom.webp" alt="lantern/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/phone/focus-1/"><h3>lantern/phone/focus-1<span class="tag">E½ 0.090 HB 0.040 S 1.614 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/phone/focus-1.webp" alt="lantern/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/phone/focus-2/"><h3>lantern/phone/focus-2<span class="tag">E½ 0.123 HB 0.046 S 1.688 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/phone/focus-2.webp" alt="lantern/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/phone/focus-3/"><h3>lantern/phone/focus-3<span class="tag">E½ 0.051 HB 0.027 S 1.564 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/phone/focus-3.webp" alt="lantern/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/phone/play-start/"><h3>lantern/phone/play-start<span class="tag">E½ 0.436 HB 0.102 S 1.743 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/phone/play-start.webp" alt="lantern/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="lantern/phone/play-walk/"><h3>lantern/phone/play-walk<span class="tag">E½ 0.376 HB 0.096 S 1.543 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/lantern/phone/play-walk.webp" alt="lantern/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/lantern/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/desktop/overview/"><h3>tidepool/desktop/overview<span class="tag">E½ 0.116 HB 0.030 S 2.320 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/desktop/overview.webp" alt="tidepool/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/desktop/zoom/"><h3>tidepool/desktop/zoom<span class="tag">E½ 0.052 HB 0.018 S 3.229 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/desktop/zoom.webp" alt="tidepool/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/desktop/focus-1/"><h3>tidepool/desktop/focus-1<span class="tag">E½ 0.052 HB 0.018 S 5.855 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/desktop/focus-1.webp" alt="tidepool/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/desktop/focus-2/"><h3>tidepool/desktop/focus-2<span class="tag">E½ 0.059 HB 0.021 S 3.097 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/desktop/focus-2.webp" alt="tidepool/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/desktop/focus-3/"><h3>tidepool/desktop/focus-3<span class="tag">E½ 0.080 HB 0.022 S 6.110 blob 0.137</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/desktop/focus-3.webp" alt="tidepool/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/desktop/play-start/"><h3>tidepool/desktop/play-start<span class="tag">E½ 0.235 HB 0.047 S 2.656 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/desktop/play-start.webp" alt="tidepool/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/desktop/play-walk/"><h3>tidepool/desktop/play-walk<span class="tag">E½ 0.147 HB 0.036 S 1.937 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/desktop/play-walk.webp" alt="tidepool/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/phone/overview/"><h3>tidepool/phone/overview<span class="tag">E½ 0.126 HB 0.030 S 2.415 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/phone/overview.webp" alt="tidepool/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/phone/zoom/"><h3>tidepool/phone/zoom<span class="tag">E½ 0.059 HB 0.020 S 3.154 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/phone/zoom.webp" alt="tidepool/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/phone/focus-1/"><h3>tidepool/phone/focus-1<span class="tag">E½ 0.071 HB 0.021 S 3.799 blob 0.066</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/phone/focus-1.webp" alt="tidepool/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/phone/focus-2/"><h3>tidepool/phone/focus-2<span class="tag">E½ 0.071 HB 0.019 S 4.529 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/phone/focus-2.webp" alt="tidepool/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/phone/focus-3/"><h3>tidepool/phone/focus-3<span class="tag">E½ 0.072 HB 0.020 S 3.867 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/phone/focus-3.webp" alt="tidepool/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/phone/play-start/"><h3>tidepool/phone/play-start<span class="tag">E½ 0.198 HB 0.039 S 2.716 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/phone/play-start.webp" alt="tidepool/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="tidepool/phone/play-walk/"><h3>tidepool/phone/play-walk<span class="tag">E½ 0.146 HB 0.033 S 2.231 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/tidepool/phone/play-walk.webp" alt="tidepool/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/tidepool/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/desktop/overview/"><h3>gateway-r5/desktop/overview<span class="tag">E½ 0.117 HB 0.049 S 2.419 blob 0.709</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/desktop/overview.webp" alt="gateway-r5/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/desktop/zoom/"><h3>gateway-r5/desktop/zoom<span class="tag">E½ 0.050 HB 0.029 S 2.299 blob 0.700</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/desktop/zoom.webp" alt="gateway-r5/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/desktop/focus-1/"><h3>gateway-r5/desktop/focus-1<span class="tag">E½ 0.093 HB 0.046 S 3.063 blob 0.688</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/desktop/focus-1.webp" alt="gateway-r5/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/desktop/focus-2/"><h3>gateway-r5/desktop/focus-2<span class="tag">E½ 0.062 HB 0.025 S 5.763 blob 0.013</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/desktop/focus-2.webp" alt="gateway-r5/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/desktop/focus-3/"><h3>gateway-r5/desktop/focus-3<span class="tag">E½ 0.055 HB 0.018 S 2.666 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/desktop/focus-3.webp" alt="gateway-r5/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/desktop/play-start/"><h3>gateway-r5/desktop/play-start<span class="tag">E½ 0.093 HB 0.042 S 1.843 blob 0.065</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/desktop/play-start.webp" alt="gateway-r5/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/desktop/play-walk/"><h3>gateway-r5/desktop/play-walk<span class="tag">E½ 0.047 HB 0.032 S 1.669 blob 0.785</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/desktop/play-walk.webp" alt="gateway-r5/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/phone/overview/"><h3>gateway-r5/phone/overview<span class="tag">E½ 0.136 HB 0.045 S 2.847 blob 0.032</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/phone/overview.webp" alt="gateway-r5/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/phone/zoom/"><h3>gateway-r5/phone/zoom<span class="tag">E½ 0.053 HB 0.024 S 3.425 blob 0.579</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/phone/zoom.webp" alt="gateway-r5/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/phone/focus-1/"><h3>gateway-r5/phone/focus-1<span class="tag">E½ 0.105 HB 0.038 S 3.042 blob 0.634</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/phone/focus-1.webp" alt="gateway-r5/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/phone/focus-2/"><h3>gateway-r5/phone/focus-2<span class="tag">E½ 0.066 HB 0.021 S 4.803 blob 0.297</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/phone/focus-2.webp" alt="gateway-r5/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/phone/focus-3/"><h3>gateway-r5/phone/focus-3<span class="tag">E½ 0.016 HB 0.010 S 3.345 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/phone/focus-3.webp" alt="gateway-r5/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/phone/play-start/"><h3>gateway-r5/phone/play-start<span class="tag">E½ 0.099 HB 0.039 S 2.057 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/phone/play-start.webp" alt="gateway-r5/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="gateway-r5/phone/play-walk/"><h3>gateway-r5/phone/play-walk<span class="tag">E½ 0.072 HB 0.033 S 1.962 blob 0.694</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/gateway-r5/phone/play-walk.webp" alt="gateway-r5/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/gateway-r5/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/desktop/overview/"><h3>flagship-openrouter/desktop/overview<span class="tag">E½ 0.145 HB 0.024 S 2.419 blob 0.662</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/desktop/overview.webp" alt="flagship-openrouter/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/desktop/zoom/"><h3>flagship-openrouter/desktop/zoom<span class="tag">E½ 0.131 HB 0.022 S 2.030 blob 0.162</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/desktop/zoom.webp" alt="flagship-openrouter/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/desktop/focus-1/"><h3>flagship-openrouter/desktop/focus-1<span class="tag">E½ 0.047 HB 0.015 S 1.834 blob 0.865</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/desktop/focus-1.webp" alt="flagship-openrouter/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/desktop/focus-2/"><h3>flagship-openrouter/desktop/focus-2<span class="tag">E½ 0.045 HB 0.012 S 2.041 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/desktop/focus-2.webp" alt="flagship-openrouter/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/desktop/focus-3/"><h3>flagship-openrouter/desktop/focus-3<span class="tag">E½ 0.059 HB 0.015 S 2.041 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/desktop/focus-3.webp" alt="flagship-openrouter/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/desktop/play-start/"><h3>flagship-openrouter/desktop/play-start<span class="tag">E½ 0.073 HB 0.020 S 1.604 blob 0.784</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/desktop/play-start.webp" alt="flagship-openrouter/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/desktop/play-walk/"><h3>flagship-openrouter/desktop/play-walk<span class="tag">E½ 0.138 HB 0.022 S 2.154 blob 0.068</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/desktop/play-walk.webp" alt="flagship-openrouter/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/phone/overview/"><h3>flagship-openrouter/phone/overview<span class="tag">E½ 0.137 HB 0.023 S 2.028 blob 0.672</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/phone/overview.webp" alt="flagship-openrouter/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/phone/zoom/"><h3>flagship-openrouter/phone/zoom<span class="tag">E½ 0.087 HB 0.016 S 2.304 blob 0.092</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/phone/zoom.webp" alt="flagship-openrouter/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/phone/focus-1/"><h3>flagship-openrouter/phone/focus-1<span class="tag">E½ 0.040 HB 0.013 S 1.925 blob 0.917</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/phone/focus-1.webp" alt="flagship-openrouter/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/phone/focus-2/"><h3>flagship-openrouter/phone/focus-2<span class="tag">E½ 0.040 HB 0.010 S 2.320 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/phone/focus-2.webp" alt="flagship-openrouter/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/phone/focus-3/"><h3>flagship-openrouter/phone/focus-3<span class="tag">E½ 0.052 HB 0.011 S 2.320 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/phone/focus-3.webp" alt="flagship-openrouter/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/phone/play-start/"><h3>flagship-openrouter/phone/play-start<span class="tag">E½ 0.133 HB 0.023 S 2.544 blob 0.379</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/phone/play-start.webp" alt="flagship-openrouter/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="flagship-openrouter/phone/play-walk/"><h3>flagship-openrouter/phone/play-walk<span class="tag">E½ 0.124 HB 0.020 S 2.444 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/flagship-openrouter/phone/play-walk.webp" alt="flagship-openrouter/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/flagship-openrouter/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/desktop/overview/"><h3>garden/desktop/overview<span class="tag">E½ 0.207 HB 0.058 S 3.175 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/desktop/overview.webp" alt="garden/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/desktop/zoom/"><h3>garden/desktop/zoom<span class="tag">E½ 0.100 HB 0.035 S 2.144 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/desktop/zoom.webp" alt="garden/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/desktop/focus-1/"><h3>garden/desktop/focus-1<span class="tag">E½ 0.066 HB 0.051 S 2.275 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/desktop/focus-1.webp" alt="garden/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/desktop/focus-2/"><h3>garden/desktop/focus-2<span class="tag">E½ 0.034 HB 0.013 S 2.240 blob 0.560</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/desktop/focus-2.webp" alt="garden/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/desktop/focus-3/"><h3>garden/desktop/focus-3<span class="tag">E½ 0.000 HB 0.000 S 1.344 blob 1.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/desktop/focus-3.webp" alt="garden/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/desktop/play-start/"><h3>garden/desktop/play-start<span class="tag">E½ 0.190 HB 0.070 S 2.985 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/desktop/play-start.webp" alt="garden/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/desktop/play-walk/"><h3>garden/desktop/play-walk<span class="tag">E½ 0.096 HB 0.041 S 1.853 blob 0.167</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/desktop/play-walk.webp" alt="garden/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/phone/overview/"><h3>garden/phone/overview<span class="tag">E½ 0.233 HB 0.057 S 3.665 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/phone/overview.webp" alt="garden/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/phone/zoom/"><h3>garden/phone/zoom<span class="tag">E½ 0.075 HB 0.018 S 1.986 blob 0.105</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/phone/zoom.webp" alt="garden/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/phone/focus-1/"><h3>garden/phone/focus-1<span class="tag">E½ 0.082 HB 0.055 S 2.459 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/phone/focus-1.webp" alt="garden/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/phone/focus-2/"><h3>garden/phone/focus-2<span class="tag">E½ 0.049 HB 0.014 S 2.622 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/phone/focus-2.webp" alt="garden/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/phone/focus-3/"><h3>garden/phone/focus-3<span class="tag">E½ 0.026 HB 0.034 S 1.830 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/phone/focus-3.webp" alt="garden/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/phone/play-start/"><h3>garden/phone/play-start<span class="tag">E½ 0.218 HB 0.059 S 3.280 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/phone/play-start.webp" alt="garden/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="garden/phone/play-walk/"><h3>garden/phone/play-walk<span class="tag">E½ 0.198 HB 0.049 S 3.179 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/garden/phone/play-walk.webp" alt="garden/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/garden/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/desktop/overview/"><h3>strawberry/desktop/overview<span class="tag">E½ 0.095 HB 0.037 S 3.243 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/desktop/overview.webp" alt="strawberry/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/desktop/zoom/"><h3>strawberry/desktop/zoom<span class="tag">E½ 0.022 HB 0.018 S 2.049 blob 1.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/desktop/zoom.webp" alt="strawberry/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/desktop/focus-1/"><h3>strawberry/desktop/focus-1<span class="tag">E½ 0.086 HB 0.034 S 3.402 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/desktop/focus-1.webp" alt="strawberry/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/desktop/focus-2/"><h3>strawberry/desktop/focus-2<span class="tag">E½ 0.017 HB 0.015 S 1.622 blob 0.998</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/desktop/focus-2.webp" alt="strawberry/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/desktop/focus-3/"><h3>strawberry/desktop/focus-3<span class="tag">E½ 0.024 HB 0.016 S 1.629 blob 1.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/desktop/focus-3.webp" alt="strawberry/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/desktop/play-start/"><h3>strawberry/desktop/play-start<span class="tag">E½ 0.340 HB 0.084 S 2.543 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/desktop/play-start.webp" alt="strawberry/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/desktop/play-walk/"><h3>strawberry/desktop/play-walk<span class="tag">E½ 0.245 HB 0.068 S 2.448 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/desktop/play-walk.webp" alt="strawberry/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/phone/overview/"><h3>strawberry/phone/overview<span class="tag">E½ 0.124 HB 0.037 S 3.402 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/phone/overview.webp" alt="strawberry/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/phone/zoom/"><h3>strawberry/phone/zoom<span class="tag">E½ 0.030 HB 0.018 S 2.939 blob 0.034</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/phone/zoom.webp" alt="strawberry/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/phone/focus-1/"><h3>strawberry/phone/focus-1<span class="tag">E½ 0.109 HB 0.035 S 3.624 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/phone/focus-1.webp" alt="strawberry/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/phone/focus-2/"><h3>strawberry/phone/focus-2<span class="tag">E½ 0.031 HB 0.019 S 3.563 blob 0.298</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/phone/focus-2.webp" alt="strawberry/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/phone/focus-3/"><h3>strawberry/phone/focus-3<span class="tag">E½ 0.041 HB 0.023 S 3.364 blob 0.278</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/phone/focus-3.webp" alt="strawberry/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/phone/play-start/"><h3>strawberry/phone/play-start<span class="tag">E½ 0.400 HB 0.082 S 2.808 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/phone/play-start.webp" alt="strawberry/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="strawberry/phone/play-walk/"><h3>strawberry/phone/play-walk<span class="tag">E½ 0.345 HB 0.075 S 2.679 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/strawberry/phone/play-walk.webp" alt="strawberry/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/strawberry/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/desktop/overview/"><h3>chatgpt-input-game/desktop/overview<span class="tag">E½ 0.078 HB 0.029 S 1.485 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/desktop/overview.webp" alt="chatgpt-input-game/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/desktop/zoom/"><h3>chatgpt-input-game/desktop/zoom<span class="tag">E½ 0.027 HB 0.015 S 1.551 blob 0.522</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/desktop/zoom.webp" alt="chatgpt-input-game/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/desktop/focus-1/"><h3>chatgpt-input-game/desktop/focus-1<span class="tag">E½ 0.067 HB 0.023 S 1.590 blob 0.705</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/desktop/focus-1.webp" alt="chatgpt-input-game/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/desktop/focus-2/"><h3>chatgpt-input-game/desktop/focus-2<span class="tag">E½ 0.052 HB 0.023 S 1.620 blob 0.345</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/desktop/focus-2.webp" alt="chatgpt-input-game/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/desktop/play-start/"><h3>chatgpt-input-game/desktop/play-start<span class="tag">E½ 0.151 HB 0.042 S 1.680 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/desktop/play-start.webp" alt="chatgpt-input-game/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/desktop/play-walk/"><h3>chatgpt-input-game/desktop/play-walk<span class="tag">E½ 0.151 HB 0.042 S 1.680 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/desktop/play-walk.webp" alt="chatgpt-input-game/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/phone/overview/"><h3>chatgpt-input-game/phone/overview<span class="tag">E½ 0.086 HB 0.028 S 1.617 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/phone/overview.webp" alt="chatgpt-input-game/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/phone/zoom/"><h3>chatgpt-input-game/phone/zoom<span class="tag">E½ 0.046 HB 0.017 S 1.590 blob 1.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/phone/zoom.webp" alt="chatgpt-input-game/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/phone/focus-1/"><h3>chatgpt-input-game/phone/focus-1<span class="tag">E½ 0.075 HB 0.019 S 1.434 blob 1.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/phone/focus-1.webp" alt="chatgpt-input-game/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/phone/focus-2/"><h3>chatgpt-input-game/phone/focus-2<span class="tag">E½ 0.048 HB 0.024 S 1.943 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/phone/focus-2.webp" alt="chatgpt-input-game/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/phone/play-start/"><h3>chatgpt-input-game/phone/play-start<span class="tag">E½ 0.120 HB 0.036 S 1.726 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/phone/play-start.webp" alt="chatgpt-input-game/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="chatgpt-input-game/phone/play-walk/"><h3>chatgpt-input-game/phone/play-walk<span class="tag">E½ 0.120 HB 0.036 S 1.726 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/chatgpt-input-game/phone/play-walk.webp" alt="chatgpt-input-game/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/chatgpt-input-game/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/desktop/overview/"><h3>post-residency/desktop/overview<span class="tag">E½ 0.074 HB 0.029 S 1.410 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/desktop/overview.webp" alt="post-residency/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/desktop/zoom/"><h3>post-residency/desktop/zoom<span class="tag">E½ 0.019 HB 0.010 S 2.021 blob 0.040</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/desktop/zoom.webp" alt="post-residency/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/desktop/focus-1/"><h3>post-residency/desktop/focus-1<span class="tag">E½ 0.099 HB 0.034 S 1.903 blob 0.874</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/desktop/focus-1.webp" alt="post-residency/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/desktop/focus-2/"><h3>post-residency/desktop/focus-2<span class="tag">E½ 0.031 HB 0.014 S 2.087 blob 0.033</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/desktop/focus-2.webp" alt="post-residency/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/desktop/focus-3/"><h3>post-residency/desktop/focus-3<span class="tag">E½ 0.025 HB 0.013 S 2.148 blob 0.061</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/desktop/focus-3.webp" alt="post-residency/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/desktop/play-start/"><h3>post-residency/desktop/play-start<span class="tag">E½ 0.270 HB 0.060 S 2.290 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/desktop/play-start.webp" alt="post-residency/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/desktop/play-walk/"><h3>post-residency/desktop/play-walk<span class="tag">E½ 0.157 HB 0.042 S 1.464 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/desktop/play-walk.webp" alt="post-residency/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/phone/overview/"><h3>post-residency/phone/overview<span class="tag">E½ 0.092 HB 0.029 S 1.508 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/phone/overview.webp" alt="post-residency/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/phone/zoom/"><h3>post-residency/phone/zoom<span class="tag">E½ 0.019 HB 0.013 S 1.523 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/phone/zoom.webp" alt="post-residency/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/phone/focus-1/"><h3>post-residency/phone/focus-1<span class="tag">E½ 0.115 HB 0.032 S 1.837 blob 0.882</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/phone/focus-1.webp" alt="post-residency/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/phone/focus-2/"><h3>post-residency/phone/focus-2<span class="tag">E½ 0.030 HB 0.017 S 1.602 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/phone/focus-2.webp" alt="post-residency/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/phone/focus-3/"><h3>post-residency/phone/focus-3<span class="tag">E½ 0.018 HB 0.013 S 1.976 blob 0.020</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/phone/focus-3.webp" alt="post-residency/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/phone/play-start/"><h3>post-residency/phone/play-start<span class="tag">E½ 0.240 HB 0.050 S 1.906 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/phone/play-start.webp" alt="post-residency/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="post-residency/phone/play-walk/"><h3>post-residency/phone/play-walk<span class="tag">E½ 0.189 HB 0.042 S 1.604 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/post-residency/phone/play-walk.webp" alt="post-residency/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/post-residency/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/desktop/overview/"><h3>seven-export/desktop/overview<span class="tag">E½ 0.156 HB 0.033 S 1.640 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/desktop/overview.webp" alt="seven-export/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/desktop/zoom/"><h3>seven-export/desktop/zoom<span class="tag">E½ 0.044 HB 0.013 S 1.476 blob 0.929</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/desktop/zoom.webp" alt="seven-export/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/desktop/focus-1/"><h3>seven-export/desktop/focus-1<span class="tag">E½ 0.056 HB 0.022 S 2.005 blob 0.481</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/desktop/focus-1.webp" alt="seven-export/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/desktop/focus-2/"><h3>seven-export/desktop/focus-2<span class="tag">E½ 0.058 HB 0.022 S 1.441 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/desktop/focus-2.webp" alt="seven-export/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/desktop/focus-3/"><h3>seven-export/desktop/focus-3<span class="tag">E½ 0.055 HB 0.022 S 2.687 blob 0.601</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/desktop/focus-3.webp" alt="seven-export/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/desktop/play-start/"><h3>seven-export/desktop/play-start<span class="tag">E½ 0.117 HB 0.032 S 2.298 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/desktop/play-start.webp" alt="seven-export/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/desktop/play-walk/"><h3>seven-export/desktop/play-walk<span class="tag">E½ 0.060 HB 0.016 S 1.852 blob 0.547</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/desktop/play-walk.webp" alt="seven-export/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/phone/overview/"><h3>seven-export/phone/overview<span class="tag">E½ 0.182 HB 0.031 S 2.526 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/phone/overview.webp" alt="seven-export/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/phone/zoom/"><h3>seven-export/phone/zoom<span class="tag">E½ 0.043 HB 0.011 S 1.412 blob 0.952</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/phone/zoom.webp" alt="seven-export/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/phone/focus-1/"><h3>seven-export/phone/focus-1<span class="tag">E½ 0.067 HB 0.017 S 2.100 blob 0.214</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/phone/focus-1.webp" alt="seven-export/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/phone/focus-2/"><h3>seven-export/phone/focus-2<span class="tag">E½ 0.044 HB 0.013 S 1.645 blob 0.463</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/phone/focus-2.webp" alt="seven-export/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/phone/focus-3/"><h3>seven-export/phone/focus-3<span class="tag">E½ 0.060 HB 0.024 S 2.525 blob 0.731</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/phone/focus-3.webp" alt="seven-export/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/phone/play-start/"><h3>seven-export/phone/play-start<span class="tag">E½ 0.156 HB 0.023 S 1.683 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/phone/play-start.webp" alt="seven-export/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="seven-export/phone/play-walk/"><h3>seven-export/phone/play-walk<span class="tag">E½ 0.101 HB 0.017 S 1.627 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/seven-export/phone/play-walk.webp" alt="seven-export/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/seven-export/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/desktop/overview/"><h3>solid-wall/desktop/overview<span class="tag">E½ 0.036 HB 0.015 S 1.812 blob 0.991</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/desktop/overview.webp" alt="solid-wall/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/desktop/zoom/"><h3>solid-wall/desktop/zoom<span class="tag">E½ 0.005 HB 0.007 S 1.681 blob 1.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/desktop/zoom.webp" alt="solid-wall/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/desktop/focus-1/"><h3>solid-wall/desktop/focus-1<span class="tag">E½ 0.049 HB 0.016 S 1.753 blob 0.991</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/desktop/focus-1.webp" alt="solid-wall/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/desktop/focus-2/"><h3>solid-wall/desktop/focus-2<span class="tag">E½ 0.015 HB 0.011 S 1.786 blob 0.083</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/desktop/focus-2.webp" alt="solid-wall/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/desktop/play-start/"><h3>solid-wall/desktop/play-start<span class="tag">E½ 0.030 HB 0.012 S 2.099 blob 0.989</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/desktop/play-start.webp" alt="solid-wall/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/desktop/play-walk/"><h3>solid-wall/desktop/play-walk<span class="tag">E½ 0.009 HB 0.005 S 2.284 blob 1.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/desktop/play-walk.webp" alt="solid-wall/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/phone/overview/"><h3>solid-wall/phone/overview<span class="tag">E½ 0.039 HB 0.013 S 1.798 blob 0.992</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/phone/overview.webp" alt="solid-wall/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/phone/zoom/"><h3>solid-wall/phone/zoom<span class="tag">E½ 0.014 HB 0.009 S 1.438 blob 1.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/phone/zoom.webp" alt="solid-wall/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/phone/focus-1/"><h3>solid-wall/phone/focus-1<span class="tag">E½ 0.051 HB 0.014 S 1.736 blob 0.992</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/phone/focus-1.webp" alt="solid-wall/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/phone/focus-2/"><h3>solid-wall/phone/focus-2<span class="tag">E½ 0.010 HB 0.008 S 1.419 blob 0.071</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/phone/focus-2.webp" alt="solid-wall/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/phone/play-start/"><h3>solid-wall/phone/play-start<span class="tag">E½ 0.047 HB 0.013 S 2.046 blob 0.989</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/phone/play-start.webp" alt="solid-wall/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="solid-wall/phone/play-walk/"><h3>solid-wall/phone/play-walk<span class="tag">E½ 0.022 HB 0.009 S 2.376 blob 0.989</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/solid-wall/phone/play-walk.webp" alt="solid-wall/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/solid-wall/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="moving-bounce/desktop/overview/"><h3>moving-bounce/desktop/overview<span class="tag">E½ 0.023 HB 0.009 S 2.028 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/moving-bounce/desktop/overview.webp" alt="moving-bounce/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/moving-bounce/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="moving-bounce/desktop/zoom/"><h3>moving-bounce/desktop/zoom<span class="tag">E½ 0.004 HB 0.004 S 1.626 blob 1.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/moving-bounce/desktop/zoom.webp" alt="moving-bounce/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/moving-bounce/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="moving-bounce/desktop/focus-1/"><h3>moving-bounce/desktop/focus-1<span class="tag">E½ 0.028 HB 0.010 S 2.050 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/moving-bounce/desktop/focus-1.webp" alt="moving-bounce/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/moving-bounce/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="moving-bounce/desktop/play-start/"><h3>moving-bounce/desktop/play-start<span class="tag">E½ 0.089 HB 0.017 S 2.034 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/moving-bounce/desktop/play-start.webp" alt="moving-bounce/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/moving-bounce/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="moving-bounce/desktop/play-walk/"><h3>moving-bounce/desktop/play-walk<span class="tag">E½ 0.037 HB 0.011 S 1.837 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/moving-bounce/desktop/play-walk.webp" alt="moving-bounce/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/moving-bounce/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="moving-bounce/phone/overview/"><h3>moving-bounce/phone/overview<span class="tag">E½ 0.028 HB 0.009 S 2.151 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/moving-bounce/phone/overview.webp" alt="moving-bounce/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/moving-bounce/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="moving-bounce/phone/zoom/"><h3>moving-bounce/phone/zoom<span class="tag">E½ 0.006 HB 0.004 S 2.057 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/moving-bounce/phone/zoom.webp" alt="moving-bounce/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/moving-bounce/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="moving-bounce/phone/focus-1/"><h3>moving-bounce/phone/focus-1<span class="tag">E½ 0.034 HB 0.009 S 2.200 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/moving-bounce/phone/focus-1.webp" alt="moving-bounce/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/moving-bounce/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="moving-bounce/phone/play-start/"><h3>moving-bounce/phone/play-start<span class="tag">E½ 0.088 HB 0.015 S 2.068 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/moving-bounce/phone/play-start.webp" alt="moving-bounce/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/moving-bounce/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="moving-bounce/phone/play-walk/"><h3>moving-bounce/phone/play-walk<span class="tag">E½ 0.067 HB 0.013 S 2.065 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/moving-bounce/phone/play-walk.webp" alt="moving-bounce/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/moving-bounce/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/desktop/overview/"><h3>kind-gallery/desktop/overview<span class="tag">E½ 0.210 HB 0.038 S 3.129 blob 0.119</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/desktop/overview.webp" alt="kind-gallery/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/desktop/zoom/"><h3>kind-gallery/desktop/zoom<span class="tag">E½ 0.085 HB 0.024 S 4.034 blob 0.405</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/desktop/zoom.webp" alt="kind-gallery/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/desktop/focus-1/"><h3>kind-gallery/desktop/focus-1<span class="tag">E½ 0.018 HB 0.008 S 1.508 blob 0.328</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/desktop/focus-1.webp" alt="kind-gallery/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/desktop/focus-2/"><h3>kind-gallery/desktop/focus-2<span class="tag">E½ 0.036 HB 0.014 S 1.537 blob 0.028</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/desktop/focus-2.webp" alt="kind-gallery/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/desktop/focus-3/"><h3>kind-gallery/desktop/focus-3<span class="tag">E½ 0.029 HB 0.009 S 1.399 blob 0.833</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/desktop/focus-3.webp" alt="kind-gallery/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/desktop/play-start/"><h3>kind-gallery/desktop/play-start<span class="tag">E½ 0.078 HB 0.025 S 3.649 blob 0.280</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/desktop/play-start.webp" alt="kind-gallery/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/desktop/play-walk/"><h3>kind-gallery/desktop/play-walk<span class="tag">E½ 0.063 HB 0.020 S 2.729 blob 0.539</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/desktop/play-walk.webp" alt="kind-gallery/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/phone/overview/"><h3>kind-gallery/phone/overview<span class="tag">E½ 0.206 HB 0.035 S 3.370 blob 0.078</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/phone/overview.webp" alt="kind-gallery/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/phone/zoom/"><h3>kind-gallery/phone/zoom<span class="tag">E½ 0.100 HB 0.023 S 2.663 blob 0.341</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/phone/zoom.webp" alt="kind-gallery/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/phone/focus-1/"><h3>kind-gallery/phone/focus-1<span class="tag">E½ 0.016 HB 0.006 S 1.592 blob 0.380</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/phone/focus-1.webp" alt="kind-gallery/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/phone/focus-2/"><h3>kind-gallery/phone/focus-2<span class="tag">E½ 0.023 HB 0.008 S 1.512 blob 0.498</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/phone/focus-2.webp" alt="kind-gallery/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/phone/focus-3/"><h3>kind-gallery/phone/focus-3<span class="tag">E½ 0.028 HB 0.009 S 1.530 blob 0.520</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/phone/focus-3.webp" alt="kind-gallery/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/phone/play-start/"><h3>kind-gallery/phone/play-start<span class="tag">E½ 0.075 HB 0.020 S 3.664 blob 0.331</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/phone/play-start.webp" alt="kind-gallery/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="kind-gallery/phone/play-walk/"><h3>kind-gallery/phone/play-walk<span class="tag">E½ 0.056 HB 0.017 S 3.611 blob 0.444</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/kind-gallery/phone/play-walk.webp" alt="kind-gallery/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/kind-gallery/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/desktop/overview/"><h3>stress-96/desktop/overview<span class="tag">E½ 0.280 HB 0.049 S 3.647 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/desktop/overview.webp" alt="stress-96/desktop/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/desktop/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/desktop/zoom/"><h3>stress-96/desktop/zoom<span class="tag">E½ 0.108 HB 0.027 S 2.834 blob 0.445</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/desktop/zoom.webp" alt="stress-96/desktop/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/desktop/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/desktop/focus-1/"><h3>stress-96/desktop/focus-1<span class="tag">E½ 0.018 HB 0.011 S 1.700 blob 0.679</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/desktop/focus-1.webp" alt="stress-96/desktop/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/desktop/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/desktop/focus-2/"><h3>stress-96/desktop/focus-2<span class="tag">E½ 0.017 HB 0.010 S 1.686 blob 0.696</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/desktop/focus-2.webp" alt="stress-96/desktop/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/desktop/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/desktop/focus-3/"><h3>stress-96/desktop/focus-3<span class="tag">E½ 0.014 HB 0.009 S 1.599 blob 0.726</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/desktop/focus-3.webp" alt="stress-96/desktop/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/desktop/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/desktop/play-start/"><h3>stress-96/desktop/play-start<span class="tag">E½ 0.083 HB 0.026 S 3.261 blob 0.461</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/desktop/play-start.webp" alt="stress-96/desktop/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/desktop/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/desktop/play-walk/"><h3>stress-96/desktop/play-walk<span class="tag">E½ 0.070 HB 0.022 S 2.184 blob 0.611</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/desktop/play-walk.webp" alt="stress-96/desktop/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/desktop/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/phone/overview/"><h3>stress-96/phone/overview<span class="tag">E½ 0.238 HB 0.041 S 5.688 blob 0.000</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/phone/overview.webp" alt="stress-96/phone/overview"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/phone/overview.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/phone/zoom/"><h3>stress-96/phone/zoom<span class="tag">E½ 0.072 HB 0.020 S 4.999 blob 0.487</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/phone/zoom.webp" alt="stress-96/phone/zoom"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/phone/zoom.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/phone/focus-1/"><h3>stress-96/phone/focus-1<span class="tag">E½ 0.015 HB 0.008 S 3.062 blob 0.734</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/phone/focus-1.webp" alt="stress-96/phone/focus-1"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/phone/focus-1.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/phone/focus-2/"><h3>stress-96/phone/focus-2<span class="tag">E½ 0.012 HB 0.007 S 3.062 blob 0.734</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/phone/focus-2.webp" alt="stress-96/phone/focus-2"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/phone/focus-2.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/phone/focus-3/"><h3>stress-96/phone/focus-3<span class="tag">E½ 0.014 HB 0.008 S 2.816 blob 0.813</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/phone/focus-3.webp" alt="stress-96/phone/focus-3"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/phone/focus-3.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/phone/play-start/"><h3>stress-96/phone/play-start<span class="tag">E½ 0.108 HB 0.028 S 4.289 blob 0.223</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/phone/play-start.webp" alt="stress-96/phone/play-start"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/phone/play-start.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+<div class="card" data-key="stress-96/phone/play-walk/"><h3>stress-96/phone/play-walk<span class="tag">E½ 0.087 HB 0.023 S 2.954 blob 0.237</span></h3>
+<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="images/stress-96/phone/play-walk.webp" alt="stress-96/phone/play-walk"></div>
+<div class="heat"><img loading="lazy" src="heat/stress-96/phone/play-walk.webp" alt="edge heat before" title="edge heat before"></div>
+</div>
+</div><script>for(const c of document.querySelectorAll('.cmp')){const a=c.querySelector('.after'),i=c.querySelector('input'),img=c.querySelector('.before img');
+const sync=()=>{a.style.width=i.value+'%';a.querySelector('img').style.width=img.getBoundingClientRect().width+'px'};i.addEventListener('input',sync);img.complete?sync():img.addEventListener('load',sync);addEventListener('resize',sync)}
+const f=document.getElementById('filter');if(f)f.addEventListener('change',()=>{for(const c of document.querySelectorAll('.card'))c.hidden=f.value&&!c.dataset.key.includes(f.value)});</script></body></html>
