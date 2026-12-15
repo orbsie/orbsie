@@ -18,6 +18,7 @@ import { OPENROUTER_FREE_MODEL } from "../src/lib/server/free-provider-config";
 const deps = vi.hoisted(() => ({
   fetch: vi.fn(),
   catalog: vi.fn(),
+  order: [] as string[],
   session: vi.fn(),
   host: vi.fn(),
   durable: vi.fn(),
@@ -35,6 +36,17 @@ vi.mock("../src/lib/server/catalog-release", async (original) => ({
   ...(await original<typeof import("../src/lib/server/catalog-release")>()),
   ensureCatalogRelease: deps.catalog,
 }));
+vi.mock("../src/lib/asset-playback-catalog", async (original) => {
+  const actual =
+    await original<typeof import("../src/lib/asset-playback-catalog")>();
+  return {
+    ...actual,
+    isAssetId: (value: unknown) => {
+      deps.order.push("asset-id-check");
+      return actual.isAssetId(value);
+    },
+  };
+});
 vi.mock("../src/lib/server/chatgpt-host-manager", () => ({
   createChatGPTHostManager: deps.host,
 }));
@@ -76,6 +88,7 @@ afterEach(() => {
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();
   vi.clearAllMocks();
+  deps.order.length = 0;
 });
 
 it("reports ChatGPT as unavailable even when its legacy environment switches are set", async () => {
@@ -191,6 +204,57 @@ it.each(["gateway", "chatgpt"])(
     ).toBe(400);
     expect(deps.catalog).not.toHaveBeenCalled();
     expect(deps.session).not.toHaveBeenCalled();
+    expect(deps.fetch).not.toHaveBeenCalled();
+  },
+);
+
+it.each([
+  ["generate", generate, "/api/generate", {}],
+  ["review", review, "/api/generate/review", { runId, phase: "review" }],
+  [
+    "review start",
+    reviewStart,
+    "/api/generate/review/start",
+    { priorRunId: runId },
+  ],
+  ["campaign", campaign, "/api/generate/campaign", { action: "start" }],
+] as const)(
+  "loads the catalog before %s parses catalog asset references",
+  async (_name, handler, path, extra) => {
+    deps.catalog.mockImplementation(() => {
+      deps.order.push("catalog");
+    });
+    const project = blankProject();
+    project.entities = [
+      {
+        id: "canoe",
+        label: "Canoe",
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
+        color: "#abcdef",
+        stage: "ready",
+        geometry: {
+          kind: "asset",
+          assetId: "kenney.nature.canoe",
+          detail: "refined",
+        },
+      },
+    ] as typeof project.entities;
+    // The empty prompt stops the request at schema validation after the
+    // project, including its catalog reference, has been checked.
+    const response = await handler(
+      request(path, "POST", {
+        provider: "openrouter",
+        model: "deepseek/deepseek-v4-flash",
+        key: "synthetic-test-key",
+        prompt: "",
+        project,
+        ...extra,
+      }),
+    );
+    expect(response.status).toBe(400);
+    expect(deps.order[0]).toBe("catalog");
+    expect(deps.order).toContain("asset-id-check");
     expect(deps.fetch).not.toHaveBeenCalled();
   },
 );
