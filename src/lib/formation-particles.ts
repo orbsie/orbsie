@@ -2,6 +2,12 @@ import * as THREE from "three";
 
 const DEFAULT_MAX_POINTS = 2048;
 const HARD_MAX_POINTS = 4096;
+/** Sampled points per square metre of world surface before bucketing. */
+const POINTS_PER_SQUARE_METRE = 96;
+/** Count buckets keep shared per-shape samples to a handful per recipe. */
+const POINT_COUNT_BUCKETS = [256, 512, 1024, 2048, 3072, HARD_MAX_POINTS];
+const MIN_POINT_DIAMETER = 0.03;
+const MAX_POINT_DIAMETER = 0.35;
 const GOLDEN_RATIO = 0.6180339887498949;
 const TRIANGLE_PROBE_RATIO = 0.7548776662466927;
 
@@ -29,12 +35,13 @@ interface SurfaceTriangle {
     | undefined;
   readonly from: readonly [Vec3, Vec3, Vec3];
   readonly fromColor: readonly [Vec3, Vec3, Vec3];
+  readonly normal: readonly [Vec3, Vec3, Vec3];
   readonly area: number;
 }
 
 function emptyFormationParticles(): THREE.BufferGeometry {
   const output = new THREE.BufferGeometry();
-  for (const name of ["position", "color", "aFrom", "aFromColor"])
+  for (const name of ["position", "color", "aFrom", "aFromColor", "normal"])
     output.setAttribute(name, new THREE.Float32BufferAttribute([], 3));
   output.computeBoundingBox();
   output.computeBoundingSphere();
@@ -209,12 +216,21 @@ export function sampleTexture(
   ];
 }
 
+function unitOr(value: Vec3 | undefined, fallback: Vec3): Vec3 {
+  if (!value) return fallback;
+  const length = Math.hypot(value[0], value[1], value[2]);
+  return length > 1e-8
+    ? [value[0] / length, value[1] / length, value[2] / length]
+    : fallback;
+}
+
 function makeTriangle(
   position: FormationAttribute,
   color: FormationAttribute | undefined,
   uv: FormationAttribute | undefined,
   from: FormationAttribute | undefined,
   fromColor: FormationAttribute | undefined,
+  normal: FormationAttribute | undefined,
   indices: readonly [number, number, number],
 ): SurfaceTriangle | undefined {
   const [ia, ib, ic] = indices;
@@ -234,6 +250,16 @@ function makeTriangle(
   const crossZ = abx * acy - aby * acx;
   const area = 0.5 * Math.hypot(crossX, crossY, crossZ);
   if (!Number.isFinite(area) || area <= 0) return undefined;
+  const face: Vec3 = [
+    crossX / (2 * area),
+    crossY / (2 * area),
+    crossZ / (2 * area),
+  ];
+  const resolvedNormal: [Vec3, Vec3, Vec3] = [
+    unitOr(readTriple(normal, ia), face),
+    unitOr(readTriple(normal, ib), face),
+    unitOr(readTriple(normal, ic), face),
+  ];
 
   const targetColor = color
     ? [readTriple(color, ia), readTriple(color, ib), readTriple(color, ic)]
@@ -279,6 +305,7 @@ function makeTriangle(
       [FormationTextureUv, FormationTextureUv, FormationTextureUv] | undefined,
     from: resolvedSource,
     fromColor: resolvedSourceColor,
+    normal: resolvedNormal,
     area,
   };
 }
@@ -294,6 +321,8 @@ function collectTriangles(geometry: THREE.BufferGeometry): SurfaceTriangle[] {
   const from = geometry.getAttribute("aFrom") as FormationAttribute | undefined;
   const fromColor = geometry.getAttribute("aFromColor") as
     FormationAttribute | undefined;
+  const normal = geometry.getAttribute("normal") as
+    FormationAttribute | undefined;
   const triangles: SurfaceTriangle[] = [];
   const index = geometry.index;
   const triangleCount = Math.floor((index?.count ?? position.count) / 3);
@@ -307,10 +336,117 @@ function collectTriangles(geometry: THREE.BufferGeometry): SurfaceTriangle[] {
         ]
       : [offset, offset + 1, offset + 2];
     if (indices.some((value) => value >= position.count)) continue;
-    const sampled = makeTriangle(position, color, uv, from, fromColor, indices);
+    const sampled = makeTriangle(
+      position,
+      color,
+      uv,
+      from,
+      fromColor,
+      normal,
+      indices,
+    );
     if (sampled) triangles.push(sampled);
   }
   return triangles;
+}
+
+function radialNormals(
+  positions: Float32Array,
+  box: THREE.Box3 | null,
+): THREE.Float32BufferAttribute {
+  const normals = new Float32Array(positions.length);
+  const center =
+    box && !box.isEmpty() ? box.getCenter(new THREE.Vector3()) : undefined;
+  for (let offset = 0; offset < positions.length; offset += 3) {
+    const x = positions[offset] - (center?.x ?? 0);
+    const y = positions[offset + 1] - (center?.y ?? 0);
+    const z = positions[offset + 2] - (center?.z ?? 0);
+    const length = Math.hypot(x, y, z);
+    if (length > 1e-8) {
+      normals[offset] = x / length;
+      normals[offset + 1] = y / length;
+      normals[offset + 2] = z / length;
+    } else normals[offset + 1] = 1;
+  }
+  return new THREE.Float32BufferAttribute(normals, 3);
+}
+
+/** Total triangle area of a geometry in its local units (0 when invalid). */
+export function formationSurfaceArea(geometry: THREE.BufferGeometry): number {
+  const position = geometry.getAttribute("position") as
+    FormationAttribute | undefined;
+  if (!position || position.itemSize < 3) return 0;
+  const index = geometry.index;
+  const triangleCount = Math.floor((index?.count ?? position.count) / 3);
+  let area = 0;
+  for (let triangle = 0; triangle < triangleCount; triangle++) {
+    const offset = triangle * 3;
+    const ia = index ? (indexAt(index, offset) ?? -1) : offset;
+    const ib = index ? (indexAt(index, offset + 1) ?? -1) : offset + 1;
+    const ic = index ? (indexAt(index, offset + 2) ?? -1) : offset + 2;
+    const a = readTriple(position, ia);
+    const b = readTriple(position, ib);
+    const c = readTriple(position, ic);
+    if (!a || !b || !c) continue;
+    const abx = b[0] - a[0];
+    const aby = b[1] - a[1];
+    const abz = b[2] - a[2];
+    const acx = c[0] - a[0];
+    const acy = c[1] - a[1];
+    const acz = c[2] - a[2];
+    const value =
+      0.5 *
+      Math.hypot(
+        aby * acz - abz * acy,
+        abz * acx - abx * acz,
+        abx * acy - aby * acx,
+      );
+    if (Number.isFinite(value)) area += value;
+  }
+  return area;
+}
+
+/** World-space surface area of a local-area shape under a (possibly non-uniform) scale. */
+export function formationWorldArea(
+  localArea: number,
+  scale: number | readonly [number, number, number],
+): number {
+  const factor =
+    typeof scale === "number"
+      ? scale * scale
+      : Math.cbrt(Math.abs(scale[0] * scale[1] * scale[2])) ** 2;
+  const area = localArea * factor;
+  return Number.isFinite(area) && area > 0 ? area : 0;
+}
+
+/**
+ * Point count for a bridge over this much world surface: it grows with area
+ * and is bucketed so identical recipes at similar sizes share one sample.
+ */
+export function formationPointBudget(worldArea: number): number {
+  const wanted = Math.ceil(
+    (Number.isFinite(worldArea) ? Math.max(0, worldArea) : 0) *
+      POINTS_PER_SQUARE_METRE,
+  );
+  return (
+    POINT_COUNT_BUCKETS.find((bucket) => bucket >= wanted) ?? HARD_MAX_POINTS
+  );
+}
+
+/**
+ * World-space point diameter that closes the surface: N discs of diameter d
+ * cover about 1.77x the area when d = 1.5 * sqrt(area / N).
+ */
+export function formationPointDiameter(
+  worldArea: number,
+  count: number,
+): number {
+  const diameter =
+    1.5 * Math.sqrt(Math.max(0, worldArea) / Math.max(1, Math.floor(count)));
+  return Math.min(
+    MAX_POINT_DIAMETER,
+    Math.max(MIN_POINT_DIAMETER, Number.isFinite(diameter) ? diameter : 0),
+  );
 }
 
 export function formationParticles(
@@ -350,6 +486,15 @@ export function formationParticles(
       );
     output.computeBoundingBox();
     output.computeBoundingSphere();
+    // Worker-prepared samples carry no normals (they would count against the
+    // asset byte budget); shade them as a rounded volume instead.
+    output.setAttribute(
+      "normal",
+      radialNormals(
+        output.getAttribute("position").array as Float32Array,
+        output.boundingBox,
+      ),
+    );
     return output;
   }
   const triangles = collectTriangles(geometry);
@@ -369,6 +514,7 @@ export function formationParticles(
   const colors = new Float32Array(pointCount * 3);
   const fromPositions = new Float32Array(pointCount * 3);
   const fromColors = new Float32Array(pointCount * 3);
+  const normals = new Float32Array(pointCount * 3);
   for (let sample = 0; sample < pointCount; sample++) {
     const [triangleProbe, barycentricRootProbe, barycentricSplitProbe] =
       sampleCoordinate(sample);
@@ -406,6 +552,15 @@ export function formationParticles(
     }
     writeInterpolation(fromPositions, offset, triangle.from, weights);
     writeInterpolation(fromColors, offset, triangle.fromColor, weights);
+    writeInterpolation(normals, offset, triangle.normal, weights);
+    const length = Math.hypot(
+      normals[offset],
+      normals[offset + 1],
+      normals[offset + 2],
+    );
+    if (length > 1e-8)
+      for (let axis = 0; axis < 3; axis++) normals[offset + axis] /= length;
+    else normals[offset + 1] = 1;
   }
 
   const output = new THREE.BufferGeometry();
@@ -422,6 +577,7 @@ export function formationParticles(
     "aFromColor",
     new THREE.Float32BufferAttribute(fromColors, 3),
   );
+  output.setAttribute("normal", new THREE.Float32BufferAttribute(normals, 3));
   output.computeBoundingBox();
   output.computeBoundingSphere();
   return output;
@@ -432,6 +588,7 @@ export function prepareFormationParticles(
   geometry: THREE.BufferGeometry,
   texture?: FormationTextureSample,
 ): void {
+  geometry.userData.formationArea = formationSurfaceArea(geometry);
   const particles = formationParticles(geometry, DEFAULT_MAX_POINTS, texture);
   geometry.setAttribute(
     "formationPosition",

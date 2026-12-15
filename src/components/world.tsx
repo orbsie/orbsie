@@ -38,7 +38,13 @@ import {
   hasExperienceMilestone,
 } from "@/lib/experience-metrics";
 import { collectGameProgramEntityIds } from "@/lib/game-program";
-import { formationParticles } from "@/lib/formation-particles";
+import {
+  formationParticles,
+  formationPointBudget,
+  formationPointDiameter,
+  formationSurfaceArea,
+  formationWorldArea,
+} from "@/lib/formation-particles";
 import { registerPublicationThumbnail } from "@/lib/publication-thumbnail";
 import {
   notifySceneReviewCaptureChanged,
@@ -178,10 +184,21 @@ import {
   selectRandomLandingOrbTheme,
   type LandingOrbTheme,
 } from "@/lib/landing-orb-themes";
-import { landingOrbArt } from "@/lib/landing-orb-art";
+import { landingOrbArt, sculptedOrbSurface } from "@/lib/landing-orb-art";
 import { fernBoard, neonBoard } from "@/lib/landing-orb-composition";
 import { LandingOrbLandmarks } from "./landing-orb-landmarks";
-import { getWorldLighting, worldFogRange } from "@/lib/world-lighting";
+import {
+  contentFootprint,
+  contentGroundReach,
+  type ContentFootprint,
+  ENVIRONMENT_TWEEN_SECONDS,
+  environmentTweenAmount,
+  getWorldLighting,
+  keyLightFollow,
+  landingGroundBlend,
+  terrainHazeRange,
+  worldFogRange,
+} from "@/lib/world-lighting";
 import {
   authoredCameraComposition,
   MATERIAL_ROLE_BLEND,
@@ -438,20 +455,57 @@ function setSurfaceOpacity(material: THREE.Material, opacity: number) {
   material.opacity = opacity;
 }
 
+/** Render-local camera focus (navigation target or player) and distance. */
+type CameraFocus = {
+  target: readonly [number, number, number];
+  distance: number;
+};
+
 function LandingSceneLights({
   progress,
   theme,
   tier,
   workspace,
+  focus,
 }: {
   progress: React.RefObject<number>;
   theme: LandingOrbTheme;
   tier: LandingOrbTier;
   workspace: ReturnType<typeof getWorldLighting>;
+  focus: React.RefObject<CameraFocus | undefined>;
 }) {
   const ambient = useRef<THREE.AmbientLight>(null);
   const hemisphere = useRef<THREE.HemisphereLight>(null);
   const key = useRef<THREE.DirectionalLight>(null);
+  const getThree = useThree((state) => state.get);
+  useEffect(() => {
+    // Opt-in browser look probe (scripts/verify-look-metrics.mjs); absent in
+    // normal sessions, so nothing is exposed unless a test defines it first.
+    // The standalone player build drops it entirely.
+    if (
+      typeof ORBSIE_STANDALONE_PLAYER !== "undefined" &&
+      ORBSIE_STANDALONE_PLAYER
+    )
+      return;
+    const probe = (
+      globalThis as typeof globalThis & {
+        __orbsieLookProbe?: { webgl?: unknown };
+      }
+    ).__orbsieLookProbe;
+    if (!probe) return;
+    const entry = {
+      three: getThree,
+      transition: parcelTransitionController,
+      key: () => key.current,
+      project: () => renderedProject(useOrb.getState()),
+      Vector2: THREE.Vector2,
+      WebGLRenderTarget: THREE.WebGLRenderTarget,
+    };
+    probe.webgl = entry;
+    return () => {
+      if (probe.webgl === entry) delete probe.webgl;
+    };
+  }, [getThree]);
   const light = useMemo(() => landingOrbLighting(theme.id), [theme.id]);
   const [color, sky, ground] = useMemo(
     () => [
@@ -461,62 +515,161 @@ function LandingSceneLights({
     ],
     [light, theme],
   );
-  const [workspaceColor, workspaceSky, workspaceGround] = useMemo(
-    () => [
-      new THREE.Color(workspace.keyColor),
-      new THREE.Color(workspace.hemisphereSky),
-      new THREE.Color(workspace.hemisphereGround),
-    ],
-    [workspace],
+  // The rendered workspace lights ease toward each new environment instead of
+  // popping; reduced motion snaps. The project itself is never rewritten.
+  const shown = useMemo(
+    () => ({
+      target: undefined as typeof workspace | undefined,
+      elapsed: Infinity,
+      from: new WorkspaceLightState(),
+      to: new WorkspaceLightState(),
+      current: new WorkspaceLightState(),
+    }),
+    [],
+  );
+  const lightDirection = useMemo(
+    () =>
+      new THREE.Vector3(...WEBGL_LOCAL_KEY_LIGHT_POSITION)
+        .normalize()
+        .toArray() as [number, number, number],
+    [],
   );
   const workspacePosition = useMemo(
     () => new THREE.Vector3(...WEBGL_LOCAL_KEY_LIGHT_POSITION),
     [],
   );
+  const [shadowMapSize] = useState(() =>
+    typeof window !== "undefined" &&
+    window.matchMedia?.("(pointer: coarse)").matches
+      ? 1024
+      : 2048,
+  );
+  const scene = useThree((state) => state.scene);
+  useEffect(() => {
+    // The key light aims at its target; keep the target's matrix current.
+    const target = key.current?.target;
+    if (!target) return;
+    scene.add(target);
+    return () => {
+      scene.remove(target);
+    };
+  }, [scene]);
   const applied = useRef<
     | {
         blend: number;
         theme: typeof light;
         tier: LandingOrbTier;
-        workspace: typeof workspace;
+        landed: number;
+        following: boolean;
       }
     | undefined
   >(undefined);
+  const groundBounce = useMemo(() => new THREE.Color(), []);
 
-  useFrame(() => {
+  useFrame((_, dt) => {
     if (!ambient.current || !hemisphere.current || !key.current) return;
     const mix = THREE.MathUtils.lerp;
     const blend = smoothTransition(progress.current, 0.06, 0.56);
+    let changed = false;
+    if (shown.target !== workspace) {
+      shown.to.set(workspace);
+      if (shown.target) {
+        shown.from.copy(shown.current);
+        shown.elapsed = 0;
+      } else shown.current.copy(shown.to);
+      shown.target = workspace;
+      changed = true;
+    }
+    if (shown.elapsed < ENVIRONMENT_TWEEN_SECONDS) {
+      shown.elapsed += dt;
+      const amount = environmentTweenAmount(shown.elapsed, reduced());
+      if (amount >= 1) shown.elapsed = Infinity;
+      shown.current.lerpStates(shown.from, shown.to, amount);
+      changed = true;
+    }
+    // While editing or playing, the key light and its shadow box follow the
+    // render-local focus so every framed object keeps its contact shadow.
+    const follow = blend > 0.999 ? focus.current : undefined;
+    const current = shown.current;
+    // The ground bounce starts in the planet's colour and settles into the
+    // project's as the parcel lands, like the terrain itself.
+    const landed = landingGroundBlend(progress.current);
     if (
+      !changed &&
+      !follow &&
+      !applied.current?.following &&
       applied.current?.blend === blend &&
+      applied.current.landed === landed &&
       applied.current.theme === light &&
-      applied.current.tier === tier &&
-      applied.current.workspace === workspace
+      applied.current.tier === tier
     )
       return;
-    applied.current = { blend, theme: light, tier, workspace };
-    ambient.current.intensity = mix(light.ambient, workspace.ambient, blend);
+    applied.current = {
+      blend,
+      landed,
+      theme: light,
+      tier,
+      following: Boolean(follow),
+    };
+    lerpColorPerceptual(
+      groundBounce,
+      landingGroundColor(theme),
+      current.ground,
+      landed,
+    );
+    ambient.current.intensity = mix(light.ambient, current.ambient, blend);
     hemisphere.current.intensity = mix(
       light.hemisphere,
-      workspace.hemisphereIntensity,
+      current.hemisphere,
       blend,
     );
-    hemisphere.current.color.copy(sky).lerp(workspaceSky, blend);
-    hemisphere.current.groundColor.copy(ground).lerp(workspaceGround, blend);
-    key.current.intensity = mix(light.key, workspace.keyIntensity, blend);
-    key.current.color.copy(color).lerp(workspaceColor, blend);
-    key.current.position
-      .set(...light.keyPosition)
-      .lerp(workspacePosition, blend);
+    // Light colours stay the planet's until the parcel lands; intensities
+    // reach the workspace balance earlier, on the same curve as before.
+    hemisphere.current.color.copy(sky).lerp(current.sky, landed);
+    hemisphere.current.groundColor.copy(ground).lerp(groundBounce, blend);
+    key.current.intensity = mix(light.key, current.key, blend);
+    key.current.color.copy(color).lerp(current.keyColor, landed);
     key.current.castShadow = tier === "high" || blend >= 0.5;
     const shadow = key.current.shadow;
     shadow.bias = mix(light.shadowBias, 0, blend);
     shadow.normalBias = mix(light.shadowNormalBias, 0.05, blend);
-    shadow.radius = mix(light.shadowRadius, workspace.shadowRadius, blend);
-    const extent = mix(light.shadowExtent, 12, blend);
-    if (shadow.camera.right !== extent) {
+    shadow.radius = mix(light.shadowRadius, current.shadowRadius, blend);
+    let extent = mix(light.shadowExtent, 12, blend);
+    // DirectionalLightShadow's own depth range outside the follow mode.
+    let near = 0.5;
+    let far = 500;
+    if (follow) {
+      const placement = keyLightFollow(
+        follow.target,
+        lightDirection,
+        follow.distance,
+        shadow.mapSize.x,
+      );
+      key.current.position.set(...placement.position);
+      key.current.target.position.set(...placement.target);
+      ({ extent, near, far } = placement);
+    } else {
+      key.current.position
+        .set(...light.keyPosition)
+        .lerp(workspacePosition, blend);
+      key.current.target.position.set(0, 0, 0);
+    }
+    key.current.target.updateMatrixWorld();
+    updateFormationParticleLight(
+      ambient.current,
+      hemisphere.current,
+      key.current,
+      scene.environment ? scene.environmentIntensity : 0,
+    );
+    if (
+      shadow.camera.right !== extent ||
+      shadow.camera.near !== near ||
+      shadow.camera.far !== far
+    ) {
       shadow.camera.left = shadow.camera.bottom = -extent;
       shadow.camera.right = shadow.camera.top = extent;
+      shadow.camera.near = near;
+      shadow.camera.far = far;
       shadow.camera.updateProjectionMatrix();
     }
   }, -0.3);
@@ -528,10 +681,47 @@ function LandingSceneLights({
       <directionalLight
         ref={key}
         castShadow={tier === "high"}
-        shadow-mapSize={[2048, 2048]}
+        shadow-mapSize={[shadowMapSize, shadowMapSize]}
       />
     </>
   );
+}
+
+/** Animatable copy of the workspace light profile. */
+class WorkspaceLightState {
+  readonly keyColor = new THREE.Color();
+  readonly sky = new THREE.Color();
+  readonly ground = new THREE.Color();
+  ambient = 0;
+  hemisphere = 0;
+  key = 0;
+  shadowRadius = 0;
+
+  set(profile: ReturnType<typeof getWorldLighting>) {
+    this.keyColor.set(profile.keyColor);
+    this.sky.set(profile.hemisphereSky);
+    this.ground.set(profile.hemisphereGround);
+    this.ambient = profile.ambient;
+    this.hemisphere = profile.hemisphereIntensity;
+    this.key = profile.keyIntensity;
+    this.shadowRadius = profile.shadowRadius;
+  }
+
+  copy(other: WorkspaceLightState) {
+    return this.lerpStates(other, other, 0);
+  }
+
+  lerpStates(from: WorkspaceLightState, to: WorkspaceLightState, t: number) {
+    const mix = THREE.MathUtils.lerp;
+    this.keyColor.lerpColors(from.keyColor, to.keyColor, t);
+    this.sky.lerpColors(from.sky, to.sky, t);
+    this.ground.lerpColors(from.ground, to.ground, t);
+    this.ambient = mix(from.ambient, to.ambient, t);
+    this.hemisphere = mix(from.hemisphere, to.hemisphere, t);
+    this.key = mix(from.key, to.key, t);
+    this.shadowRadius = mix(from.shadowRadius, to.shadowRadius, t);
+    return this;
+  }
 }
 
 // The visible globe is the theme art turned by the landing roll about the
@@ -938,6 +1128,217 @@ function formationSlotMaterials(
   return materials;
 }
 
+// Seeds read as glowing orbs: a mint fresnel rim on the body plus an additive
+// back-face halo shell. Both fade out as the finished shape solidifies.
+const SEED_GLOW_COLOR = "#78f5d4";
+const SEED_EMISSIVE = new THREE.Color("#5fe8c6");
+const SEED_RIM = new THREE.Color("#9af8e0");
+const ignoreRaycast = () => {};
+/** Linear-light vec3 components of an sRGB hex colour, for shader literals. */
+function glslColor(hex: string) {
+  const color = new THREE.Color(hex);
+  return [color.r, color.g, color.b]
+    .map((value) => value.toFixed(4))
+    .join(", ");
+}
+/** The halo quad reaches past the fitted ellipse for its soft outer edge. */
+const SELECTION_HALO_REACH = 1.25;
+/**
+ * A selected shape whose base hovers less than this far above the ground
+ * (floating crystals, low platforms) has its halo on the ground below it.
+ * Higher bases, such as objects standing on a raised platform, keep the halo
+ * at their own base.
+ */
+const SELECTION_HALO_GROUND_REACH = 1.6;
+
+/**
+ * Scene light as seen by formation points, which are unlit PointsMaterials:
+ * key (already divided by pi), plus sky and ground fill that fold in the
+ * ambient, hemisphere and image-based terms. LandingSceneLights keeps it
+ * current; every Formation shares these uniform objects.
+ */
+const formationParticleLight = {
+  uOrbsieKeyDirection: { value: new THREE.Vector3(0, 1, 0) },
+  uOrbsieKeyLight: { value: new THREE.Color(0, 0, 0) },
+  uOrbsieSkyLight: { value: new THREE.Color(0.32, 0.32, 0.32) },
+  uOrbsieGroundLight: { value: new THREE.Color(0.32, 0.32, 0.32) },
+};
+const formationLightScratch = new THREE.Color();
+
+function updateFormationParticleLight(
+  ambient: THREE.AmbientLight,
+  hemisphere: THREE.HemisphereLight,
+  key: THREE.DirectionalLight,
+  environmentIntensity: number,
+) {
+  const light = formationParticleLight;
+  light.uOrbsieKeyDirection.value
+    .subVectors(key.position, key.target.position)
+    .normalize();
+  light.uOrbsieKeyLight.value
+    .copy(key.color)
+    .multiplyScalar(key.intensity / Math.PI);
+  // Image-based diffuse is not divided by pi; the workspace environment map
+  // is a sky/ground gradient, so the hemisphere colours approximate it.
+  const fill = (target: THREE.Color, color: THREE.Color) =>
+    target
+      .copy(color)
+      .multiplyScalar(
+        hemisphere.intensity / Math.PI + environmentIntensity * 0.9,
+      )
+      .add(
+        formationLightScratch
+          .copy(ambient.color)
+          .multiplyScalar(ambient.intensity / Math.PI),
+      );
+  fill(light.uOrbsieSkyLight.value, hemisphere.color);
+  fill(light.uOrbsieGroundLight.value, hemisphere.groundColor);
+}
+
+function createFormationGlowMaterial(
+  formation: { value: number },
+  strength: { value: number },
+  width: { value: number },
+) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFormation: formation,
+      uGlow: strength,
+      uGlowWidth: width,
+      uGlowColor: { value: new THREE.Color(SEED_GLOW_COLOR) },
+    },
+    vertexShader: `attribute vec3 aFrom;
+uniform float uFormation;
+uniform float uGlowWidth;
+varying float vFacing;
+void main() {
+  vec3 shellNormal = dot(normal, normal) > 0.0 ? normalize(normal) : vec3(0.0);
+  vec3 transformed = mix(aFrom, position, smoothstep(0.0, 1.0, uFormation)) + shellNormal * uGlowWidth;
+  vec4 mvPosition = modelViewMatrix * vec4(transformed, 1.0);
+  vec3 viewNormal = normalMatrix * shellNormal;
+  vFacing = dot(viewNormal, viewNormal) > 0.0
+    ? clamp(-dot(normalize(viewNormal), normalize(-mvPosition.xyz)), 0.0, 1.0)
+    : 0.0;
+  gl_Position = projectionMatrix * mvPosition;
+}`,
+    fragmentShader: `uniform float uGlow;
+uniform vec3 uGlowColor;
+varying float vFacing;
+void main() {
+  float halo = pow(vFacing, 1.4) * uGlow;
+  gl_FragColor = vec4(uGlowColor * halo, halo);
+}`,
+    side: THREE.BackSide,
+    transparent: true,
+    depthWrite: false,
+    blending: THREE.AdditiveBlending,
+    toneMapped: false,
+  });
+}
+
+// Written straight to the output without colour-space conversion, so the hex
+// is the on-screen colour.
+const SELECTION_OUTLINE_COLOR = "#e27208";
+const SELECTION_HALO_COLOR = "#ffbe41";
+
+/**
+ * Selection outline: the shape pushed outward on screen, away from its
+ * projected centre, by a constant number of CSS pixels. Screen-space growth
+ * keeps the line unbroken on flat-shaded boxes and crystals, whose split
+ * face normals would crack a normal-offset hull at every corner. It is drawn
+ * just after the scene's other opaque objects and just before the selected
+ * shape, without writing depth and pulled toward the camera by the ground's
+ * depth change across the line at the shallowest camera pitch (24 degrees,
+ * about 2.5 line widths), so it wins against the ground touching the shape
+ * (a slab's whole rim stays visible) while the shape itself and real
+ * occluders still cover it.
+ */
+function createSelectionOutlineMaterial(formation: { value: number }) {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uFormation: formation,
+      uOutlineWidth: { value: 3 },
+      uOutlineViewport: { value: new THREE.Vector2(1, 1) },
+      uOutlineCentre: { value: new THREE.Vector3() },
+      uOutlineColor: {
+        value: new THREE.Color().setStyle(
+          SELECTION_OUTLINE_COLOR,
+          THREE.LinearSRGBColorSpace,
+        ),
+      },
+    },
+    vertexShader: `attribute vec3 aFrom;
+uniform float uFormation;
+uniform float uOutlineWidth;
+uniform vec2 uOutlineViewport;
+uniform vec3 uOutlineCentre;
+void main() {
+  vec3 base = mix(aFrom, position, smoothstep(0.0, 1.0, uFormation));
+  // World size of one CSS pixel per metre of depth.
+  float pixel = 2.0 / (projectionMatrix[1][1] * uOutlineViewport.y);
+  vec4 view = modelViewMatrix * vec4(base, 1.0);
+  view.xyz *= 1.0 - 2.5 * uOutlineWidth * pixel;
+  vec4 clip = projectionMatrix * view;
+  vec4 centre = projectionMatrix * modelViewMatrix * vec4(uOutlineCentre, 1.0);
+  if (clip.w > 0.0 && centre.w > 0.0) {
+    vec2 away = (clip.xy / clip.w - centre.xy / centre.w) * uOutlineViewport;
+    float reach = length(away);
+    if (reach > 1e-5)
+      clip.xy += away / reach * (2.0 * uOutlineWidth / uOutlineViewport) * clip.w;
+  }
+  gl_Position = clip;
+}`,
+    fragmentShader: `uniform vec3 uOutlineColor;
+void main() {
+  gl_FragColor = vec4(uOutlineColor, 1.0);
+}`,
+    side: THREE.DoubleSide,
+    depthWrite: false,
+    toneMapped: false,
+  });
+}
+
+let selectionHaloResources:
+  { geometry: THREE.PlaneGeometry; material: THREE.ShaderMaterial } | undefined;
+/** One shared ground halo; each selection sizes it from its own bounds. */
+function selectionHalo() {
+  selectionHaloResources ??= {
+    geometry: new THREE.PlaneGeometry(2, 2),
+    material: new THREE.ShaderMaterial({
+      uniforms: {
+        uColor: {
+          value: new THREE.Color().setStyle(
+            SELECTION_HALO_COLOR,
+            THREE.LinearSRGBColorSpace,
+          ),
+        },
+      },
+      vertexShader: `varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+      fragmentShader: `uniform vec3 uColor;
+varying vec2 vUv;
+void main() {
+  vec2 p = (vUv * 2.0 - 1.0) * ${SELECTION_HALO_REACH.toFixed(2)};
+  float r = length(p);
+  float ring = smoothstep(0.86, 0.94, r) * (1.0 - smoothstep(1.0, 1.05, r));
+  float fill = (1.0 - smoothstep(0.15, 1.0, r)) * 0.2;
+  float edge = smoothstep(1.03, 1.07, r) * (1.0 - smoothstep(1.1, 1.2, r));
+  float alpha = max(max(ring, fill), edge * 0.45);
+  vec3 color = edge > ring && edge * 0.45 > fill ? vec3(0.08, 0.2, 0.16) : uColor;
+  if (alpha < 0.01) discard;
+  gl_FragColor = vec4(color, alpha);
+}`,
+      transparent: true,
+      depthWrite: false,
+      toneMapped: false,
+    }),
+  };
+  return selectionHaloResources;
+}
+
 interface FormationResource {
   readonly appearance: FormationAppearance;
   readonly particleGeometry: THREE.BufferGeometry;
@@ -1017,10 +1418,16 @@ function Formation({
   const progress = useRef({ value: 0 });
   const renderedRevision = useRef(-1);
   const reviewComplete = useRef(false);
-  const navigationHitData = useMemo(() => ({ orbsieNavigationHit: true }), []);
+  const navigationHitData = useMemo(
+    () => ({ orbsieNavigationHit: true, orbsieEntityId: entity.id }),
+    [entity.id],
+  );
   const gameTint = useMemo(() => ({ value: new THREE.Color() }), []);
   const gameTintEnabled = useRef({ value: 0 });
   const authoredSurface = useRef({ value: 0 });
+  // Fresnel rim for glowing seeds (lit meshes only):
+  // rgb is the rim light, w its falloff exponent.
+  const rim = useMemo(() => ({ value: new THREE.Vector4(0, 0, 0, 2.6) }), []);
   const material = useMemo(() => {
     const m = new THREE.MeshStandardMaterial({
       vertexColors: true,
@@ -1033,9 +1440,15 @@ function Formation({
       shader.uniforms.uGameTint = gameTint;
       shader.uniforms.uGameTintEnabled = gameTintEnabled.current;
       shader.uniforms.uOrbsieSurfaceEnabled = authoredSurface.current;
+      shader.uniforms.uOrbsieRim = rim;
       shader.fragmentShader =
-        "uniform vec3 uGameTint; uniform float uGameTintEnabled; uniform float uOrbsieSurfaceEnabled; varying vec2 vOrbsieSurface;\n" +
+        "uniform vec3 uGameTint; uniform float uGameTintEnabled; uniform float uOrbsieSurfaceEnabled; uniform vec4 uOrbsieRim; varying vec2 vOrbsieSurface;\n" +
         shader.fragmentShader;
+      if (shader.fragmentShader.includes("#include <lights_fragment_begin>"))
+        shader.fragmentShader = shader.fragmentShader.replace(
+          "#include <opaque_fragment>",
+          "outgoingLight += uOrbsieRim.rgb * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), uOrbsieRim.w);\n#include <opaque_fragment>",
+        );
       shader.fragmentShader = shader.fragmentShader.replace(
         "#include <color_fragment>",
         `#include <color_fragment>
@@ -1058,9 +1471,9 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         `vOrbsieSurface = ${GENERATED_SURFACE_ATTRIBUTE};\nvec3 transformed=mix(aFrom,position,smoothstep(0.0,1.0,uFormation));`,
       );
     };
-    m.customProgramCacheKey = () => "orbsie-formation-v5";
+    m.customProgramCacheKey = () => "orbsie-formation-v7";
     return m;
-  }, []);
+  }, [rim]);
   const gameplayCulled = useRef(false);
   const target = useMemo(() => new THREE.Vector3(), []);
   const targetScale = useMemo(() => new THREE.Vector3(), []);
@@ -1153,6 +1566,12 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
   );
   const activeResource = useRef(resource);
   const mountedResource = useRef(false);
+  // Particle budgets follow the entity's size when a new shape is prepared;
+  // a later resize alone only changes the point diameter.
+  const latestScale = useRef(entity.scale);
+  useLayoutEffect(() => {
+    latestScale.current = entity.scale;
+  }, [entity.scale]);
   const allocations = useRef<
     Set<{
       resource: FormationResource;
@@ -1186,10 +1605,14 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       const shared = proceduralGeometrySource(recipe);
       const appearance = proceduralAppearance(recipe, entity.color);
       source = instantiateProceduralGeometry(shared, appearance);
+      source.userData.formationArea = shared.area;
       if (!(wholeMaps && wholeSurface))
         proceduralParticles = instantiateProceduralParticles(
           shared,
           appearance,
+          formationPointBudget(
+            formationWorldArea(shared.area, latestScale.current),
+          ),
         );
     }
     if (wholeMaps && wholeSurface) {
@@ -1242,7 +1665,17 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     } satisfies FormationAppearance;
     let nextParticles: THREE.BufferGeometry;
     try {
-      nextParticles = proceduralParticles ?? formationParticles(source);
+      const area =
+        typeof source.userData.formationArea === "number"
+          ? source.userData.formationArea
+          : formationSurfaceArea(source);
+      nextParticles =
+        proceduralParticles ??
+        formationParticles(
+          source,
+          formationPointBudget(formationWorldArea(area, latestScale.current)),
+        );
+      nextParticles.userData.formationArea = area;
     } catch (error) {
       disposeFormationAppearance(nextAppearance);
       throw error;
@@ -1591,6 +2024,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     surface,
     texture,
   ]);
+  const particleGlow = useMemo(() => ({ value: 0 }), []);
   const particleMaterial = useMemo(() => {
     const points = new THREE.PointsMaterial({
       vertexColors: true,
@@ -1599,15 +2033,96 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     });
     points.onBeforeCompile = (shader, renderer) => {
       material.onBeforeCompile(shader, renderer);
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <clipping_planes_fragment>",
-        "#include <clipping_planes_fragment>\nif (distance(gl_PointCoord, vec2(0.5)) > 0.5) discard;",
-      );
+      Object.assign(shader.uniforms, formationParticleLight, {
+        uOrbsieParticleGlow: particleGlow,
+      });
+      // Light each point like the solid it becomes (lambert key plus
+      // hemisphere fill), then add the seed glow on top.
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying vec3 vOrbsieNormal;",
+        )
+        .replace(
+          "#include <project_vertex>",
+          "vOrbsieNormal = normalize(mat3(modelMatrix) * normal);\n#include <project_vertex>",
+        );
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          "#include <common>",
+          `#include <common>
+uniform vec3 uOrbsieKeyDirection;
+uniform vec3 uOrbsieKeyLight;
+uniform vec3 uOrbsieSkyLight;
+uniform vec3 uOrbsieGroundLight;
+uniform float uOrbsieParticleGlow;
+varying vec3 vOrbsieNormal;`,
+        )
+        .replace(
+          "#include <clipping_planes_fragment>",
+          "#include <clipping_planes_fragment>\nfloat orbsiePointRadius = distance(gl_PointCoord, vec2(0.5)) * 2.0;\nif (orbsiePointRadius > 1.0) discard;",
+        )
+        .replace(
+          "#include <opaque_fragment>",
+          `{
+  vec3 n = normalize(vOrbsieNormal);
+  vec3 irradiance = uOrbsieKeyLight * max(dot(n, uOrbsieKeyDirection), 0.0)
+    + mix(uOrbsieGroundLight, uOrbsieSkyLight, n.y * 0.5 + 0.5);
+  outgoingLight = outgoingLight * irradiance
+    + vec3(${glslColor(SEED_GLOW_COLOR)}) * uOrbsieParticleGlow * (1.15 - 0.5 * orbsiePointRadius * orbsiePointRadius);
+}
+#include <opaque_fragment>`,
+        );
     };
-    points.customProgramCacheKey = () => "orbsie-formation-particles-v2";
+    points.customProgramCacheKey = () => "orbsie-formation-particles-v4";
     return points;
-  }, [material]);
+  }, [material, particleGlow]);
   useEffect(() => () => particleMaterial.dispose(), [particleMaterial]);
+  const glowShell = useRef<THREE.Mesh>(null);
+  const glowStrength = useMemo(() => ({ value: 0 }), []);
+  const glowWidth = useMemo(() => ({ value: 0.2 }), []);
+  const glowMaterial = useMemo(
+    () =>
+      createFormationGlowMaterial(progress.current, glowStrength, glowWidth),
+    [glowStrength, glowWidth],
+  );
+  useEffect(() => () => glowMaterial.dispose(), [glowMaterial]);
+  const outlineMaterial = useMemo(
+    () => createSelectionOutlineMaterial(progress.current),
+    [],
+  );
+  useEffect(() => () => outlineMaterial.dispose(), [outlineMaterial]);
+  const outline = useRef<THREE.Mesh>(null);
+  const halo = useRef<THREE.Mesh>(null);
+  const collectibleEmissive = useMemo(
+    () => new THREE.Color(entity.color),
+    [entity.color],
+  );
+  const haloPlacement = useMemo(() => {
+    if (!selected || geometry === EMPTY_FORMATION_GEOMETRY) return undefined;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    if (!box || box.isEmpty()) return undefined;
+    // Fit the halo to this geometry's footprint with a margin that stays
+    // about 0.16 m in the world for any entity scale.
+    const [sx, sy, sz] = entity.scale.map((value) =>
+      Math.max(Math.abs(value), 1e-3),
+    );
+    const radius = (min: number, max: number, scale: number) =>
+      (((max - min) / 2) * 1.06 + 0.16 / scale) * SELECTION_HALO_REACH;
+    return {
+      position: [
+        (box.min.x + box.max.x) / 2,
+        box.min.y + 0.025 / sy,
+        (box.min.z + box.max.z) / 2,
+      ] as [number, number, number],
+      scale: [
+        radius(box.min.x, box.max.x, sx),
+        radius(box.min.z, box.max.z, sz),
+        1,
+      ] as [number, number, number],
+    };
+  }, [entity.scale, geometry, selected]);
   useEffect(() => () => material.dispose(), [material]);
   useFrame(() => {
     if (
@@ -1750,7 +2265,12 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         playing ? session.entityOverride : undefined,
         session.catalogAttachmentPose,
       );
-      if (!entity.attachment && !playing && entity.geometry?.kind === "crystal")
+      if (
+        !entity.attachment &&
+        !playing &&
+        entity.geometry?.kind === "crystal" &&
+        !reduced()
+      )
         pose.elements[13] +=
           Math.sin(clock.elapsedTime * 2 + entity.position[0]) * 0.13;
       if (bloom) pose.scale(new THREE.Vector3(1.35, 1.35, 1.35));
@@ -1758,7 +2278,12 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       group.current.matrixWorldNeedsUpdate = true;
     } else {
       target.set(...movingEntityPosition(effective, clock.elapsedTime));
-      if (!entity.attachment && !playing && entity.geometry?.kind === "crystal")
+      if (
+        !entity.attachment &&
+        !playing &&
+        entity.geometry?.kind === "crystal" &&
+        !reduced()
+      )
         target.y += Math.sin(clock.elapsedTime * 2 + entity.position[0]) * 0.13;
       if (
         playing ||
@@ -1770,7 +2295,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       if (playing) group.current.scale.copy(targetScale);
       else group.current.scale.lerp(targetScale, 1 - Math.exp(-dt * 5));
     }
-    if (mesh.current && entity.geometry?.kind === "crystal")
+    if (mesh.current && entity.geometry?.kind === "crystal" && !reduced())
       mesh.current.rotation.y += dt * 0.6;
     if (particles.current && mesh.current)
       particles.current.rotation.copy(mesh.current.rotation);
@@ -1833,20 +2358,98 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         group.current.visible = false;
       }
     }
+    // Seeds and forming stages glow; the glow dies away as the finished
+    // shape solidifies. Reduced motion keeps it steady.
+    const glow =
+      entity.stage !== "ready" || pendingAsset
+        ? 1
+        : 1 - THREE.MathUtils.smoothstep(progress.current.value, 0.35, 1);
+    const pulse = reduced()
+      ? 0
+      : Math.sin(clock.elapsedTime * 2.6 + entity.position[0]);
+    // Collectibles keep a soft inner light once formed. A selected shape
+    // keeps its true colour: the outline and ground halo carry the selection,
+    // and a tint or sheen would misreport the colour the user may be editing.
+    const collectible =
+      entity.behavior?.type === "collect" && entity.stage === "ready";
     if (!surface?.emissive) {
-      material.emissive.set(
-        entity.stage !== "ready" || pendingAsset
-          ? "#9debd4"
-          : selected
-            ? "#497d6c"
-            : "#000000",
+      if (glow > 0) {
+        material.emissive.copy(SEED_EMISSIVE);
+        material.emissiveIntensity = glow * (0.72 + pulse * 0.1);
+      } else if (collectible) {
+        material.emissive.copy(collectibleEmissive);
+        material.emissiveIntensity = 0.32 + pulse * 0.08;
+      } else {
+        material.emissive.setRGB(0, 0, 0);
+        material.emissiveIntensity = 0;
+      }
+    }
+    if (glow > 0) {
+      rim.value.set(SEED_RIM.r, SEED_RIM.g, SEED_RIM.b, 0);
+      rim.value.multiplyScalar(glow * 1.1).setW(2.6);
+    } else rim.value.set(0, 0, 0, 2.6);
+    glowStrength.value = glow * (0.9 + pulse * 0.1);
+    particleGlow.value = glow * (1.3 + pulse * 0.1);
+    if (particles.current?.visible && camera instanceof THREE.PerspectiveCamera)
+      // PointsMaterial attenuates by viewport half-height over depth; the
+      // projection's focal term turns that into a true world diameter.
+      particleMaterial.size =
+        formationPointDiameter(
+          formationWorldArea(
+            particleGeometry.userData.formationArea ?? 0,
+            entity.scale,
+          ),
+          particleGeometry.getAttribute("position")?.count ?? 0,
+        ) * camera.projectionMatrix.elements[5];
+    if (glowShell.current && mesh.current) {
+      glowShell.current.visible =
+        glow > 0.01 &&
+        mesh.current.visible &&
+        mesh.current.geometry === geometry;
+      glowShell.current.rotation.copy(mesh.current.rotation);
+      // About a fifth of the shape's radius, never thinner than 4 cm.
+      const sphere = geometry.boundingSphere;
+      const scale = Math.max(
+        Math.abs(group.current.scale.x),
+        Math.abs(group.current.scale.y),
+        Math.abs(group.current.scale.z),
+        1e-3,
       );
-      material.emissiveIntensity =
-        entity.stage !== "ready" || pendingAsset
-          ? 0.3 + Math.sin(clock.elapsedTime * 3) * 0.15
-          : selected
-            ? 0.18
-            : 0;
+      glowWidth.value = Math.max((sphere?.radius ?? 0.5) * 0.3, 0.04 / scale);
+    }
+    if (outline.current && mesh.current) {
+      const shape = mesh.current.geometry;
+      outline.current.visible = mesh.current.visible;
+      outline.current.rotation.copy(mesh.current.rotation);
+      if (outline.current.geometry !== shape) outline.current.geometry = shape;
+      if (!shape.boundingBox) shape.computeBoundingBox();
+      const uniforms = outlineMaterial.uniforms;
+      if (shape.boundingBox && !shape.boundingBox.isEmpty())
+        shape.boundingBox.getCenter(uniforms.uOutlineCentre.value);
+      uniforms.uOutlineViewport.value.set(
+        Math.max(1, size.width),
+        Math.max(1, size.height),
+      );
+    }
+    if (halo.current && haloPlacement) {
+      // Rest a hovering shape's halo on the ground under it, following the
+      // crystal bob, so it reads as a ground mark rather than a floating disc.
+      const pose = group.current.matrix.elements;
+      const hierarchicalPose = !group.current.matrixAutoUpdate;
+      const groupY = hierarchicalPose ? pose[13] : group.current.position.y;
+      const scaleY = Math.max(
+        hierarchicalPose
+          ? Math.hypot(pose[4], pose[5], pose[6])
+          : Math.abs(group.current.scale.y),
+        1e-3,
+      );
+      // World height of the halo plane, which sits 2.5 cm over the shape's
+      // base; on the ground it keeps the same 2.5 cm over the terrain.
+      const lift = groupY + haloPlacement.position[1] * scaleY - 0.025;
+      halo.current.position.y =
+        lift > 0.01 && lift < SELECTION_HALO_GROUND_REACH
+          ? haloPlacement.position[1] - lift / scaleY
+          : haloPlacement.position[1];
     }
     for (const slotMaterial of slotMaterials ?? []) {
       slotMaterial.emissive.copy(material.emissive);
@@ -1957,6 +2560,9 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
         }}
         geometry={geometry}
         material={slotMaterials ?? material}
+        // The selected shape draws after its outline (see
+        // createSelectionOutlineMaterial) so it covers the outline's interior.
+        renderOrder={selected && !playing ? 2 : 0}
         onClick={click}
         raycast={(raycaster, intersections) => {
           if (
@@ -1988,11 +2594,37 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
           document.body.style.cursor = "auto";
         }}
       />
+      <mesh
+        ref={glowShell}
+        name="formation-glow"
+        geometry={geometry}
+        material={glowMaterial}
+        visible={false}
+        raycast={ignoreRaycast}
+        renderOrder={1}
+      />
       {selected && !playing && (
-        <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
-          <ringGeometry args={[0.72, 0.78, 48]} />
-          <meshBasicMaterial color="#fff8cc" side={THREE.DoubleSide} />
-        </mesh>
+        <mesh
+          ref={outline}
+          name="formation-selection-outline"
+          geometry={geometry}
+          material={outlineMaterial}
+          raycast={ignoreRaycast}
+          renderOrder={1}
+        />
+      )}
+      {selected && !playing && haloPlacement && (
+        <mesh
+          ref={halo}
+          name="formation-selection"
+          geometry={selectionHalo().geometry}
+          material={selectionHalo().material}
+          position={haloPlacement.position}
+          scale={haloPlacement.scale}
+          rotation={[-Math.PI / 2, 0, 0]}
+          raycast={ignoreRaycast}
+          renderOrder={2}
+        />
       )}
       {entity.behavior?.type === "portal" && (
         <mesh position={[0, 1.2, 0]}>
@@ -2128,7 +2760,9 @@ function FormationProxy({
     const positionOverride = override?.position;
     const animatedShape = override?.rotation || override?.scale;
     const moving = entity.stage === "ready" && entity.behavior?.type === "move";
-    const hoveringCrystal = !playing && entity.geometry?.kind === "crystal";
+    // Matches the Formation's hover, which reduced motion holds still.
+    const hoveringCrystal =
+      !playing && entity.geometry?.kind === "crystal" && !reduced();
     if (positionOverride || animatedShape || moving || hoveringCrystal) {
       let delta: WorldNavigationVec3 = [0, 0, 0];
       if (hierarchical) {
@@ -2800,30 +3434,191 @@ function WorldTerrainChunk({
   );
 }
 
+const perceptualFrom = { r: 0, g: 0, b: 0 };
+const perceptualTo = { r: 0, g: 0, b: 0 };
+/**
+ * Mix two colours in sRGB rather than linear light, so a dark planet ground
+ * settling into a bright project ground changes evenly to the eye instead of
+ * brightening almost at once.
+ */
+function lerpColorPerceptual(
+  out: THREE.Color,
+  from: THREE.Color,
+  to: THREE.Color,
+  amount: number,
+) {
+  from.getRGB(perceptualFrom, THREE.SRGBColorSpace);
+  to.getRGB(perceptualTo, THREE.SRGBColorSpace);
+  const mix = THREE.MathUtils.lerp;
+  return out.setRGB(
+    mix(perceptualFrom.r, perceptualTo.r, amount),
+    mix(perceptualFrom.g, perceptualTo.g, amount),
+    mix(perceptualFrom.b, perceptualTo.b, amount),
+    THREE.SRGBColorSpace,
+  );
+}
+
+const landingGroundColors = new WeakMap<LandingOrbTheme, THREE.Color>();
+/**
+ * The planet colour under the landing parcel. The descent always lands on
+ * the globe's front face (+Z in its art frame), so average a small cap there.
+ */
+function landingGroundColor(theme: LandingOrbTheme): THREE.Color {
+  const cached = landingGroundColors.get(theme);
+  if (cached) return cached;
+  const art = landingOrbArt(theme);
+  const sum = [0, 0, 0];
+  const samples = 49;
+  for (let index = 0; index < samples; index++) {
+    const angle = index * 2.399963;
+    const radius = 0.09 * Math.sqrt((index + 0.5) / samples);
+    const x = Math.cos(angle) * radius;
+    const y = Math.sin(angle) * radius;
+    const { color } = sculptedOrbSurface(
+      theme,
+      art,
+      x,
+      y,
+      Math.sqrt(1 - x * x - y * y),
+    );
+    for (let channel = 0; channel < 3; channel++)
+      sum[channel] += color[channel];
+  }
+  const color = new THREE.Color().setRGB(
+    sum[0] / samples / 255,
+    sum[1] / samples / 255,
+    sum[2] / samples / 255,
+    THREE.SRGBColorSpace,
+  );
+  landingGroundColors.set(theme, color);
+  return color;
+}
+
+/** Eases a rendered environment colour toward its target; reduced motion snaps. */
+class EnvironmentColorTween {
+  readonly shown = new THREE.Color();
+  private readonly from = new THREE.Color();
+  private readonly to = new THREE.Color();
+  private target: string | undefined;
+  private elapsed = Infinity;
+
+  step(target: string, dt: number): THREE.Color {
+    if (this.target === undefined) {
+      this.target = target;
+      this.shown.set(target);
+      return this.shown;
+    }
+    if (target !== this.target) {
+      this.target = target;
+      this.from.copy(this.shown);
+      this.to.set(target);
+      this.elapsed = 0;
+    }
+    if (this.elapsed < ENVIRONMENT_TWEEN_SECONDS) {
+      this.elapsed += dt;
+      const amount = environmentTweenAmount(this.elapsed, reduced());
+      if (amount >= 1) this.elapsed = Infinity;
+      this.shown.lerpColors(this.from, this.to, amount);
+    }
+    return this.shown;
+  }
+}
+
+/** Metres of clear ground kept around the content's footprint. */
+const TERRAIN_HAZE_CONTENT_MARGIN = 2;
+
 function WorkspaceTerrain({
   chunks,
   color,
+  horizon,
+  fogged,
+  landingTheme,
   progress,
+  focus,
+  content,
 }: {
   chunks: readonly WorldTerrainChunkKey[];
   color: string;
+  /** Sky colour at the horizon; distant ground fades into it. */
+  horizon: string;
+  /** Scene fog already fades distant ground. */
+  fogged: boolean;
+  landingTheme: LandingOrbTheme;
   progress: React.RefObject<number>;
+  focus: React.RefObject<CameraFocus | undefined>;
+  /** World content footprint; the ground under it never takes haze. */
+  content: ContentFootprint | undefined;
 }) {
   const group = useRef<THREE.Group>(null);
-  const { material, haze } = useMemo(() => {
+  const { material, haze, distance, patches, horizonUniform } = useMemo(() => {
     const material = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 1,
+      // Ground takes less image-based fill than objects, so key-lit grass,
+      // shade and contact shadows separate.
+      envMapIntensity: 0.2,
     });
     // Fade the distant plane into the sky while the camera approaches its
     // editing pose. The opaque terrain shader needs no extra fragment math.
     const haze = { value: 0 };
+    // Aerial perspective: distant ground fades into the horizon colour (in
+    // output colour space, after tone mapping, like scene fog) so the world
+    // reads as a lit diorama with depth instead of a flat floor.
+    const distance = { value: new THREE.Vector3(40, 180, 0) };
+    const patches = { value: 0 };
+    const horizonUniform = { value: new THREE.Color() };
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTerrainHaze = haze;
+      shader.uniforms.uTerrainDistance = distance;
+      shader.uniforms.uTerrainPatches = patches;
+      shader.uniforms.uTerrainHorizon = horizonUniform;
+      shader.vertexShader = shader.vertexShader
+        .replace(
+          "#include <common>",
+          "#include <common>\nvarying vec2 vTerrainPlane;",
+        )
+        .replace(
+          "#include <begin_vertex>",
+          "#include <begin_vertex>\nvTerrainPlane = (modelMatrix * vec4(transformed, 1.0)).xz;",
+        );
       shader.fragmentShader = shader.fragmentShader
         .replace(
           "#include <common>",
-          "#include <common>\nuniform float uTerrainHaze;",
+          `#include <common>
+uniform float uTerrainHaze;
+uniform float uTerrainPatches;
+uniform vec3 uTerrainDistance;
+uniform vec3 uTerrainHorizon;
+varying vec2 vTerrainPlane;
+// Meadow patches. Every frequency is a whole number of cycles per 1024 m
+// render-origin cell, so rebasing never shifts the pattern.
+float orbsieTerrainPatch(vec2 p, float detail) {
+  const float cycle = 6.283185307 / 1024.0;
+  float broad = sin(p.x * cycle * 37.0 + sin(p.y * cycle * 23.0) * 1.7);
+  float across = sin(p.y * cycle * 41.0 - p.x * cycle * 17.0);
+  float mid = sin(p.x * cycle * 71.0 + p.y * cycle * 29.0 + sin(p.y * cycle * 53.0) * 1.3);
+  float fine = sin((p.x + p.y) * cycle * 131.0) * sin((p.x - p.y) * cycle * 113.0);
+  return smoothstep(-0.95, 0.95, broad * 0.42 + across * 0.28 + (mid * 0.3 + fine * 0.14) * detail);
+}`,
+        )
+        .replace(
+          "#include <color_fragment>",
+          `#include <color_fragment>
+{
+  float viewDistance = length(vViewPosition);
+  float patchFade = 1.0 - smoothstep(80.0, 220.0, viewDistance);
+  float detail = 1.0 - smoothstep(35.0, 100.0, viewDistance);
+  float meadow = mix(0.5, orbsieTerrainPatch(vTerrainPlane, detail), patchFade * uTerrainPatches);
+  // Cooler, deeper hollows and warm sunny tufts around a neutral mean, so the
+  // ground's own colour is unchanged on average.
+  diffuseColor.rgb *= mix(vec3(0.8, 0.9, 0.98), vec3(1.16, 1.08, 0.98), meadow);
+}`,
+        )
+        .replace(
+          "#include <lights_fragment_end>",
+          // Grass scatters rather than reflects: a dielectric's 4% specular
+          // would grey out dark and saturated grounds.
+          "#include <lights_fragment_end>\nreflectedLight.directSpecular *= 0.2;\nreflectedLight.indirectSpecular *= 0.2;",
         )
         .replace(
           "#include <opaque_fragment>",
@@ -2831,17 +3626,66 @@ function WorkspaceTerrain({
           diffuseColor.a *= 1.0 - uTerrainHaze * smoothstep(24.0, 80.0, length(vViewPosition));
           #endif
           #include <opaque_fragment>`,
+        )
+        .replace(
+          "#include <fog_fragment>",
+          `#include <fog_fragment>
+          gl_FragColor.rgb = mix(gl_FragColor.rgb, uTerrainHorizon, uTerrainDistance.z * smoothstep(uTerrainDistance.x, uTerrainDistance.y, length(vViewPosition)));`,
         );
     };
-    return { material, haze };
+    material.customProgramCacheKey = () => "orbsie-workspace-terrain-v3";
+    return { material, haze, distance, patches, horizonUniform };
   }, []);
-  useLayoutEffect(() => {
-    material.color.set(color);
-  }, [material, color]);
+  const ground = useMemo(() => new EnvironmentColorTween(), []);
+  const sky = useMemo(() => new EnvironmentColorTween(), []);
   useEffect(() => () => material.dispose(), [material]);
-  useFrame(() => {
+  const focusPoint = useMemo(() => new THREE.Vector3(), []);
+  const contentPoint = useMemo(() => new THREE.Vector3(), []);
+  const [cameraPoint, contentCentre] = useMemo(
+    (): [number, number, number][] => [
+      [0, 0, 0],
+      [0, 0, 0],
+    ],
+    [],
+  );
+  useFrame(({ camera }, dt) => {
     if (!group.current) return;
     const p = progress.current;
+    // Clear through the framed content, then a bright band of horizon haze
+    // behind it, measured from the camera's real distance to its focus.
+    // Objects take no haze, so the band also starts past the content's far
+    // edge (with room for the player and moving pieces) and nothing stands
+    // on horizon-coloured ground.
+    const target = focus.current?.target;
+    const contentReach = content
+      ? contentGroundReach(
+          camera.position.toArray(cameraPoint),
+          contentPoint
+            .set(...content.center)
+            .applyMatrix4(group.current.matrixWorld)
+            .toArray(contentCentre),
+          content.radius,
+          TERRAIN_HAZE_CONTENT_MARGIN,
+        )
+      : 0;
+    const [near, far] = terrainHazeRange(
+      target
+        ? camera.position.distanceTo(focusPoint.set(...target))
+        : (focus.current?.distance ?? 0),
+      contentReach,
+    );
+    const landed = landingGroundBlend(p);
+    distance.value.set(near, far, fogged ? 0 : 0.9 * landed);
+    sky.step(horizon, dt).getRGB(horizonUniform.value, THREE.SRGBColorSpace);
+    // The parcel lands in the planet's own colour, then settles into the
+    // project's ground; environment changes ease in.
+    lerpColorPerceptual(
+      material.color,
+      landingGroundColor(landingTheme),
+      ground.step(color, dt),
+      landed,
+    );
+    patches.value = landed;
     const opacity = smoothTransition(p, 0.5, 0.94);
     group.current.visible = opacity > 0;
     if (!group.current.visible) return;
@@ -3195,6 +4039,10 @@ function Scene({
   const boundsByEntity = useMemo(
     () => worldNavigationBoundsByEntity(project),
     [project],
+  );
+  const hazeContent = useMemo(
+    () => contentFootprint(boundsByEntity.values()),
+    [boundsByEntity],
   );
   const reviewBoundsByEntityRef = useRef(boundsByEntity);
   const visibleEntityIds = useMemo(() => {
@@ -3598,6 +4446,11 @@ function Scene({
   );
   const expectedWorkspaceRenderFrame = useRef<number | undefined>(undefined);
   const workspaceWorldFrame = useRef<THREE.Group>(null);
+  const cameraFocus = useRef<CameraFocus | undefined>(undefined);
+  const cameraFocusState = useMemo(
+    () => ({ target: [0, 0, 0] as [number, number, number], distance: 0 }),
+    [],
+  );
   const renderOrigin = useRef<RenderOriginVec3>(ZERO_RENDER_ORIGIN);
   const initialized = useRef(false);
   const frame = useMemo(() => parcelFrame(projectId), [projectId]);
@@ -3933,6 +4786,7 @@ function Scene({
       }
     }
     gameplayVisibility.ready = false;
+    cameraFocus.current = undefined;
     const target = phase === "landing" ? 0 : 1;
     parcelTransitionController.setTarget(target);
     const visible = document.visibilityState === "visible";
@@ -4064,6 +4918,11 @@ function Scene({
         pose = worldPose;
       }
       renderOrigin.current = nextRenderOrigin;
+      cameraFocusState.target[0] = pose.target[0];
+      cameraFocusState.target[1] = pose.target[1];
+      cameraFocusState.target[2] = pose.target[2];
+      cameraFocusState.distance = activeNavigation.distance;
+      cameraFocus.current = cameraFocusState;
       applyWebGLRenderOrigin(workspaceWorldFrame.current, nextRenderOrigin);
       camera.position.set(...pose.position);
       if (planetPose) camera.up.set(...planetPose.up);
@@ -4174,7 +5033,6 @@ function Scene({
     );
     if (!handle) return;
     scene.environment = handle.texture;
-    scene.environmentIntensity = 0.72;
     return () => {
       if (scene.environment === handle.texture) scene.environment = null;
       handle.dispose();
@@ -4189,6 +5047,10 @@ function Scene({
     lighting.keyColor,
     scene,
   ]);
+  // A scalar: an intensity-only change must not rebuild the PMREM texture.
+  useEffect(() => {
+    scene.environmentIntensity = lighting.environmentIntensity;
+  }, [lighting.environmentIntensity, scene]);
   return (
     <>
       {phase === "editing" && lighting.fogColor && (
@@ -4213,6 +5075,7 @@ function Scene({
         theme={landingTheme}
         tier={orbTier}
         workspace={lighting}
+        focus={cameraFocus}
       />
       {phase !== "editing" && (
         <Planet
@@ -4231,7 +5094,12 @@ function Scene({
             <WorkspaceTerrain
               chunks={followTerrainChunks ?? terrainChunks}
               color={environment.ground}
+              horizon={lighting.horizon}
+              fogged={Boolean(lighting.fogColor)}
+              landingTheme={landingTheme}
               progress={progress}
+              focus={cameraFocus}
+              content={hazeContent}
             />
           )}
           {entities.map((e) => {
@@ -4558,6 +5426,51 @@ function worldNavigationForProject(
     userNavigated: false,
     authoredCamera,
   };
+}
+
+/**
+ * CSS sky behind the canvas. A new environment fades in over the previous
+ * sky (CSS animation, so reduced motion snaps) instead of popping.
+ */
+function WorkspaceSky({
+  background,
+  night,
+  authored,
+}: {
+  background: string;
+  night: boolean;
+  authored: boolean;
+}) {
+  const [layers, setLayers] = useState(() => [{ id: 0, background }]);
+  const latest = layers[layers.length - 1];
+  // Keep a layer that is still fading in above the base, so a change that
+  // arrives mid-fade does not snap that layer to full opacity.
+  if (latest.background !== background)
+    setLayers([...layers.slice(-2), { id: latest.id + 1, background }]);
+  return (
+    <div
+      className="orb-workspace-sky"
+      aria-hidden="true"
+      data-world-lighting={night ? "night" : "daylight"}
+      data-world-art-direction={authored ? "" : undefined}
+    >
+      {layers.map((layer, index) => (
+        <div
+          key={layer.id}
+          className="orb-workspace-sky-layer"
+          style={{ backgroundImage: layer.background }}
+          onAnimationEnd={
+            index === layers.length - 1 && index > 0
+              ? () =>
+                  setLayers((current) =>
+                    current.at(-1) === layer ? [layer] : current,
+                  )
+              : undefined
+          }
+        />
+      ))}
+    </div>
+  );
 }
 
 export default function World({
@@ -5221,14 +6134,10 @@ export default function World({
   return (
     <>
       {phase !== "landing" && (
-        <div
-          className="orb-workspace-sky"
-          aria-hidden="true"
-          data-world-lighting={lighting.night ? "night" : "daylight"}
-          data-world-art-direction={authoredAppearance ? "" : undefined}
-          style={{
-            backgroundImage: `linear-gradient(155deg, ${lighting.skyTop}, ${lighting.horizon})`,
-          }}
+        <WorkspaceSky
+          background={`linear-gradient(155deg, ${lighting.skyTop}, ${lighting.horizon})`}
+          night={lighting.night}
+          authored={authoredAppearance}
         />
       )}
       <div

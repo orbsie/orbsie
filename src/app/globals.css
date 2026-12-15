@@ -2373,6 +2373,19 @@ kbd {
   inset: 0;
   pointer-events: none;
 }
+.orb-workspace-sky-layer {
+  position: absolute;
+  inset: 0;
+}
+/* A new environment's sky fades in over the previous one. */
+.orb-workspace-sky-layer + .orb-workspace-sky-layer {
+  animation: orb-workspace-sky-in 0.7s ease both;
+}
+@keyframes orb-workspace-sky-in {
+  from {
+    opacity: 0;
+  }
+}
 .orb-daybreak {
   opacity: 0;
   transition: opacity 3.3s ease;
