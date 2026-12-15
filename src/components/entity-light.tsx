@@ -1,7 +1,7 @@
 "use client";
 
 import { useLayoutEffect, useMemo, useRef } from "react";
-import { useFrame, useThree } from "@react-three/fiber";
+import { useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import type { Entity } from "@/lib/protocol";
 import type { GameSession } from "@/lib/game-session";
@@ -102,52 +102,75 @@ export function EntityLightPool({ size }: { size: number }) {
     }),
     [],
   );
-  useFrame(({ camera }) => {
-    const parent = frame.current;
-    if (!parent) return;
-    const playing = useOrb.getState().playing;
-    camera.getWorldPosition(scratch.viewer);
-    scratch.candidates.length = 0;
-    let index = 0;
-    for (const anchor of sceneAnchors(scene)) {
-      const { entity, session } = anchor;
-      if (!entity.light || entity.stage !== "ready") continue;
-      const intensity = resolvedEntityLightIntensity(
-        entity,
-        playing ? session.entityOverride(entity.id) : undefined,
-      );
-      if (!(intensity > 0)) continue;
-      const position = (scratch.positions[index] ??= new THREE.Vector3());
-      index += 1;
-      // Current-frame placement, including motion applied this frame.
-      anchor.object.updateWorldMatrix(true, false);
-      position.setFromMatrixPosition(anchor.object.matrixWorld);
-      scratch.candidates.push({
-        id: entity.id,
-        distanceSquared: position.distanceToSquared(scratch.viewer),
-        primary: anchor.primary,
-        position,
-        entity,
-        intensity,
-      });
-    }
-    const assigned = assignEntityLights(scratch.candidates, size);
-    parent.updateWorldMatrix(true, false);
-    for (let slot = 0; slot < lights.current.length; slot++) {
-      const light = lights.current[slot];
-      if (!light) continue;
-      const candidate = assigned[slot];
-      if (!candidate?.entity.light) {
-        light.intensity = 0;
-        continue;
+  // Placed in scene.onBeforeRender, which three runs after every useFrame
+  // (lamps already moved this frame) and its world-matrix update, and before
+  // it gathers the frame's lights.
+  useLayoutEffect(() => {
+    let active = true;
+    const place = (viewCamera: THREE.Camera) => {
+      const parent = frame.current;
+      if (!active || !parent) return;
+      const fresh = scene.matrixWorldAutoUpdate;
+      const playing = useOrb.getState().playing;
+      viewCamera.getWorldPosition(scratch.viewer);
+      scratch.candidates.length = 0;
+      let index = 0;
+      for (const anchor of sceneAnchors(scene)) {
+        const { entity, session } = anchor;
+        if (!entity.light || entity.stage !== "ready") continue;
+        const intensity = resolvedEntityLightIntensity(
+          entity,
+          playing ? session.entityOverride(entity.id) : undefined,
+        );
+        if (!(intensity > 0)) continue;
+        const position = (scratch.positions[index] ??= new THREE.Vector3());
+        index += 1;
+        if (!fresh) anchor.object.updateWorldMatrix(true, false);
+        position.setFromMatrixPosition(anchor.object.matrixWorld);
+        scratch.candidates.push({
+          id: entity.id,
+          distanceSquared: position.distanceToSquared(scratch.viewer),
+          primary: anchor.primary,
+          position,
+          entity,
+          intensity,
+        });
       }
-      light.position.copy(candidate.position);
-      parent.worldToLocal(light.position);
-      light.color.set(candidate.entity.light.color);
-      light.distance = candidate.entity.light.distance;
-      light.intensity = candidate.intensity;
-    }
-  }, -0.05);
+      const assigned = assignEntityLights(scratch.candidates, size);
+      if (!fresh) parent.updateWorldMatrix(true, false);
+      for (let slot = 0; slot < lights.current.length; slot++) {
+        const light = lights.current[slot];
+        if (!light) continue;
+        const candidate = assigned[slot];
+        if (!candidate?.entity.light) {
+          light.intensity = 0;
+          continue;
+        }
+        light.position.copy(candidate.position);
+        parent.worldToLocal(light.position);
+        // The scene's matrices were already updated for this render.
+        light.updateMatrixWorld();
+        light.color.set(candidate.entity.light.color);
+        light.distance = candidate.entity.light.distance;
+        light.intensity = candidate.intensity;
+      }
+    };
+    const previous = scene.onBeforeRender;
+    const chained: THREE.Scene["onBeforeRender"] = (
+      renderer,
+      target,
+      viewCamera,
+      ...rest
+    ) => {
+      previous.call(scene, renderer, target, viewCamera, ...rest);
+      place(viewCamera);
+    };
+    scene.onBeforeRender = chained;
+    return () => {
+      active = false;
+      if (scene.onBeforeRender === chained) scene.onBeforeRender = previous;
+    };
+  }, [scene, scratch, size]);
   return (
     <group ref={frame}>
       {Array.from({ length: size }, (_, slot) => (
