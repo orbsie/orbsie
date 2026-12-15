@@ -37,3 +37,21 @@ export function splitKeptDraftContinuation(text: string): {
   }
   return { continuation, request: continuation ? request.trim() : text };
 }
+
+/**
+ * Whether a conversation holds at most one request of the user's own: the
+ * world's first build, including any continuation of it.
+ */
+export function isFirstBuildConversation(
+  messages: readonly { role: string; text: string }[],
+) {
+  let requests = 0;
+  for (const message of messages)
+    if (
+      message.role === "user" &&
+      !splitKeptDraftContinuation(message.text).continuation &&
+      ++requests > 1
+    )
+      return false;
+  return true;
+}

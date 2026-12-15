@@ -13,7 +13,9 @@ import {
   type AuthoringActivityDraft,
 } from "../src/lib/authoring-activity";
 import {
+  authoringActivityCopy,
   authoringLabelNoun,
+  isInitialAuthoringWait,
   parseAuthoringEntityUpdate,
   summarizeAuthoringUpdates,
 } from "../src/lib/authoring-activity-summary";
@@ -194,7 +196,10 @@ describe("authoring activity", () => {
     throttle.publish(draft("waiting", "Waiting for a response…"));
     for (let crystal = 1; crystal <= 5; crystal++) {
       throttle.publish(
-        update(`Crystal ${crystal} is taking shape in the preview.`, `c${crystal}`),
+        update(
+          `Crystal ${crystal} is taking shape in the preview.`,
+          `c${crystal}`,
+        ),
       );
       throttle.publish(
         update(`Previewing the shape for Crystal ${crystal}.`, `c${crystal}`),
@@ -231,7 +236,9 @@ describe("authoring activity", () => {
       draft("applied", "Lantern began to glow in the preview."),
       { id: "lantern" },
     );
-    throttle.publish(draft("constructing", "Placed a seed for Lantern in the scene."));
+    throttle.publish(
+      draft("constructing", "Placed a seed for Lantern in the scene."),
+    );
     throttle.publish(lantern);
     vi.advanceTimersByTime(AUTHORING_ACTIVITY_INTERVAL_MS);
     expect(published.map((event) => event.message)).toEqual([
@@ -292,9 +299,10 @@ describe("authoring activity", () => {
     expect(
       parseAuthoringEntityUpdate("Updated Bridge and 2 linked copies."),
     ).toEqual({ verb: "Updating", label: "Bridge" });
-    expect(
-      parseAuthoringEntityUpdate("Added Lamp as a linked copy."),
-    ).toEqual({ verb: "Adding", label: "Lamp" });
+    expect(parseAuthoringEntityUpdate("Added Lamp as a linked copy.")).toEqual({
+      verb: "Adding",
+      label: "Lamp",
+    });
     expect(parseAuthoringEntityUpdate("Updated the world rules.")).toBe(
       undefined,
     );
@@ -334,5 +342,17 @@ describe("authoring activity", () => {
       ]),
     ).toBe("Planting 2 crystals and a pond…");
     expect(summarizeAuthoringUpdates([])).toBeUndefined();
+  });
+  it("reads the initial wait as planning and keeps every other update", () => {
+    const wait = { kind: "waiting", message: "Waiting for a response…" };
+    expect(isInitialAuthoringWait(wait)).toBe(true);
+    expect(authoringActivityCopy(wait, true)).toBe("Planning your world…");
+    expect(authoringActivityCopy(wait, false)).toBe("Planning your change…");
+    // Other waits and progress are shown as the editor published them.
+    const review = { kind: "waiting", message: "Waiting for the review…" };
+    expect(isInitialAuthoringWait(review)).toBe(false);
+    expect(authoringActivityCopy(review, true)).toBe("Waiting for the review…");
+    const progress = { kind: "applied", message: "Shaping 3 crystals…" };
+    expect(authoringActivityCopy(progress, true)).toBe("Shaping 3 crystals…");
   });
 });

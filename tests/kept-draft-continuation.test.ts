@@ -6,6 +6,7 @@ import {
   type GenerationRun,
 } from "../src/lib/generation-journal";
 import {
+  isFirstBuildConversation,
   keptDraftContinuation,
   splitKeptDraftContinuation,
 } from "../src/lib/kept-draft-continuation";
@@ -57,4 +58,27 @@ it("recognises the continuation of a build recovered after a reload", () => {
     continuation: true,
     request: "Make a sunny island",
   });
+});
+
+it("treats a first request and its continuations as the first build", () => {
+  const user = (text: string) => ({ role: "user", text });
+  const reply = (text: string) => ({ role: "assistant", text });
+  const request = "Make a sunny island";
+  expect(isFirstBuildConversation([])).toBe(true);
+  expect(isFirstBuildConversation([user(request), reply("Ready.")])).toBe(true);
+  expect(
+    isFirstBuildConversation([
+      user(request),
+      reply("Stopped. Kept 3 finished objects."),
+      user(keptDraftContinuation(request)),
+      reply("Done."),
+    ]),
+  ).toBe(true);
+  expect(
+    isFirstBuildConversation([
+      user(request),
+      reply("Ready."),
+      user("Add a pier"),
+    ]),
+  ).toBe(false);
 });

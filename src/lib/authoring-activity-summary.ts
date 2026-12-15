@@ -6,11 +6,7 @@
  */
 
 export type AuthoringSummaryVerb =
-  | "Planting"
-  | "Shaping"
-  | "Updating"
-  | "Building"
-  | "Adding";
+  "Planting" | "Shaping" | "Updating" | "Building" | "Adding";
 
 export type AuthoringEntityUpdate = {
   verb: AuthoringSummaryVerb;
@@ -168,4 +164,30 @@ export function summarizeAuthoringUpdates(
     .reduce((total, [, count]) => total + count, 0);
   if (rest) phrases.push(`${rest} more ${rest === 1 ? "object" : "objects"}`);
   return `${verb} ${list(phrases)}…`;
+}
+
+/** The update a run publishes while it waits for the model's first record. */
+export const INITIAL_AUTHORING_WAIT_MESSAGE = "Waiting for a response…";
+
+/** Whether an update is a run's initial wait for the model. */
+export function isInitialAuthoringWait(activity: {
+  kind: string;
+  message: string;
+}) {
+  return (
+    activity.kind === "waiting" &&
+    activity.message === INITIAL_AUTHORING_WAIT_MESSAGE
+  );
+}
+
+/**
+ * The words the chat shows for an update. The initial wait reads as the
+ * planning it is; every other update is shown as it was published.
+ */
+export function authoringActivityCopy(
+  activity: { kind: string; message: string },
+  firstBuild: boolean,
+) {
+  if (!isInitialAuthoringWait(activity)) return activity.message;
+  return firstBuild ? "Planning your world…" : "Planning your change…";
 }
