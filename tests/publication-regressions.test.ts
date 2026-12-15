@@ -12,6 +12,11 @@ import {
   type PublicationFile,
 } from "../src/lib/server/publication-artifact";
 import * as publicationArtifact from "../src/lib/server/publication-artifact";
+import {
+  MAX_PUBLICATION_ARTIFACT_BYTES,
+  MAX_RIGID_BODY_JS_BYTES,
+  MAX_RUNTIME_JS_BYTES,
+} from "../src/lib/publication-limits";
 import { projectSnapshotToken } from "../src/lib/server/project-snapshot-token";
 import { assetManifest } from "../src/lib/asset-catalog";
 import { projectSchema, type Project } from "../src/lib/protocol";
@@ -1541,11 +1546,21 @@ it.each([
 );
 
 const fileLimits = [
-  ["runtime.js", 2560 * 1024],
-  ["rigid-body.js", 5 * 1024 * 1024],
-  ["runtime.css", 2 * 1024 * 1024],
-  [`models/generated/${"a".repeat(64)}.glb`, 2 * 1024 * 1024],
+  ["runtime.js", MAX_RUNTIME_JS_BYTES],
+  ["rigid-body.js", MAX_RIGID_BODY_JS_BYTES],
+  ["runtime.css", MAX_PUBLICATION_ARTIFACT_BYTES],
+  [`models/generated/${"a".repeat(64)}.glb`, MAX_PUBLICATION_ARTIFACT_BYTES],
 ] as const;
+
+it("never lowers a publication verification ceiling", () => {
+  // Raising a ceiling only loosens verification; lowering one would make
+  // already-published worlds fail their status check.
+  expect(MAX_RUNTIME_JS_BYTES).toBeGreaterThanOrEqual(2560 * 1024);
+  expect(MAX_RIGID_BODY_JS_BYTES).toBeGreaterThanOrEqual(5 * 1024 * 1024);
+  expect(MAX_PUBLICATION_ARTIFACT_BYTES).toBeGreaterThanOrEqual(
+    2 * 1024 * 1024,
+  );
+});
 
 it.each(fileLimits)(
   "rejects oversized %s before producing a manifest",
@@ -1592,7 +1607,7 @@ it("bounds the signed-out runtime body even without Content-Length", async () =>
   const deployment = publicDeployment(shippedPublicationFiles());
   deployment.responses.set(
     "runtime.js",
-    new Response(new Uint8Array(2560 * 1024 + 1)),
+    new Response(new Uint8Array(MAX_RUNTIME_JS_BYTES + 1)),
   );
   installFetch(deployment);
 

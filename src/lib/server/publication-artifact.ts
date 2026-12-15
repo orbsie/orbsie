@@ -20,6 +20,11 @@ import {
 } from "../generated-models";
 import { projectSchema } from "../protocol";
 import {
+  MAX_PUBLICATION_ARTIFACT_BYTES,
+  MAX_RIGID_BODY_JS_BYTES,
+  MAX_RUNTIME_JS_BYTES,
+} from "../publication-limits";
+import {
   findSurfaceMaterialByPath,
   readWorldSurfaceMaterials,
   sameSurfaceMaterial,
@@ -46,10 +51,9 @@ const GENERATED_MANIFEST_VERSION = 3;
 const ASSET_MANIFEST_VERSION = 2;
 const LEGACY_MANIFEST_VERSION = 1;
 const MAX_MANIFEST_BYTES = 64 * 1024;
-const MAX_ARTIFACT_BYTES = 2 * 1024 * 1024;
-// The publish route supplies these reserved paths from the shipped player.
-const MAX_RUNTIME_JS_BYTES = 2560 * 1024;
-const MAX_RIGID_BODY_JS_BYTES = 5 * 1024 * 1024;
+const MAX_ARTIFACT_BYTES = MAX_PUBLICATION_ARTIFACT_BYTES;
+// The publish route supplies the reserved runtime.js and rigid-body.js paths
+// from the shipped player; their ceilings live in publication-limits.ts.
 const LEGACY_MAX_TOTAL_BYTES = 8 * 1024 * 1024;
 const LEGACY_MAX_FILES = 64;
 export const PUBLICATION_MAX_TOTAL_BYTES = 64 * 1024 * 1024;
