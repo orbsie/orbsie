@@ -306,6 +306,18 @@ describe("editor shell render isolation in a browser", () => {
         page.getByRole("button", { name: "Create", exact: true }).isEnabled(),
       )
       .toBe(true);
+    // Typing in the middle keeps the caret where the character went.
+    await prompt.press("Home");
+    for (let step = 0; step < 8; step++) await prompt.press("ArrowRight");
+    await page.keyboard.type("big ");
+    expect(await prompt.inputValue()).toBe("a mossy big little cove!");
+    expect(
+      await prompt.evaluate((element: HTMLTextAreaElement) => [
+        element.selectionStart,
+        element.selectionEnd,
+        document.activeElement === element,
+      ]),
+    ).toEqual([12, 12, true]);
     await prompt.fill("");
     expect(
       await page

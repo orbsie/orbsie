@@ -541,6 +541,24 @@ async function measureViewport(browser, label) {
       data.firstVisibleAt && data.submitAt
         ? Math.round(data.firstVisibleAt - data.submitAt)
         : null;
+    // The Create click and the long tasks before the first seed, by start.
+    const createClick = data.events.find(
+      ({ start, name }) => name === "click" && start >= from && start <= to,
+    );
+    result.build.createClick = createClick
+      ? {
+          processingMs: Math.round(
+            createClick.processingEnd - createClick.processingStart,
+          ),
+          durationMs: Math.round(createClick.duration),
+        }
+      : null;
+    result.build.longTaskStarts = data.longTasks
+      .filter(({ start }) => start >= from && start <= to)
+      .map(({ start, duration }) => ({
+        afterSubmitMs: Math.round(start - (data.submitAt ?? from)),
+        durationMs: Math.round(duration),
+      }));
     if (data.firstVisibleAt) {
       result.build.afterFirstSeed = summarize(data, data.firstVisibleAt, to);
       result.build.streaming = summarize(
