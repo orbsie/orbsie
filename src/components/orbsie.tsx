@@ -1394,6 +1394,8 @@ export default function Orbsie() {
     enabled: false,
     remaining: 0,
     limit: 0,
+    // The shared daily pool, not this visitor's allowance, is empty.
+    capacity: false,
   });
   // False until the free allowance has been checked once.
   const trialChecked = useRef(false);
@@ -1412,6 +1414,7 @@ export default function Orbsie() {
           ? Math.max(0, data.remaining)
           : 0,
         limit: Number.isInteger(data.limit) && data.limit > 0 ? data.limit : 0,
+        capacity: data.capacity === true,
         offline: false,
       };
       trialChecked.current = true;
@@ -1420,7 +1423,13 @@ export default function Orbsie() {
     } catch {
       const offline =
         typeof navigator !== "undefined" && navigator.onLine === false;
-      const unavailable = { enabled: false, remaining: 0, limit: 0, offline };
+      const unavailable = {
+        enabled: false,
+        remaining: 0,
+        limit: 0,
+        capacity: false,
+        offline,
+      };
       // A cancelled or timed-out check says nothing about the allowance.
       if (signal?.aborted) return { ...unavailable, aborted: true };
       trialChecked.current = true;
@@ -3994,6 +4003,7 @@ export default function Orbsie() {
         let allowance: {
           enabled: boolean;
           remaining: number;
+          capacity?: boolean;
           offline?: boolean;
         };
         if (!offline && (!trialChecked.current || trial.remaining > 0)) {
@@ -4025,16 +4035,17 @@ export default function Orbsie() {
           }
           setModalNotice(
             connectionNoticeCopy(
-              allowance.enabled ? "free-exhausted" : "free-unavailable",
+              !allowance.enabled
+                ? "free-unavailable"
+                : allowance.capacity
+                  ? "free-capacity"
+                  : "free-exhausted",
               { signedIn: Boolean(user) },
             ),
           );
-          if (user || !capabilities.accounts) {
-            rememberFreeSubmission();
-            setModal("settings");
-          } else {
-            setModal("account");
-          }
+          // Signing in grants no free prompts; connecting a provider does.
+          rememberFreeSubmission();
+          setModal("settings");
           return;
         }
         selectedConnection = {
@@ -4320,8 +4331,10 @@ export default function Orbsie() {
         if (!campaignResume && !textarea.current?.value) setPrompt(instruction);
         setModal("settings");
       }
+      const freeCode = useOrb.getState().generationErrorCode;
       const quotaExceeded =
-        useOrb.getState().generationErrorCode === "FREE_LIMIT_REACHED";
+        freeCode === "FREE_LIMIT_REACHED" ||
+        freeCode === "FREE_POOL_AT_CAPACITY";
       const providerUnavailable =
         noticeForGenerationCode(useOrb.getState().generationErrorCode) ===
         "free-unavailable";
@@ -4335,11 +4348,14 @@ export default function Orbsie() {
         ) {
           if (!textarea.current?.value) setPrompt(instruction);
           setModalNotice(
-            connectionNoticeCopy("free-exhausted", {
-              signedIn: Boolean(user),
-            }),
+            connectionNoticeCopy(
+              freeCode === "FREE_POOL_AT_CAPACITY"
+                ? "free-capacity"
+                : "free-exhausted",
+              { signedIn: Boolean(user) },
+            ),
           );
-          setModal(user || !capabilities.accounts ? "settings" : "account");
+          setModal("settings");
         }
         if (
           providerUnavailable &&
