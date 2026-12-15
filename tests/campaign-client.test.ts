@@ -343,8 +343,10 @@ function fixture() {
             remainingCalls: calls,
           })
         );
-      case "generate":
-        return Response.json(await generate(body));
+      case "generate": {
+        const result = await generate(body);
+        return result instanceof Response ? result : Response.json(result);
+      }
       case "finish":
         return Response.json(finish());
       case "cancel":
@@ -1250,6 +1252,66 @@ describe("campaign browser authoring", () => {
     expect(
       run.getProject().entities.find(({ id }) => id === "tree")?.geometry,
     ).toMatchObject({ assetId });
+  });
+
+  it("rejects a free start at shared-pool capacity with its code and reset time", async () => {
+    const run = fixture();
+    run.setStart(() =>
+      Response.json(
+        {
+          error: "Free building is at capacity today.",
+          code: "FREE_POOL_AT_CAPACITY",
+          remaining: 0,
+          resetAt: "2030-01-02T00:00:00.000Z",
+        },
+        { status: 429 },
+      ),
+    );
+    await expect(createCampaignFromPrompt(run.input())).rejects.toMatchObject({
+      code: "FREE_POOL_AT_CAPACITY",
+      message: "Free building is at capacity today.",
+      resetAt: "2030-01-02T00:00:00.000Z",
+    });
+    expect(run.events).toEqual(["start"]);
+  });
+
+  it("reports a free allowance that runs out mid-campaign with the playable levels", async () => {
+    const run = fixture();
+    const capacity = {
+      error: "Free building is at capacity today.",
+      code: "FREE_POOL_AT_CAPACITY",
+      remaining: 0,
+      resetAt: "2030-01-02T00:00:00.000Z",
+    };
+    run.setGenerate((body) =>
+      body.coordinate.levelIndex === 0
+        ? {
+            ...stage(body.project, 0),
+            ...(body.capturePlan && { plan }),
+          }
+        : Response.json(capacity, { status: 429 }),
+    );
+    const result = await createCampaignFromPrompt(run.input());
+    expect(result).toMatchObject({
+      status: "partial",
+      freeAccess: {
+        code: "FREE_POOL_AT_CAPACITY",
+        message: "Free building is at capacity today.",
+        resetAt: "2030-01-02T00:00:00.000Z",
+      },
+    });
+    // The first level stays verified and playable; the build stops there.
+    expect(result.stages).toHaveLength(1);
+    expect(run.getProject().campaign?.status).toBe("partial");
+    expect(run.events).toEqual([
+      "start",
+      "generate:0",
+      "save:building",
+      "shown:dock",
+      "generate:1",
+      "save:partial",
+      "cancel",
+    ]);
   });
 
   it("keeps an ending partial when the server declines its final proof", async () => {

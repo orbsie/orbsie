@@ -306,6 +306,104 @@ it.each([
   },
 );
 
+it("settles a free initial failure once with its claim identity and failure cause", async () => {
+  setupIssue();
+  const value = input("free");
+  deps.fail.mockResolvedValue({
+    runId: "11111111-1111-4111-8111-111111111111",
+    phase: "failed",
+    promptRefunded: true,
+    sharedUnitsReturned: 4,
+    trialRemaining: 7,
+  });
+  const admission = await admitInitialAuthoringRun(value);
+  const provenance = new Map();
+  const signal = new AbortController().signal;
+
+  const settled = admission.lifecycle.onFailure!({
+    project: value.project,
+    provenance,
+    error: Error("provider unavailable"),
+    signal,
+    providerFailedBeforeOutput: true,
+  });
+  const duplicate = admission.fail(Error("route catch"), {
+    providerFailedBeforeOutput: false,
+  });
+
+  await settled;
+  await duplicate;
+  await expect(admission.failureSettlement()).resolves.toEqual({
+    promptRefunded: true,
+    trialRemaining: 7,
+  });
+  expect(deps.fail).toHaveBeenCalledOnce();
+  expect(deps.fail.mock.calls[0][0]).toMatchObject({
+    provider: "free",
+    runId: "11111111-1111-4111-8111-111111111111",
+    trialIdentity: value.trialIdentity,
+    providerFailedBeforeOutput: true,
+  });
+});
+
+it.each([
+  { cause: undefined, expected: false },
+  { cause: { providerFailedBeforeOutput: false }, expected: false },
+  { cause: { providerFailedBeforeOutput: true }, expected: true },
+])(
+  "forwards providerFailedBeforeOutput=$expected and never a linked identity",
+  async ({ cause, expected }) => {
+    setupIssue();
+    deps.fail.mockResolvedValue({ phase: "failed" });
+    const free = await admitInitialAuthoringRun(input("free"));
+    await free.fail(Error("failed"), cause);
+    expect(deps.fail.mock.calls[0][0].providerFailedBeforeOutput).toBe(
+      expected,
+    );
+
+    const linked = await admitInitialAuthoringRun({
+      ...input("gateway"),
+      ownerSession: { ownerId: "owner-1", sessionId: "session-1" },
+    });
+    await linked.fail(Error("failed"), cause);
+    expect(deps.fail.mock.calls[1][0]).not.toHaveProperty("trialIdentity");
+  },
+);
+
+it("reports no refund when the ledger failure write fails", async () => {
+  setupIssue();
+  deps.fail.mockRejectedValue(Error("database unavailable"));
+  const admission = await admitInitialAuthoringRun(input("free"));
+  expect(admission.failureSettlement()).toBeUndefined();
+  await admission.fail(Error("provider"), { providerFailedBeforeOutput: true });
+  await expect(admission.failureSettlement()).resolves.toEqual({
+    promptRefunded: false,
+  });
+});
+
+it("passes no claim identity when a free review fails", async () => {
+  deps.admitReview.mockResolvedValue({
+    runId: "11111111-1111-4111-8111-111111111111",
+    reviewPhase: "review",
+    phaseToken: "22222222-2222-4222-8222-222222222222",
+    remainingReviewSlots: 2,
+  });
+  deps.fail.mockResolvedValue({ phase: "failed" });
+  const value = input("free");
+  deps.trialIdentity.mockReturnValue(value.trialIdentity);
+  const admission = await admitAuthoringReviewPhase({
+    ...value,
+    runId: "11111111-1111-4111-8111-111111111111",
+    reviewPhase: "review",
+  });
+  await admission.fail(Error("review provider failed"));
+  expect(deps.fail).toHaveBeenCalledOnce();
+  expect(deps.fail.mock.calls[0][0]).not.toHaveProperty("trialIdentity");
+  expect(deps.fail.mock.calls[0][0]).not.toHaveProperty(
+    "providerFailedBeforeOutput",
+  );
+});
+
 it("fences a continuation against cancellation of the original generation request", async () => {
   setupIssue();
   const controller = new AbortController();

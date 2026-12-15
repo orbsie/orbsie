@@ -1461,7 +1461,11 @@ export async function generateCommands({
     response = await fetchProvider(firstRequest, streamSignal);
   } catch (error) {
     await Promise.all(inputCaptures);
-    await lifecycleController.fail(error);
+    // fetchProvider reports an unreachable provider as a provider error.
+    await lifecycleController.fail(error, {
+      providerFailedBeforeOutput:
+        error instanceof GenerationProviderError && !streamSignal.aborted,
+    });
     const timedOut =
       streamSignal.aborted && streamSignal.reason?.name === "TimeoutError";
     const clientAborted = streamSignal.aborted && !timedOut;
@@ -1486,7 +1490,9 @@ export async function generateCommands({
       ...inputCaptures,
     ]);
     const error = providerFailure(response.status);
-    await lifecycleController.fail(error);
+    await lifecycleController.fail(error, {
+      providerFailedBeforeOutput: !streamSignal.aborted,
+    });
     observation?.terminal({
       reason: "provider-error",
       failureCode: response.status === 402 ? "quota" : "provider-rejected",
@@ -3607,7 +3613,27 @@ export async function generateCommands({
         }
         emitToEditor(encoder.encode(JSON.stringify(commit) + "\n"));
       } catch (error) {
-        await lifecycleController.fail(error);
+        // Provider-side failures before the first accepted command produced
+        // nothing for the visitor. Deadlines and model output never qualify.
+        const catalogBudgetRefused =
+          error instanceof SceneProtocolError &&
+          error.protocolSubreason === "catalog-tool-budget-unavailable";
+        const providerFailedBeforeOutput =
+          !streamSignal.aborted &&
+          !lifecycleController.completionFailed() &&
+          !(error instanceof ContinuationDeadlineError) &&
+          cursor.sequence === 0 &&
+          (error instanceof ProviderStreamError ||
+            error instanceof GenerationProviderError ||
+            providerTransportFailed ||
+            catalogBudgetRefused);
+        // The legacy path also refunds a refused catalog lookup. An authoring
+        // run's lookups draw on its own reservation and output budget, which
+        // its own model calls used up, so that refusal keeps the prompt.
+        await lifecycleController.fail(error, {
+          providerFailedBeforeOutput:
+            providerFailedBeforeOutput && !catalogBudgetRefused,
+        });
         const aborted = streamSignal.aborted;
         const completionFailed = lifecycleController.completionFailed();
         const diagnostic = generationDiagnostic(error, count, finishReason);
@@ -3747,19 +3773,9 @@ export async function generateCommands({
               }) + "\n",
             ),
           );
-        // Provider-side failures before the first accepted command produced
-        // nothing for the visitor. Deadlines and model output never qualify.
-        if (
-          !aborted &&
-          !completionFailed &&
-          !continuationDeadline &&
-          cursor.sequence === 0 &&
-          (error instanceof ProviderStreamError ||
-            error instanceof GenerationProviderError ||
-            providerTransportFailed ||
-            (error instanceof SceneProtocolError &&
-              error.protocolSubreason === "catalog-tool-budget-unavailable"))
-        )
+        // Abort and completion failure only ever become true, so this is
+        // the predicate above, rechecked after the failure hook.
+        if (providerFailedBeforeOutput && !aborted && !completionFailed)
           await notifyProviderFailureBeforeOutput();
       } finally {
         streamClosed = true;

@@ -1066,6 +1066,7 @@ it("keeps authoring-review admission outside the legacy refund path", async () =
     lifecycle: {},
     complete: async () => {},
     fail: async () => {},
+    failureSettlement: () => undefined,
   });
   const upstream = vi.fn(async () => new Response(null, { status: 402 }));
   vi.stubGlobal("fetch", upstream);
@@ -1081,6 +1082,117 @@ it("keeps authoring-review admission outside the legacy refund path", async () =
   expect(quota.claim).not.toHaveBeenCalled();
   expect(quota.refund).not.toHaveBeenCalled();
   expect(quota.admitAuthoring).toHaveBeenCalledOnce();
+});
+
+it.each([
+  { settlement: { promptRefunded: true, trialRemaining: 7 }, header: "7" },
+  { settlement: { promptRefunded: false }, header: "1" },
+  { settlement: undefined, header: "1" },
+])(
+  "reports a review-bound provider failure before output with its ledger settlement ($header left)",
+  async ({ settlement, header }) => {
+    quota.authoringConfigured.mockReturnValue(true);
+    const fail = vi.fn(async () => {});
+    quota.admitAuthoring.mockResolvedValueOnce({
+      runId: "synthetic-run",
+      trialRemaining: 1,
+      trialCookie: "synthetic-review-cookie",
+      lifecycle: {},
+      complete: async () => {},
+      fail,
+      failureSettlement: () =>
+        fail.mock.calls.length ? Promise.resolve(settlement) : undefined,
+    });
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => new Response(null, { status: 503 })),
+    );
+
+    const response = await POST(request({ authoringReview: true }));
+
+    expect(response.status).toBe(503);
+    const body = await response.json();
+    expect(body).toMatchObject({ code: "FREE_PROVIDER_UNAVAILABLE" });
+    if (settlement?.promptRefunded)
+      expect(body.error).toMatch(/wasn't counted/);
+    else expect(body.error).not.toMatch(/wasn't counted/);
+    expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe(header);
+    expect(fail).toHaveBeenCalledExactlyOnceWith(
+      expect.any(GenerationProviderError),
+      { providerFailedBeforeOutput: true },
+    );
+    expect(quota.claim).not.toHaveBeenCalled();
+    expect(quota.refund).not.toHaveBeenCalled();
+  },
+);
+
+it("does not ask the ledger to refund a review-bound run that failed for another reason", async () => {
+  quota.authoringConfigured.mockReturnValue(true);
+  const fail = vi.fn(async () => {});
+  quota.admitAuthoring.mockResolvedValueOnce({
+    runId: "synthetic-run",
+    trialRemaining: 1,
+    trialCookie: "synthetic-review-cookie",
+    lifecycle: {},
+    complete: async () => {},
+    fail,
+    failureSettlement: () => Promise.resolve({ promptRefunded: false }),
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => new Response(null, { status: 200 })),
+  );
+
+  const response = await POST(request({ authoringReview: true }));
+
+  expect(response.status).toBe(500);
+  expect(fail).toHaveBeenCalledExactlyOnceWith(expect.any(Error), {
+    providerFailedBeforeOutput: false,
+  });
+  expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("1");
+});
+
+it("hands a review-bound stream failure before output to the admission lifecycle", async () => {
+  quota.authoringConfigured.mockReturnValue(true);
+  const onFailure = vi.fn();
+  quota.admitAuthoring.mockResolvedValueOnce({
+    runId: "synthetic-run",
+    trialRemaining: 1,
+    trialCookie: "synthetic-review-cookie",
+    lifecycle: { onFailure },
+    complete: async () => {},
+    fail: async () => {},
+    failureSettlement: () => undefined,
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream({
+            start(controller) {
+              controller.enqueue(
+                new TextEncoder().encode(
+                  `data: ${JSON.stringify({ error: { code: 502 } })}\n\n`,
+                ),
+              );
+              controller.close();
+            },
+          }),
+          { headers: { "Content-Type": "text/event-stream" } },
+        ),
+    ),
+  );
+
+  const records = await streamRecords(
+    await POST(request({ authoringReview: true })),
+  );
+
+  expect(records.at(-1)).toMatchObject({ failure: "provider-error" });
+  expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ providerFailedBeforeOutput: true }),
+  );
+  expect(quota.refund).not.toHaveBeenCalled();
 });
 
 it("forwards a validated viewport screenshot to vision-capable DeepSeek on follow-up edits", async () => {

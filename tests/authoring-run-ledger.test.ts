@@ -87,6 +87,11 @@ function fakeDatabase(
       return { rows: [] };
     }
     if (text.startsWith("SET LOCAL ")) return { rows: [] };
+    if (/^(SAVEPOINT|RELEASE SAVEPOINT) \w+$/.test(text)) return { rows: [] };
+    // The single synthetic run is never expired, so a free admission's
+    // release of expired free runs finds none.
+    if (text.includes("FOR UPDATE SKIP LOCKED") && text.includes("'free'"))
+      return { rows: [] };
     if (text.startsWith("DELETE FROM orbsie_extended_review_results"))
       return { rows: [] };
     if (archivedCandidateSelect.test(text)) {

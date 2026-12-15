@@ -225,16 +225,46 @@ describe("skipped add-on records", () => {
     } as never);
 
     const state = useOrb.getState();
-    // The commit is kept; only the (unavailable) review is left unfinished.
+    // The commit is kept; only the (unavailable) review is left unfinished,
+    // and the skipped add-on is reported like on every other path.
+    const notApplied =
+      "Not applied: the game rules. Everything else is saved; ask Orbsie again to add what’s missing.";
     expect(state.project.revision).toBe(before.revision + 2);
     expect(state.project.entities[0].color).toBe(update.color);
     expect(state.error).toBe(
-      "Scene saved, but review could not finish. Your world is safe.",
+      `Scene saved, but review could not finish. Your world is safe. ${notApplied}`,
+    );
+    expect(state.authoringActivity.at(-1)?.message).toBe(
+      `Scene saved, but review could not finish. ${notApplied}`,
     );
     expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
       "/api/generate",
       "/api/generate/review",
     ]);
+  });
+
+  it("keeps the Not applied line when a review-bound run cannot start its review", async () => {
+    const fetcher = vi.fn(async () =>
+      response([
+        update,
+        skippedRules,
+        skips([{ commandType: "set_game" }]),
+        commit,
+      ]),
+    );
+    vi.stubGlobal("fetch", fetcher);
+
+    await useOrb.getState().run("Recolor the tree and add rules", {
+      ...connection,
+      authoringReview: true,
+    } as never);
+
+    const state = useOrb.getState();
+    expect(state.project.revision).toBe(before.revision + 2);
+    expect(fetcher).toHaveBeenCalledOnce();
+    expect(state.authoringActivity.at(-1)?.message).toBe(
+      "Scene saved, but review could not finish. Not applied: the game rules. Everything else is saved; ask Orbsie again to add what’s missing.",
+    );
   });
 
   it("treats a skip summary without any skipped command as a failed stream", async () => {

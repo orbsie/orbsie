@@ -55,6 +55,7 @@ import {
   type CampaignRunBinding,
 } from "@/lib/server/campaign-run-budget";
 import { generateCampaignStage } from "@/lib/server/campaign-stage-generation";
+import { releaseExpiredFreeAuthoringRuns } from "@/lib/server/authoring-run-ledger";
 import { isFreeCampaignSupported } from "@/lib/generation-connection";
 import { isRecommendedModel } from "@/lib/model-modes";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
@@ -64,13 +65,14 @@ import { requireGenerationModel } from "@/lib/server/model-preflight";
 import {
   claimTrial,
   FREE_PROVIDER_UNAVAILABLE_MESSAGE,
+  FreePoolAtCapacity,
   FreeProviderUnavailable,
   refundTrial,
   requireTrialProvider,
   TrialExhausted,
+  trialAllowance,
   trialIdentity,
   trialProviderAvailable,
-  trialRemaining,
   type TrialIdentity,
 } from "@/lib/server/trial";
 
@@ -343,8 +345,15 @@ export async function POST(request: Request) {
         const free = await requireFreeCampaignProvider();
         const visitor = trialIdentity(request);
         if (!trialCookie) trialCookie = visitor.cookie;
-        availableTrial = await trialRemaining(visitor);
-        if (availableTrial < 1) throw new TrialExhausted();
+        let allowance = await trialAllowance(visitor);
+        // Expired, unused run reservations may be all that fills the pool.
+        if (allowance.capacity && (await releaseExpiredFreeAuthoringRuns()) > 0)
+          allowance = await trialAllowance(visitor);
+        availableTrial = allowance.remaining;
+        if (availableTrial < 1)
+          throw allowance.capacity
+            ? new FreePoolAtCapacity()
+            : new TrialExhausted();
         resolvedProvider = free.provider;
         resolvedModel = free.model;
         resolvedKey = free.key;
@@ -729,7 +738,15 @@ export async function POST(request: Request) {
       );
     if (error instanceof TrialExhausted)
       return Response.json(
-        { error: error.message, code: "FREE_LIMIT_REACHED", remaining: 0 },
+        {
+          error: error.message,
+          code:
+            error instanceof FreePoolAtCapacity
+              ? "FREE_POOL_AT_CAPACITY"
+              : "FREE_LIMIT_REACHED",
+          remaining: 0,
+          ...(error.resetAt ? { resetAt: error.resetAt } : {}),
+        },
         {
           status: 429,
           headers: {

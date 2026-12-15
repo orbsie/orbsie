@@ -36,7 +36,10 @@ import {
   trialRemaining as readTrialRemaining,
   type TrialIdentity,
 } from "./trial";
-import type { AuthoringLifecycleHooks } from "../scene-binding";
+import type {
+  AuthoringLifecycleHooks,
+  SceneFailureCause,
+} from "../scene-binding";
 import {
   EXTENDED_AUTHORING_RUN_REVIEW_SLOTS,
   isExtendedAuthoringProvider,
@@ -66,6 +69,13 @@ export type AuthoritativeSceneBinding = Pick<
   "version" | "projectId" | "revision" | "digest"
 >;
 
+/** What a failed initial phase returned to the visitor's free allowance. */
+export type InitialAuthoringFailureSettlement = {
+  promptRefunded: boolean;
+  /** Free prompts left after a refund; absent when nothing was refunded. */
+  trialRemaining?: number;
+};
+
 export type InitialAuthoringAdmission = {
   runId: string;
   extendedDeadline?: number;
@@ -85,7 +95,13 @@ export type InitialAuthoringAdmission = {
       Parameters<typeof completeInitialAuthoringRun>[0]["nextDetachedReview"]
     >,
   ): Promise<void>;
-  fail(error: unknown): Promise<void>;
+  /**
+   * Fail the initial phase once. Every caller, including the lifecycle hook,
+   * shares the first call's write; later causes are ignored.
+   */
+  fail(error: unknown, cause?: SceneFailureCause): Promise<void>;
+  /** The first failure's settlement; undefined while the phase has not failed. */
+  failureSettlement(): Promise<InitialAuthoringFailureSettlement> | undefined;
 };
 
 export type AuthoringReviewAdmission = {
@@ -455,10 +471,15 @@ export async function admitInitialAuthoringRun(
     );
   }
   let terminal: "active" | "completed" | "failed" = "active";
-  let failurePromise: Promise<void> | undefined;
-  const initialFailure = async (error: unknown) => {
-    if (terminal === "completed" || terminal === "failed")
-      return failurePromise;
+  let failurePromise: Promise<InitialAuthoringFailureSettlement> | undefined;
+  const initialFailure = async (
+    _error: unknown,
+    cause?: SceneFailureCause,
+  ): Promise<void> => {
+    if (terminal === "completed" || terminal === "failed") {
+      await failurePromise;
+      return;
+    }
     terminal = "failed";
     failurePromise = failAuthoringRun({
       ...binding,
@@ -466,11 +487,22 @@ export async function admitInitialAuthoringRun(
       phaseToken: issued.phaseToken,
       revision: input.project.revision,
       sceneBindingDigest: initialBinding.digest,
+      // The claim's own identity names the exact buckets it charged, even
+      // if the UTC day has changed since.
+      ...(input.provider === "free" && input.trialIdentity
+        ? { trialIdentity: input.trialIdentity }
+        : {}),
+      providerFailedBeforeOutput: cause?.providerFailedBeforeOutput === true,
     }).then(
-      () => undefined,
-      () => undefined,
+      (failure): InitialAuthoringFailureSettlement => ({
+        promptRefunded: failure?.promptRefunded === true,
+        ...(failure?.promptRefunded && failure.trialRemaining !== undefined
+          ? { trialRemaining: failure.trialRemaining }
+          : {}),
+      }),
+      () => ({ promptRefunded: false }),
     );
-    return failurePromise;
+    await failurePromise;
   };
   const complete = async (
     completedBinding: AuthoritativeSceneBinding,
@@ -505,7 +537,8 @@ export async function admitInitialAuthoringRun(
   const lifecycle: AuthoringLifecycleHooks = {
     onComplete: ({ binding: completedBinding, signal }) =>
       complete(completedBinding, signal),
-    onFailure: ({ error }) => initialFailure(error),
+    onFailure: ({ error, providerFailedBeforeOutput }) =>
+      initialFailure(error, { providerFailedBeforeOutput }),
   };
   if (input.signal.aborted) {
     await initialFailure(cancellationError(input.signal));
@@ -547,6 +580,7 @@ export async function admitInitialAuthoringRun(
     lifecycle,
     complete,
     fail: initialFailure,
+    failureSettlement: () => failurePromise,
   };
 }
 

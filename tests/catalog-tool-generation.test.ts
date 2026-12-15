@@ -5,6 +5,7 @@ import {
   openAIModelCapabilities,
 } from "../src/lib/openai-model-catalog";
 import { blankProject } from "../src/lib/protocol";
+import type { SceneFailure } from "../src/lib/scene-binding";
 import { generateCommands } from "../src/lib/server/generation";
 
 const bridgeId = "kenney.nature.bridge-wood";
@@ -638,6 +639,34 @@ describe("direct Astra catalog lookup", () => {
     expect(result).not.toContain("generation_catalog_lookup");
     expect(claim).toHaveBeenCalledOnce();
     expect(fetch).toHaveBeenCalledOnce();
+  });
+
+  it("refunds a refused lookup on the legacy path but not to an authoring run", async () => {
+    const refused = async () => false;
+    // Legacy: the shared pool could not pay for the lookup.
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(searchBridge()));
+    const legacyRefund = vi.fn();
+    const legacy = await new Response(
+      await generateNative({
+        claimCatalogContinuation: refused,
+        onProviderFailureBeforeOutput: legacyRefund,
+      }),
+    ).text();
+    expect(legacy).toContain("catalog-tool-budget-unavailable");
+    expect(legacyRefund).toHaveBeenCalledOnce();
+
+    // Authoring: the run's own reservation is spent, so the prompt stays.
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValueOnce(searchBridge()));
+    const failures: SceneFailure[] = [];
+    const authoring = await new Response(
+      await generateNative({
+        claimCatalogContinuation: refused,
+        lifecycle: { onFailure: (failure) => void failures.push(failure) },
+      }),
+    ).text();
+    expect(authoring).toContain("catalog-tool-budget-unavailable");
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).not.toHaveProperty("providerFailedBeforeOutput");
   });
 
   it("falls back to a complete envelope from a partial envelope before any command was applied", async () => {

@@ -28,7 +28,16 @@ export async function GET(request: Request) {
         { headers: { "Cache-Control": "no-store" } },
       );
     const identity = trialIdentity(request);
-    const allowance = await trialAllowance(identity);
+    let allowance = await trialAllowance(identity);
+    // A full shared pool may hold reservations of runs that expired unused.
+    // The editor sends no free prompt now, so return them and check again.
+    // Load the run ledger only here, off this endpoint's usual path.
+    if (allowance.capacity) {
+      const { releaseExpiredFreeAuthoringRuns } =
+        await import("@/lib/server/authoring-run-ledger");
+      if ((await releaseExpiredFreeAuthoringRuns()) > 0)
+        allowance = await trialAllowance(identity);
+    }
     return Response.json(
       {
         enabled: true,

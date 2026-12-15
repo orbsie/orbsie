@@ -1,7 +1,8 @@
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { blankProject } from "../src/lib/protocol";
 import {
   createAuthoringLifecycle,
+  type SceneFailure,
   type SceneProvenanceMap,
 } from "../src/lib/scene-binding";
 import { generateCommands } from "../src/lib/server/generation";
@@ -549,4 +550,102 @@ it("fails promptly when the hosted consumer cancels its stream", async () => {
   );
   await stream.cancel("consumer closed");
   expect(failed).toHaveLength(1);
+});
+
+describe("the provider-failure cause a free authoring refund relies on", () => {
+  const reservation = JSON.stringify({
+    type: "reserve_entity",
+    entity: {
+      id: "tree-0",
+      label: "Tree",
+      position: [0, 0, 0],
+      scale: [1, 1, 1],
+      color: "#88aa55",
+      stage: "seed",
+    },
+  });
+  const providerError = JSON.stringify({ error: { code: 502 } });
+
+  async function failureOf(
+    respond: () => Promise<Response>,
+    signal = new AbortController().signal,
+  ) {
+    const failed: SceneFailure[] = [];
+    let text = "";
+    vi.stubGlobal("fetch", vi.fn(respond));
+    try {
+      const stream = await generateCommands({
+        provider: "gateway",
+        model: "test-model",
+        key: "test-key",
+        prompt: "Make a shape",
+        project: blankProject(),
+        signal,
+        lifecycle: { onFailure: record(failed) },
+      });
+      text = await new Response(stream).text();
+    } catch {
+      // Pre-stream failures reject generateCommands after the hook ran.
+    }
+    expect(failed).toHaveLength(1);
+    return Object.assign(failed[0], { text });
+  }
+
+  it.each([
+    {
+      name: "an HTTP provider rejection",
+      respond: async () => new Response("busy", { status: 503 }),
+    },
+    {
+      name: "an unreachable provider",
+      respond: async () => {
+        throw TypeError("fetch failed");
+      },
+    },
+    {
+      name: "a provider stream error before any command",
+      respond: async () => new Response(providerStream(providerError)),
+    },
+  ])("marks $name as a provider failure before output", async ({ respond }) => {
+    const failure = await failureOf(respond);
+    expect(failure.providerFailedBeforeOutput).toBe(true);
+  });
+
+  it("does not mark a provider stream error after an accepted command", async () => {
+    const failure = await failureOf(
+      async () =>
+        new Response(
+          providerStream(contentEvent(`${reservation}\n`), providerError),
+        ),
+    );
+    expect(failure.text).toContain('"type":"reserve_entity"');
+    expect(failure.text).toContain('"failure":"provider-error"');
+    expect(failure).not.toHaveProperty("providerFailedBeforeOutput");
+  });
+
+  it.each([
+    {
+      name: "invalid model output",
+      respond: async () =>
+        new Response(
+          providerStream(
+            contentEvent("not a scene command\n"),
+            JSON.stringify({ choices: [{ delta: {}, finish_reason: "stop" }] }),
+            "[DONE]",
+          ),
+        ),
+    },
+  ])("does not mark $name", async ({ respond }) => {
+    const failure = await failureOf(respond);
+    expect(failure).not.toHaveProperty("providerFailedBeforeOutput");
+  });
+
+  it("does not mark a provider rejection after the request was cancelled", async () => {
+    const abort = new AbortController();
+    const failure = await failureOf(async () => {
+      abort.abort(Error("Generation cancelled."));
+      return new Response("busy", { status: 503 });
+    }, abort.signal);
+    expect(failure).not.toHaveProperty("providerFailedBeforeOutput");
+  });
 });

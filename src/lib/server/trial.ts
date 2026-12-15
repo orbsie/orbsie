@@ -522,6 +522,65 @@ export async function refundTrial(identity: TrialIdentity) {
     },
   );
 }
+/**
+ * Return units a free authoring run charged but must not keep, inside the
+ * caller's transaction. Call it only after the caller has fenced the run's
+ * terminal transition with a one-row UPDATE, so it runs at most once per run.
+ * Buckets are locked one at a time in the same sorted key order as
+ * claimTrialInTransaction, so a refund never deadlocks with a claim.
+ *
+ * `promptKeys` are personal buckets that each charged one prompt; like
+ * refundTrial, they are refunded together or not at all. `global` returns
+ * shared daily units to one bucket. A part whose rows are missing (for
+ * example after an administrative reset) or hold fewer units than it would
+ * return is skipped: refunding nothing beats refunding an unrecorded charge.
+ */
+export async function refundTrialUnitsInTransaction(
+  client: PoolClient,
+  refund: {
+    promptKeys?: readonly string[];
+    global?: { key: string; units: number };
+  },
+) {
+  const promptKeys = [...new Set(refund.promptKeys ?? [])];
+  const { global } = refund;
+  if (promptKeys.some((key) => key.startsWith("global:")))
+    throw new RangeError("A prompt refund covers personal buckets only.");
+  if (global) {
+    if (!global.key.startsWith("global:"))
+      throw new RangeError("Shared units return to a global bucket.");
+    assertGlobalUnits(global.units);
+  }
+  const keys = [
+    ...new Set([...promptKeys, ...(global ? [global.key] : [])]),
+  ].sort((a, b) => a.localeCompare(b));
+  const counts = new Map<string, number>();
+  for (const key of keys) {
+    const locked = await client.query<{ used: number }>(
+      "SELECT used FROM orbsie_trial_usage WHERE bucket=$1 FOR UPDATE",
+      [key],
+    );
+    if (locked.rows[0]) counts.set(key, locked.rows[0].used);
+  }
+  const promptRefunded =
+    promptKeys.length > 0 &&
+    promptKeys.every((key) => (counts.get(key) ?? 0) >= 1);
+  const globalUnits =
+    global && (counts.get(global.key) ?? 0) >= global.units ? global.units : 0;
+  const decrement = async (bucketKeys: string[], units: number) => {
+    const result = await client.query<{ bucket: string; used: number }>(
+      "UPDATE orbsie_trial_usage SET used=used-$2, updated_at=now() WHERE bucket = ANY($1::text[]) AND used >= $2 RETURNING bucket, used",
+      [bucketKeys, units],
+    );
+    // The rows are locked, so anything else means the refund is unsafe.
+    if (result.rows.length !== bucketKeys.length)
+      throw Error("Trial usage changed under its refund lock.");
+    for (const row of result.rows) counts.set(row.bucket, row.used);
+  };
+  if (promptRefunded) await decrement(promptKeys, 1);
+  if (global && globalUnits) await decrement([global.key], globalUnits);
+  return { promptRefunded, globalUnits, counts };
+}
 /** Clear visitor/network usage rows last claimed within the fixed 5-minute window. */
 export async function resetRecentTrialUsage() {
   return withDatabaseTransaction(async (client) => {

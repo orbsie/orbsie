@@ -3889,6 +3889,9 @@ export const useOrb = create<State>((setState, getState) => ({
         const latest = getState().project;
         const succeeded =
           result.status === "complete" || result.status === "committed";
+        // The free allowance that stopped a stage request, if one did.
+        const freeAccess =
+          !succeeded && "freeAccess" in result ? result.freeAccess : undefined;
         if (succeeded)
           notify(
             "completed",
@@ -3896,7 +3899,18 @@ export const useOrb = create<State>((setState, getState) => ({
               ? "The campaign edit passed verification."
               : "The full campaign passed verification.",
           );
-        else if (resumingCampaign && "failure" in result) {
+        else if (freeAccess) {
+          rollbackOnFailure =
+            !resumingCampaign &&
+            result.status !== "partial" &&
+            latest.revision === before.revision;
+          const message =
+            result.status === "partial"
+              ? `${freeAccess.message} Your verified levels are playable.`
+              : freeAccess.message;
+          notify("failed", message);
+          setState({ error: message, generationErrorCode: freeAccess.code });
+        } else if (resumingCampaign && "failure" in result) {
           const reason = result.failure?.reason;
           const detail =
             reason === "active-run"
@@ -3939,6 +3953,7 @@ export const useOrb = create<State>((setState, getState) => ({
             error instanceof Error &&
             "code" in error &&
             (error.code === "FREE_LIMIT_REACHED" ||
+              error.code === "FREE_POOL_AT_CAPACITY" ||
               error.code === "FREE_PROVIDER_UNAVAILABLE")
               ? error.code
               : undefined;
@@ -4324,6 +4339,15 @@ export const useOrb = create<State>((setState, getState) => ({
     // Commands the server skipped in this run. The server's summary before
     // commit_revision replaces this with the skips nothing later resolved.
     let skippedAddOns: UnresolvedSceneCommand[] = [];
+    // Every completion path reports the skipped add-ons with this line.
+    const notAppliedLine = () =>
+      skippedAddOns.length
+        ? `Not applied: ${new Intl.ListFormat("en").format([...new Set(skippedAddOns.map(rejectedSceneCommandCopy))].slice(0, 3))}. Everything else is saved; ask Orbsie again to add what’s missing.`
+        : undefined;
+    const withNotApplied = (copy: string) => {
+      const line = notAppliedLine();
+      return line ? `${copy} ${line}` : copy;
+    };
     let skipsSummarized = false;
     let authoringRunExpiresAt: number | undefined;
     let extendedReviewSignal: AbortSignal | undefined;
@@ -6406,11 +6430,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 `Still to verify ${list(pendingChecks.slice(0, 3).map((summary) => `“${authoringEntityLabel(summary)}”`))}${pendingChecks.length > 3 ? " and other requirements" : ""}.`,
               ]
             : []),
-          ...(skippedAddOns.length
-            ? [
-                `Not applied: ${list([...new Set(skippedAddOns.map(rejectedSceneCommandCopy))].slice(0, 3))}. Everything else is saved; ask Orbsie again to add what’s missing.`,
-              ]
-            : []),
+          ...(skippedAddOns.length ? [notAppliedLine()!] : []),
         ];
         const partialMessage = openItems.length
           ? `Scene saved. ${openItems.join(" ")}`
@@ -6497,7 +6517,7 @@ export const useOrb = create<State>((setState, getState) => ({
         }
         return await finishReviewedRun(
           reviewIncomplete
-            ? "Scene saved, but review could not finish."
+            ? withNotApplied("Scene saved, but review could not finish.")
             : reviewPartial
               ? reviewFindingCopy(reviewRemainingIssue!, reviewKeptPrevious)
               : partialMessage
@@ -6714,8 +6734,10 @@ export const useOrb = create<State>((setState, getState) => ({
                     : reviewStarted ||
                         interruptedReviewContinuation?.reviewProfile ===
                           "extended"
-                      ? (reviewFailureCopy ??
-                        "Scene saved, but review could not finish. Your world is safe.")
+                      ? withNotApplied(
+                          reviewFailureCopy ??
+                            "Scene saved, but review could not finish. Your world is safe.",
+                        )
                       : buildRecovery
                         ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
                         : stale
@@ -6811,8 +6833,10 @@ export const useOrb = create<State>((setState, getState) => ({
             "failed",
             correctionRejected
               ? REVIEW_CORRECTION_GEOMETRY_ERROR
-              : (reviewFailureCopy ??
-                  "Scene saved, but review could not finish."),
+              : withNotApplied(
+                  reviewFailureCopy ??
+                    "Scene saved, but review could not finish.",
+                ),
             checkpoint.revision,
           );
         if (
