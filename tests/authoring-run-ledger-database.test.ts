@@ -26,6 +26,7 @@ import {
   readAuthoringRun,
   readDetachedAuthoringJob,
   readReviewOnlyAuthoringRunForParent,
+  releaseExpiredFreeAuthoringRuns,
   resumeExtendedAuthoringRun,
   stopExtendedAuthoringRun,
   stopExtendedOpenRouterRuns,
@@ -2769,6 +2770,42 @@ describe("free authoring run failure settlement in PostgreSQL", () => {
       run: { ...binding(trial), projectId: `refund-${prefix}` },
     };
   }
+  /** Expire a run long enough ago to lead the expired-run release order. */
+  async function expireRun(runId: string, createdAt: string) {
+    await pool!.query(
+      "UPDATE orbsie_authoring_runs SET created_at=$2, expires_at=clock_timestamp()-interval '23 hours' WHERE run_id=$1",
+      [runId, createdAt],
+    );
+  }
+  /**
+   * Make the server reject the next statement equal to `text`, with a real
+   * error that aborts the transaction, as a lock or statement timeout does.
+   */
+  function failNextStatementOnServer(text: string) {
+    let armed = true;
+    state.database.mockReturnValue({
+      query: pool!.query.bind(pool),
+      connect: async () => {
+        const client = await pool!.connect();
+        const query = client.query.bind(client) as (
+          text: string,
+          values?: unknown[],
+        ) => Promise<unknown>;
+        return new Proxy(client, {
+          get(target, property, receiver) {
+            if (property !== "query")
+              return Reflect.get(target, property, receiver);
+            return (statement: string, values?: unknown[]) => {
+              if (!armed || statement !== text) return query(statement, values);
+              armed = false;
+              return query("SELECT 1/0");
+            };
+          },
+        });
+      },
+    });
+    return () => state.database.mockReturnValue(pool);
+  }
 
   run(
     "refunds a provider failure before output exactly once when failures race a completion",
@@ -3100,6 +3137,158 @@ describe("free authoring run failure settlement in PostgreSQL", () => {
           "DELETE FROM orbsie_authoring_runs WHERE recovered_from_run_id IN (SELECT run_id FROM orbsie_authoring_runs WHERE project_id=$1)",
           [`refund-${prefix}`],
         );
+        await cleanup(prefix, [`global:${claimDay}`]);
+      }
+    },
+    30000,
+  );
+
+  run(
+    "returns an expired free run's unused units once at the next free admission",
+    async () => {
+      const prefix = `ledger:${Date.now()}:refund-expired`;
+      const claimDay = "2001-03-05";
+      const { run: freeBinding } = freeRun(prefix);
+      const next = freeRun(`${prefix}-next`);
+      try {
+        await pool!.query(
+          "INSERT INTO orbsie_trial_usage (bucket, used) VALUES ($1, 5)",
+          [`global:${claimDay}`],
+        );
+        const issued = await issueAuthoringRun(freeBinding);
+        await completeInitialAuthoringRun({
+          ...freeBinding,
+          runId: issued.runId,
+          phaseToken: issued.phaseToken,
+          revision: 1,
+          sceneBindingDigest: "d".repeat(64),
+        });
+        await expireRun(issued.runId, `${claimDay}T12:00:00Z`);
+
+        await issueAuthoringRun(next.run);
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "completed",
+          remainingReviewSlots: 0,
+          live: false,
+        });
+        expect(await usage([`global:${claimDay}`])).toEqual({
+          [`global:${claimDay}`]: 2,
+        });
+
+        await issueAuthoringRun(next.run);
+        expect(
+          await usage([`global:${claimDay}`, `global:${prefix}-next`]),
+        ).toEqual({
+          [`global:${claimDay}`]: 2,
+          [`global:${prefix}-next`]: 2 * FREE_AUTHORING_GLOBAL_UNITS,
+        });
+      } finally {
+        await cleanup(`${prefix}-next`);
+        await cleanup(prefix, [`global:${claimDay}`]);
+      }
+    },
+    30000,
+  );
+
+  run(
+    "returns expired free reservations on request, once",
+    async () => {
+      const prefix = `ledger:${Date.now()}:refund-expired-request`;
+      const claimDay = "2001-03-07";
+      const { run: freeBinding } = freeRun(prefix);
+      try {
+        await pool!.query(
+          "INSERT INTO orbsie_trial_usage (bucket, used) VALUES ($1, 5)",
+          [`global:${claimDay}`],
+        );
+        const issued = await issueAuthoringRun(freeBinding);
+        await expireRun(issued.runId, `${claimDay}T12:00:00Z`);
+
+        // Other suites' expired runs may come back too; this one is first.
+        await expect(
+          releaseExpiredFreeAuthoringRuns(),
+        ).resolves.toBeGreaterThanOrEqual(3);
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "active",
+          remainingReviewSlots: 0,
+        });
+        expect(await usage([`global:${claimDay}`])).toEqual({
+          [`global:${claimDay}`]: 2,
+        });
+        await releaseExpiredFreeAuthoringRuns();
+        expect(await usage([`global:${claimDay}`])).toEqual({
+          [`global:${claimDay}`]: 2,
+        });
+      } finally {
+        await cleanup(prefix, [`global:${claimDay}`]);
+      }
+    },
+    30000,
+  );
+
+  run(
+    "commits a free failure whose refund fails and releases its units after expiry",
+    async () => {
+      const prefix = `ledger:${Date.now()}:refund-savepoint`;
+      const claimDay = "2001-03-06";
+      const { keys, run: freeBinding } = freeRun(prefix);
+      const next = freeRun(`${prefix}-next`);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      let restore = () => {};
+      try {
+        await pool!.query(
+          "INSERT INTO orbsie_trial_usage (bucket, used) VALUES ($1, 5)",
+          [`global:${claimDay}`],
+        );
+        const issued = await issueAuthoringRun(freeBinding);
+        restore = failNextStatementOnServer(
+          "SELECT used FROM orbsie_trial_usage WHERE bucket=$1 FOR UPDATE",
+        );
+        await expect(
+          failAuthoringRun({
+            ...freeBinding,
+            runId: issued.runId,
+            phaseToken: issued.phaseToken,
+            revision: 0,
+            sceneBindingDigest: "c".repeat(64),
+            providerFailedBeforeOutput: true,
+          }),
+        ).resolves.toMatchObject({
+          phase: "failed",
+          promptRefunded: false,
+          sharedUnitsReturned: 0,
+        });
+        restore();
+        expect(warn).toHaveBeenCalledWith(
+          JSON.stringify({
+            type: "free_authoring_units_unreturned",
+            runId: issued.runId,
+            code: "22012",
+          }),
+        );
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "failed",
+          remainingReviewSlots: 3,
+        });
+        expect(await usage(keys)).toEqual({
+          [`${prefix}:visitor`]: 1,
+          [`${prefix}:network`]: 1,
+          [`global:${prefix}`]: FREE_AUTHORING_GLOBAL_UNITS,
+        });
+
+        await expireRun(issued.runId, `${claimDay}T12:00:00Z`);
+        await issueAuthoringRun(next.run);
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "failed",
+          remainingReviewSlots: 0,
+        });
+        expect(await usage([`global:${claimDay}`])).toEqual({
+          [`global:${claimDay}`]: 2,
+        });
+      } finally {
+        restore();
+        warn.mockRestore();
+        await cleanup(`${prefix}-next`);
         await cleanup(prefix, [`global:${claimDay}`]);
       }
     },

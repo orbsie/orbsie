@@ -260,6 +260,14 @@ const INITIAL_REVIEW_SAVE_WINDOW_SECONDS = 90;
 // while created_at is the database clock at the claim. This close to
 // midnight, created_at cannot name the charged day, so nothing is returned.
 const CLAIM_DAY_MARGIN_MS = 10 * 60 * 1000;
+// Expired free runs whose unspent units one free admission returns. Each
+// admission can leave at most one more expired run behind, so a small batch
+// keeps up; the day bound keeps the scan on a narrow expires_at index range.
+const EXPIRED_FREE_RUN_RELEASE_LIMIT = 8;
+const NO_FREE_SETTLEMENT = {
+  promptRefunded: false,
+  sharedUnitsReturned: 0,
+} as const;
 
 type ExtendedReviewResultRow = {
   call_ordinal: number;
@@ -669,11 +677,168 @@ function unusedReservedUnits(
 }
 
 /**
- * Settle a free run that just became terminal (failed or finalized). Callers
- * run this inside the transaction of the one-row UPDATE that made the run
- * terminal and zeroed its slots, so it happens at most once per run: a retry,
- * a duplicate request or a racing completion finds the phase already changed
- * and rolls back before reaching here.
+ * Run work behind a savepoint and undo only that work if it fails, leaving
+ * the rest of the transaction usable. Trial buckets are hot rows that every
+ * claim locks; a lock or statement timeout there must not roll back the
+ * phase transition or claim that shares the transaction.
+ */
+async function withSavepoint<T>(
+  client: PoolClient,
+  name: "orbsie_free_run_release" | "orbsie_expired_free_runs",
+  work: () => Promise<T>,
+  recover: (error: unknown) => T,
+): Promise<T> {
+  await client.query(`SAVEPOINT ${name}`);
+  let result: T;
+  try {
+    result = await work();
+  } catch (error) {
+    await client.query(`ROLLBACK TO SAVEPOINT ${name}`);
+    await client.query(`RELEASE SAVEPOINT ${name}`);
+    return recover(error);
+  }
+  await client.query(`RELEASE SAVEPOINT ${name}`);
+  return result;
+}
+
+function warnUnreturnedFreeUnits(runId: string | null, error: unknown) {
+  const code =
+    error && typeof error === "object" && "code" in error
+      ? String((error as { code: unknown }).code)
+      : null;
+  console.warn(
+    JSON.stringify({ type: "free_authoring_units_unreturned", runId, code }),
+  );
+}
+
+/**
+ * Give back a free run's reservation once it can no longer be used: zero its
+ * review slots and, in the same savepoint, return the shared units they held
+ * (and the prompt, for a refundable failure). `row` is the run as locked
+ * before its transition. Callers hold that row lock and have just fenced the
+ * transition (a one-row phase UPDATE, or expiry), and the slot UPDATE is
+ * fenced on the slots still stored, so this happens at most once per run: a
+ * retry, a duplicate request or a racing completion finds the phase or slots
+ * already changed. If a bucket cannot be locked or updated, only this step
+ * rolls back. The transition still commits and nothing is refunded; stored
+ * slots stay for the expired-run release, while units a transition already
+ * zeroed (finalize) stay charged until the day ends.
+ */
+async function releaseFreeRunReservation(
+  client: PoolClient,
+  row: Pick<
+    LedgerRow,
+    | "run_id"
+    | "phase"
+    | "remaining_review_slots"
+    | "recovered_from_run_id"
+    | "created_at"
+  >,
+  claim: Pick<
+    FailAuthoringRunInput,
+    "trialIdentity" | "providerFailedBeforeOutput"
+  > = {},
+  storedSlots = row.remaining_review_slots,
+): Promise<Omit<AuthoringRunFailure, "runId" | "phase">> {
+  return withSavepoint(
+    client,
+    "orbsie_free_run_release",
+    async () => {
+      if (storedSlots > 0) {
+        const released = await client.query(
+          "UPDATE orbsie_authoring_runs SET remaining_review_slots=0 WHERE run_id=$1 AND provider='free' AND remaining_review_slots=$2",
+          [row.run_id, storedSlots],
+        );
+        if (released.rowCount !== 1)
+          throw new AuthoringRunLedgerError(
+            "phase-conflict",
+            "Free run review slots changed before release.",
+          );
+      }
+      return settleTerminalFreeRun(client, row, claim);
+    },
+    (error) => {
+      warnUnreturnedFreeUnits(row.run_id, error);
+      return NO_FREE_SETTLEMENT;
+    },
+  );
+}
+
+/**
+ * Return the unspent units of free runs that expired without a terminal
+ * transition, such as a tab closed before review. Expiry is final (no
+ * statement extends expires_at) and every live-run transition requires an
+ * unexpired run, so these slots can never be spent. Rows another transaction
+ * holds are skipped, never awaited. Units go to each run's creation day, as
+ * for any release without a claim identity. A failure here never blocks the
+ * caller's own claim. Resolves to the shared units returned.
+ */
+async function releaseExpiredFreeRuns(client: PoolClient) {
+  return withSavepoint(
+    client,
+    "orbsie_expired_free_runs",
+    async () => {
+      const expired = await client.query<
+        Pick<
+          LedgerRow,
+          "run_id" | "phase" | "recovered_from_run_id" | "created_at"
+        > & { remaining_review_slots: number | string }
+      >(
+        `SELECT run_id,phase,remaining_review_slots,recovered_from_run_id,created_at
+          FROM orbsie_authoring_runs
+          WHERE provider='free' AND remaining_review_slots > 0
+            AND expires_at <= statement_timestamp()
+            AND expires_at > statement_timestamp() - interval '1 day'
+          ORDER BY expires_at LIMIT $1 FOR UPDATE SKIP LOCKED`,
+        [EXPIRED_FREE_RUN_RELEASE_LIMIT],
+      );
+      // Claim days never decrease with creation time, so releasing in that
+      // order locks the shared buckets in sorted key order, all at or before
+      // the day of the claim that follows.
+      const runs = expired.rows
+        .map((row) => ({
+          ...row,
+          remaining_review_slots: Number(row.remaining_review_slots),
+        }))
+        .sort(
+          (a, b) =>
+            new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
+        );
+      let returned = 0;
+      for (const run of runs)
+        returned += (await releaseFreeRunReservation(client, run))
+          .sharedUnitsReturned;
+      return returned;
+    },
+    (error) => {
+      warnUnreturnedFreeUnits(null, error);
+      return 0;
+    },
+  );
+}
+
+/**
+ * Return expired free reservations outside an admission. The editor stops
+ * sending free prompts once the shared pool looks full, so no admission would
+ * release them then: free routes call this when only the pool is empty, and
+ * check the allowance again if units came back. Never throws.
+ */
+export async function releaseExpiredFreeAuthoringRuns() {
+  try {
+    return await withDatabaseTransaction(releaseExpiredFreeRuns, {
+      acquireTimeoutMs: 2000,
+      lockTimeoutMs: 2000,
+      statementTimeoutMs: 5000,
+    });
+  } catch (error) {
+    warnUnreturnedFreeUnits(null, error);
+    return 0;
+  }
+}
+
+/**
+ * The refund for a free run whose reservation is being released: its unspent
+ * shared units, plus the prompt and initial unit for a refundable failure.
  */
 async function settleTerminalFreeRun(
   client: PoolClient,
@@ -779,6 +944,9 @@ export async function issueAuthoringRun(input: IssueAuthoringRunInput) {
         [EXPIRED_EXTENDED_REVIEW_CLEANUP_LIMIT],
       );
     }
+    // Release abandoned reservations first, so this claim can use them and
+    // the run rows are locked before any trial bucket.
+    if (input.provider === "free") await releaseExpiredFreeRuns(client);
     const trialRemaining =
       input.provider === "free"
         ? await claimTrialInTransaction(
@@ -858,9 +1026,7 @@ export async function issueReviewOnlyAuthoringRun(
         );
         const reclaimed = await client.query(
           `UPDATE orbsie_authoring_runs
-            SET phase='failed',failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,
-            remaining_review_slots=CASE WHEN provider='free' THEN 0 ELSE remaining_review_slots END,
-            updated_at=clock_timestamp()
+            SET phase='failed',failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,updated_at=clock_timestamp()
             WHERE run_id=$1 AND review_profile='standard' AND phase IN ('reviewing','final-review')
               AND updated_at + CASE WHEN model=$2 THEN $4::integer ELSE $3::integer END * interval '1 second' <= clock_timestamp()`,
           [
@@ -880,7 +1046,8 @@ export async function issueReviewOnlyAuthoringRun(
         // row. Releasing before the new claim keeps bucket locks sorted.
         const prior = stale.rows[0];
         if (prior?.provider === "free")
-          await settleTerminalFreeRun(client, {
+          await releaseFreeRunReservation(client, {
+            run_id: input.priorRunId,
             phase: prior.phase,
             remaining_review_slots: Number(prior.remaining_review_slots),
             recovered_from_run_id: prior.recovered_from_run_id,
@@ -1304,14 +1471,10 @@ export async function failAuthoringRun(
           "phase-conflict",
           "The authoring phase cannot be failed now.",
         );
-      // A failed free run keeps no reservation: its unused units are
-      // returned below, in this transaction, or forfeited.
       const updated = await client.query(
         `UPDATE orbsie_authoring_runs SET phase='failed',failed_at=clock_timestamp(),
           phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,
-          detached_review_job_id=NULL,detached_review_payload=NULL,detached_review_pending_save=false,
-          remaining_review_slots=CASE WHEN provider='free' THEN 0 ELSE remaining_review_slots END,
-          updated_at=clock_timestamp()
+          detached_review_job_id=NULL,detached_review_payload=NULL,detached_review_pending_save=false,updated_at=clock_timestamp()
           WHERE run_id=$1 AND phase=$2 AND expires_at > clock_timestamp()`,
         [input.runId, row.phase],
       );
@@ -1320,11 +1483,11 @@ export async function failAuthoringRun(
           "phase-conflict",
           "Authoring phase changed before failure.",
         );
-      // The one-row transition above fences the settlement to once per run.
+      // The one-row transition above fences the release to once per run.
       const settlement =
         row.provider === "free"
-          ? await settleTerminalFreeRun(client, row, input)
-          : { promptRefunded: false, sharedUnitsReturned: 0 };
+          ? await releaseFreeRunReservation(client, row, input)
+          : NO_FREE_SETTLEMENT;
       return { runId: input.runId, phase: "failed" as const, ...settlement };
     },
     {
@@ -1936,10 +2099,11 @@ export async function completeAuthoringReview(
             "phase-conflict",
             "Review phase changed before completion.",
           );
-        // Finalizing zeroed the slots above; return the free units they
-        // still reserved, once, in this transaction.
+        // A finalized free run returns the units its slots still reserved,
+        // once, in this transaction. A finalized row must hold zero slots
+        // (a schema CHECK), so the transition above already zeroed them.
         if (terminal && row.provider === "free")
-          await settleTerminalFreeRun(client, row);
+          await releaseFreeRunReservation(client, row, {}, 0);
         return {
           runId: input.runId,
           phase: nextPhase as "completed" | "finalized",

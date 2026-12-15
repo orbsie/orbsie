@@ -15,6 +15,7 @@ import {
   FREE_AUTHORING_GLOBAL_UNITS,
   issueAuthoringRun,
   issueReviewOnlyAuthoringRun,
+  releaseExpiredFreeAuthoringRuns,
 } from "../src/lib/server/authoring-run-ledger";
 import type { TrialIdentity } from "../src/lib/server/trial";
 import { authoringLedgerDatabase } from "./fixtures/authoring-ledger-database";
@@ -35,7 +36,7 @@ const binding = {
 };
 
 /** The shape trialIdentity returns: lifetime, network, shared, daily. */
-function claimIdentity(day = DAY): TrialIdentity {
+function claimIdentity(day = DAY, dailyLimit = 10): TrialIdentity {
   return {
     identityHash: visitorHash,
     cookie: "orbsie_trial=synthetic",
@@ -43,9 +44,31 @@ function claimIdentity(day = DAY): TrialIdentity {
       { key: `visitor:${visitorHash}`, limit: 100 },
       { key: `network:${day}:${networkHash}`, limit: 100 },
       { key: `global:${day}`, limit: 100 },
-      { key: `visitor:${day}:${visitorHash}`, limit: 10 },
+      { key: `visitor:${day}:${visitorHash}`, limit: dailyLimit },
     ],
   };
+}
+
+const BUCKET_LOCK =
+  "SELECT used FROM orbsie_trial_usage WHERE bucket=$1 FOR UPDATE";
+const EXPIRED_RUN_SELECT =
+  "SELECT run_id,phase,remaining_review_slots,recovered_from_run_id,created_at";
+
+/** Make the next statement matching `text` fail, as a lock timeout would. */
+function failNext(database: ReturnType<typeof install>, text: string) {
+  let armed = true;
+  database.hooks.beforeStatement = (statement) => {
+    if (!armed || !statement.startsWith(text)) return;
+    armed = false;
+    throw Object.assign(Error("canceling statement due to lock timeout"), {
+      code: "55P03",
+    });
+  };
+}
+
+/** Move the clock past the run TTL, so every run issued so far expires. */
+function expireRuns(minutes = 16) {
+  vi.setSystemTime(new Date(Date.now() + minutes * 60_000));
 }
 
 const keys = (identity: TrialIdentity) =>
@@ -672,5 +695,356 @@ describe("free authoring-run failure settlement", () => {
     ).rejects.toMatchObject({ code: "binding-mismatch" });
     expect(database.usageSnapshot()).toEqual(before);
     expect(database.run(initial.runId)?.phase).toBe("active");
+  });
+
+  describe("a release that cannot reach the trial buckets", () => {
+    let warn: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+    afterEach(() => warn.mockRestore());
+
+    it("still commits the failure, refunds nothing and keeps the slots for the expiry release", async () => {
+      const database = install();
+      const { trial, initial } = await issueFree();
+      const before = database.usageSnapshot();
+      failNext(database, BUCKET_LOCK);
+
+      const failure = await failAuthoringRun({
+        ...initial,
+        trialIdentity: trial,
+        providerFailedBeforeOutput: true,
+      });
+
+      expect(failure).toEqual({
+        runId: initial.runId,
+        phase: "failed",
+        promptRefunded: false,
+        sharedUnitsReturned: 0,
+      });
+      expect(database.run(initial.runId)).toMatchObject({
+        phase: "failed",
+        phase_token_hash: null,
+        remaining_review_slots: 3,
+      });
+      expect(database.usageSnapshot()).toEqual(before);
+      expect(
+        database.statements.some(
+          ({ text }) =>
+            text === "ROLLBACK TO SAVEPOINT orbsie_free_run_release",
+        ),
+      ).toBe(true);
+      expect(warn).toHaveBeenCalledWith(
+        JSON.stringify({
+          type: "free_authoring_units_unreturned",
+          runId: initial.runId,
+          code: "55P03",
+        }),
+      );
+      // The failure is final: a retry is fenced and refunds nothing.
+      await expect(
+        failAuthoringRun({
+          ...initial,
+          trialIdentity: trial,
+          providerFailedBeforeOutput: true,
+        }),
+      ).rejects.toMatchObject({ code: "token-mismatch" });
+      expect(database.usageSnapshot()).toEqual(before);
+
+      // Once the run expires, the next free admission returns its three
+      // unspent units. The prompt itself stays charged.
+      expireRuns();
+      await issueFree();
+      expect(database.run(initial.runId)?.remaining_review_slots).toBe(0);
+      expect(usageOf(database, keys(trial))).toEqual({
+        [`visitor:${visitorHash}`]: 2,
+        [`network:${DAY}:${networkHash}`]: 2,
+        [`global:${DAY}`]: 4 + 4 - 3,
+        [`visitor:${DAY}:${visitorHash}`]: 2,
+      });
+    });
+
+    it("still finalizes a review, leaving its unspent units charged for the day", async () => {
+      const database = install();
+      const { initial } = await issueFree();
+      const review = await admitFirstReview(initial);
+      failNext(database, BUCKET_LOCK);
+
+      await expect(
+        completeAuthoringReview({
+          ...review,
+          reviewPhase: "review",
+          accepted: true,
+        }),
+      ).resolves.toMatchObject({ phase: "finalized" });
+
+      // A finalized row holds zero slots (a schema CHECK), so there is
+      // nothing left for the expiry release to return.
+      expect(database.run(initial.runId)).toMatchObject({
+        phase: "finalized",
+        remaining_review_slots: 0,
+      });
+      expect(database.usage(`global:${DAY}`)).toBe(4);
+      expect(warn).toHaveBeenCalledOnce();
+      expireRuns();
+      await issueFree();
+      expect(database.usage(`global:${DAY}`)).toBe(8);
+    });
+
+    it("still reclaims a stale review and admits its recovery run", async () => {
+      const database = install();
+      const { trial, initial } = await issueFree();
+      await admitFirstReview(initial);
+      database.run(initial.runId)!.updated_at = new Date(Date.now() - 600_000);
+      failNext(database, BUCKET_LOCK);
+
+      const child = await issueReviewOnlyAuthoringRun({
+        ...binding,
+        trialIdentity: trial,
+        priorRunId: initial.runId,
+        reclaimStaleReview: true,
+        initialRevision: 1,
+        initialSceneDigest: completedDigest,
+      });
+
+      expect(database.run(initial.runId)).toMatchObject({
+        phase: "failed",
+        remaining_review_slots: 2,
+      });
+      expect(database.run(child.runId)?.phase).toBe("completed");
+      // Nothing returned; the recovery run's own claim still charged.
+      expect(database.usage(`global:${DAY}`)).toBe(4 + 1);
+      expect(database.usage(`visitor:${DAY}:${visitorHash}`)).toBe(2);
+    });
+  });
+
+  describe("free runs that expire without a terminal transition", () => {
+    it("returns an unreviewed run's unused units once, at the next free admission", async () => {
+      const database = install();
+      const { initial } = await issueFree();
+      await completeInitialAuthoringRun({
+        ...initial,
+        revision: 1,
+        sceneBindingDigest: completedDigest,
+      });
+      const updatedAt = database.run(initial.runId)!.updated_at;
+      expireRuns();
+
+      // Two admissions race; the expired reservation returns once.
+      await Promise.all([issueFree(), issueFree()]);
+
+      expect(database.run(initial.runId)).toMatchObject({
+        phase: "completed",
+        remaining_review_slots: 0,
+        updated_at: updatedAt,
+      });
+      expect(database.usage(`global:${DAY}`)).toBe(3 * 4 - 3);
+      // The expired run's prompt stays charged.
+      expect(database.usage(`visitor:${DAY}:${visitorHash}`)).toBe(3);
+      await issueFree();
+      expect(database.usage(`global:${DAY}`)).toBe(4 * 4 - 3);
+    });
+
+    it.each([
+      {
+        name: "an initial phase that never finished",
+        returned: 3,
+        prepare: async () => (await issueFree()).initial.runId,
+      },
+      {
+        name: "an initial phase after one continuation",
+        returned: 2,
+        prepare: async () => {
+          const { initial } = await issueFree();
+          await claimInitialContinuation(initial);
+          return initial.runId;
+        },
+      },
+      {
+        name: "a review that never completed",
+        returned: 2,
+        prepare: async () => {
+          const { initial } = await issueFree();
+          await admitFirstReview(initial);
+          return initial.runId;
+        },
+      },
+      {
+        name: "a recovery run that was never reviewed",
+        returned: 1,
+        prepare: async () => {
+          const { trial, initial } = await issueFree();
+          await completeInitialAuthoringRun({
+            ...initial,
+            revision: 1,
+            sceneBindingDigest: completedDigest,
+          });
+          await failAuthoringRun({ ...initial, trialIdentity: trial });
+          const child = await issueReviewOnlyAuthoringRun({
+            ...binding,
+            trialIdentity: trial,
+            priorRunId: initial.runId,
+            initialRevision: 1,
+            initialSceneDigest: completedDigest,
+          });
+          return child.runId;
+        },
+      },
+    ])("returns $returned units for $name", async ({ prepare, returned }) => {
+      const database = install();
+      const runId = await prepare();
+      const charged = database.usage(`global:${DAY}`)!;
+      expireRuns();
+
+      await issueFree();
+
+      expect(database.run(runId)?.remaining_review_slots).toBe(0);
+      expect(database.usage(`global:${DAY}`)).toBe(charged + 4 - returned);
+    });
+
+    it("leaves live runs, linked-provider runs and runs expired over a day ago alone", async () => {
+      const database = install();
+      const old = await issueFree();
+      expireRuns(24 * 60 + 30);
+      const today = NEXT_DAY;
+      const linked = { ...binding, provider: "openrouter" as const };
+      const linkedRun = await issueAuthoringRun({
+        ...linked,
+        initialRevision: 0,
+        initialSceneDigest: initialDigest,
+      });
+      expireRuns();
+      const live = await issueFree(claimIdentity(today));
+
+      expect(database.run(old.initial.runId)?.remaining_review_slots).toBe(3);
+      expect(database.run(linkedRun.runId)?.remaining_review_slots).toBe(3);
+      expect(database.run(live.initial.runId)?.remaining_review_slots).toBe(3);
+      expect(database.usage(`global:${DAY}`)).toBe(4);
+      expect(database.usage(`global:${today}`)).toBe(4);
+    });
+
+    it("zeroes a run created near midnight but returns nothing", async () => {
+      const database = install();
+      vi.setSystemTime(new Date(`${DAY}T23:55:00.000Z`));
+      const { initial } = await issueFree();
+      vi.setSystemTime(new Date(`${NEXT_DAY}T00:20:00.000Z`));
+
+      await issueFree(claimIdentity(NEXT_DAY));
+
+      expect(database.run(initial.runId)?.remaining_review_slots).toBe(0);
+      expect(database.usage(`global:${DAY}`)).toBe(4);
+      expect(database.usage(`global:${NEXT_DAY}`)).toBe(4);
+    });
+
+    it("locks expired runs before any bucket and buckets in sorted key order", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const database = install();
+      await issueFree();
+      vi.setSystemTime(new Date(`${NEXT_DAY}T08:00:00.000Z`));
+      // Leave the previous day's run unreleased, so one release covers two days.
+      failNext(database, EXPIRED_RUN_SELECT);
+      await issueFree(claimIdentity(NEXT_DAY));
+      warn.mockRestore();
+      vi.setSystemTime(new Date(`${NEXT_DAY}T11:00:00.000Z`));
+      const before = database.statements.length;
+
+      const { trial } = await issueFree(claimIdentity(NEXT_DAY));
+
+      const admission = database.statements.slice(before);
+      const sweep = admission.findIndex(({ text }) =>
+        text.endsWith("FOR UPDATE SKIP LOCKED"),
+      );
+      const locks = admission
+        .map(({ text, params }, index) => ({ text, key: params[0], index }))
+        .filter(({ text }) => text === BUCKET_LOCK);
+      expect(sweep).toBeGreaterThanOrEqual(0);
+      expect(locks[0].index).toBeGreaterThan(sweep);
+      const order = locks.map(({ key }) => String(key));
+      expect(order).toEqual([
+        `global:${DAY}`,
+        `global:${NEXT_DAY}`,
+        ...[...keys(trial)].sort((a, b) => a.localeCompare(b)),
+      ]);
+      expect(order).toEqual([...order].sort((a, b) => a.localeCompare(b)));
+      expect(database.usage(`global:${DAY}`)).toBe(4 - 3);
+      expect(database.usage(`global:${NEXT_DAY}`)).toBe(4 - 3 + 4);
+    });
+
+    it("returns expired reservations on request, outside an admission", async () => {
+      const database = install();
+      const { initial } = await issueFree();
+      await expect(releaseExpiredFreeAuthoringRuns()).resolves.toBe(0);
+      expireRuns();
+
+      await expect(releaseExpiredFreeAuthoringRuns()).resolves.toBe(3);
+      expect(database.run(initial.runId)?.remaining_review_slots).toBe(0);
+      expect(database.usage(`global:${DAY}`)).toBe(1);
+      await expect(releaseExpiredFreeAuthoringRuns()).resolves.toBe(0);
+      expect(database.usage(`global:${DAY}`)).toBe(1);
+    });
+
+    it("reports nothing returned, without throwing, when the database is unavailable", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        state.database.mockReturnValue({
+          connect: async () => {
+            throw Object.assign(Error("connection refused"), {
+              code: "ECONNREFUSED",
+            });
+          },
+        });
+        await expect(releaseExpiredFreeAuthoringRuns()).resolves.toBe(0);
+        expect(warn).toHaveBeenCalledWith(
+          JSON.stringify({
+            type: "free_authoring_units_unreturned",
+            runId: null,
+            code: "ECONNREFUSED",
+          }),
+        );
+      } finally {
+        warn.mockRestore();
+      }
+    });
+
+    it("releases a bounded batch per admission", async () => {
+      const database = install();
+      const roomy = claimIdentity(DAY, 20);
+      for (let index = 0; index < 9; index += 1) await issueFree(roomy);
+      expireRuns();
+
+      await issueFree(roomy);
+      expect(database.usage(`global:${DAY}`)).toBe(10 * 4 - 8 * 3);
+      await issueFree(roomy);
+      expect(database.usage(`global:${DAY}`)).toBe(11 * 4 - 9 * 3);
+    });
+
+    it("never blocks the admission when the release fails", async () => {
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      try {
+        const database = install();
+        const { initial } = await issueFree();
+        expireRuns();
+        failNext(database, EXPIRED_RUN_SELECT);
+
+        const admitted = await issueFree();
+
+        expect(database.run(admitted.initial.runId)?.phase).toBe("active");
+        expect(database.run(initial.runId)?.remaining_review_slots).toBe(3);
+        expect(database.usage(`global:${DAY}`)).toBe(8);
+        expect(warn).toHaveBeenCalledWith(
+          JSON.stringify({
+            type: "free_authoring_units_unreturned",
+            runId: null,
+            code: "55P03",
+          }),
+        );
+        // The next admission retries it.
+        await issueFree();
+        expect(database.run(initial.runId)?.remaining_review_slots).toBe(0);
+        expect(database.usage(`global:${DAY}`)).toBe(12 - 3);
+      } finally {
+        warn.mockRestore();
+      }
+    });
   });
 });

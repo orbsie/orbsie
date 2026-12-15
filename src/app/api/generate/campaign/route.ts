@@ -55,6 +55,7 @@ import {
   type CampaignRunBinding,
 } from "@/lib/server/campaign-run-budget";
 import { generateCampaignStage } from "@/lib/server/campaign-stage-generation";
+import { releaseExpiredFreeAuthoringRuns } from "@/lib/server/authoring-run-ledger";
 import { isFreeCampaignSupported } from "@/lib/generation-connection";
 import { isRecommendedModel } from "@/lib/model-modes";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
@@ -344,7 +345,10 @@ export async function POST(request: Request) {
         const free = await requireFreeCampaignProvider();
         const visitor = trialIdentity(request);
         if (!trialCookie) trialCookie = visitor.cookie;
-        const allowance = await trialAllowance(visitor);
+        let allowance = await trialAllowance(visitor);
+        // Expired, unused run reservations may be all that fills the pool.
+        if (allowance.capacity && (await releaseExpiredFreeAuthoringRuns()) > 0)
+          allowance = await trialAllowance(visitor);
         availableTrial = allowance.remaining;
         if (availableTrial < 1)
           throw allowance.capacity

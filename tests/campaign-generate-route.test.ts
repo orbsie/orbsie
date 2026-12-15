@@ -39,6 +39,7 @@ import {
   finishCampaignRunBudget,
   startCampaignRunBudget,
 } from "../src/lib/server/campaign-run-budget";
+import { releaseExpiredFreeAuthoringRuns } from "../src/lib/server/authoring-run-ledger";
 import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-config";
 import {
   claimTrial,
@@ -61,6 +62,11 @@ vi.mock(import("../src/lib/server/trial"), async (original) => ({
   trialAllowance: vi.fn(async () => ({ remaining: 25, capacity: false })),
   claimTrial: vi.fn(async () => 24),
   refundTrial: vi.fn(async () => 25),
+}));
+
+vi.mock(import("../src/lib/server/authoring-run-ledger"), async (original) => ({
+  ...(await original()),
+  releaseExpiredFreeAuthoringRuns: vi.fn(async () => 0),
 }));
 
 vi.mock(import("../src/lib/server/campaign-run-budget"), async (original) => ({
@@ -1269,6 +1275,7 @@ it("runs a free multi-level campaign on the configured OpenAI free model and enf
   });
   vi.mocked(claimTrial).mockResolvedValue(11);
   vi.mocked(refundTrial).mockClear();
+  vi.mocked(releaseExpiredFreeAuthoringRuns).mockClear();
 
   const started = await post({
     action: "start",
@@ -1341,6 +1348,9 @@ it("runs a free multi-level campaign on the configured OpenAI free model and enf
   });
   expect(TrialExhausted).toBeDefined();
 
+  // Neither a personal cap nor a full pool tries to release reservations.
+  expect(releaseExpiredFreeAuthoringRuns).not.toHaveBeenCalled();
+
   // Only the shared pool is empty: the visitor still has prompts.
   vi.mocked(trialAllowance).mockResolvedValueOnce({
     remaining: 0,
@@ -1358,6 +1368,20 @@ it("runs a free multi-level campaign on the configured OpenAI free model and enf
     resetAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/),
   });
   expect(capacityJson.error).toMatch(/at capacity/);
+  // Nothing expired to return, so the allowance is not read again.
+  expect(releaseExpiredFreeAuthoringRuns).toHaveBeenCalledOnce();
+
+  // A pool full only of expired, unused reservations reopens at the start.
+  vi.mocked(releaseExpiredFreeAuthoringRuns).mockResolvedValueOnce(3);
+  vi.mocked(trialAllowance)
+    .mockResolvedValueOnce({ remaining: 0, capacity: true })
+    .mockResolvedValueOnce({ remaining: 3, capacity: false });
+  const reopened = await post(
+    { action: "start", provider: "free", project: base, prompt },
+    cookie,
+  );
+  expect(reopened.status).toBe(200);
+  expect(releaseExpiredFreeAuthoringRuns).toHaveBeenCalledTimes(2);
 
   // The shared pool runs out mid-campaign, at a stage's own claim.
   const inferenceCalls = inference.mock.calls.length;

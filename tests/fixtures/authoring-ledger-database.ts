@@ -2,10 +2,12 @@
  * In-memory stand-in for the authoring-run and trial-usage tables.
  *
  * Transactions run one at a time (a stricter model than PostgreSQL row locks)
- * and ROLLBACK restores the state seen at BEGIN. Each run-row statement keeps
- * the WHERE guards of the real SQL, so a stale phase or slot count changes no
- * row, and every statement is logged so tests can check lock order. Any
- * statement the fixture does not know fails the test.
+ * and ROLLBACK restores the state seen at BEGIN. Savepoints follow PostgreSQL:
+ * after a failed statement every command but ROLLBACK or ROLLBACK TO SAVEPOINT
+ * fails, and COMMIT of such a transaction rolls it back. Each run-row
+ * statement keeps the WHERE guards of the real SQL, so a stale phase or slot
+ * count changes no row, and every statement is logged so tests can check lock
+ * order. Any statement the fixture does not know fails the test.
  */
 
 type Phase =
@@ -78,10 +80,38 @@ export function authoringLedgerDatabase() {
     };
   }
 
+  /** The CHECK constraints of orbsie_authoring_runs that slots can break. */
+  function violatesCheck(run: FakeRun) {
+    return (
+      (run.review_profile === "standard" &&
+        (run.remaining_review_slots < 0 || run.remaining_review_slots > 3)) ||
+      (run.phase === "finalized" && run.remaining_review_slots !== 0) ||
+      (run.phase === "failed" && run.failed_at === null) ||
+      (run.phase_token_hash === null) !== (run.phase_token_expires_at === null)
+    );
+  }
+
   function execute(rawText: string, params: unknown[]): Result {
     const text = normalize(rawText);
     statements.push({ text, params });
     hooks.beforeStatement?.(text, params);
+    if (!/^(UPDATE|INSERT INTO) orbsie_authoring_runs /.test(text))
+      return apply(text, params);
+    const before = copyState().runs;
+    const result = apply(text, params);
+    if ([...runs.values()].some(violatesCheck)) {
+      runs = before;
+      throw Object.assign(
+        Error(
+          'new row for relation "orbsie_authoring_runs" violates check constraint',
+        ),
+        { code: "23514" },
+      );
+    }
+    return result;
+  }
+
+  function apply(text: string, params: unknown[]): Result {
     const at = now();
     if (text.startsWith("SET LOCAL ")) return ok();
 
@@ -375,11 +405,6 @@ export function authoringLedgerDatabase() {
         detached_review_payload: null,
         detached_review_pending_save: false,
         updated_at: at,
-        ...(text.includes(
-          "remaining_review_slots=CASE WHEN provider='free' THEN 0 ELSE remaining_review_slots END",
-        ) && run.provider === "free"
-          ? { remaining_review_slots: 0 }
-          : {}),
       });
       return ok([], 1);
     }
@@ -405,15 +430,59 @@ export function authoringLedgerDatabase() {
         phase_token_hash: null,
         phase_token_expires_at: null,
         updated_at: at,
-        ...(text.includes(
-          "remaining_review_slots=CASE WHEN provider='free' THEN 0 ELSE remaining_review_slots END",
-        ) && run.provider === "free"
-          ? { remaining_review_slots: 0 }
-          : {}),
       });
       return ok([], 1);
     }
+    if (
+      text ===
+      "SELECT run_id,phase,remaining_review_slots,recovered_from_run_id,created_at FROM orbsie_authoring_runs WHERE provider='free' AND remaining_review_slots > 0 AND expires_at <= statement_timestamp() AND expires_at > statement_timestamp() - interval '1 day' ORDER BY expires_at LIMIT $1 FOR UPDATE SKIP LOCKED"
+    ) {
+      const dayAgo = at.getTime() - 24 * 60 * 60 * 1000;
+      return ok(
+        [...runs.values()]
+          .filter(
+            (run) =>
+              run.provider === "free" &&
+              run.remaining_review_slots > 0 &&
+              run.expires_at <= at &&
+              run.expires_at.getTime() > dayAgo,
+          )
+          .sort((a, b) => a.expires_at.getTime() - b.expires_at.getTime())
+          .slice(0, Number(params[0]))
+          .map((run) => ({
+            run_id: run.run_id,
+            phase: run.phase,
+            remaining_review_slots: run.remaining_review_slots,
+            recovered_from_run_id: run.recovered_from_run_id,
+            created_at: run.created_at,
+          })),
+      );
+    }
+    if (
+      text ===
+      "UPDATE orbsie_authoring_runs SET remaining_review_slots=0 WHERE run_id=$1 AND provider='free' AND remaining_review_slots=$2"
+    ) {
+      const run = runs.get(String(params[0]));
+      if (
+        !run ||
+        run.provider !== "free" ||
+        run.remaining_review_slots !== Number(params[1])
+      )
+        return ok([], 0);
+      run.remaining_review_slots = 0;
+      return ok([], 1);
+    }
     throw Error(`Unhandled synthetic ledger statement: ${text}`);
+  }
+
+  type State = { runs: Map<string, FakeRun>; usage: Map<string, number> };
+  function copyState(state: State = { runs, usage }): State {
+    return {
+      runs: new Map(
+        [...state.runs].map(([id, run]) => [id, structuredClone(run)]),
+      ),
+      usage: new Map(state.usage),
+    };
   }
 
   async function connect() {
@@ -422,35 +491,72 @@ export function authoringLedgerDatabase() {
     tail = new Promise<void>((resolve) => (release = resolve));
     await previous;
     transactions += 1;
-    let snapshot:
-      { runs: Map<string, FakeRun>; usage: Map<string, number> } | undefined;
+    let snapshot: State | undefined;
+    let savepoints: (State & { name: string })[] = [];
+    let aborted = false;
     let released = false;
+    const restore = (state: State) => {
+      runs = state.runs;
+      usage = state.usage;
+    };
+    const endTransaction = (keep: boolean) => {
+      if (!keep && snapshot) restore(snapshot);
+      snapshot = undefined;
+      savepoints = [];
+      aborted = false;
+      return ok();
+    };
+    const savepointIndex = (name: string) => {
+      const index = savepoints.findLastIndex((entry) => entry.name === name);
+      if (index < 0) throw Error(`savepoint "${name}" does not exist`);
+      return index;
+    };
     return {
       async query(text: string, params: unknown[] = []) {
         // Yield like a network round trip so concurrent callers interleave.
         await Promise.resolve();
         if (text === "BEGIN") {
-          snapshot = {
-            runs: new Map(
-              [...runs].map(([id, run]) => [id, structuredClone(run)]),
+          snapshot = copyState();
+          return ok();
+        }
+        // PostgreSQL turns COMMIT of a failed transaction into ROLLBACK.
+        if (text === "COMMIT") return endTransaction(!aborted);
+        if (text === "ROLLBACK") return endTransaction(false);
+        const savepoint =
+          /^(SAVEPOINT|RELEASE SAVEPOINT|ROLLBACK TO SAVEPOINT) (\w+)$/.exec(
+            text,
+          );
+        if (savepoint?.[1] === "ROLLBACK TO SAVEPOINT") {
+          statements.push({ text, params });
+          const index = savepointIndex(savepoint[2]);
+          restore(copyState(savepoints[index]));
+          savepoints = savepoints.slice(0, index + 1);
+          aborted = false;
+          return ok();
+        }
+        if (aborted)
+          throw Object.assign(
+            Error(
+              "current transaction is aborted, commands ignored until end of transaction block",
             ),
-            usage: new Map(usage),
-          };
+            { code: "25P02" },
+          );
+        if (savepoint?.[1] === "SAVEPOINT") {
+          statements.push({ text, params });
+          savepoints.push({ ...copyState(), name: savepoint[2] });
           return ok();
         }
-        if (text === "COMMIT") {
-          snapshot = undefined;
+        if (savepoint?.[1] === "RELEASE SAVEPOINT") {
+          statements.push({ text, params });
+          savepoints = savepoints.slice(0, savepointIndex(savepoint[2]));
           return ok();
         }
-        if (text === "ROLLBACK") {
-          if (snapshot) {
-            runs = snapshot.runs;
-            usage = snapshot.usage;
-          }
-          snapshot = undefined;
-          return ok();
+        try {
+          return execute(text, params);
+        } catch (error) {
+          if (snapshot) aborted = true;
+          throw error;
         }
-        return execute(text, params);
       },
       release() {
         if (released) return;
