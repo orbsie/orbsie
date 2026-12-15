@@ -28,7 +28,13 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
 
 ## Best-in-class integration (lead: Claude, branch `claude/best-in-class-20261214`, merged to `main`)
 
-- **Live on `https://orbsie.com`** from `main` (`516e9c1d` and later). Packages: WP00 green suite; WP01 publish and server hardening; WP02 never lose work (kept drafts, prompt preservation, optimistic submit); WP03 select-and-change loop; WP04 smooth building; WP05 living-world look; WP06 mobile play and browser Back; WP07 stream resilience and fair free tier; WP08 modeling kernel; WP10 map-grade navigation (eased camera, compass, follow construction); WP11 rendering on phones (context-loss restore, idle cadence, light pool); WP12 signature descent (parcelDescentPose); WP13 shader warm-up during the landing idle (`src/lib/shader-warmup.ts`, with one workspace PMREM generator per renderer); WP14 app-shell slice subscriptions (`src/components/shell/`; the shell reads `selectShellState` and narrow selectors, never `useOrb()` whole). WP15 free-run settlement: a review-bound free run settles in its terminal transition, behind a savepoint. Unspent shared units return to the claim day; the prompt is refunded only for a provider failure before output. Expired runs are released by later admissions and by `/api/trial` at capacity. Not yet run against real PostgreSQL: the 3 two-connection row-lock cases in `tests/authoring-run-ledger-database.test.ts` (they install triggers, so use a dedicated test database). In progress: wave 5 (WP16 framing and notices, WP17 look, WP18 jump forgiveness, WP19 burst smoothness), branched from `39b22bd9`. Open owner decision: WP12 proposes removing molten, lunar and neon from the default landing-theme pool.
+- **Live on `https://orbsie.com`** from `main` (`516e9c1d` and later). Packages: WP00 green suite; WP01 publish and server hardening; WP02 never lose work (kept drafts, prompt preservation, optimistic submit); WP03 select-and-change loop; WP04 smooth building; WP05 living-world look; WP06 mobile play and browser Back; WP07 stream resilience and fair free tier; WP08 modeling kernel; WP10 map-grade navigation (eased camera, compass, follow construction); WP11 rendering on phones (context-loss restore, idle cadence, light pool); WP12 signature descent (parcelDescentPose); WP13 shader warm-up during the landing idle (`src/lib/shader-warmup.ts`, with one workspace PMREM generator per renderer); WP14 app-shell slice subscriptions (`src/components/shell/`; the shell reads `selectShellState` and narrow selectors, never `useOrb()` whole). WP15 free-run settlement: a review-bound free run settles in its terminal transition, behind a savepoint. Unspent shared units return to the claim day; the prompt is refunded only for a provider failure before output. Expired runs are released by later admissions and by `/api/trial` at capacity. Not yet run against real PostgreSQL: the 3 two-connection row-lock cases in `tests/authoring-run-ledger-database.test.ts` (they install triggers, so use a dedicated test database). Wave 5:
+  - WP16: the world frames to the view clear of notices, and notices take a reserved band of at most 20% of the view; a selected object still frames at the 4 m minimum.
+  - WP17: sunlit-glade outskirts, clumped grass, grounded contact shades and rings that fade with height; the collectible tint goes only on single-colour bodies.
+  - WP18: coyote time and jump buffering, plus a bounded landing squash. The strict-trace digests in `tests/gameplay-strict-trace.test.ts` pin strict physics: re-record them, with a stated reason, for any intended change.
+  - WP19: a formation preparation queue with a 6 ms frame budget that commits through `flushSync`, and store record application that yields every 8 ms.
+  - Residency now keeps visible collectibles, goals and batchable catalog copies as full formations (`preferredIds` in `src/lib/formation-residency.ts`).
+- **Open owner decision:** WP12 proposes removing molten, lunar and neon from the default landing-theme pool.
 - **Database:** the additive `publish_attempts` table is applied in development and production. The publish route also checks `to_regclass('public.publish_attempts')` and falls back to the legacy quota check if the table is missing.
 - **Free tier** (no migration; keys in `orbsie_trial_usage`): 10 prompts per visitor per UTC day (`FREE_PROMPTS_VISITOR_DAILY_LIMIT`), 100 per network (`FREE_PROMPTS_NETWORK_DAILY_LIMIT`), and the 100-unit shared pool. See `docs/free-prompts.md`.
 - **Release checks for each merge:**
@@ -39,14 +45,22 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
 - **Pulling:** pull before deploying from any checkout. A local `main` behind `origin/main` would roll production back.
 - **Warm-globe memory:** WP12 keeps the landing globe resident in the workspace for an instant return: about 36-47 MB on the high tier and 10-13 MB compact. It stays warm only with `deviceMemory >= 4` or a fine pointer.
 - **Known follow-ups:**
-  - seed contrast on pale themes (a contact-shadow disc);
   - cloned BufferGeometry shares `userData` with cached templates;
   - trackpad two-finger pan;
   - camera easing on the software renderer;
   - a dithered globe fade;
   - formation particle instantiation still makes one 50-66 ms task at 4x CPU throttle (spread it across frames);
   - Play mode still re-renders the shell on each store change, because campaign playback reads progress at render;
-  - `verify-fresh-flagship-gameplay.mjs` still uses a legacy inline fixture.
+  - `verify-fresh-flagship-gameplay.mjs` still uses a legacy inline fixture;
+  - the Create submit task takes 136-199 ms at 4x CPU throttle (split the workspace mount out of the submit event);
+  - end-of-build save completion takes 36-65 ms at 4x (zod parse and the IndexedDB history write);
+  - with 100 objects at 4x, an Undo click takes 290-350 ms and each streamed `set_material` record takes 24-54 ms;
+  - burst completion at 4x is 1.25-1.5 s, against about 1 s before WP19, because shapes commit one per frame;
+  - the ringed-gas-giant descent continuity is ΔE 10.39 against a limit of 10, so the look check reports it;
+  - the cost of the compact tier is not measured on a real Android device;
+  - on phones 360 px wide or less, a notice of 3+ lines covers top-bar buttons until it is dismissed;
+  - WP15: a review-only recovery prompt is never refunded, and a refund that times out on a finalized run keeps its units charged;
+  - the pre-existing verifier failures are `verify-moving-bounce.mjs` (expects the old resume prompt), `verify-saved-bounce-route.mjs`, `verify-selected-object-framing-browser.mjs` (software-renderer click) and `verify-editor-overlay-framing-browser.mjs` (CSS modules).
 
 ## Operating notes
 
