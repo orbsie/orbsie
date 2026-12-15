@@ -11,6 +11,10 @@ vi.mock("idb-keyval", () => ({
 
 import { blankProject, projectSchema, type Project } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
+import { compileAuthoringPlan } from "../src/lib/authoring-plan";
+import { evaluateAuthoringContract } from "../src/lib/authoring-contract";
+import { wasFollowUpApplied } from "../src/lib/follow-up-draft";
+import type { LocalBuildResume } from "../src/lib/local-build-checkpoint";
 import {
   compactProjectMessages,
   isMessageSummary,
@@ -119,4 +123,127 @@ it("folds an earlier summary into one summary entry", () => {
     /^Earlier conversation \(198 messages\) summarized\./,
   );
   expect(twice.messages[0].text.length).toBeLessThanOrEqual(5000);
+});
+
+it("records a queued follow-up at the index its request lands on after compaction", async () => {
+  const world = longLivedWorld(500);
+  expect(await orb.getState().load(world)).toBe(true);
+  relayEdit(world.entities[0].id);
+  // submit() records this index before run() folds the transcript.
+  const messageIndex = compactProjectMessages(world).messages.length;
+
+  await orb.getState().run("Make the tree pink");
+
+  const saved = orb.getState().project;
+  expect(saved.messages[messageIndex]).toEqual({
+    role: "user",
+    text: "Make the tree pink",
+  });
+  const draft = {
+    projectId: world.id,
+    accountId: null,
+    text: "Make the tree pink",
+    selected: null,
+    attempt: { revision: world.revision, messageIndex },
+  };
+  expect(wasFollowUpApplied(draft, saved)).toBe(true);
+  // The pre-compaction index would bring an applied follow-up back.
+  expect(
+    wasFollowUpApplied(
+      { ...draft, attempt: { ...draft.attempt, messageIndex: 500 } },
+      saved,
+    ),
+  ).toBe(false);
+});
+
+it("continues a held build checkpoint with a long transcript as a resume", async () => {
+  const plan = compileAuthoringPlan(
+    {
+      type: "authoring_plan",
+      version: 1,
+      intent: "object",
+      design: { purpose: "An editable platform", scale: "One metre wide" },
+      requirements: [
+        {
+          id: "width",
+          kind: "entity-dimensions",
+          target: "platform",
+          axis: "x",
+          min: 0.99,
+          max: 1.01,
+        },
+        { id: "silhouette", kind: "visual", summary: "A crisp silhouette" },
+      ],
+      steps: [
+        {
+          id: "build",
+          summary: "Build the platform",
+          targets: ["platform"],
+          dependsOn: [],
+          requirements: ["width", "silhouette"],
+        },
+      ],
+    },
+    [],
+  );
+  const project = projectSchema.parse({
+    ...longLivedWorld(495),
+    entities: [
+      {
+        id: "platform",
+        label: "Platform",
+        position: [0, 0, 0],
+        geometry: { kind: "platform", detail: "refined" },
+        stage: "ready",
+      },
+    ],
+  });
+  project.authoring = {
+    plan,
+    progress: evaluateAuthoringContract(plan, project),
+  };
+  const resume = {
+    version: 1,
+    runId: crypto.randomUUID(),
+    sequence: 2,
+    prompt: "Build a platform. Make the platform silhouette crisp.",
+    plan,
+    completedStepIds: ["build"],
+    remainingRequirementIds: ["silhouette"],
+  } satisfies LocalBuildResume;
+  db.values.set("orbsie-history", {
+    [project.id]: { project, buildResume: resume, history: [], future: [] },
+  });
+  expect(await orb.getState().load(project)).toBe(true);
+  const held = orb.getState().generationRecovery!;
+  expect(held.localBuildCheckpoint).toBe(true);
+  const fetcher = vi.fn(async (_url: string, _init?: RequestInit) =>
+    Response.json(
+      { error: "No allowance remains", code: "FREE_LIMIT_REACHED" },
+      { status: 429 },
+    ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+
+  await orb.getState().run(held.prompt, {
+    provider: "free",
+    model: "",
+    key: "",
+    authoringPlan: true,
+    authoringCheckpoints: true,
+  });
+
+  const body = JSON.parse(fetcher.mock.calls[0][1]!.body as string);
+  // The run resumed the checkpoint instead of starting a fresh edit, on a
+  // transcript folded under the cap.
+  expect(body.authoringResume).toEqual({ completedStepIds: ["build"] });
+  expect(body.project.messages.length).toBeLessThanOrEqual(PROJECT_MESSAGE_CAP);
+  expect(body.project.messages.filter(isMessageSummary)).toHaveLength(1);
+  // The refused attempt keeps the checkpoint for the next Continue building.
+  expect(orb.getState().generationRecovery).toEqual(
+    expect.objectContaining({
+      localBuildCheckpoint: true,
+      prompt: held.prompt,
+    }),
+  );
 });

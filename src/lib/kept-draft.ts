@@ -1,4 +1,6 @@
+import { z } from "zod";
 import { withoutStaleAuthoringProgress } from "./authoring-contract";
+import type { GenerationRun } from "./generation-journal";
 import { committed, projectSchema, type Project } from "./protocol";
 
 /** The saved project schema caps the transcript at this many messages. */
@@ -27,6 +29,44 @@ export function keptObjectsCopy(finished: number) {
   return `Kept ${finished} finished object${finished === 1 ? "" : "s"}.`;
 }
 
+/**
+ * The account save a signed-in run started from. Its kept draft holds only
+ * operations the journal acknowledged on top of that save, so the next run may
+ * continue from it while that save and run are still the latest.
+ */
+export const keptCloudBaseSchema = z.strictObject({
+  runId: z.string().min(1).max(80),
+  accountId: z.string().min(1).max(256),
+  baseRevision: z.number().int().nonnegative(),
+  baseSnapshotToken: z.string().regex(/^[a-f0-9]{64}$/),
+});
+export type KeptCloudBase = z.infer<typeof keptCloudBaseSchema>;
+
+/** Admit a kept draft as the cloud baseline only from its own run and save. */
+export function assertKeptDraftCloudBase(
+  kept: KeptCloudBase,
+  project: Pick<Project, "id" | "revision">,
+  accountId: string,
+  remote: { revision: number; snapshotToken: string },
+  run: GenerationRun,
+) {
+  if (
+    kept.accountId !== accountId ||
+    kept.baseRevision !== remote.revision ||
+    kept.baseSnapshotToken !== remote.snapshotToken ||
+    run.id !== kept.runId ||
+    run.projectId !== project.id ||
+    run.state === "running" ||
+    run.selected !== undefined ||
+    !run.cloudBaselineCurrent ||
+    run.baseRevision !== remote.revision ||
+    project.revision <= remote.revision
+  )
+    throw Error(
+      "The kept objects no longer follow your latest account save. Open the latest account world before continuing.",
+    );
+}
+
 /** Objects the run finished: ready now, and not ready before it started. */
 function finishedEntities(draft: Project, before: Project) {
   const ready = new Set(
@@ -41,10 +81,13 @@ function finishedEntities(draft: Project, before: Project) {
  * Keep the validated work of an interrupted run.
  *
  * Entities still at the seed or coarse stage are removed (or restored to their
- * ready pre-run version), and anything attached to a removed entity is dropped
- * before the snapshot is parsed again. The result keeps the working revision,
- * which is always newer than `before`. Nothing is kept when the run did not
- * finish at least one object, or when the snapshot cannot be made valid.
+ * ready pre-run version), and surface decals on a removed entity are dropped
+ * before the snapshot is parsed again. (Catalog attachments always need a
+ * ready parent, so none can hang from a removed entity.) The result keeps the
+ * working revision, which is always newer than `before`. Game rules that name
+ * a removed entity fall back to the game from before the run. Nothing is kept
+ * when the run did not finish at least one object, or when the snapshot cannot
+ * be made valid.
  */
 export function keepFinishedWork(
   working: Project,
@@ -52,14 +95,19 @@ export function keepFinishedWork(
   message?: string | ((finished: number) => string),
 ): KeptDraft | undefined {
   if (working.id !== before.id || working.revision <= before.revision) return;
-  let draft: Project;
-  try {
-    // Authoring progress belongs to an earlier revision, so the kept draft
-    // never claims the request is complete.
-    draft = withoutStaleAuthoringProgress(committed(working, before));
-  } catch {
-    return;
-  }
+  const settle = (source: Project) => {
+    try {
+      // Authoring progress belongs to an earlier revision, so the kept draft
+      // never claims the request is complete.
+      return withoutStaleAuthoringProgress(committed(source, before));
+    } catch {
+      return undefined;
+    }
+  };
+  // Game rules that name an unfinished object cannot be kept; the game
+  // returns to its version from before the run and the objects stay.
+  const draft = settle(working) ?? settle(withGameFrom(working, before));
+  if (!draft) return;
   const finished = finishedEntities(draft, before);
   if (!finished) return;
   const text = (
@@ -75,6 +123,11 @@ export function keepFinishedWork(
   );
   if (!parsed.success) return;
   return { project: parsed.data, finished };
+}
+
+function withGameFrom(working: Project, before: Project): Project {
+  const { game: _game, ...scene } = working;
+  return before.game ? { ...scene, game: before.game } : scene;
 }
 
 function summarizedCount(message: Project["messages"][number] | undefined) {

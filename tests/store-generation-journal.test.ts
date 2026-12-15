@@ -449,9 +449,24 @@ it.each([
     mocks.browserBuild
       .mockReturnValueOnce(left.promise)
       .mockReturnValueOnce(right.promise);
+    // An account journal records the save each run starts from; objects kept
+    // from a failed run build on that save.
+    const accountJournal: GenerationJournalConnection = {
+      ...journal,
+      accountId: "account-1",
+      checkpointBase: (started) => ({
+        accountId: "account-1",
+        baseRevision: started.baseRevision,
+        baseSnapshotToken: "b".repeat(64),
+      }),
+    };
     const run = useOrb
       .getState()
-      .run("Build the independent pieces", connection, journal);
+      .run(
+        "Build the independent pieces",
+        connection,
+        ending === "later failure" ? accountJournal : journal,
+      );
     await relay.ready();
     try {
       relay.send(reservation("left", "#114488"), geometryFor("left"));
@@ -485,6 +500,12 @@ it.each([
         expect(kept.entities.at(-1)?.stage).toBe("ready");
         expect(useOrb.getState().history.at(-1)).toEqual(baseline);
         expect(useOrb.getState().generationRecovery?.keptFinished).toBe(1);
+        expect(
+          useOrb.getState().draftHistory[kept.id]?.keptCloudBase,
+        ).toMatchObject({
+          accountId: "account-1",
+          baseRevision: baseline.revision,
+        });
       } else
         expect(useOrb.getState().project).toEqual(
           ending === "world change" ? next : baseline,

@@ -141,7 +141,9 @@ import { MAX_SCENE_ENTITIES } from "./scene-transform";
 import {
   compactProjectMessages,
   keepFinishedWork,
+  keptCloudBaseSchema,
   keptObjectsCopy,
+  type KeptCloudBase,
   type KeptDraft,
 } from "./kept-draft";
 import {
@@ -1129,6 +1131,8 @@ type LocalHistory = {
   history: Project[];
   future: Project[];
   buildResume?: LocalBuildResume;
+  /** Lets a signed-in user continue a kept draft from its account save. */
+  keptCloudBase?: KeptCloudBase;
 };
 const HISTORY_LIMIT = 20;
 export type GenerationRecovery = {
@@ -1188,6 +1192,20 @@ function matchingLocalBuildResume(
     JSON.stringify(history.project) === JSON.stringify(project)
   )
     return history.buildResume;
+}
+
+/** The account save a kept draft builds on, while that draft is unchanged. */
+export function matchingKeptCloudBase(
+  history: LocalHistory | undefined,
+  project: Project,
+): KeptCloudBase | undefined {
+  if (
+    history?.keptCloudBase &&
+    history.project.id === project.id &&
+    history.project.revision === project.revision &&
+    JSON.stringify(history.project) === JSON.stringify(project)
+  )
+    return history.keptCloudBase;
 }
 
 function localBuildRecovery(
@@ -1310,11 +1328,13 @@ function readLocalHistory(
         : [];
     });
   const buildResume = localBuildResumeSchema.safeParse(record.buildResume);
+  const keptCloudBase = keptCloudBaseSchema.safeParse(record.keptCloudBase);
   return {
     project: saved.data,
     history: valid(record.history),
     future: valid(record.future, true),
     ...(buildResume.success ? { buildResume: buildResume.data } : {}),
+    ...(keptCloudBase.success ? { keptCloudBase: keptCloudBase.data } : {}),
   };
 }
 interface State {
@@ -1572,6 +1592,30 @@ async function withDraftWriteLock(
     write,
   );
 }
+const LOCAL_RECOVERY_SUFFIX = " (local recovery)";
+/**
+ * Keep work this tab can no longer save in place (another tab took the world)
+ * as a separate world on this device, so it can never overwrite that tab.
+ */
+function localRecoveryCopy(project: Project): Project {
+  return {
+    ...project,
+    id: crypto.randomUUID(),
+    title: `${project.title.slice(0, 100 - LOCAL_RECOVERY_SUFFIX.length).trimEnd()}${LOCAL_RECOVERY_SUFFIX}`,
+  };
+}
+async function saveLocalRecoveryCopy(copy: Project) {
+  try {
+    await update<Record<string, Project>>("orbsie-library", (library) => ({
+      ...library,
+      [copy.id]: copy,
+    }));
+  } catch {
+    return false;
+  }
+  useOrb.setState((state) => ({ drafts: [copy, ...state.drafts] }));
+  return true;
+}
 function draftTitleFromPrompt(prompt: string): string {
   const cleaned = prompt.trim().replace(/\s+/g, " ");
   if (!cleaned) return "A pocketful of sunshine";
@@ -1638,9 +1682,15 @@ let activeAuthoringRun:
       prompt: string;
       selected?: string;
       /** The finished part of this run, ready to keep, with its undo history. */
-      keepFinished: (
-        message: (finished: number) => string,
-      ) => (KeptDraft & { history: Project[] }) | undefined;
+      keepFinished: (message: (finished: number) => string) =>
+        | (KeptDraft & {
+            history: Project[];
+            /** The prompt that finishes the kept objects. */
+            continuation: string;
+            /** The account save a signed-in run's kept objects build on. */
+            cloudBase?: KeptCloudBase;
+          })
+        | undefined;
       publish: (
         kind: AuthoringActivityKind,
         message: string,
@@ -1795,12 +1845,14 @@ export const useOrb = create<State>((setState, getState) => ({
       const snapshot = committed(capturedProject, capturedBaseline);
       const lastHistory = captured.draftHistory[snapshot.id];
       const buildResume = matchingLocalBuildResume(lastHistory, snapshot);
+      const keptCloudBase = matchingKeptCloudBase(lastHistory, snapshot);
       const history = readLocalHistory(
         {
           project: snapshot,
           history: captured.history,
           future: captured.future,
           ...(buildResume ? { buildResume } : {}),
+          ...(keptCloudBase ? { keptCloudBase } : {}),
         },
         snapshot,
       )!;
@@ -1989,15 +2041,28 @@ export const useOrb = create<State>((setState, getState) => ({
         ? [parsed.data]
         : [];
     });
-    const latest = candidates.reduce<Project>(
-      (newest, candidate) =>
-        candidate.revision >= newest.revision ? candidate : newest,
-      committed(project, baseline),
-    );
+    // Only what is saved on this device can be newer than this tab. A
+    // read-only tab's memory can hold unsaved work at a higher revision, which
+    // must never replace the other tab's saved edits.
+    const inMemory = committed(project, baseline);
+    const latest = candidates.length
+      ? candidates.reduce((newest, candidate) =>
+          candidate.revision >= newest.revision ? candidate : newest,
+        )
+      : inMemory;
+    // Newer work this tab could not save is kept as its own world.
+    const unsaved =
+      inMemory.revision > latest.revision
+        ? localRecoveryCopy(inMemory)
+        : undefined;
+    const keptUnsaved = unsaved ? await saveLocalRecoveryCopy(unsaved) : false;
     if (!(await getState().load(latest, false, isCurrent))) return false;
     if (getState().readOnly) return false;
     setState({
-      notice: "You can edit this world here now.",
+      notice:
+        unsaved && keptUnsaved
+          ? `You can edit this world here now. Unsaved changes from this tab were kept as “${unsaved.title}”.`
+          : "You can edit this world here now.",
       saved: candidates.some(
         (candidate) => JSON.stringify(candidate) === JSON.stringify(latest),
       ),
@@ -2292,11 +2357,17 @@ export const useOrb = create<State>((setState, getState) => ({
       run.controller === active &&
       current.project.id === run.projectId;
     // Stop keeps finished objects the same way a failed turn does.
-    const kept =
+    const keptWork =
       ownsRun && !keepVersion && !stoppedResumeRun
         ? run.keepFinished(
             (finished) => `Stopped. ${keptObjectsCopy(finished)}`,
           )
+        : undefined;
+    // A tab that lost this world to another tab keeps them as its own world.
+    const kept = current.readOnly ? undefined : keptWork;
+    const recoveryCopy =
+      current.readOnly && keptWork
+        ? localRecoveryCopy(keptWork.project)
         : undefined;
     const nothingFinished =
       ownsRun && !kept && baseline?.revision === run.initialRevision;
@@ -2306,9 +2377,11 @@ export const useOrb = create<State>((setState, getState) => ({
         ? "Stopped. Your verified levels are playable."
         : kept
           ? `Stopped. ${keptObjectsCopy(kept.finished)}`
-          : nothingFinished
-            ? "Stopped before anything was finished."
-            : "Stopped. Finished objects are safe.";
+          : keptWork && recoveryCopy
+            ? `Stopped. ${keptObjectsCopy(keptWork.finished)} They were saved on this device as “${recoveryCopy.title}”.`
+            : nothingFinished
+              ? "Stopped before anything was finished."
+              : "Stopped. Finished objects are safe.";
     const kind = keepVersion ? "completed" : "cancelled";
     if (keepVersion && run && run.controller === active && baseline)
       run.keepVersion(baseline);
@@ -2355,15 +2428,16 @@ export const useOrb = create<State>((setState, getState) => ({
         ? selected
         : undefined;
     // The stopped prompt stays visible (with Edit & resend) without becoming
-    // part of the saved world. Kept objects keep their prompt in the transcript.
+    // part of the saved world. Kept objects keep their prompt in the transcript,
+    // and resending continues them instead of rebuilding them.
     const stoppedPrompt = run?.prompt.trim();
     const stoppedAttempt: StoppedAttempt | undefined =
       ownsRun && !keepVersion && !stoppedResumeRun && stoppedPrompt
         ? {
             runId: run.runId,
             projectId: committedWorld.id,
-            prompt: stoppedPrompt,
-            ...(run.selected ? { selected: run.selected } : {}),
+            prompt: kept ? kept.continuation : stoppedPrompt,
+            ...(run.selected && !kept ? { selected: run.selected } : {}),
             project: committedWorld,
             ...(kept
               ? {
@@ -2439,12 +2513,33 @@ export const useOrb = create<State>((setState, getState) => ({
             error: "Build stopped at a saved checkpoint.",
           }
         : {}),
-      generationRecovery: buildRecovery,
+      // Continue building or Enter on the refilled prompt finishes the kept
+      // objects; Undo returns to the world before the request.
+      generationRecovery: kept
+        ? {
+            projectId: committedWorld.id,
+            prompt: kept.continuation,
+            checkpoint: committedWorld,
+            keptFinished: kept.finished,
+          }
+        : buildRecovery,
+      ...(kept?.cloudBase && {
+        draftHistory: {
+          ...s.draftHistory,
+          [committedWorld.id]: {
+            project: committedWorld,
+            history: kept.history,
+            future: [],
+            keptCloudBase: kept.cloudBase,
+          },
+        },
+      }),
       notice: message,
       reviewAvailableRevision: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
     });
+    if (recoveryCopy) void saveLocalRecoveryCopy(recoveryCopy);
     if (
       stoppedCampaign ||
       committedWorld.entities.length > 0 ||
@@ -3416,14 +3511,21 @@ export const useOrb = create<State>((setState, getState) => ({
     const { signal } = controller;
     // Fold an old transcript before capturing the run baseline so the
     // journal, review binding and undo history all see the same messages.
-    const before = compactProjectMessages(
-      resumingCampaign
-        ? stateBeforeRun.project
-        : stateBeforeRun.phase === "landing"
-          ? blankProject()
-          : committed(stateBeforeRun.project, baseline),
-    );
-    const priorBuildHistory = stateBeforeRun.draftHistory[before.id];
+    const uncompacted = resumingCampaign
+      ? stateBeforeRun.project
+      : stateBeforeRun.phase === "landing"
+        ? blankProject()
+        : committed(stateBeforeRun.project, baseline);
+    const before = compactProjectMessages(uncompacted);
+    // A held build checkpoint is matched by its exact saved project, so its
+    // record is compacted the same way once this run starts.
+    const storedBuildHistory = stateBeforeRun.draftHistory[before.id];
+    const priorBuildHistory =
+      before !== uncompacted &&
+      storedBuildHistory &&
+      JSON.stringify(storedBuildHistory.project) === JSON.stringify(uncompacted)
+        ? { ...storedBuildHistory, project: before }
+        : storedBuildHistory;
     const resumesBuild =
       localBuildRecovery(priorBuildHistory, before)?.prompt === prompt.trim();
     const resumedBuild = resumesBuild
@@ -3988,6 +4090,13 @@ export const useOrb = create<State>((setState, getState) => ({
     void removePersistedInterruptedReviewContinuation(project.id);
     setState({
       project,
+      ...(priorBuildHistory &&
+        priorBuildHistory !== storedBuildHistory && {
+          draftHistory: {
+            ...getState().draftHistory,
+            [before.id]: priorBuildHistory,
+          },
+        }),
       phase: initial ? "descending" : "editing",
       awaitingCheckedBuild:
         checkpointsRequested && (initial || resumedPlan?.intent === "game"),
@@ -4149,10 +4258,28 @@ export const useOrb = create<State>((setState, getState) => ({
             durableRun.sequence !== cursor.sequence))
       )
         return;
+      // A signed-in run keeps objects only on top of the account save its
+      // journal started from, so the next run can continue from that save.
+      const cloud =
+        journal && durableRun?.cloudBaselineCurrent
+          ? journal.checkpointBase?.(durableRun)
+          : undefined;
+      if (journal && !cloud) return;
       const working = getState().project;
       if (working.id !== project.id) return;
       const kept = keepFinishedWork(working, before, message);
-      return kept && { ...kept, history: undoBaseline };
+      return (
+        kept && {
+          ...kept,
+          history: undoBaseline,
+          continuation: continuesKeptDraft
+            ? prompt
+            : keptDraftContinuation(prompt.trim()),
+          ...(cloud && durableRun
+            ? { cloudBase: { runId: durableRun.id, ...cloud } }
+            : {}),
+        }
+      );
     };
     const noteSceneCommandRejection = (
       error: unknown,
@@ -6305,9 +6432,11 @@ export const useOrb = create<State>((setState, getState) => ({
           sceneFailure,
         });
       }
+      // A tab that lost this world to another tab settles in `finally`.
       if (
         active === controller &&
         !signal.aborted &&
+        !getState().readOnly &&
         getState().project.id === project.id
       ) {
         finishRunExperience(pausedAtOutputLimit ? "paused" : "error");
@@ -6389,9 +6518,7 @@ export const useOrb = create<State>((setState, getState) => ({
         const savedRecovery: GenerationRecovery | undefined = kept
           ? {
               projectId: project.id,
-              prompt: continuesKeptDraft
-                ? prompt
-                : keptDraftContinuation(prompt),
+              prompt: kept.continuation,
               checkpoint,
               keptFinished: kept.finished,
               ...(failureFeedback ? { feedback: failureFeedback } : {}),
@@ -6478,6 +6605,17 @@ export const useOrb = create<State>((setState, getState) => ({
                 matchingLocalBuildResume(buildHistory, checkpoint)
               ? buildHistory.future
               : restoreUi.future,
+          ...(kept?.cloudBase && {
+            draftHistory: {
+              ...getState().draftHistory,
+              [checkpoint.id]: {
+                project: checkpoint,
+                history: kept.history,
+                future: [],
+                keptCloudBase: kept.cloudBase,
+              },
+            },
+          }),
           generationRecovery: recovery,
           failedAuthoringAttempt:
             checkpoint === before &&
@@ -6540,11 +6678,54 @@ export const useOrb = create<State>((setState, getState) => ({
           failureCode: signal.aborted ? "cancelled" : "unknown",
         });
         finishRunExperience("cancelled");
+        // Another tab took this world mid-run, so this tab cannot save here.
+        // Return to the last saved world instead of leaving unsaved work at a
+        // newer revision, and keep finished objects as a separate world.
+        const lostWriter =
+          getState().readOnly && getState().project.id === project.id;
+        const keptElsewhere = lostWriter
+          ? keepFinished(
+              (finished) =>
+                `${keptObjectsCopy(finished)} Another tab took over this world before the build finished.`,
+            )
+          : undefined;
+        const recoveryCopy =
+          keptElsewhere && localRecoveryCopy(keptElsewhere.project);
         controller.abort();
         active = undefined;
         if (activeAuthoringRun?.controller === controller)
           clearActiveAuthoringRun();
+        if (lostWriter) {
+          const restored = baseline?.id === project.id ? baseline : before;
+          const current = getState();
+          setState({
+            project: restored,
+            phase: current.phase === "descending" ? "editing" : current.phase,
+            ...(restored === before
+              ? {
+                  history: preservedUiState.history,
+                  future: preservedUiState.future,
+                }
+              : {}),
+            selected: restored.entities.some(
+              ({ id }) => id === current.selected,
+            )
+              ? current.selected
+              : undefined,
+            awaitingCheckedBuild: undefined,
+            generationRecovery: undefined,
+            failedAuthoringAttempt: undefined,
+          });
+        }
         setState({ building: false, reviewAvailableRevision: undefined });
+        if (
+          keptElsewhere &&
+          recoveryCopy &&
+          (await saveLocalRecoveryCopy(recoveryCopy))
+        )
+          setState({
+            notice: `${keptObjectsCopy(keptElsewhere.finished)} They were saved on this device as “${recoveryCopy.title}”.`,
+          });
       }
     }
   },

@@ -13,6 +13,7 @@ import { blankProject, type Project } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
 
 let orb: typeof import("../src/lib/store").useOrb;
+let keptDraftContinuation: typeof import("../src/lib/store").keptDraftContinuation;
 const encoder = new TextEncoder();
 
 function reserve(id: string) {
@@ -85,7 +86,7 @@ beforeEach(async () => {
   db.values.clear();
   vi.unstubAllGlobals();
   vi.resetModules();
-  orb = (await import("../src/lib/store")).useOrb;
+  ({ useOrb: orb, keptDraftContinuation } = await import("../src/lib/store"));
 }, 60_000);
 
 it("keeps five finished objects when the user stops mid-build", async () => {
@@ -134,15 +135,24 @@ it("keeps five finished objects when the user stops mid-build", async () => {
   ]);
 
   // The stopped prompt is marked in chat, in order, and its progress folds
-  // into the final message.
+  // into the final message. Resending it finishes the kept objects instead
+  // of building them again, and the toast offers Continue building / Undo.
+  const continuation = keptDraftContinuation("Build a harbor market");
   expect(state.stoppedAttempt).toEqual(
     expect.objectContaining({
-      prompt: "Build a harbor market",
+      prompt: continuation,
       projectId: before.id,
       messageIndex: state.project.messages.length - 2,
       project: state.project,
     }),
   );
+  expect(state.stoppedAttempt?.selected).toBeUndefined();
+  expect(state.generationRecovery).toEqual({
+    projectId: before.id,
+    prompt: continuation,
+    checkpoint: state.project,
+    keptFinished: 5,
+  });
   expect(
     state.authoringActivity.filter(({ kind }) => nonterminal(kind)),
   ).toEqual([]);
@@ -235,4 +245,55 @@ it("clears the stopped marker when the next run starts", async () => {
   expect(orb.getState().stoppedAttempt).toBeUndefined();
   orb.getState().stop();
   await next;
+});
+
+it("resends a kept Stop as a continuation, so the kept objects are not built twice", async () => {
+  expect(await orb.getState().load(existingWorld())).toBe(true);
+  heldRelay([...finished(2), reserve("stall-2")]);
+  const generation = orb.getState().run("Build a harbor market");
+  await vi.waitFor(
+    () =>
+      expect(
+        orb.getState().project.entities.some(({ id }) => id === "stall-2"),
+      ).toBe(true),
+    { timeout: 10_000 },
+  );
+  orb.getState().stop();
+  await generation;
+  const stopped = orb.getState();
+  const resend = stopped.stoppedAttempt!.prompt;
+  expect(resend).toBe(keptDraftContinuation("Build a harbor market"));
+  await vi.waitFor(() => expect(orb.getState().saved).toBe(true));
+
+  const fetcher = vi.fn(
+    async (_url: string, _init?: RequestInit) =>
+      new Response(
+        [
+          reserve("stall-7"),
+          shape("stall-7"),
+          { type: "commit_revision", message: "The harbor market is ready." },
+        ]
+          .map((record) => `${JSON.stringify(record)}\n`)
+          .join(""),
+      ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  await orb.getState().run(resend);
+
+  const body = JSON.parse(fetcher.mock.calls[0][1]!.body as string);
+  // The request carries the kept objects and asks only for what remains.
+  expect(body.selected).toBeUndefined();
+  expect(body.project.entities.map(({ id }: { id: string }) => id)).toEqual(
+    expect.arrayContaining(["stall-0", "stall-1"]),
+  );
+  const state = orb.getState();
+  expect(state.generationRecovery).toBeUndefined();
+  expect(
+    state.project.entities
+      .filter(({ id }) => id.startsWith("stall-"))
+      .map(({ id }) => id),
+  ).toEqual(["stall-0", "stall-1", "stall-7"]);
+  expect(
+    state.project.messages.filter(({ role }) => role === "user").at(-1)?.text,
+  ).toBe(resend);
 });
