@@ -219,18 +219,24 @@ export function cachedProceduralGeometrySource(
   return cached;
 }
 
-/** Linear vertex colors per slot, matching entityGeometry's own colors. */
+/**
+ * Linear vertex colors per slot, matching entityGeometry's own colors: a
+ * slot's shade scales whatever color it takes, so a recolor or tint keeps
+ * every tone of a multi-tone part in proportion.
+ */
 function slotPalette(
   source: ProceduralGeometrySource,
   { color, tint }: ProceduralAppearance,
 ) {
   const shared = new Map<string, THREE.Color>();
-  return source.slots.map(({ color: fixed }) => {
+  return source.slots.map(({ color: fixed, shade = 1 }) => {
     const hex = tint ?? fixed ?? color;
-    let value = shared.get(hex);
+    const key = shade === 1 ? hex : `${hex}*${shade}`;
+    let value = shared.get(key);
     if (!value) {
       value = new THREE.Color(hex);
-      shared.set(hex, value);
+      if (shade !== 1) value.multiplyScalar(shade);
+      shared.set(key, value);
     }
     return value;
   });

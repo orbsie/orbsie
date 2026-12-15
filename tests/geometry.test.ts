@@ -655,13 +655,28 @@ describe("adaptive procedural tessellation", () => {
     });
   }
 
+  // Refined built-in kinds now draw the designed kit (procedural-kit.ts),
+  // capped per kind; crystal, platform and pond grew from a few primitives.
+  const kitCaps: Record<string, number> = {
+    tree: 1200,
+    mushroom: 1500,
+    platform: 400,
+    arch: 1400,
+    crystal: 300,
+    pond: 800,
+    flower: 1500,
+    rock: 400,
+  };
+
   it("cuts small-part spheres and keeps every recipe's bounds within 2%", () => {
     const triangles = new Map<string, number>();
     for (const [kind, detail, previous, min, max] of before) {
       const geometry = entityGeometry(recipe(kind, detail));
       const count = geometry.getAttribute("position").count / 3;
       triangles.set(`${kind}:${detail}`, count);
-      expect(count, `${kind}:${detail}`).toBeLessThanOrEqual(previous);
+      expect(count, `${kind}:${detail}`).toBeLessThanOrEqual(
+        (detail === "refined" && kitCaps[kind]) || previous,
+      );
       geometry.computeBoundingBox();
       const box = geometry.boundingBox!;
       const extent = Math.max(...max.map((value, axis) => value - min[axis]));
