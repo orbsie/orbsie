@@ -44,6 +44,51 @@ describe("generation retry feedback", () => {
     ).toContain("tile with no definition");
   });
 
+  it("never blames a free user's own provider", () => {
+    expect(generationFailureCopy("provider-error")).toMatch(
+      /^Your AI provider could not complete this request\./,
+    );
+    const free = generationFailureCopy("provider-error", undefined, undefined, {
+      freeAccess: true,
+    });
+    expect(free).not.toMatch(/your (?:ai )?provider/i);
+    expect(free).toMatch(/Your last working scene is safe\.$/);
+  });
+
+  it("explains an unrequested movement change in plain words", () => {
+    const movement = {
+      protocolSubreason: "edit-scope-rejected",
+      commandType: "set_behavior",
+      issues: [],
+    } as const;
+    expect(
+      generationFailureCopy("parser-failure", undefined, movement, {
+        behaviorNotRequested: "geometry",
+      }),
+    ).toBe(
+      "This edit didn’t ask to change how the object moves, so I left its movement as it was. Nothing was changed.",
+    );
+    expect(
+      generationFailureCopy("parser-failure", undefined, movement, {
+        behaviorNotRequested: "material",
+      }),
+    ).toBe(
+      "This edit was limited to the object’s look, so I didn’t change how it moves. Nothing was changed.",
+    );
+    // A request that asked for movement only saw the model move the wrong
+    // object; it must not hear that it never asked.
+    expect(generationFailureCopy("parser-failure", undefined, movement)).toBe(
+      "The model tried to change something outside this edit. Your last working scene is safe.",
+    );
+    expect(
+      generationFailureCopy("parser-failure", undefined, {
+        protocolSubreason: "edit-scope-rejected",
+        commandType: "set_material",
+        issues: [],
+      }),
+    ).toContain("outside this edit");
+  });
+
   it("extracts only bounded diagnostic fields and builds a safe correction instruction", () => {
     const feedback = generationFeedbackForFailure(
       "project-a",

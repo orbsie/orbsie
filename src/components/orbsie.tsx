@@ -78,10 +78,8 @@ import {
   authoringEntityLabel,
   type AuthoringActivity,
 } from "@/lib/authoring-activity";
-import {
-  connectionNoticeCopy,
-  noticeForGenerationCode,
-} from "@/lib/connection-messages";
+import { connectionNoticeCopy } from "@/lib/connection-messages";
+import { formatWait } from "@/lib/generation-http-failure";
 import { CHATGPT_STALE_CONNECTION_CODE } from "@/lib/chatgpt-connection-errors";
 import { modelModesForProvider, type CatalogModel } from "@/lib/model-modes";
 import { modelRankingMetadata } from "@/lib/model-rankings";
@@ -4409,7 +4407,9 @@ export default function Orbsie() {
           if (!sending && !textarea.current?.value) setPrompt(instruction);
           if (allowance.offline) {
             useOrb.getState().set({
-              error: connectionNoticeCopy("offline"),
+              error: connectionNoticeCopy("offline", {
+                hasWorld: useOrb.getState().project.entities.length > 0,
+              }),
             });
             return;
           }
@@ -4420,7 +4420,10 @@ export default function Orbsie() {
                 : allowance.capacity
                   ? "free-capacity"
                   : "free-exhausted",
-              { signedIn: Boolean(user) },
+              {
+                signedIn: Boolean(user),
+                hasWorld: useOrb.getState().project.entities.length > 0,
+              },
             ),
           );
           // Signing in grants no free prompts; connecting a provider does.
@@ -4745,9 +4748,8 @@ export default function Orbsie() {
       const quotaExceeded =
         freeCode === "FREE_LIMIT_REACHED" ||
         freeCode === "FREE_POOL_AT_CAPACITY";
-      const providerUnavailable =
-        noticeForGenerationCode(useOrb.getState().generationErrorCode) ===
-        "free-unavailable";
+      // A busy free service (FREE_PROVIDER_UNAVAILABLE) keeps its toast and
+      // Try again; only a spent allowance needs the connection dialog.
       if (selectedConnection.provider === "free") {
         await refreshTrial();
         if (
@@ -4762,19 +4764,12 @@ export default function Orbsie() {
               freeCode === "FREE_POOL_AT_CAPACITY"
                 ? "free-capacity"
                 : "free-exhausted",
-              { signedIn: Boolean(user) },
+              {
+                signedIn: Boolean(user),
+                hasWorld: useOrb.getState().project.entities.length > 0,
+              },
             ),
           );
-          setModal("settings");
-        }
-        if (
-          providerUnavailable &&
-          generationWorld() &&
-          connectionVersion.current === selectedConnectionVersion &&
-          submission.current.sequence === sequence
-        ) {
-          if (!textarea.current?.value) setPrompt(instruction);
-          setModalNotice(connectionNoticeCopy("free-unavailable"));
           setModal("settings");
         }
       }
@@ -5000,6 +4995,44 @@ export default function Orbsie() {
     generationRecovery?.localBuildCheckpoint ||
     generationRecovery?.pausedAtOutputLimit ||
     keptFinished !== undefined;
+  // A server that asked us to wait keeps Try again disabled, with the time
+  // left on the button, until the wait ends.
+  const retryAt = generationRecovery?.retryAt;
+  const [retryClock, setRetryClock] = useState(() => Date.now());
+  useEffect(() => {
+    if (retryAt === undefined) return;
+    let timer: number | undefined;
+    // Tick on each whole second left, so the label changes once a second.
+    const tick = () => {
+      const now = Date.now();
+      setRetryClock(now);
+      const left = retryAt - now;
+      if (left > 0) timer = window.setTimeout(tick, left % 1000 || 1000);
+    };
+    tick();
+    return () => window.clearTimeout(timer);
+  }, [retryAt]);
+  const retryWait =
+    retryAt === undefined
+      ? 0
+      : Math.max(0, Math.ceil((retryAt - retryClock) / 1000));
+  // A request that never reached Orbsie waits for the browser to report a
+  // connection before Try again.
+  const [online, setOnline] = useState(
+    () => typeof navigator === "undefined" || navigator.onLine !== false,
+  );
+  useEffect(() => {
+    const connected = () => setOnline(true);
+    const disconnected = () => setOnline(false);
+    window.addEventListener("online", connected);
+    window.addEventListener("offline", disconnected);
+    return () => {
+      window.removeEventListener("online", connected);
+      window.removeEventListener("offline", disconnected);
+    };
+  }, []);
+  const retryBlocked =
+    retryWait > 0 || Boolean(generationRecovery?.unreachable && !online);
   // Notices without actions leave after about four seconds unless the
   // pointer or focus is on them, or the user expanded them with More.
   // Errors stay until dismissed.
@@ -5104,6 +5137,8 @@ export default function Orbsie() {
     if (
       !recovery ||
       recovery.projectId !== current.project.id ||
+      (recovery.retryAt !== undefined && recovery.retryAt > Date.now()) ||
+      (recovery.unreachable && !online) ||
       current.building ||
       submission.current.checking ||
       rendererAvailabilityRef.current !== "ready"
@@ -5120,6 +5155,27 @@ export default function Orbsie() {
       selectedOverride: selectedId ?? null,
       retrying: true,
     });
+  };
+  // A request that cannot succeed as written goes back to the composer.
+  const editFailedRequest = () => {
+    const current = useOrb.getState();
+    const recovery = current.generationRecovery;
+    if (!recovery || recovery.projectId !== current.project.id) return;
+    const selectedId =
+      recovery.selected &&
+      current.project.entities.some((entity) => entity.id === recovery.selected)
+        ? recovery.selected
+        : undefined;
+    setToastHeld("");
+    current.set({
+      selected: selectedId,
+      error: "",
+      notice: "",
+      generationErrorCode: undefined,
+      generationRecovery: undefined,
+    });
+    setPrompt(recovery.prompt);
+    window.requestAnimationFrame(() => textarea.current?.focus());
   };
   const draftReviewContinuation = () => {
     const current = useOrb.getState();
@@ -7132,15 +7188,48 @@ export default function Orbsie() {
                 >
                   {interruptedReviewResumeLabel}
                 </button>
+              ) : generationRecovery?.editRequest ? (
+                <>
+                  <button
+                    type="button"
+                    className="toast-action retry"
+                    disabled={s.building}
+                    onClick={editFailedRequest}
+                  >
+                    Edit request
+                  </button>
+                  {/* The model added the movement itself, so another try
+                      may leave it alone. */}
+                  <button
+                    type="button"
+                    className="toast-action"
+                    disabled={
+                      s.building ||
+                      rendererAvailability !== "ready" ||
+                      retryBlocked
+                    }
+                    onClick={retryFailedGeneration}
+                  >
+                    Try again
+                  </button>
+                </>
               ) : generationRecovery ? (
                 <>
                   <button
                     type="button"
                     className="toast-action retry"
-                    disabled={s.building || rendererAvailability !== "ready"}
+                    disabled={
+                      s.building ||
+                      rendererAvailability !== "ready" ||
+                      retryBlocked
+                    }
                     onClick={retryFailedGeneration}
                   >
-                    {canContinueBuild ? "Continue building" : "Try again"}
+                    {retryWait > 0
+                      ? `Try again in ${formatWait(retryWait)}`
+                      : canContinueBuild
+                        ? "Continue building"
+                        : "Try again"}
                   </button>
                   {keptFinished !== undefined ? (
                     <button
@@ -7153,8 +7242,21 @@ export default function Orbsie() {
                     >
                       Undo
                     </button>
+                  ) : s.generationErrorCode === "FREE_PROVIDER_UNAVAILABLE" ? (
+                    // The free service refused before changing anything; it
+                    // may stay unavailable, so offer a connection instead.
+                    <button
+                      type="button"
+                      className="toast-action"
+                      onClick={() => setModal("settings")}
+                    >
+                      Connect provider
+                    </button>
                   ) : (
-                    !canContinueBuild && (
+                    // Nothing to go back to before the first world exists.
+                    !canContinueBuild &&
+                    s.phase !== "landing" &&
+                    generationRecovery.checkpoint.entities.length > 0 && (
                       <button
                         type="button"
                         className="toast-action"

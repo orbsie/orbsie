@@ -1,5 +1,9 @@
 import { z } from "zod";
 import {
+  unrequestedBehaviorCopy,
+  type AuthoringEditIntent,
+} from "./authoring-edit-scope";
+import {
   chatGPTGenerationDiagnosticCode,
   chatGPTGenerationReasons,
   chatGPTGenerationStages,
@@ -79,6 +83,18 @@ export function generationFailureCopy(
     SceneFailureDetails,
     "commandType" | "issues" | "protocolSubreason"
   >,
+  {
+    freeAccess = false,
+    behaviorNotRequested,
+  }: {
+    freeAccess?: boolean;
+    /**
+     * The intent of a selected edit that did not ask to change movement.
+     * Without it a refused movement change is an edit outside the scope,
+     * such as movement on an object outside the selection.
+     */
+    behaviorNotRequested?: AuthoringEditIntent;
+  } = {},
 ) {
   switch (reason) {
     case "clean-eof-without-commit":
@@ -95,7 +111,10 @@ export function generationFailureCopy(
       if (sceneFailure?.protocolSubreason === "invalid-authoring-plan")
         return "The model sent a plan that could not be used for this build. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "edit-scope-rejected")
-        return "The model tried to change something outside this edit. Your last working scene is safe.";
+        return behaviorNotRequested &&
+          sceneFailure.commandType === "set_behavior"
+          ? unrequestedBehaviorCopy(behaviorNotRequested)
+          : "The model tried to change something outside this edit. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "invalid-authoring-step")
         return "The model reported a build checkpoint before changing the scene. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "generated-asset-size-budget")
@@ -172,7 +191,10 @@ export function generationFailureCopy(
       }
       return "The model returned a scene change that could not be applied. Your last working scene is safe.";
     case "provider-error":
-      return "Your AI provider could not complete this request. Check its connection or try again.";
+      // Free access has no provider of its own to check.
+      return freeAccess
+        ? "The free AI service couldn't finish this request. Try again in a moment. Your last working scene is safe."
+        : "Your AI provider could not complete this request. Check its connection or try again.";
     case "stream-error":
     case "transport-error":
       return "The provider response was interrupted. Your last working scene is safe.";

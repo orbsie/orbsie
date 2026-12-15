@@ -18,10 +18,39 @@ export class AuthoringEditScopeError extends Error {
 }
 
 type Intent = "material" | "geometry" | "general";
+export type AuthoringEditIntent = Intent;
+
+/**
+ * Why an edit that did not ask to change movement left it alone. The whole
+ * edit is refused, so the copy says nothing else changed either.
+ */
+export function unrequestedBehaviorCopy(intent?: Intent) {
+  return intent === "material"
+    ? "This edit was limited to the object’s look, so I didn’t change how it moves. Nothing was changed."
+    : "This edit didn’t ask to change how the object moves, so I left its movement as it was. Nothing was changed.";
+}
+
+/**
+ * The model changed how a selected object moves when the request did not
+ * ask for that. Rewording the request may help; the model may also get it
+ * right on another try.
+ */
+export class UnrequestedBehaviorError extends AuthoringEditScopeError {
+  constructor(intent: Intent) {
+    super("outside-scope", unrequestedBehaviorCopy(intent));
+    this.name = "UnrequestedBehaviorError";
+  }
+}
 type SceneNode = Entity | Group;
 type GameRule = GameProgram["rules"][number];
 type ScopedGameAction = GameRule["actions"][number]["type"];
 type GameOutcome = "win" | "lose";
+// Actions that only move one object along its own path.
+const motionActions = new Set<ScopedGameAction>([
+  "move_path",
+  "animate_transform",
+  "stop_motion",
+]);
 type EnvironmentField =
   "sky" | "ground" | "water" | "lighting" | "palette" | "camera";
 type Selection = {
@@ -133,6 +162,94 @@ const attachToSelection =
 const addOutcomeTrigger =
   /^(?:please\s+)?(?:add|create|set up)\s+(?:(?:a|an|the|new)\s+)*(finish|win|victory|loss|lose|defeat)\s+trigger\b/i;
 const decalRequest = /\b(?:decals?|stickers?|badge|logo|painted mark)\b/i;
+// How an object moves or plays: "make it spin", "make this slower", "make the
+// platform move side to side".
+const behaviorWord =
+  /\b(?:behaviou?rs?|mov(?:e|es|ing)|movement|motion|spin(?:s|ning)?|rotat(?:e|es|ing)|turn(?:s|ing)?(?=\s+(?:around|round|slowly|quickly|gently|in (?:a )?circles?)\b|$)|float(?:s|ing)?|hover(?:s|ing)?|bob(?:s|bing)?|sway(?:s|ing)?|wobbl(?:e|es|ing)|orbit(?:s|ing)?|patrol(?:s|ling)?|drift(?:s|ing)?|puls(?:e|es|ing)|jump(?:s|ing)?|fly|flies|flying|roll(?:s|ing)?|swing(?:s|ing)?|shak(?:e|es|ing)|wiggl(?:e|es|ing)|danc(?:e|es|ing)|slow(?:s|ly|er|ed)?|fast(?:er)?|quick(?:ly|er)?|speed(?:s|ier)?|bounc(?:e|es|y|ing)|animat(?:e|ed|es|ing|ion)|collect(?:ible|able)?|stop(?=\s+(?:moving|spinning|rotating|turning|floating|bobbing|bouncing)\b|$)|static|stationary|solid(?!\s+(?:colou?rs?|red|orange|yellow|green|teal|blue|pink|purple|white|black|gr[ae]y|beige|gold|silver)\b))\b/i;
+// A repeating path is always motion, never a one-time placement.
+const oscillation =
+  /\b(?:back (?:and|&) forth|to (?:and|&) fro|side to side|left (?:and|&) right|up (?:and|&) down|round (?:and|&) round|around (?:and|&) around|in (?:a )?circles?|continuously|constantly|forever|on a loop|in a loop)\b/i;
+// Clauses split at "and", so keep a repeating path in one clause.
+const pairedMotion =
+  /\b(up|back|left|to|round|around)\s+and\s+(down|forth|right|fro|round|around)\b/gi;
+// A motion word naming the object ("the moving platform") is not a request.
+const motionModifier =
+  /\b((?:the|this|that|these|those|a|an|my|each|every|all|both|other)\s+(?:[a-z]+\s+)?)(?:moving|spinning|rotating|turning|floating|hovering|bobbing|swaying|wobbling|orbiting|patrolling|drifting|pulsing|bouncing|rolling|swinging|flying|jumping|dancing)\s+(?=[a-z])/gi;
+// Nor is a pace, play or look word before a noun: "the slow platform",
+// "a fast red stripe", "the red platform". A word after the noun still asks
+// ("make the platform slow down", "make the platform fast again").
+const describingWord =
+  /\b((?:the|this|that|these|those|a|an|my|each|every|all|both|other)\s+(?:[a-z]+\s+)?)(?:slow|fast|quick|speedy|bouncy|static|stationary|solid|collect[ia]ble|red|orange|yellow|green|teal|blue|pink|purple|white|black|gr[ae]y|beige|gold(?:en)?|silver|glossy|matte|shiny|metallic|wooden|brass|bronze|copper|ceramic|chrome|marble)\s+(?=[a-z])(?!(?:and|or|but|as|than|to|too|so|for|with|while|when|until|like|by|in|on|at|from|of|again|enough|instead|now|please|down|up|around|round|away|off|out|over)\b|[a-z]+ly\b)/gi;
+// A motion verb right after the object: "make it spin", "have the platform
+// float". In a request about the object's look only this asks for motion.
+const motionVerbFirst =
+  /^(?:please\s+)?(?:(?:make|have|let|get)\s+(?:it|this|that|them|these|those|(?:the|this|that|these|those|my|each|every|all|both)(?:\s+[a-z]+){1,3})\s+(?:also\s+)?)?(?:mov(?:e|es|ing)|spin(?:s|ning)?|rotat(?:e|es|ing)|float(?:s|ing)?|hover(?:s|ing)?|bob(?:s|bing)?|sway(?:s|ing)?|wobbl(?:e|es|ing)|orbit(?:s|ing)?|patrol(?:s|ling)?|drift(?:s|ing)?|puls(?:e|es|ing)|jump(?:s|ing)?|fly|flies|flying|roll(?:s|ing)?|swing(?:s|ing)?|shak(?:e|es|ing)|wiggl(?:e|es|ing)|danc(?:e|es|ing)|bounc(?:e|es|ing)|animat(?:e|es|ing))\b/i;
+// ", fast" or ", slowly" after a request says how to do it, not a new request.
+const mannerOnly =
+  /^(?:(?:very|really|so|real|nice and)\s+)?(?:slowly|quickly|fast|quick|gently|smoothly|asap|now|please|right away|right now|immediately|thanks|thank you)$/i;
+// "Move it left 2 meters", "move it next to the pond", "rotate it 90
+// degrees": a one-time change of place, not a way of moving.
+const placementMove =
+  /\b(?:mov(?:e|es|ing)|shift|nudge|slide|push|pull|drag|put|place|position|reposition|rotat(?:e|es|ing)|turn(?:s|ing)?|spin|roll|raise|lower|lift|bring|tilt|flip)\b[^.!?;]*?(?:\b(?:to|toward|towards|into|onto|next to|closer|nearer|farther|further|beside|behind|in front of|above|below|under|over|near|away from|left|right|up|down|forwards?|back|backwards?|north|south|east|west)\b|\d+(?:\.\d+)?\s*(?:°|(?:m|meters?|metres?|units?|cm|ft|feet|foot|degrees?|deg|blocks?|tiles?|spaces?|steps?)\b))/i;
+const imperativePlacement =
+  /^(?:please\s+)?(?:move|shift|nudge|slide|push|pull|drag|put|place|position|reposition|rotate|turn|roll|raise|lower|lift|tilt|flip)\b/i;
+const motionManner =
+  /\b(?:slow(?:ly|er)?|fast(?:er)?|quick(?:ly|er)?|speed|gently|smoothly)\b/i;
+
+const clauseBoundary = /[.!?;\n]|\b(?:and then|then|and|but)\b/i;
+const preservingClause =
+  /^(?:keep|preserve|retain|without|do not|don't|never|avoid)\b/i;
+
+function withoutDescribingWords(text: string) {
+  let request = text;
+  for (let previous = ""; previous !== request; ) {
+    previous = request;
+    request = request
+      .replace(motionModifier, "$1")
+      .replace(describingWord, "$1");
+  }
+  return request;
+}
+
+/**
+ * Whether a request asks to change how an object moves or plays, not where
+ * it is or how it looks: "make it spin", "make the middle platform slower",
+ * "make it float up and down". "Move it left 2 meters", "rotate this", "move
+ * it next to the pond", "paint the moving platform red" and "make the slow
+ * platform pink" are not.
+ */
+function requestsBehavior(instruction: string) {
+  return instruction
+    .replace(pairedMotion, "$1 & $2")
+    .split(clauseBoundary)
+    .some((clause) => {
+      // A one-time move anywhere in the clause keeps the whole clause a
+      // placement: "rotate it slowly, 90 degrees".
+      const placement = placementMove.test(withoutDescribingWords(clause));
+      return clause.split(",").some((text, index) => {
+        const part = text.trim();
+        if (
+          !part ||
+          preservingClause.test(part) ||
+          directMaterialAction.test(part) ||
+          (index > 0 && mannerOnly.test(part))
+        )
+          return false;
+        const request = withoutDescribingWords(part);
+        if (oscillation.test(request)) return true;
+        if (!behaviorWord.test(request) || placement) return false;
+        // "Make it pink fast": a look request asks for motion only with a
+        // motion verb, as in "make it pulse pink".
+        if (
+          materialAction.test(request) &&
+          materialRequest.test(request) &&
+          !motionVerbFirst.test(request)
+        )
+          return false;
+        return !imperativePlacement.test(request) || motionManner.test(request);
+      });
+    });
+}
 const duplicateRequest = /^(?:please\s+)?(?:duplicate|copy|clone)\b/i;
 const removeTarget = /^(?:please\s+)?(?:remove|delete|erase)\s+(?:the\s+)?/i;
 const directEditTarget =
@@ -410,7 +527,7 @@ export function deriveAuthoringEditScope(
     );
 
   const clauses = instruction
-    .split(/[.!?;\n]|\b(?:and then|then|and|but)\b/i)
+    .split(clauseBoundary)
     .map((clause) => clause.trim());
   const named = new Set<string>();
   const environmentFields = new Set<EnvironmentField>();
@@ -550,10 +667,7 @@ export function deriveAuthoringEditScope(
   const preserve =
     preserveShape.test(instruction) || appearanceOnly.test(instruction);
   const descriptiveClauses = clauses.filter(
-    (clause) =>
-      !/^(?:keep|preserve|retain|without|do not|don't|never|avoid)\b/i.test(
-        clause,
-      ),
+    (clause) => !preservingClause.test(clause),
   );
   const hasExistingEdit = descriptiveClauses.some(
     (clause) => directEditTarget.test(clause) && !createStandalone.test(clause),
@@ -640,6 +754,10 @@ export function deriveAuthoringEditScope(
       /^(?:loss|lose|defeat)$/i.test(request[1]) ? "lose" : "win",
     );
   }
+  // A request about how the object moves may change its behavior and its
+  // own motion in the game program, whatever else the request changes.
+  const allowBehavior = requestsBehavior(instruction);
+  if (allowBehavior) for (const type of motionActions) gameActions.add(type);
   if (intent !== "material") {
     if (
       descriptiveClauses.some((clause) =>
@@ -676,13 +794,7 @@ export function deriveAuthoringEditScope(
     allowDecals:
       intent !== "material" &&
       descriptiveClauses.some((clause) => decalRequest.test(clause)),
-    allowBehavior:
-      intent !== "material" &&
-      descriptiveClauses.some((clause) =>
-        /\b(?:behavior|behaviour|bounce|collect|animate|motion|static|solid|speed)\b/i.test(
-          clause,
-        ),
-      ),
+    allowBehavior,
     allowCollider:
       intent !== "material" &&
       descriptiveClauses.some((clause) =>
@@ -744,8 +856,9 @@ function geometryShape(
   return shape;
 }
 
-function materialInvariant(entity: Entity) {
+function materialInvariant(entity: Entity, allowBehavior: boolean) {
   const {
+    behavior,
     color: _color,
     materialRole: _material,
     surface: _surface,
@@ -757,6 +870,7 @@ function materialInvariant(entity: Entity) {
   } = entity;
   return {
     ...rest,
+    behavior: allowBehavior ? undefined : behavior,
     geometry: geometryShape(geometry),
     light: light
       ? { intensity: light.intensity, distance: light.distance }
@@ -833,6 +947,19 @@ function ownership(scope: Selection, baseline: Project, current: Project) {
         !baselineGroups.has(id) &&
         canPlaceNew(entity.parentId),
     );
+  // A new object the request added beside the edit, not a part of it.
+  const standaloneAddition = (id: string) => {
+    if (
+      !scope.allowStandaloneAdditions ||
+      baselineEntities.has(id) ||
+      baselineGroups.has(id)
+    )
+      return false;
+    const entity = current.entities.find((candidate) => candidate.id === id);
+    return Boolean(
+      entity && (!entity.parentId || standaloneGroups.has(entity.parentId)),
+    );
+  };
   const writableEntity = (id: string) => {
     if (scope.entityIds.has(id)) return true;
     const previous = baselineEntities.get(id);
@@ -850,6 +977,7 @@ function ownership(scope: Selection, baseline: Project, current: Project) {
     modelGroups,
     writableGroups,
     canPlaceNew,
+    standaloneAddition,
     writableEntity,
     ownedReceiver,
     wrappers,
@@ -891,32 +1019,192 @@ function permitsRuleEdit(scope: Selection, before: GameRule, after: GameRule) {
       : trigger.type === "object-contact"
         ? [trigger.firstId, trigger.secondId]
         : [];
-  if (!targetIds.length || targetIds.some((id) => !scope.entityIds.has(id)))
-    return false;
+  const selectedTrigger =
+    targetIds.length > 0 && targetIds.every((id) => scope.entityIds.has(id));
 
   return oldActions.every((action, index) => {
     const next = newActions[index];
-    return (
-      sameValue(action, next) ||
-      (action.type === next.type &&
-        scope.gameActions.has(next.type) &&
-        (!("entityId" in next) ||
-          ("entityId" in action &&
-            next.entityId === action.entityId &&
-            scope.entityIds.has(next.entityId))))
-    );
+    if (sameValue(action, next)) return true;
+    if (action.type !== next.type || !scope.gameActions.has(next.type))
+      return false;
+    const sameSelectedEntity =
+      "entityId" in next &&
+      "entityId" in action &&
+      next.entityId === action.entityId &&
+      scope.entityIds.has(next.entityId);
+    // A shared rule, such as one start rule that moves every platform, may
+    // change only the selected object's own motion.
+    if (!selectedTrigger)
+      return (
+        scope.allowBehavior &&
+        motionActions.has(next.type) &&
+        sameSelectedEntity
+      );
+    return !("entityId" in next) || sameSelectedEntity;
   });
+}
+
+/** A new rule that only sets the selected objects' own motion. */
+function selectedMotionRule(scope: Selection, rule: GameRule) {
+  const { trigger, conditions, actions } = rule;
+  return (
+    scope.allowBehavior &&
+    (trigger.type === "start" ||
+      ("entityId" in trigger && scope.entityIds.has(trigger.entityId))) &&
+    !conditions.length &&
+    actions.length > 0 &&
+    actions.every(
+      (action) =>
+        motionActions.has(action.type) &&
+        "entityId" in action &&
+        scope.entityIds.has(action.entityId),
+    )
+  );
+}
+
+/** Counters a rule's actions add to, keyed "score" or "variable:<name>". */
+type CounterGains = Map<string, number>;
+
+/**
+ * A new rule for a new standalone object that only adds to the game's own
+ * counters, like the existing crystals' collect rules: "add two more
+ * crystals". It returns what the rule adds, or undefined.
+ */
+function additionRuleGains(
+  rule: GameRule,
+  variables: ReadonlySet<string>,
+  standaloneAddition: (id: string) => boolean,
+): CounterGains | undefined {
+  const { trigger, conditions, actions } = rule;
+  if (
+    !("entityId" in trigger) ||
+    !standaloneAddition(trigger.entityId) ||
+    conditions.length ||
+    !actions.length
+  )
+    return undefined;
+  const gains: CounterGains = new Map();
+  for (const action of actions) {
+    const gain =
+      action.type === "add_score"
+        ? { counter: "score", amount: action.amount }
+        : action.type === "add_variable" && variables.has(action.name)
+          ? { counter: `variable:${action.name}`, amount: action.amount }
+          : undefined;
+    if (!gain || !(gain.amount > 0)) return undefined;
+    gains.set(gain.counter, (gains.get(gain.counter) ?? 0) + gain.amount);
+  }
+  return gains;
+}
+
+/**
+ * An existing count goal, such as "crystals >= 5", raised by exactly what
+ * the new objects add, so they count toward it.
+ */
+function permitsGoalRaise(
+  before: GameRule,
+  after: GameRule,
+  gains: CounterGains,
+) {
+  const { conditions: oldConditions, ...oldRule } = before;
+  const { conditions: newConditions, ...newRule } = after;
+  return (
+    gains.size > 0 &&
+    sameValue(oldRule, newRule) &&
+    oldConditions.length === newConditions.length &&
+    oldConditions.every((condition, index) => {
+      const next = newConditions[index];
+      if (sameValue(condition, next)) return true;
+      const { value: oldValue, ...oldShape } = condition;
+      const { value: newValue, ...newShape } = next;
+      const { operand } = condition;
+      const counter =
+        operand.type === "score"
+          ? "score"
+          : operand.type === "variable"
+            ? `variable:${operand.name}`
+            : undefined;
+      return (
+        counter !== undefined &&
+        (condition.comparison === "gte" ||
+          condition.comparison === "gt" ||
+          condition.comparison === "eq") &&
+        sameValue(oldShape, newShape) &&
+        typeof oldValue === "number" &&
+        typeof newValue === "number" &&
+        newValue - oldValue === gains.get(counter)
+      );
+    })
+  );
+}
+
+const countWords = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+  "twenty",
+];
+const countToken = new RegExp(`\\b(\\d+|${countWords.join("|")})\\b`, "i");
+const countValue = (token: string) =>
+  /^\d+$/.test(token) ? Number(token) : countWords.indexOf(token.toLowerCase());
+
+/**
+ * Instructions may change only in a count that rose by what the new
+ * objects add: "collect all five crystals" becomes "collect all seven".
+ */
+function instructionsAllowed(
+  before: string | undefined,
+  after: string | undefined,
+  gains: CounterGains,
+) {
+  if (before === after) return true;
+  if (before === undefined || after === undefined || !gains.size) return false;
+  const raises = new Set(gains.values());
+  // Splitting on a capture group alternates text and counts.
+  const oldParts = before.split(countToken);
+  const newParts = after.split(countToken);
+  return (
+    oldParts.length === newParts.length &&
+    oldParts.every((part, index) => {
+      const next = newParts[index];
+      if (index % 2 === 0 || part === next) return part === next;
+      return raises.has(countValue(next) - countValue(part));
+    })
+  );
 }
 
 function gameAllowed(
   scope: Selection,
   before: Project["game"],
   after: Project["game"],
+  standaloneAddition: (id: string) => boolean,
 ) {
   if (sameValue(before, after)) return true;
   if (!after || (!before && !after.rules.length)) return false;
   const original = before ?? { variables: [], rules: [] };
-  const invariant = ({ physics, rules: _rules, ...program }: GameProgram) => ({
+  const invariant = ({
+    physics,
+    rules: _rules,
+    instructions: _instructions,
+    ...program
+  }: GameProgram) => ({
     ...program,
     physics:
       physics && scope.allowCollider
@@ -936,31 +1224,57 @@ function gameAllowed(
           }
         : physics,
   });
+  // Existing rules keep their order; new rules may sit between them, as a
+  // new crystal's collect rule sits beside the other collect rules.
+  const originalIds = new Set(original.rules.map(({ id }) => id));
+  const kept = after.rules.filter(({ id }) => originalIds.has(id));
+  const added = after.rules.filter(({ id }) => !originalIds.has(id));
   if (
     !sameValue(invariant(original), invariant(after)) ||
-    original.rules.length > after.rules.length ||
-    !original.rules.every((rule, index) =>
-      permitsRuleEdit(scope, rule, after.rules[index]),
+    kept.length !== original.rules.length ||
+    !kept.every(({ id }, index) => id === original.rules[index].id)
+  )
+    return false;
+
+  // What new objects' own rules add to the game's counters. A world
+  // without a game program cannot gain one this way.
+  const variables = new Set(original.variables.map(({ name }) => name));
+  const gains: CounterGains = new Map();
+  const additionRules = new Set<GameRule>();
+  if (before)
+    for (const rule of added) {
+      const ruleGains = additionRuleGains(rule, variables, standaloneAddition);
+      if (!ruleGains) continue;
+      additionRules.add(rule);
+      for (const [counter, amount] of ruleGains)
+        gains.set(counter, (gains.get(counter) ?? 0) + amount);
+    }
+  if (
+    !instructionsAllowed(original.instructions, after.instructions, gains) ||
+    !original.rules.every(
+      (rule, index) =>
+        permitsRuleEdit(scope, rule, kept[index]) ||
+        permitsGoalRaise(rule, kept[index], gains),
     )
   )
     return false;
 
   // New terminal rules must follow an interaction with the exact target.
   const remaining = new Set(scope.gameOutcomes);
-  return after.rules
-    .slice(original.rules.length)
-    .every(({ trigger, actions, conditions }) => {
-      const outcome = actions[0]?.type;
-      return (
-        scope.entityIds.has(scope.targetId) &&
-        "entityId" in trigger &&
-        trigger.entityId === scope.targetId &&
-        !conditions.length &&
-        actions.length === 1 &&
-        (outcome === "win" || outcome === "lose") &&
-        remaining.delete(outcome)
-      );
-    });
+  return added.every((rule) => {
+    if (additionRules.has(rule) || selectedMotionRule(scope, rule)) return true;
+    const { trigger, actions, conditions } = rule;
+    const outcome = actions[0]?.type;
+    return (
+      scope.entityIds.has(scope.targetId) &&
+      "entityId" in trigger &&
+      trigger.entityId === scope.targetId &&
+      !conditions.length &&
+      actions.length === 1 &&
+      (outcome === "win" || outcome === "lose") &&
+      remaining.delete(outcome)
+    );
+  });
 }
 
 export function assertAuthoringEditCommand(
@@ -992,7 +1306,14 @@ export function assertAuthoringEditCommand(
     case "commit_revision":
       return;
     case "set_game":
-      if (!gameAllowed(scope, baseline.game, command.game ?? undefined))
+      if (
+        !gameAllowed(
+          scope,
+          baseline.game,
+          command.game ?? undefined,
+          owned.standaloneAddition,
+        )
+      )
         outsideScope(
           "This selected edit tried to change the world’s game rules.",
         );
@@ -1106,7 +1427,9 @@ export function assertAuthoringEditCommand(
       !materialCatalogPart &&
       command.type !== "set_material" &&
       command.type !== "set_surface" &&
-      command.type !== "make_instance_unique"
+      command.type !== "make_instance_unique" &&
+      // Checked below with its own explanation.
+      command.type !== "set_behavior"
     )
       outsideScope(
         "This material edit tried to change the selected object’s shape or behavior.",
@@ -1143,7 +1466,7 @@ export function assertAuthoringEditCommand(
     !scope.allowBehavior &&
     !sameValue(command.behavior, owned.baselineEntities.get(id)?.behavior)
   )
-    outsideScope("This selected edit tried to change gameplay behavior.");
+    throw new UnrequestedBehaviorError(scope.intent);
 }
 
 export function assertAuthoringEditResult(
@@ -1156,7 +1479,15 @@ export function assertAuthoringEditResult(
   const baseline = baselineFor(scope);
   if (!environmentAllowed(scope, baseline.environment, candidate.environment))
     outsideScope("This selected edit tried to change the world’s environment.");
-  if (!gameAllowed(scope, baseline.game, candidate.game))
+  const owned = ownership(scope, baseline, candidate);
+  if (
+    !gameAllowed(
+      scope,
+      baseline.game,
+      candidate.game,
+      owned.standaloneAddition,
+    )
+  )
     outsideScope("This selected edit tried to change the world’s game rules.");
   if (
     candidate.title !== baseline.title ||
@@ -1168,7 +1499,6 @@ export function assertAuthoringEditResult(
     outsideScope(
       "This selected edit tried to change a saved world layout or campaign.",
     );
-  const owned = ownership(scope, baseline, candidate);
   const entities = new Map(
     candidate.entities.map((entity) => [entity.id, entity]),
   );
@@ -1186,9 +1516,14 @@ export function assertAuthoringEditResult(
     )
       continue;
     if (!entity || !owned.writableEntity(previous.id)) outsideScope();
+    if (!scope.allowBehavior && !sameValue(previous.behavior, entity.behavior))
+      throw new UnrequestedBehaviorError(scope.intent);
     if (
       scope.intent === "material" &&
-      !sameValue(materialInvariant(previous), materialInvariant(entity))
+      !sameValue(
+        materialInvariant(previous, scope.allowBehavior),
+        materialInvariant(entity, scope.allowBehavior),
+      )
     )
       outsideScope(
         "This material edit tried to change the selected object’s shape or behavior.",
@@ -1206,8 +1541,6 @@ export function assertAuthoringEditResult(
       );
     if (receiver && receiver !== decalTarget(entity))
       outsideScope("This edit tried to move a decal to a different receiver.");
-    if (!scope.allowBehavior && !sameValue(previous.behavior, entity.behavior))
-      outsideScope("This selected edit tried to change gameplay behavior.");
     if (
       scope.sharedGeometryIds.has(previous.id) &&
       !sameValue(previous.geometry, entity.geometry)

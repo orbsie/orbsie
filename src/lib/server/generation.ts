@@ -733,6 +733,20 @@ function selectedSurfaceContext(
   };
 }
 
+/** The extra kinds of change a selected edit grants, by name. */
+function allowedEdits(
+  scope: Extract<AuthoringEditScope, { kind: "selected" }>,
+) {
+  return (
+    [
+      ["behavior", scope.allowBehavior],
+      ["collider", scope.allowCollider],
+      ["parts", scope.allowParts],
+      ["standaloneAdditions", scope.allowStandaloneAdditions],
+    ] as const
+  ).flatMap(([name, allowed]) => (allowed ? [name] : []));
+}
+
 /** Build the provider content while preserving the text-only wire shape. */
 export function buildProviderMessages({
   prompt,
@@ -808,7 +822,18 @@ export function buildProviderMessages({
             entityIds: [...scope.entityIds],
             groupIds: [...scope.groupIds],
             environmentFields: [...scope.environmentFields],
-            rule: "Change only authorized targets and fields. Preserve all unrelated objects, game rules and environment. Do not expand the selection or rewrite the whole world.",
+            ...(allowedEdits(scope).length
+              ? { allowed: allowedEdits(scope) }
+              : {}),
+            rule: `Change only authorized targets and fields. Preserve all unrelated objects, game rules and environment. Do not expand the selection or rewrite the whole world. ${
+              scope.allowBehavior
+                ? "Movement may change only through these objects' behavior and their own motion actions."
+                : "Keep behavior and motion unchanged."
+            }${
+              scope.allowStandaloneAdditions && project.game
+                ? " New standalone objects may get their own rules that only add to existing variables or score, with no conditions; raise a matching count goal and the count in the instructions by the same amount."
+                : ""
+            }`,
           },
         }
       : {}),

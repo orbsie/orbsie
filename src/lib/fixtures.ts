@@ -241,7 +241,7 @@ function modernFixtureGame(garden: boolean): Command {
   } as Command;
 }
 
-function modernFixtureCommit(garden: boolean): Command {
+function modernFixtureCommit(garden: boolean, crystals = 5): Command {
   return garden
     ? {
         type: "commit_revision",
@@ -291,12 +291,12 @@ function modernFixtureCommit(garden: boolean): Command {
               ],
               checks: [
                 { type: "input-response" },
-                { type: "score", comparison: "gte", value: 5 },
+                { type: "score", comparison: "gte", value: crystals },
                 {
                   type: "variable",
                   name: "crystals",
                   comparison: "eq",
-                  value: 5,
+                  value: crystals,
                 },
                 { type: "outcome", outcome: "won" },
               ],
@@ -377,6 +377,9 @@ export function* fixtureEdit(
         : e.geometry?.kind === "tree",
     );
   let changed = false;
+  // A typed game program changes with the edit and is sent once, after any
+  // new objects it names exist.
+  let game = project.game;
   if (target) {
     if (p.includes("mushroom")) {
       yield {
@@ -409,6 +412,19 @@ export function* fixtureEdit(
         id: target.id,
         behavior: { type: "move", speed: 0.3, amplitude: 0.8, axis: "x" },
       };
+      // A typed game program moves the platform along its own path too.
+      if (game)
+        game = {
+          ...game,
+          rules: game.rules.map((rule) => ({
+            ...rule,
+            actions: rule.actions.map((action) =>
+              action.type === "move_path" && action.entityId === target.id
+                ? { ...action, duration: action.duration * 2 }
+                : action,
+            ),
+          })),
+        };
       changed = true;
     }
     if (p.includes("move") || p.includes("moving")) {
@@ -421,12 +437,15 @@ export function* fixtureEdit(
     }
   }
   if (p.includes("crystal") && (p.includes("add") || p.includes("more"))) {
+    const added: string[] = [];
     for (let i = 0; i < 2; i++) {
       const entity = e(
         `crystal-${project.revision}-${i}`,
         "New crystal",
         "crystal",
-        [i * 3 - 2, 0.8, 0],
+        // A typed island's crystals sit on its walkable route, which its
+        // verification walks; the new ones go between the last and the portal.
+        game ? routePoint(9 + i, 0.8) : [i * 3 - 2, 0.8, 0],
         "#a1f0d7",
         [0.6, 0.6, 0.6],
         { type: "collect" },
@@ -436,13 +455,101 @@ export function* fixtureEdit(
         entity: { ...entity, geometry: undefined, stage: "seed" },
       };
       yield { type: "set_geometry", id: entity.id, geometry: entity.geometry! };
+      added.push(entity.id);
     }
+    if (game) game = countedCrystals(game, added);
     changed = true;
   }
+  if (game && game !== project.game) yield { type: "set_game", game };
+  // A changed game program is checked again with the island's own suite.
+  const islandCommit = modernFixtureCommit(
+    false,
+    (game?.rules ?? []).filter(({ trigger }) => trigger.type === "collect")
+      .length,
+  );
   yield {
     type: "commit_revision",
     message: changed
       ? "Done. I kept the rest of your world in place. This is a scripted demo edit; connect an AI provider for open-ended changes."
       : "This demo supports making a tree a giant pink mushroom, moving or slowing a platform, and adding two crystals. Connect an AI provider for other ideas.",
+    ...(game !== project.game && islandCommit.type === "commit_revision"
+      ? { verification: islandCommit.verification }
+      : {}),
+  };
+}
+
+const fixtureCountWords = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+];
+
+/**
+ * New crystals count like the others, as a real model has to send them: a
+ * collect rule copied from an existing crystal's, the collect goal raised
+ * and the count in the instructions updated.
+ */
+function countedCrystals(
+  game: NonNullable<Project["game"]>,
+  added: string[],
+): NonNullable<Project["game"]> {
+  const template = game.rules.find(({ trigger }) => trigger.type === "collect");
+  if (!template) return game;
+  const collectIndexes = game.rules.flatMap(({ trigger }, index) =>
+    trigger.type === "collect" ? [index] : [],
+  );
+  const before = collectIndexes.length;
+  const after = before + added.length;
+  // The new rules sit right after the existing collect rules.
+  const last = collectIndexes[before - 1];
+  const collect = added.map((entityId) => ({
+    ...template,
+    id: `collect-${entityId}`,
+    trigger: { type: "collect" as const, entityId },
+  }));
+  const counter = template.actions.find(
+    (action) => action.type === "add_variable",
+  );
+  const rules = [
+    ...game.rules.slice(0, last + 1),
+    ...collect,
+    ...game.rules.slice(last + 1),
+  ].map((rule) => ({
+    ...rule,
+    conditions: rule.conditions.map((condition) =>
+      counter?.type === "add_variable" &&
+      condition.operand.type === "variable" &&
+      condition.operand.name === counter.name &&
+      condition.value === before
+        ? {
+            operand: condition.operand,
+            comparison: condition.comparison,
+            value: after,
+          }
+        : condition,
+    ),
+  }));
+  const word = new RegExp(`\\b${fixtureCountWords[before]}\\b`);
+  return {
+    ...game,
+    rules,
+    ...(game.instructions
+      ? {
+          instructions: game.instructions.replace(
+            word,
+            fixtureCountWords[after] ?? String(after),
+          ),
+        }
+      : {}),
   };
 }

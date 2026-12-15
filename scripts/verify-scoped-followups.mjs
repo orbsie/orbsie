@@ -25,6 +25,9 @@ const named = "Paint the Lantern stand cobalt blue.";
 const ambiguous = "Paint the Trail marker red.";
 const missing = "Paint the Observatory sundial red.";
 const outside = "Paint this lantern pink and leave the stand unchanged.";
+const movement = "Make this float up and down.";
+const unrequestedMovement = "Paint this lantern gold.";
+const floating = { type: "move", speed: 1, amplitude: 0.4, axis: "y" };
 const target = "lantern";
 const stand = "stand";
 const commit = (message) => ({ type: "commit_revision", message });
@@ -93,6 +96,25 @@ const replies = new Map([
       paint(target, "#ed72ae"),
       paint(stand, "#ff0033"),
       commit("Both colors were applied."),
+    ],
+  ],
+  [
+    movement,
+    [
+      { type: "set_behavior", id: target, behavior: floating },
+      commit("The lantern floats up and down."),
+    ],
+  ],
+  [
+    unrequestedMovement,
+    [
+      paint(target, "#d4a537"),
+      {
+        type: "set_behavior",
+        id: target,
+        behavior: { type: "move", speed: 2, amplitude: 0.6, axis: "x" },
+      },
+      commit("Gold, and it slides now."),
     ],
   ],
 ]);
@@ -510,6 +532,54 @@ try {
     };
   });
   await selectLantern();
+  await check("A selected movement request changes how it moves", async () => {
+    const base = await snapshot();
+    await send(movement);
+    const next = await saved(replies.get(movement).at(-1).message);
+    assert.deepEqual(entity(next, target).behavior, floating);
+    assert.deepEqual(scene(next, target), scene(base, target));
+    assert.equal(await page.locator(".toast.error").count(), 0);
+    await screenshot("movement");
+    return { revision: next.revision, behavior: entity(next, target).behavior };
+  });
+  await selectLantern();
+  await check(
+    "An unrequested movement change asks to edit the request",
+    async () => {
+      const base = await snapshot();
+      await send(unrequestedMovement);
+      const failure = page.locator(".toast.error");
+      await expect(failure).toContainText(
+        "This edit was limited to the object’s look, so I didn’t change how it moves. Nothing was changed.",
+      );
+      await expect(
+        failure.getByRole("button", { name: "Edit request", exact: true }),
+      ).toBeVisible();
+      // The model added the movement itself, so another try stays offered.
+      await expect(
+        failure.getByRole("button", { name: "Try again", exact: true }),
+      ).toBeEnabled();
+      await expect(
+        failure.getByRole("button", { name: "Use last working", exact: true }),
+      ).toHaveCount(0);
+      await screenshot("unrequested-movement");
+      await failure
+        .getByRole("button", { name: "Edit request", exact: true })
+        .click();
+      await expect(failure).toHaveCount(0);
+      await expect(textbox).toHaveValue(unrequestedMovement);
+      await expect(textbox).toBeFocused();
+      await expect(page.locator(".selection-chip")).toContainText(
+        "Lantern body",
+      );
+      const next = await snapshot();
+      assert.equal(next.revision, base.revision);
+      assert.deepEqual(scene(next), scene(base));
+      await textbox.fill("");
+      return { revision: next.revision, sceneSha256: sceneDigest(next) };
+    },
+  );
+  await selectLantern();
   await check(
     "An ambiguous name preserves the scene and submits no provider request",
     () =>
@@ -537,7 +607,7 @@ try {
     !report.error &&
     !unexpected.length &&
     !errors.length &&
-    report.cases.length === steps.length + 6 &&
+    report.cases.length === steps.length + 8 &&
     report.cases.every(({ passed }) => passed);
   const json = JSON.stringify(report, null, 2);
   await writeFile(join(output, "report.json"), json + "\n");
