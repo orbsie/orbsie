@@ -307,6 +307,55 @@ describe("parcel transition controller", () => {
     expect(composer.style.getPropertyValue("translate")).toBe("");
   });
 
+  it("lands from the current height when an ascent is reopened above the arrival start", () => {
+    const controller = new ParcelTransitionController();
+    controller.reset(1);
+    controller.setTarget(0);
+    // Back to planet, then reopen the same Orb while the ascent is still high.
+    let previous = 1;
+    while (controller.snapshot.progress > 0.86) {
+      previous = controller.snapshot.progress;
+      controller.step(1 / 60);
+    }
+    const reopenedAt = controller.snapshot.progress;
+    expect(reopenedAt).toBeGreaterThan(PARCEL_ARRIVAL_FROM);
+    expect(reopenedAt).toBeLessThan(previous);
+    controller.arrive();
+    expect(controller.snapshot).toMatchObject({
+      progress: reopenedAt,
+      target: 1,
+      settled: false,
+    });
+    // It never jumps back: each frame moves forward from where it was.
+    let last = reopenedAt;
+    let elapsed = 0;
+    while (controller.snapshot.progress < 1 && elapsed < 2) {
+      controller.step(1 / 60);
+      elapsed += 1 / 60;
+      expect(controller.snapshot.progress).toBeGreaterThanOrEqual(last);
+      expect(controller.snapshot.progress - last).toBeLessThan(0.02);
+      last = controller.snapshot.progress;
+    }
+    expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+    // The shorter remaining stretch takes proportionally less time.
+    expect(elapsed).toBeLessThan(PARCEL_ARRIVAL_SECONDS * 0.5);
+    // From the planet at rest it still starts at the arrival's start.
+    controller.reset(0);
+    controller.arrive();
+    expect(controller.snapshot.progress).toBe(PARCEL_ARRIVAL_FROM);
+    expect(controller.snapshot.duration).toBe(PARCEL_ARRIVAL_SECONDS);
+  });
+
+  it("plays the arrival only for an open the landing UI requested", () => {
+    const controller = new ParcelTransitionController();
+    // A reload, history step or play link never asks.
+    expect(controller.takeArrivalRequest()).toBe(false);
+    controller.requestArrival();
+    expect(controller.takeArrivalRequest()).toBe(true);
+    // The request is used once, by the next project or phase change.
+    expect(controller.takeArrivalRequest()).toBe(false);
+  });
+
   it("cuts straight to the workspace when reduced motion is requested", () => {
     const controller = new ParcelTransitionController();
     controller.arrive(true);

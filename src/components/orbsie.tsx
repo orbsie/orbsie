@@ -6331,6 +6331,7 @@ export default function Orbsie() {
                 const draft = s.recovered;
                 if (!draft) return;
                 parcelTransitionController.refreshUi();
+                parcelTransitionController.requestArrival();
                 void s.load(draft).catch((error: unknown) => {
                   s.set({
                     error:
@@ -7417,6 +7418,7 @@ export default function Orbsie() {
                   className="share-option"
                   onClick={() => {
                     const isCurrent = captureCloudRequest();
+                    parcelTransitionController.requestArrival();
                     void s
                       .load(draft, false, isCurrent)
                       .then((opened) => {
@@ -7452,6 +7454,7 @@ export default function Orbsie() {
                       onClick={() => {
                         const generation = accountGeneration.current;
                         const isCurrent = captureCloudRequest();
+                        parcelTransitionController.requestArrival();
                         void s
                           .loadCloud(cloud.snapshot, isCurrent)
                           .then(async (opened) => {

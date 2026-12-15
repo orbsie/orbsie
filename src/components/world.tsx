@@ -3695,6 +3695,9 @@ function Scene({
   useLayoutEffect(() => {
     const firstMount = !initializedScene.current;
     const projectChanged = previousProjectId.current !== projectId;
+    const openedFromPlanet =
+      phase === "editing" && previousPhase.current === "landing";
+    const arrivalRequested = parcelTransitionController.takeArrivalRequest();
     const transition = parcelTransitionController.snapshot;
     const sameProject = landingOrbMotion.setProject(projectId, phase);
     const carryingLanding = phase === "landing" && transition.target === 0;
@@ -3714,11 +3717,13 @@ function Scene({
       projectChanged
         ? parcelTransitionController.reset(0)
         : parcelTransitionController.setTarget(0);
-    else if (phase === "editing" && previousPhase.current === "landing")
-      // Opening an Orb from the planet lands on it with the end of the
-      // descent; reduced motion cuts straight to the workspace.
+    else if (openedFromPlanet && arrivalRequested && !useOrb.getState().playing)
+      // An Orb the user opened from the planet lands with the end of the
+      // descent; reduced motion cuts straight to the workspace. A reload, a
+      // history step or a play link cuts straight in, so gameplay, navigation
+      // and review never wait for it.
       parcelTransitionController.arrive(reduced());
-    else if (projectChanged)
+    else if (projectChanged || openedFromPlanet)
       parcelTransitionController.reset(phase === "descending" ? 0 : 1);
     else parcelTransitionController.setTarget(1);
     initializedScene.current = true;

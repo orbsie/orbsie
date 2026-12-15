@@ -3198,6 +3198,9 @@ export default function SoftwareWorld({
   useLayoutEffect(() => {
     const firstMount = !transitionInitialized.current;
     const projectChanged = previousTransitionProjectId.current !== project.id;
+    const openedFromPlanet =
+      phase === "editing" && previousPhase.current === "landing";
+    const arrivalRequested = parcelTransitionController.takeArrivalRequest();
     if (projectChanged || phase === "landing" || phase === "descending")
       navigationReadyNotified.current = false;
     const transition = parcelTransitionController.snapshot;
@@ -3219,11 +3222,13 @@ export default function SoftwareWorld({
       projectChanged
         ? parcelTransitionController.reset(0)
         : parcelTransitionController.setTarget(0);
-    else if (phase === "editing" && previousPhase.current === "landing")
-      // Opening an Orb from the planet lands on it with the end of the
-      // descent; reduced motion cuts straight to the workspace.
+    else if (openedFromPlanet && arrivalRequested && !useOrb.getState().playing)
+      // An Orb the user opened from the planet lands with the end of the
+      // descent; reduced motion cuts straight to the workspace. A reload, a
+      // history step or a play link cuts straight in, so gameplay, navigation
+      // and review never wait for it.
       parcelTransitionController.arrive(reduced());
-    else if (projectChanged)
+    else if (projectChanged || openedFromPlanet)
       parcelTransitionController.reset(phase === "descending" ? 0 : 1);
     else parcelTransitionController.setTarget(1);
     transitionInitialized.current = true;
@@ -3751,7 +3756,10 @@ export default function SoftwareWorld({
           camera,
           picksRef.current,
           workspaceSettled,
-          currentPhase === "landing" || currentPhase === "descending"
+          // The reopen arrival draws the fading globe like the descent does.
+          currentPhase === "landing" ||
+            currentPhase === "descending" ||
+            progress < 1
             ? progress
             : undefined,
           descentPose,

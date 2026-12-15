@@ -299,18 +299,24 @@ export function createParcelTransition(progress = 0): ParcelTransitionState {
 
 /**
  * The short arrival into an Orb opened from the planet: the last part of the
- * descent, with the composer already in its workspace layout target.
+ * descent, with the composer already in its workspace layout target. An
+ * ascent that is still above the arrival's start lands from where it is, at
+ * the arrival's pace, instead of jumping back.
  */
-export function createParcelArrival(): ParcelTransitionState {
+export function createParcelArrival(
+  progress = PARCEL_ARRIVAL_FROM,
+): ParcelTransitionState {
+  const from = Math.max(PARCEL_ARRIVAL_FROM, clampProgress(progress));
+  if (from >= 1) return createParcelTransition(1);
   return {
-    progress: PARCEL_ARRIVAL_FROM,
+    progress: from,
     target: 1,
     elapsed: 0,
     uiElapsed: COMPOSER_TRANSITION_SECONDS,
     uiProgress: 1,
-    settled: false,
-    from: PARCEL_ARRIVAL_FROM,
-    duration: PARCEL_ARRIVAL_SECONDS,
+    settled: from >= PARCEL_SETTLE_THRESHOLD,
+    from,
+    duration: (PARCEL_ARRIVAL_SECONDS * (1 - from)) / (1 - PARCEL_ARRIVAL_FROM),
   };
 }
 
@@ -423,6 +429,7 @@ export class ParcelTransitionController {
   private uiFrom: UiBox | undefined;
   private uiTo: UiBox | undefined;
   private uiLegProgress = 1;
+  private arrivalRequested = false;
 
   get snapshot() {
     return this.state;
@@ -462,7 +469,23 @@ export class ParcelTransitionController {
   arrive(reducedMotion = false) {
     this.state = reducedMotion
       ? createParcelTransition(1)
-      : createParcelArrival();
+      : createParcelArrival(this.state.progress);
+  }
+
+  /**
+   * The landing UI calls this just before it opens an Orb the user chose, so
+   * that open lands with the arrival. Any other open, such as a reload, a
+   * history step or a play link, cuts straight into the workspace.
+   */
+  requestArrival() {
+    this.arrivalRequested = true;
+  }
+
+  /** Renderers take the request on the next project or phase change. */
+  takeArrivalRequest() {
+    const requested = this.arrivalRequested;
+    this.arrivalRequested = false;
+    return requested;
   }
 
   setTarget(target: 0 | 1) {
