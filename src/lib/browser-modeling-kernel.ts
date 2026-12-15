@@ -698,7 +698,8 @@ function deformedSolid(
   );
   const centerX = (input.bounds.min[0] + input.bounds.max[0]) / 2;
   const centerZ = (input.bounds.min[2] + input.bounds.max[2]) / 2;
-  const slice = (y: number) => (y - (input.bounds.min[1] + height / 2)) / height;
+  const slice = (y: number) =>
+    (y - (input.bounds.min[1] + height / 2)) / height;
   const vertexCount = input.vertices.length / 3;
   const vertices: [number, number, number][] = new Array(vertexCount);
   const deformVertex = makeDeformer(input.bounds);
@@ -860,7 +861,10 @@ function assertOutputExtent(
   let reach = 0;
   for (const side of [bounds.min, bounds.max])
     for (const value of side)
-      reach = Math.max(reach, Number.isFinite(value) ? Math.abs(value) : Infinity);
+      reach = Math.max(
+        reach,
+        Number.isFinite(value) ? Math.abs(value) : Infinity,
+      );
   requireValid(
     reach <= limit,
     `node ${nodeId}: output reaches ${Number.isFinite(reach) ? formatMeshCount(Math.ceil(reach)) : "a non-finite"} m > ±${limit} m model space; lower its scale or move it closer to the origin.`,
@@ -1054,7 +1058,10 @@ export function evaluateBrowserModelRecipe(
   const warnings: string[] = [];
   const warn = (message: string) => {
     const bounded = message.slice(0, MAX_BROWSER_MODEL_WARNING_LENGTH);
-    if (warnings.length < MAX_BROWSER_MODEL_WARNINGS && !warnings.includes(bounded))
+    if (
+      warnings.length < MAX_BROWSER_MODEL_WARNINGS &&
+      !warnings.includes(bounded)
+    )
       warnings.push(bounded);
   };
 
@@ -1340,7 +1347,14 @@ export function evaluateBrowserModelRecipe(
           assertModelBounds(copy, node.id);
           copies.push(copy);
         }
-        object = composeSeparated(copies, kernel, node.id, pairChecks, own, warn);
+        object = composeSeparated(
+          copies,
+          kernel,
+          node.id,
+          pairChecks,
+          own,
+          warn,
+        );
         break;
       }
       case "path-array": {
@@ -1394,7 +1408,14 @@ export function evaluateBrowserModelRecipe(
           );
           copies.push(copy);
         }
-        object = composeSeparated(copies, kernel, node.id, pairChecks, own, warn);
+        object = composeSeparated(
+          copies,
+          kernel,
+          node.id,
+          pairChecks,
+          own,
+          warn,
+        );
         break;
       }
       case "radial-array": {
@@ -1431,7 +1452,14 @@ export function evaluateBrowserModelRecipe(
             copies.push(own(inputObject.translate(offset), node.id));
           }
         }
-        object = composeSeparated(copies, kernel, node.id, pairChecks, own, warn);
+        object = composeSeparated(
+          copies,
+          kernel,
+          node.id,
+          pairChecks,
+          own,
+          warn,
+        );
         break;
       }
       case "instances": {
@@ -1455,61 +1483,85 @@ export function evaluateBrowserModelRecipe(
       }
       case "twist": {
         const inputObject = evaluateNode(node.input);
-        object = deformedSolid(inputObject, kernel, node.id, "twist", own, warn, () => {
-          const angle = node.angle;
-          return (x, y, z, t, centerX, centerZ) => {
-            const theta = angle * t;
-            const dx = x - centerX;
-            const dz = z - centerZ;
-            const cosine = Math.cos(theta);
-            const sine = Math.sin(theta);
-            return [
-              centerX + cosine * dx + sine * dz,
-              y,
-              centerZ - sine * dx + cosine * dz,
-            ];
-          };
-        });
+        object = deformedSolid(
+          inputObject,
+          kernel,
+          node.id,
+          "twist",
+          own,
+          warn,
+          () => {
+            const angle = node.angle;
+            return (x, y, z, t, centerX, centerZ) => {
+              const theta = angle * t;
+              const dx = x - centerX;
+              const dz = z - centerZ;
+              const cosine = Math.cos(theta);
+              const sine = Math.sin(theta);
+              return [
+                centerX + cosine * dx + sine * dz,
+                y,
+                centerZ - sine * dx + cosine * dz,
+              ];
+            };
+          },
+        );
         break;
       }
       case "taper": {
         const inputObject = evaluateNode(node.input);
-        object = deformedSolid(inputObject, kernel, node.id, "taper", own, warn, () => {
-          const bottomScale = node.bottomScale;
-          const topScale = node.topScale;
-          return (x, y, z, t, centerX, centerZ) => {
-            const scale = bottomScale * (0.5 - t) + topScale * (0.5 + t);
-            return [
-              centerX + (x - centerX) * scale,
-              y,
-              centerZ + (z - centerZ) * scale,
-            ];
-          };
-        });
+        object = deformedSolid(
+          inputObject,
+          kernel,
+          node.id,
+          "taper",
+          own,
+          warn,
+          () => {
+            const bottomScale = node.bottomScale;
+            const topScale = node.topScale;
+            return (x, y, z, t, centerX, centerZ) => {
+              const scale = bottomScale * (0.5 - t) + topScale * (0.5 + t);
+              return [
+                centerX + (x - centerX) * scale,
+                y,
+                centerZ + (z - centerZ) * scale,
+              ];
+            };
+          },
+        );
         break;
       }
       case "vary": {
         const inputObject = evaluateNode(node.input);
-        object = deformedSolid(inputObject, kernel, node.id, "vary", own, warn, (bounds) => {
-          const seed = node.seed;
-          const amplitude = node.amplitude;
-          const cell = Math.max(
-            Math.max(
-              bounds.max[0] - bounds.min[0],
-              bounds.max[1] - bounds.min[1],
-              bounds.max[2] - bounds.min[2],
-            ) / 4,
-            0.25,
-          );
-          return (x, y, z, _t, centerX, centerZ) => {
-            const scale = 1 + varyNoise(seed, y, cell) * amplitude;
-            return [
-              centerX + (x - centerX) * scale,
-              y,
-              centerZ + (z - centerZ) * scale,
-            ];
-          };
-        });
+        object = deformedSolid(
+          inputObject,
+          kernel,
+          node.id,
+          "vary",
+          own,
+          warn,
+          (bounds) => {
+            const seed = node.seed;
+            const amplitude = node.amplitude;
+            const cell = Math.max(
+              Math.max(
+                bounds.max[0] - bounds.min[0],
+                bounds.max[1] - bounds.min[1],
+                bounds.max[2] - bounds.min[2],
+              ) / 4,
+              0.25,
+            );
+            return (x, y, z, _t, centerX, centerZ) => {
+              const scale = 1 + varyNoise(seed, y, cell) * amplitude;
+              return [
+                centerX + (x - centerX) * scale,
+                y,
+                centerZ + (z - centerZ) * scale,
+              ];
+            };
+          },
+        );
         break;
       }
       case "boolean": {

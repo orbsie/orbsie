@@ -63,7 +63,10 @@ afterAll(() => {
   vi.unstubAllGlobals();
 });
 
-function inWorker(recipe: ReturnType<typeof parseBrowserModelRecipe>, newBuild = true) {
+function inWorker(
+  recipe: ReturnType<typeof parseBrowserModelRecipe>,
+  newBuild = true,
+) {
   return evaluateBrowserModelRecipeInWorker(
     recipe,
     new AbortController().signal,
@@ -78,11 +81,22 @@ function inWorker(recipe: ReturnType<typeof parseBrowserModelRecipe>, newBuild =
  */
 function sphereRow(
   count: number,
-  extra: { ball?: boolean; sphere?: boolean; boxes?: number; tetra?: boolean } = {},
+  extra: {
+    ball?: boolean;
+    sphere?: boolean;
+    boxes?: number;
+    tetra?: boolean;
+  } = {},
 ) {
   const nodes: Record<string, unknown>[] = [
     { id: "ball", kind: "sphere", radius: 0.5, segments: 64 },
-    { id: "row", kind: "linear-array", input: "ball", count, offset: [1.5, 0, 0] },
+    {
+      id: "row",
+      kind: "linear-array",
+      input: "ball",
+      count,
+      offset: [1.5, 0, 0],
+    },
   ];
   const parts = ["row"];
   if (extra.ball) {
@@ -151,7 +165,12 @@ function sphereRow(
     parts.push("shard");
   }
   nodes.push({ id: "out", kind: "compose", inputs: parts });
-  return parseBrowserModelRecipe({ version: 1, revision: 0, output: "out", nodes });
+  return parseBrowserModelRecipe({
+    version: 1,
+    revision: 0,
+    output: "out",
+    nodes,
+  });
 }
 
 /** Grow a GLB's JSON chunk with trailing spaces to an exact total size. */
@@ -235,7 +254,11 @@ describe("browser model budget parity", () => {
       () => undefined,
       (caught: unknown) => caught,
     );
-    expect(error).toMatchObject({ code: "geometry", reason: "model-extent", nodeId: "wall" });
+    expect(error).toMatchObject({
+      code: "geometry",
+      reason: "model-extent",
+      nodeId: "wall",
+    });
     expect((error as Error).message).toContain(
       "output reaches 1,000 m > ±100 m model space",
     );
@@ -313,8 +336,12 @@ describe("browser model budget parity", () => {
     expect(text).toContain(
       `Mesh nodes use 4–${browserModelRecipeLimits.maxMeshVertices} finite Y-up vertices`,
     );
-    expect(browserModelRecipeLimits.maxMeshVertices).toBe(MAX_BROWSER_MESH_VERTICES);
-    expect(browserModelRecipeLimits.maxMeshTriangles).toBe(MAX_BROWSER_MESH_TRIANGLES);
+    expect(browserModelRecipeLimits.maxMeshVertices).toBe(
+      MAX_BROWSER_MESH_VERTICES,
+    );
+    expect(browserModelRecipeLimits.maxMeshTriangles).toBe(
+      MAX_BROWSER_MESH_TRIANGLES,
+    );
     // The output ceiling is the GLB validator's 100,000 index corners.
     expect(browserModelOutputLimits.maxTriangles).toBe(Math.floor(100_000 / 3));
   });

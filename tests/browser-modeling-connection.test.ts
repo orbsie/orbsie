@@ -7,7 +7,9 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock("../src/lib/browser-modeling-queue", async (importOriginal) => ({
-  ...(await importOriginal<typeof import("../src/lib/browser-modeling-queue")>()),
+  ...(await importOriginal<
+    typeof import("../src/lib/browser-modeling-queue")
+  >()),
   evaluateBrowserModelRecipeInWorker: mocks.evaluate,
 }));
 vi.mock("../src/lib/browser-modeling-glb", async (importOriginal) => ({

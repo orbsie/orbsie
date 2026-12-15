@@ -19,8 +19,7 @@ export interface BrowserTubeMesh {
   readonly triangles: Uint32Array;
 }
 
-const invalid: (reason: string, detail: string) => never =
-  invalidBrowserMesh;
+const invalid: (reason: string, detail: string) => never = invalidBrowserMesh;
 
 function dot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -158,7 +157,10 @@ export function validateBrowserTube(
   for (const [index, point] of path.entries()) {
     const key = point.join(",");
     if (pointKeys.has(key))
-      invalid("duplicate-point", `path point ${index} repeats an earlier point`);
+      invalid(
+        "duplicate-point",
+        `path point ${index} repeats an earlier point`,
+      );
     pointKeys.add(key);
   }
 

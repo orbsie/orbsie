@@ -196,7 +196,9 @@ describe("procedural and kernel diagnostics reach modeling feedback", () => {
     expect(feedback.error.length).toBeLessThanOrEqual(
       modelingFeedbackLimits.maxErrorLength,
     );
-    expect(feedback.error).toMatch(/^Procedural authoring failed \(execution\): Error at line 1/);
+    expect(feedback.error).toMatch(
+      /^Procedural authoring failed \(execution\): Error at line 1/,
+    );
     expect(feedback.error).not.toMatch(/[^\x20-\x7e]/);
     expect(feedback.nodeId).toBeUndefined();
   });
@@ -264,4 +266,3 @@ describe("procedural and kernel diagnostics reach modeling feedback", () => {
     );
   });
 });
-

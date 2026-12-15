@@ -44,8 +44,7 @@ export interface BrowserSweepMesh {
   readonly triangles: Uint32Array;
 }
 
-const invalid: (reason: string, detail: string) => never =
-  invalidBrowserMesh;
+const invalid: (reason: string, detail: string) => never = invalidBrowserMesh;
 
 function dot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -137,7 +136,10 @@ function validatePathPoints(path: readonly Vec3[]): void {
       invalid("coordinate-range", `path point ${index} lies outside ±100 m`);
     const key = point.join(",");
     if (pointKeys.has(key))
-      invalid("duplicate-point", `path point ${index} repeats an earlier point`);
+      invalid(
+        "duplicate-point",
+        `path point ${index} repeats an earlier point`,
+      );
     pointKeys.add(key);
   }
 }
@@ -563,10 +565,7 @@ export function validateBrowserSweep(
       if (
         point.some((value) => !Number.isFinite(value) || Math.abs(value) > 100)
       )
-        invalid(
-          "coordinate-range",
-          `ring ${pathIndex} extends beyond ±100 m`,
-        );
+        invalid("coordinate-range", `ring ${pathIndex} extends beyond ±100 m`);
       vertices.set(point.map(Math.fround), ringIndex(pathIndex, index) * 3);
     }
   }

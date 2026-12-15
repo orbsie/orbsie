@@ -49,8 +49,11 @@ function manifoldKernel(wasm: Awaited<ReturnType<typeof Module>>) {
 function meshVolume(vertices: Float32Array, indices: Uint32Array) {
   let volume = 0;
   for (let index = 0; index < indices.length; index += 3) {
-    const [a, b, c] = [indices[index], indices[index + 1], indices[index + 2]]
-      .map((vertex) => vertex * 3);
+    const [a, b, c] = [
+      indices[index],
+      indices[index + 1],
+      indices[index + 2],
+    ].map((vertex) => vertex * 3);
     volume +=
       (vertices[a] *
         (vertices[b + 1] * vertices[c + 2] -
@@ -74,7 +77,8 @@ function connectedComponents(indices: Uint32Array) {
     parent.set(vertex, root);
     return root;
   };
-  for (const vertex of indices) if (!parent.has(vertex)) parent.set(vertex, vertex);
+  for (const vertex of indices)
+    if (!parent.has(vertex)) parent.set(vertex, vertex);
   for (let index = 0; index < indices.length; index += 3) {
     const root = find(indices[index]);
     parent.set(find(indices[index + 1]), root);
@@ -320,9 +324,14 @@ describe("browser modeling radial arrays", () => {
         build({ center, sweepDegrees: 180, count: 2 }),
         kernel,
       );
-      expect(meshVolume(healed.vertices, healed.indices)).toBeCloseTo(volume, 6);
+      expect(meshVolume(healed.vertices, healed.indices)).toBeCloseTo(
+        volume,
+        6,
+      );
       expect(healed.warnings).toEqual([
-        expect.stringMatching(/^node arc: merged touching or overlapping copy 1, copy 2 into one solid with union/),
+        expect.stringMatching(
+          /^node arc: merged touching or overlapping copy 1, copy 2 into one solid with union/,
+        ),
       ]);
     }
     expect(() =>
@@ -396,9 +405,14 @@ describe("browser modeling composition nodes", () => {
         { id: "group", kind: "compose", inputs: ["a", "placed"] },
       ]);
       const result = evaluateBrowserModelRecipe(recipe, manifoldKernel(wasm));
-      expect(meshVolume(result.vertices, result.indices)).toBeCloseTo(volume, 6);
+      expect(meshVolume(result.vertices, result.indices)).toBeCloseTo(
+        volume,
+        6,
+      );
       expect(result.warnings).toHaveLength(1);
-      expect(result.warnings?.[0]).toContain("merged touching or overlapping a, placed");
+      expect(result.warnings?.[0]).toContain(
+        "merged touching or overlapping a, placed",
+      );
     }
   });
 
@@ -409,7 +423,12 @@ describe("browser modeling composition nodes", () => {
       { id: "left-box", kind: "box", size: [1, 1, 1] },
       { id: "left", kind: "material", input: "left-box", color: "#cc3311" },
       { id: "right-box", kind: "box", size: [1, 1, 1] },
-      { id: "right-paint", kind: "material", input: "right-box", color: "#1133cc" },
+      {
+        id: "right-paint",
+        kind: "material",
+        input: "right-box",
+        color: "#1133cc",
+      },
       {
         id: "right",
         kind: "transform",
@@ -1060,27 +1079,62 @@ describe("recorded touching tree failures", () => {
   // Each case lists its recipe and the shells left after healing. A sphere
   // resting on a flat top touches at one point, which stays two shells.
   const trees = {
-    "canopy resting on the trunk top": [2, [
-      { id: "trunk", kind: "cylinder", radius: 0.25, depth: 2, axis: "y", segments: 16 },
-      { id: "crown", kind: "sphere", radius: 1, segments: 24 },
-      place("canopy", "crown", [0, 2, 0]),
-      { id: "tree", kind: "compose", inputs: ["trunk", "canopy"] },
-    ]],
-    "canopy sunk into the trunk with bark and leaf materials": [1, [
-      { id: "trunk-shape", kind: "cylinder", radius: 0.3, depth: 2.4, axis: "y", segments: 20 },
-      { id: "trunk", kind: "material", input: "trunk-shape", color: "#6b4a2b" },
-      { id: "crown", kind: "sphere", radius: 1.1, segments: 24 },
-      { id: "leaves", kind: "material", input: "crown", color: "#3f8f3a" },
-      place("canopy", "leaves", [0, 1.6, 0], [1, 0.85, 1]),
-      { id: "tree", kind: "compose", inputs: ["trunk", "canopy"] },
-    ]],
-    "stacked canopy tiers overlapping each other and the trunk": [1, [
-      { id: "trunk", kind: "box", size: [0.4, 1.6, 0.4] },
-      { id: "tier", kind: "cylinder", radius: 1, depth: 0.8, axis: "y", segments: 12 },
-      place("lower", "tier", [0, 1, 0]),
-      place("upper", "tier", [0, 1.6, 0], [0.7, 1, 0.7]),
-      { id: "tree", kind: "compose", inputs: ["trunk", "lower", "upper"] },
-    ]],
+    "canopy resting on the trunk top": [
+      2,
+      [
+        {
+          id: "trunk",
+          kind: "cylinder",
+          radius: 0.25,
+          depth: 2,
+          axis: "y",
+          segments: 16,
+        },
+        { id: "crown", kind: "sphere", radius: 1, segments: 24 },
+        place("canopy", "crown", [0, 2, 0]),
+        { id: "tree", kind: "compose", inputs: ["trunk", "canopy"] },
+      ],
+    ],
+    "canopy sunk into the trunk with bark and leaf materials": [
+      1,
+      [
+        {
+          id: "trunk-shape",
+          kind: "cylinder",
+          radius: 0.3,
+          depth: 2.4,
+          axis: "y",
+          segments: 20,
+        },
+        {
+          id: "trunk",
+          kind: "material",
+          input: "trunk-shape",
+          color: "#6b4a2b",
+        },
+        { id: "crown", kind: "sphere", radius: 1.1, segments: 24 },
+        { id: "leaves", kind: "material", input: "crown", color: "#3f8f3a" },
+        place("canopy", "leaves", [0, 1.6, 0], [1, 0.85, 1]),
+        { id: "tree", kind: "compose", inputs: ["trunk", "canopy"] },
+      ],
+    ],
+    "stacked canopy tiers overlapping each other and the trunk": [
+      1,
+      [
+        { id: "trunk", kind: "box", size: [0.4, 1.6, 0.4] },
+        {
+          id: "tier",
+          kind: "cylinder",
+          radius: 1,
+          depth: 0.8,
+          axis: "y",
+          segments: 12,
+        },
+        place("lower", "tier", [0, 1, 0]),
+        place("upper", "tier", [0, 1.6, 0], [0.7, 1, 0.7]),
+        { id: "tree", kind: "compose", inputs: ["trunk", "lower", "upper"] },
+      ],
+    ],
   } as const;
 
   it.each(Object.entries(trees))(
@@ -1101,4 +1155,3 @@ describe("recorded touching tree failures", () => {
     },
   );
 });
-

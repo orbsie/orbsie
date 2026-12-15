@@ -60,7 +60,8 @@ class FakeWorker implements BrowserModelWorkerLike {
       type: "error",
       jobId: request.jobId,
       revision: request.recipe.revision,
-      error: "[browser-modeling-kernel] node box (box): Browser mesh is invalid. open-edge: edge 1-2 has one triangle.",
+      error:
+        "[browser-modeling-kernel] node box (box): Browser mesh is invalid. open-edge: edge 1-2 has one triangle.",
       ...fields,
     } as BrowserModelWorkerResponse);
   }
@@ -307,7 +308,9 @@ describe("browser modeling worker queue", () => {
   it("passes bounded warnings through and rejects malformed ones", async () => {
     const warned = start();
     success(FakeWorker.instances[0], {
-      warnings: ["node box: merged touching or overlapping a, b into one solid with union."],
+      warnings: [
+        "node box: merged touching or overlapping a, b into one solid with union.",
+      ],
     });
     await expect(warned.promise).resolves.toMatchObject({
       warnings: [expect.stringContaining("merged touching")],
@@ -546,7 +549,10 @@ describe("the default browser worker pool", () => {
     [
       "a WASM abort reported without the health flag",
       (worker: FakeWorker) =>
-        worker.reject({ error: "RuntimeError: Aborted(). Build with -sASSERTIONS for more info." }),
+        worker.reject({
+          error:
+            "RuntimeError: Aborted(). Build with -sASSERTIONS for more info.",
+        }),
     ],
     ["an uncaught worker error", (worker: FakeWorker) => worker.emitError()],
   ])("recycles the pooled worker after %s", async (_label, fail) => {

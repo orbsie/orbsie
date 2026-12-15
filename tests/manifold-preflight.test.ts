@@ -132,7 +132,9 @@ describe("Node Manifold preflight", () => {
       position: [0, 0, 0],
       scale: [1, 1, 1],
     };
-    const setGeometry = (recipe: ReturnType<typeof parseBrowserModelRecipe>) => ({
+    const setGeometry = (
+      recipe: ReturnType<typeof parseBrowserModelRecipe>,
+    ) => ({
       type: "set_geometry",
       id: entity.id,
       geometry: {

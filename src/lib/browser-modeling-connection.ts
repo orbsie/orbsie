@@ -98,9 +98,7 @@ async function modelContentKey({ version, output, nodes }: BrowserModelRecipe) {
 
 function assertNewBuildExtent(bounds: BrowserModelMeshBounds, output: string) {
   const limit = browserModelOutputLimits.maxExtentMeters;
-  if (
-    [...bounds.min, ...bounds.max].every((value) => Math.abs(value) <= limit)
-  )
+  if ([...bounds.min, ...bounds.max].every((value) => Math.abs(value) <= limit))
     return;
   throw new BrowserModelWorkerError(
     "geometry",
@@ -157,7 +155,11 @@ export async function buildBrowserModel(
         ...(options.newBuild === true ? { newBuild: true } : {}),
       };
       freshEvaluation = await (Object.keys(workerOptions).length > 0
-        ? evaluateBrowserModelRecipeInWorker(recipe, workerSignal, workerOptions)
+        ? evaluateBrowserModelRecipeInWorker(
+            recipe,
+            workerSignal,
+            workerOptions,
+          )
         : evaluateBrowserModelRecipeInWorker(recipe, workerSignal));
       signal?.throwIfAborted();
       evaluation = freshEvaluation;

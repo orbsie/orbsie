@@ -162,7 +162,10 @@ function guestPosition(stack: string, code: string) {
       : line === 1
         ? rawColumn - GUEST_FIRST_LINE_COLUMN_OFFSET
         : rawColumn;
-  return { line, column: column !== undefined && column >= 1 ? column : undefined };
+  return {
+    line,
+    column: column !== undefined && column >= 1 ? column : undefined,
+  };
 }
 
 /**

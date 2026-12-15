@@ -70,8 +70,7 @@ export interface ValidatedBrowserMesh {
   readonly triangles: Uint32Array;
 }
 
-const invalid: (reason: string, detail: string) => never =
-  invalidBrowserMesh;
+const invalid: (reason: string, detail: string) => never = invalidBrowserMesh;
 
 function failWork(detail: string): never {
   throw new BrowserMeshValidationBudgetError(detail);
@@ -514,10 +513,7 @@ function validateIntersections(
         if (
           trianglesIntersectBeyondSharedFeature(firstGeometry, secondGeometry)
         )
-          invalid(
-            "self-intersection",
-            `triangles ${a} and ${b} intersect`,
-          );
+          invalid("self-intersection", `triangles ${a} and ${b} intersect`);
       }
   }
 }

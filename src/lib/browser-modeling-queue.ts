@@ -582,8 +582,7 @@ export function evaluateBrowserModelRecipeInWorker(
  * no-op while any pooled worker is active or idle, or without Worker support.
  */
 export function prewarmBrowserModeling(): void {
-  if (active.size > 0 || idle.size > 0 || typeof Worker === "undefined")
-    return;
+  if (active.size > 0 || idle.size > 0 || typeof Worker === "undefined") return;
   let worker: BrowserModelWorkerLike;
   try {
     worker = defaultWorkerFactory(DEFAULT_WORKER_URL);

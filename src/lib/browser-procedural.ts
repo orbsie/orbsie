@@ -108,7 +108,10 @@ export const MAX_BROWSER_PROCEDURAL_DETAIL_LENGTH = 200;
  * Bound text that guest code can influence before it reaches the editor or a
  * model: printable ASCII only, collapsed whitespace, and a hard length cap.
  */
-export function sanitizeProceduralText(text: string, maxLength: number): string {
+export function sanitizeProceduralText(
+  text: string,
+  maxLength: number,
+): string {
   return text
     .replace(/[^\x20-\x7e]+/g, " ")
     .replace(/\s+/g, " ")
