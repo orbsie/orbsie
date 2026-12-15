@@ -4207,8 +4207,6 @@ class EnvironmentColorTween {
 
 /** Metres of clear ground kept around the content's footprint. */
 const TERRAIN_HAZE_CONTENT_MARGIN = 2;
-/** How much the meadow darkens beyond the content's sunlit pool. */
-const TERRAIN_STAGE_STRENGTH = 0.6;
 
 function WorkspaceTerrain({
   chunks,
@@ -4219,6 +4217,7 @@ function WorkspaceTerrain({
   progress,
   focus,
   content,
+  stageStrength,
 }: {
   chunks: readonly WorldTerrainChunkKey[];
   color: string;
@@ -4231,6 +4230,8 @@ function WorkspaceTerrain({
   focus: React.RefObject<CameraFocus | undefined>;
   /** World content footprint; the ground under it never takes haze. */
   content: ContentFootprint | undefined;
+  /** How much the meadow beyond the content darkens (lighting profile). */
+  stageStrength: number;
 }) {
   const group = useRef<THREE.Group>(null);
   const {
@@ -4431,7 +4432,7 @@ float orbsieTerrainTufts(vec2 p) {
       stage.falloff.set(
         stageRange[0],
         stageRange[1],
-        TERRAIN_STAGE_STRENGTH * landed,
+        stageStrength * landed,
       );
     } else stage.falloff.z = 0;
     const opacity = smoothTransition(p, 0.5, 0.94);
@@ -6376,6 +6377,7 @@ const Scene = memo(function Scene({
               progress={progress}
               focus={cameraFocus}
               content={hazeContent}
+              stageStrength={lighting.terrainStage}
             />
           )}
           {entities.map((e) => {

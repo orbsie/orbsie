@@ -34,6 +34,25 @@ describe("shared world lighting", () => {
     expect(lighting.catalogReflectionIntensity).toBeGreaterThan(1);
   });
 
+  it("darkens the meadow beyond the content most in daylight on a mid-tone ground", () => {
+    const day = getWorldLighting("#dceee9", "#91b977").terrainStage;
+    expect(day).toBeCloseTo(0.6, 5);
+    // A night sky and a dark ground (lava, basalt) keep their outskirts out
+    // of black, and dusk takes part of it.
+    expect(getWorldLighting("#111927", "#91b977").terrainStage).toBeLessThan(
+      0.02,
+    );
+    expect(getWorldLighting("#dceee9", "#3a2a2a").terrainStage).toBeLessThan(
+      0.05,
+    );
+    const dusk = getWorldLighting("#4a5a8a", "#91b977").terrainStage;
+    expect(dusk).toBeGreaterThan(0.1);
+    expect(dusk).toBeLessThan(day);
+    const brown = getWorldLighting("#dceee9", "#5b4a3a").terrainStage;
+    expect(brown).toBeGreaterThan(0.1);
+    expect(brown).toBeLessThan(day);
+  });
+
   it("preserves intentionally dark authored skies", () => {
     const lighting = getWorldLighting("#111927", "#91b977");
 
