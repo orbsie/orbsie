@@ -86,10 +86,16 @@ const { outputFiles } = await build({
   format: "esm",
   jsx: "automatic",
   define: { "process.env.NODE_ENV": '"production"' },
+  // Editor components import CSS modules; an output path lets esbuild emit
+  // their stylesheet next to the bundle.
+  outfile: "fixture.js",
   write: false,
 });
 
-const css = await readFile("src/app/globals.css");
+const css = Buffer.concat([
+  await readFile("src/app/globals.css"),
+  Buffer.from(outputFiles.find((file) => file.path.endsWith(".css")).contents),
+]);
 const origin = "https://orbsie-fixture.test";
 const files = {
   "/": {
@@ -99,7 +105,9 @@ const files = {
   "/editor.css": { contentType: "text/css", body: css },
   "/fixture.js": {
     contentType: "text/javascript",
-    body: Buffer.from(outputFiles[0].contents),
+    body: Buffer.from(
+      outputFiles.find((file) => file.path.endsWith(".js")).contents,
+    ),
   },
 };
 
@@ -143,6 +151,25 @@ try {
     const handle = page.locator(".sheet-handle");
     const measure = () =>
       page.evaluate(() => window.overlayFrameFixture.measure());
+    // With motion allowed the editor flies the camera to a refit over a few
+    // hundred milliseconds after the sheet settles, so read the view only
+    // once the camera has stayed still for several consecutive reads.
+    const settledMeasure = async () => {
+      const deadline = Date.now() + 5000;
+      let previous = await measure();
+      for (let still = 0; still < 3;) {
+        assert.ok(Date.now() < deadline, "the camera comes to rest");
+        await page.waitForTimeout(100);
+        const current = await measure();
+        still = current.pose.every(
+          (value, index) => Math.abs(value - previous.pose[index]) < 1e-6,
+        )
+          ? still + 1
+          : 0;
+        previous = current;
+      }
+      return previous;
+    };
     const sheet = page.locator(".chat-panel");
     const settleSheet = () =>
       sheet.evaluate(async (sheet) => {
@@ -159,7 +186,7 @@ try {
     const toggle = async (expanded) => {
       await handle.tap();
       await waitForSheet(expanded);
-      return measure();
+      return settledMeasure();
     };
 
     await waitForSheet(true);
@@ -169,7 +196,7 @@ try {
     await page.evaluate(() => window.overlayFrameFixture.openSaved());
     await expect(zoom).not.toHaveAccessibleName("Zoom in, currently 100%");
     await waitForSheet(false);
-    const closed = await measure();
+    const closed = await settledMeasure();
     const opened = await toggle(true);
     assert.deepEqual(opened.canvas, closed.canvas);
     assert.equal(opened.sheetHeight, closed.sheetHeight);
@@ -194,14 +221,14 @@ try {
     await zoom.tap();
     await expect(zoom).not.toHaveAccessibleName(priorZoom);
     await waitForSheet(true);
-    const manual = await measure();
+    const manual = await settledMeasure();
     assert.notDeepEqual(manual.pose, opened.pose);
     assert.deepEqual((await toggle(false)).pose, manual.pose);
     assert.deepEqual((await toggle(true)).pose, manual.pose);
 
     await frame.tap();
     await settleSheet();
-    const framedAgain = await measure();
+    const framedAgain = await settledMeasure();
     assert.ok(Math.abs(framedAgain.subjectY - opened.subjectY) < 0.5);
 
     await page.mouse.move(5, 410);
@@ -210,7 +237,7 @@ try {
       sheet.style.height = "calc(43dvh + 60px)";
     });
     await settleSheet();
-    const held = await measure();
+    const held = await settledMeasure();
     assert.deepEqual(held.canvas, framedAgain.canvas);
     assert.ok(held.sheetHeight > framedAgain.sheetHeight + 50);
     assert.deepEqual(held.pose, framedAgain.pose);
@@ -219,7 +246,7 @@ try {
       .poll(async () => (await measure()).subjectY)
       .toBeLessThan(framedAgain.subjectY - 20);
 
-    const taller = await measure();
+    const taller = await settledMeasure();
     await sheet.evaluate((sheet) => {
       sheet.style.visibility = "hidden";
     });
