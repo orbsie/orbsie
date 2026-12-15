@@ -17,6 +17,8 @@
  *   ORBSIE_DESCENT_RENDERERS, ORBSIE_DESCENT_VIEWPORTS
  *     comma-separated subsets of webgl,software and desktop,phone
  *   ORBSIE_DESCENT_PROGRESS           comma-separated progress values
+ *   ORBSIE_DESCENT_WORLD=wide         spread the fixture seeds ninefold, to a
+ *                                     world about 58 m across its farthest seed
  *   ORBSIE_DESCENT_DEBUG=1            also save the comparison layers
  *
  * The generation route is a local stream of fixture seed reservations that
@@ -44,6 +46,11 @@ const captureOnly = process.env.ORBSIE_DESCENT_CAPTURE_ONLY === "1";
 const native = process.env.ORBSIE_DESCENT_GPU === "native";
 const baseline = process.env.ORBSIE_DESCENT_BASELINE;
 const debugLayers = process.env.ORBSIE_DESCENT_DEBUG === "1";
+const wideWorld = process.env.ORBSIE_DESCENT_WORLD === "wide";
+assert.ok(
+  [undefined, "", "wide"].includes(process.env.ORBSIE_DESCENT_WORLD),
+  "ORBSIE_DESCENT_WORLD must be wide or unset",
+);
 const pick = (name, values, known = values) => {
   const requested = process.env[name]?.split(",").filter(Boolean);
   if (!requested) return values;
@@ -90,6 +97,9 @@ assert.ok(
 const LAYER_DIFFERENCE = 36;
 // Canvas2D antialiasing may spill this far past the clip circle.
 const DISC_TOLERANCE = 1.5;
+// Seeds stand on the globe, so pixels just above its limb are expected; a
+// seed whose ray misses a sphere this much larger floats beside the globe.
+const BESIDE_GLOBE_MARGIN = 0.06;
 
 await mkdir(output);
 await mkdir(join(output, "canvas"));
@@ -109,9 +119,19 @@ async function fixtureSeeds() {
   const { fixtureEntities } = await import(
     `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].contents).toString("base64")}`
   );
+  const spread = wideWorld ? 9 : 1;
   return fixtureEntities(false).map((entity) => ({
     type: "reserve_entity",
-    entity: { ...entity, geometry: undefined, stage: "seed" },
+    entity: {
+      ...entity,
+      position: [
+        entity.position[0] * spread,
+        entity.position[1],
+        entity.position[2] * spread,
+      ],
+      geometry: undefined,
+      stage: "seed",
+    },
   }));
 }
 
@@ -141,6 +161,7 @@ const report = {
     "Pinned descent progress in the real editor; seed reservations from src/lib/fixtures.ts on a local stream; zero provider calls",
   source: url,
   gpu: native ? "native" : "swiftshader",
+  world: wideWorld ? "wide" : "fixture",
   captureOnly,
   progresses,
   frames: [],
@@ -318,10 +339,10 @@ function transform(m, [x, y, z, w]) {
 }
 
 /** Exact silhouette test: does the camera ray through a pixel hit the globe? */
-function globeSilhouette(webgl, width, height) {
+function globeSilhouette(webgl, width, height, scale = 1) {
   const inverse = invert4(webgl.camera.projectionView);
   const [cx, cy, cz] = webgl.planet.center;
-  const radius = webgl.planet.radius;
+  const radius = webgl.planet.radius * scale;
   const [ox, oy, oz] = webgl.camera.position;
   return (x, y) => {
     const ndc = [((x + 0.5) / width) * 2 - 1, 1 - ((y + 0.5) / height) * 2];
@@ -529,15 +550,23 @@ async function runScenario(theme, renderer, viewport) {
         await setProbe(page, { hideIsland: undefined });
         const islandOnly = await raw(await frame(page));
         const inside = globeSilhouette(geometry, a.width, a.height);
+        const nearGlobe = globeSilhouette(
+          geometry,
+          a.width,
+          a.height,
+          1 + BESIDE_GLOBE_MARGIN,
+        );
         let seedPixels = 0;
         let visibleSeedPixels = 0;
         let hiddenInGlobe = 0;
+        let besideGlobe = 0;
         for (let y = 0; y < a.height; y++)
           for (let x = 0; x < a.width; x++) {
             const index = (y * a.width + x) * 3;
             const alone = difference(islandOnly, neither, index);
             if (alone <= LAYER_DIFFERENCE) continue;
             seedPixels++;
+            if (!nearGlobe(x, y)) besideGlobe++;
             const shownHere = difference(a, withoutIsland, index);
             if (shownHere > LAYER_DIFFERENCE / 2) visibleSeedPixels++;
             else if (inside(x, y)) hiddenInGlobe++;
@@ -547,15 +576,23 @@ async function runScenario(theme, renderer, viewport) {
           seedPixels,
           visibleSeedPixels,
           seedPixelsHiddenInsideGlobe: hiddenInGlobe,
+          seedPixelsBesideGlobe: besideGlobe,
+          // Informational: the pose derives the globe from the parcel, so
+          // this restates the pose; the pixel checks test the renderer.
           islandOutsideGlobe: geometry.islandOutsideGlobe,
         });
         if (geometry.planet.opacity > 0.5) {
+          // With only a few seed pixels on screen the hidden-seed check
+          // cannot tell; the record says so instead of passing silently.
+          if (seedPixels < 24) record.hiddenSeedCheck = "too few seed pixels";
           if (hiddenInGlobe > Math.max(12, seedPixels * 0.02))
             report.failures.push(
               `${name}: ${hiddenInGlobe} of ${seedPixels} seed-orb pixels are hidden inside the globe`,
             );
-          if (geometry.islandOutsideGlobe === false)
-            report.failures.push(`${name}: the parcel is inside the globe`);
+          if (besideGlobe > Math.max(12, seedPixels * 0.02))
+            report.failures.push(
+              `${name}: ${besideGlobe} of ${seedPixels} seed-orb pixels float beside the globe`,
+            );
         }
       } else {
         const { disc } = geometry;

@@ -119,11 +119,78 @@ export const PARCEL_PLANET_RADIUS = 3;
 const PLANET_TURN_START = 0.1;
 const PLANET_TURN_END = 0.55;
 // While the globe is visible the parcel keeps the planet's proportions: one
-// planet radius spans this many workspace meters, so the world sits on the
-// curved surface instead of a sheet wider than the planet.
+// planet radius spans at least this many workspace meters, so the world sits
+// on the curved surface instead of a sheet wider than the planet.
 const PARCEL_WORLD_METERS_PER_RADIUS = 56;
+/**
+ * Widest arc of the globe, in radians, that a world covers while the globe
+ * shows. The parcel is a flat sheet, so its rim rises off the curved surface
+ * by 1/cos(arc) - 1: at most 3.5% of the radius here. A wider world is
+ * shrunk onto the parcel instead of overhanging the globe.
+ */
+export const PARCEL_FOOTPRINT_RADIANS = 0.25;
 // After this the globe is fading out and the parcel grows to full size.
 const PARCEL_GROWTH_START = 0.6;
+
+/** Workspace meters that one planet radius spans for a world this wide. */
+export function parcelMetersPerRadius(worldRadius = 0) {
+  const radius =
+    Number.isFinite(worldRadius) && worldRadius > 0 ? worldRadius : 0;
+  return Math.max(
+    PARCEL_WORLD_METERS_PER_RADIUS,
+    radius / PARCEL_FOOTPRINT_RADIANS,
+  );
+}
+
+/** Arc of the globe, in radians, that a world this wide covers. */
+export function parcelFootprint(worldRadius = 0) {
+  const radius =
+    Number.isFinite(worldRadius) && worldRadius > 0 ? worldRadius : 0;
+  return radius / parcelMetersPerRadius(radius);
+}
+
+type HorizontalBounds = {
+  readonly min: readonly number[];
+  readonly max: readonly number[];
+};
+
+/**
+ * Horizontal reach of a world from its origin, the point the parcel marks:
+ * the farthest corner of any entity's world bounds in the ground plane.
+ */
+export function parcelWorldRadius(
+  bounds: Iterable<HorizontalBounds | undefined>,
+) {
+  let radius = 0;
+  for (const entry of bounds) {
+    if (!entry) continue;
+    const x = Math.max(Math.abs(entry.min[0]), Math.abs(entry.max[0]));
+    const z = Math.max(Math.abs(entry.min[2]), Math.abs(entry.max[2]));
+    const reach = Math.hypot(x, z);
+    if (Number.isFinite(reach)) radius = Math.max(radius, reach);
+  }
+  return radius;
+}
+
+const PARCEL_WORLD_FIT_SECONDS = 0.25;
+
+/**
+ * Ease the world radius the parcel is fitted to. Seeds that stream in during
+ * a descent widen the world; easing keeps the parcel from jumping in scale.
+ */
+export function easeParcelWorldRadius(
+  current: number,
+  target: number,
+  deltaSeconds: number,
+  reducedMotion = false,
+) {
+  const goal = Number.isFinite(target) && target > 0 ? target : 0;
+  if (reducedMotion || !Number.isFinite(current)) return goal;
+  const dt = Number.isFinite(deltaSeconds) ? Math.max(0, deltaSeconds) : 0;
+  const next =
+    goal + (current - goal) * Math.exp(-dt / PARCEL_WORLD_FIT_SECONDS);
+  return Math.abs(next - goal) < 1e-3 ? goal : next;
+}
 
 /** Portion of the planet's quarter turn from facing the camera to its top. */
 export function parcelPlanetTurn(progress: number) {
@@ -131,11 +198,11 @@ export function parcelPlanetTurn(progress: number) {
 }
 
 /** World scale of the parcel contents during the descent. */
-export function parcelIslandScale(progress: number) {
+export function parcelIslandScale(progress: number, worldRadius = 0) {
   const value = clampProgress(progress);
   const attached =
     (PARCEL_PLANET_RADIUS * parcelPathScale(value)) /
-    PARCEL_WORLD_METERS_PER_RADIUS;
+    parcelMetersPerRadius(worldRadius);
   // Interpolate in log space so growth reads as a steady approach.
   return Math.exp(
     Math.log(attached) * (1 - smoothTransition(value, PARCEL_GROWTH_START, 1)),
@@ -173,28 +240,75 @@ export function parcelBeaconHandoff(
     : Math.max(target, value - step);
 }
 
+// Seeds rest on the highest relief within this arc of the parcel, so the
+// surface never covers them.
+const PARCEL_REST_RINGS = [0.06, 0.12, 0.18];
+// A wider world's flat sheet must also clear the relief out to its rim.
+const PARCEL_RIM_RINGS = [0.21, 0.24, 0.27];
+const PARCEL_RING_SPACING = 0.03;
+
+/** Relief around the parcel, sampled once per theme. */
+export type ParcelSurfaceProfile = {
+  /** Highest surface radius within the resting footprint. */
+  readonly rest: number;
+  /** [arc, highest surface radius] of each ring beyond it. */
+  readonly rims: readonly (readonly [number, number])[];
+};
+
+function surfaceRing(
+  sample: (x: number, y: number, z: number) => number,
+  angle: number,
+  count: number,
+) {
+  let highest = -Infinity;
+  for (let step = 0; step < count; step++) {
+    const around = (step / count) * TAU;
+    highest = Math.max(
+      highest,
+      sample(
+        Math.sin(angle) * Math.cos(around),
+        Math.sin(angle) * Math.sin(around),
+        Math.cos(angle),
+      ),
+    );
+  }
+  return highest;
+}
+
 /**
- * Highest surface radius, as a fraction of the planet radius, within the
- * parcel's footprint around the art's front point (+Z). Seeds rest on it so
- * surface relief never covers them.
+ * Sample the globe's relief, as a fraction of the planet radius, in rings
+ * around the art's front point (+Z), where the parcel sits.
+ */
+export function parcelSurfaceProfile(
+  sample: (x: number, y: number, z: number) => number,
+): ParcelSurfaceProfile {
+  let rest = sample(0, 0, 1);
+  for (const angle of PARCEL_REST_RINGS)
+    rest = Math.max(rest, surfaceRing(sample, angle, 12));
+  const rims: (readonly [number, number])[] = [];
+  for (const angle of PARCEL_RIM_RINGS) {
+    const highest = surfaceRing(sample, angle, 24);
+    if (Number.isFinite(highest)) rims.push([angle, highest]);
+  }
+  return { rest: Number.isFinite(rest) && rest > 0 ? rest : 1, rims };
+}
+
+/**
+ * Surface radius the parcel rests on, as a fraction of the planet radius:
+ * the highest relief of its resting footprint, raised where a wider world's
+ * flat sheet would otherwise cut into relief farther out.
  */
 export function parcelSurfaceRadius(
-  sample: (x: number, y: number, z: number) => number,
+  profile: ParcelSurfaceProfile,
+  worldRadius = 0,
 ) {
-  let highest = sample(0, 0, 1);
-  for (const angle of [0.06, 0.12, 0.18])
-    for (let step = 0; step < 12; step++) {
-      const around = (step / 12) * TAU;
-      highest = Math.max(
-        highest,
-        sample(
-          Math.sin(angle) * Math.cos(around),
-          Math.sin(angle) * Math.sin(around),
-          Math.cos(angle),
-        ),
-      );
-    }
-  return Number.isFinite(highest) && highest > 0 ? highest : 1;
+  const footprint = parcelFootprint(worldRadius);
+  let surface = profile.rest;
+  // The sheet stands 1/cos(arc) above the surface it rests on at that arc.
+  for (const [angle, highest] of profile.rims)
+    if (angle - PARCEL_RING_SPACING < footprint)
+      surface = Math.max(surface, highest * Math.cos(angle));
+  return surface;
 }
 
 export type ParcelDescentPose = {
@@ -208,6 +322,8 @@ export type ParcelDescentPose = {
   planetQuaternion: Quaternion;
   /** Surface normal at the parcel, in world space. */
   parcelNormal: Vec3;
+  /** Surface radius the parcel rests on, as a fraction of planetRadius. */
+  surface: number;
   islandPosition: Vec3;
   islandQuaternion: Quaternion;
   islandScale: number;
@@ -224,12 +340,14 @@ export type ParcelDescentPose = {
  * tangent frame is a pure tilt about +X, so its contents never swing in yaw.
  *
  * `roll` is the frozen landing roll about the view axis. `surface` is the
- * planet radius multiplier at the parcel (see parcelSurfaceRadius).
+ * planet radius multiplier at the parcel (see parcelSurfaceRadius), and
+ * `worldRadius` the world's horizontal reach (see parcelWorldRadius).
  */
 export function parcelDescentPose(
   progress: number,
   roll = 0,
   surface = 1,
+  worldRadius = 0,
 ): ParcelDescentPose {
   const value = clampProgress(progress);
   const turn = parcelPlanetTurn(value);
@@ -274,10 +392,11 @@ export function parcelDescentPose(
       cosTilt * cosRoll,
     ],
     parcelNormal: normal,
+    surface: lift,
     islandPosition,
     // R(X, pi/2 - tilt) maps the parcel's up axis onto the surface normal.
     islandQuaternion: [Math.sin(islandTilt), 0, 0, Math.cos(islandTilt)],
-    islandScale: parcelIslandScale(value),
+    islandScale: parcelIslandScale(value, worldRadius),
     beacon: parcelBeaconIntensity(value),
   };
 }

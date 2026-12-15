@@ -149,10 +149,14 @@ import {
   parcelBeaconHandoff,
   parcelDescentPose,
   parcelDescentProbe,
+  parcelSurfaceProfile,
   parcelSurfaceRadius,
   parcelTransitionController,
+  parcelWorldRadius,
+  easeParcelWorldRadius,
   smoothTransition,
   type ParcelDescentPose,
+  type ParcelSurfaceProfile,
 } from "@/lib/parcel-transition";
 import {
   WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
@@ -1761,19 +1765,37 @@ function drawOrbLandmark(
   ctx.restore();
 }
 
-const parcelSurfaceByTheme = new Map<string, number>();
+const parcelSurfaceByTheme = new Map<string, ParcelSurfaceProfile>();
 
-/** The globe's surface height at the parcel, shared with the WebGL pose. */
+/** The globe's relief around the parcel, shared with the WebGL pose. */
 function landingParcelSurface(theme: LandingOrbTheme) {
   let surface = parcelSurfaceByTheme.get(theme.id);
   if (surface === undefined) {
     const art = landingOrbArt(theme);
-    surface = parcelSurfaceRadius(
+    surface = parcelSurfaceProfile(
       (x, y, z) => sculptedOrbSurface(theme, art, x, y, z).radius,
     );
     parcelSurfaceByTheme.set(theme.id, surface);
   }
   return surface;
+}
+
+const parcelWorldRadiusByProject = new WeakMap<Project, number>();
+
+/** The world's horizontal reach, which the WebGL pose fits as well. */
+function softwareParcelWorldRadius(project: Project) {
+  let radius = parcelWorldRadiusByProject.get(project);
+  if (radius === undefined) {
+    try {
+      radius = parcelWorldRadius(
+        worldNavigationBoundsByEntity(project).values(),
+      );
+    } catch {
+      radius = 0;
+    }
+    parcelWorldRadiusByProject.set(project, radius);
+  }
+  return radius;
 }
 
 function landingPlanetSurface(theme: LandingOrbTheme) {
@@ -3267,6 +3289,9 @@ export default function SoftwareWorld({
     let last = performance.now();
     // The beacon hands the parcel over to the first seed once one arrives.
     let beaconHandoff = 0;
+    // The world radius the parcel is fitted to, and the project it is for.
+    let worldRadius = 0;
+    let worldRadiusProjectId: string | undefined;
     let stopped = false;
     let mounted = true;
     let frameScheduled = false;
@@ -3624,14 +3649,32 @@ export default function SoftwareWorld({
           frameDelta,
           reducedMotion,
         );
-        const descentPose =
-          progress < 1
-            ? parcelDescentPose(
-                progress,
-                landingOrbRoll(landingOrbMotion.time),
-                landingParcelSurface(landingTheme),
-              )
-            : undefined;
+        let descentPose: ParcelDescentPose | undefined;
+        if (progress < 1) {
+          // A world at rest, or a newly opened one, fits at once; seeds
+          // streaming into a descent widen it smoothly.
+          const worldRadiusTarget = softwareParcelWorldRadius(projectNow);
+          worldRadius =
+            worldRadiusProjectId !== projectNow.id ||
+            (transition.settled && progress <= 0)
+              ? worldRadiusTarget
+              : easeParcelWorldRadius(
+                  worldRadius,
+                  worldRadiusTarget,
+                  visible ? frameDelta : 0,
+                  reducedMotion,
+                );
+          worldRadiusProjectId = projectNow.id;
+          descentPose = parcelDescentPose(
+            progress,
+            landingOrbRoll(landingOrbMotion.time),
+            parcelSurfaceRadius(
+              landingParcelSurface(landingTheme),
+              worldRadius,
+            ),
+            worldRadius,
+          );
+        } else worldRadiusProjectId = undefined;
         if (descentPose) descentPose.beacon *= 1 - beaconHandoff;
         if (
           currentPhase === "landing" ||

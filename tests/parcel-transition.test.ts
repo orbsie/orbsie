@@ -1,21 +1,29 @@
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
+import { landingOrbArt, sculptedOrbSurface } from "../src/lib/landing-orb-art";
 import {
   applyLandingOrbCamera,
   landingOrbOpacity,
   ORB_PLANET_RADIUS,
+  projectLandingOrb,
 } from "../src/lib/landing-orb-presentation";
+import { LANDING_ORB_THEMES } from "../src/lib/landing-orb-themes";
 import {
   createParcelArrival,
   createParcelTransition,
+  easeParcelWorldRadius,
   PARCEL_ARRIVAL_FROM,
   PARCEL_ARRIVAL_SECONDS,
+  PARCEL_FOOTPRINT_RADIANS,
   PARCEL_PLANET_RADIUS,
   parcelBeaconHandoff,
   parcelBeaconIntensity,
   parcelDescentPose,
+  parcelFootprint,
   parcelFrame,
+  parcelSurfaceProfile,
   parcelSurfaceRadius,
+  parcelWorldRadius,
   stepParcelTransition,
   type ParcelDescentPose,
 } from "../src/lib/parcel-transition";
@@ -284,6 +292,70 @@ describe("parcel descent pose", () => {
       }
   });
 
+  it("moves the camera continuously through the lens-shift release", () => {
+    const destinations = [
+      { position: [0, 12, 20.78] as const, target: [0, 0, 0] as const },
+      { position: [6.2, 5.3, 7.9] as const, target: [0.2, 0.1, 1.6] as const },
+      { position: [-14, 9, -3] as const, target: [1, 0, 2] as const },
+    ];
+    for (const [width, height] of [
+      [1440, 900],
+      [390, 844],
+    ])
+      for (const destination of destinations) {
+        const camera = new THREE.PerspectiveCamera(
+          43,
+          width / height,
+          0.1,
+          250,
+        );
+        const frame = (progress: number) => {
+          const pose = parcelDescentPose(progress, 0.09, 1.03);
+          applyLandingOrbCamera(
+            camera,
+            width,
+            height,
+            true,
+            progress,
+            destination,
+            pose.islandPosition,
+          );
+          return {
+            matrices: camera.matrixWorld
+              .toArray()
+              .concat(camera.projectionMatrix.toArray()),
+            direction: camera.getWorldDirection(new THREE.Vector3()),
+          };
+        };
+        frame(0.1);
+        expect(camera.view?.enabled).toBe(true);
+        const released = frame(0.32);
+        expect(camera.view?.enabled).toBe(false);
+        for (const nearby of [0.319999, 0.320001]) {
+          const { matrices } = frame(nearby);
+          expect(
+            Math.max(
+              ...matrices.map((value, index) =>
+                Math.abs(value - released.matrices[index]),
+              ),
+            ),
+          ).toBeLessThan(1e-4);
+        }
+        // The turn rate never jumps between neighbouring frames.
+        let previous = frame(0).direction;
+        let previousTurn: number | undefined;
+        for (let index = 1; index <= 1000; index++) {
+          const { direction } = frame(index / 1000);
+          const turn = direction.angleTo(previous);
+          expect(turn).toBeLessThan(0.01);
+          if (previousTurn !== undefined)
+            expect(Math.abs(turn - previousTurn)).toBeLessThan(5e-4);
+          previous = direction;
+          previousTurn = turn;
+        }
+      }
+  });
+
   it("frames the opening and the destination exactly as before", () => {
     const destination = {
       position: [0, 12, 20.78] as const,
@@ -345,12 +417,185 @@ describe("parcel descent pose", () => {
   });
 
   it("rests seeds on the highest relief of the parcel footprint", () => {
-    expect(parcelSurfaceRadius(() => 1)).toBe(1);
-    expect(parcelSurfaceRadius(() => Number.NaN)).toBe(1);
-    expect(parcelSurfaceRadius((x) => 1 + 0.05 * Math.max(0, x))).toBeCloseTo(
-      1 + 0.05 * Math.sin(0.18),
-      9,
+    expect(parcelSurfaceRadius(parcelSurfaceProfile(() => 1))).toBe(1);
+    expect(parcelSurfaceRadius(parcelSurfaceProfile(() => Number.NaN))).toBe(1);
+    const ramp = parcelSurfaceProfile((x) => 1 + 0.05 * Math.max(0, x));
+    expect(parcelSurfaceRadius(ramp)).toBeCloseTo(1 + 0.05 * Math.sin(0.18), 9);
+    // A small world rests on the same relief; a wide world's flat sheet also
+    // clears a ridge beyond the resting footprint.
+    const ridge = parcelSurfaceProfile((x, y, z) =>
+      Math.acos(Math.min(1, z)) > 0.19 ? 1.1 : 1,
     );
+    expect(parcelSurfaceRadius(ridge)).toBe(1);
+    expect(parcelSurfaceRadius(ridge, 6.5)).toBe(1);
+    expect(parcelSurfaceRadius(ridge, 60)).toBeCloseTo(1.1 * Math.cos(0.21), 9);
     expect(PARCEL_PLANET_RADIUS).toBe(ORB_PLANET_RADIUS);
+  });
+
+  it("keeps every shipped globe's relief under a world's flat parcel", () => {
+    for (const theme of LANDING_ORB_THEMES) {
+      const art = landingOrbArt(theme);
+      const sample = (x: number, y: number, z: number) =>
+        sculptedOrbSurface(theme, art, x, y, z).radius;
+      const profile = parcelSurfaceProfile(sample);
+      for (const worldRadius of [0, 6.5, 14, 30, 60, 200]) {
+        const surface = parcelSurfaceRadius(profile, worldRadius);
+        // The sheet reaches past the nominal arc where the relief is low.
+        const arc = parcelFootprint(worldRadius) / 0.94;
+        for (let angle = 0; angle <= arc + 1e-9; angle += 0.005)
+          for (let step = 0; step < 72; step++) {
+            const around = (step / 72) * Math.PI * 2;
+            const relief = sample(
+              Math.sin(angle) * Math.cos(around),
+              Math.sin(angle) * Math.sin(around),
+              Math.cos(angle),
+            );
+            // The flat sheet resting at `surface` stands surface/cos(angle)
+            // from the centre there; the relief stays beneath it, to within
+            // the profile's ring sampling.
+            expect(relief * Math.cos(angle)).toBeLessThanOrEqual(
+              surface + 0.002,
+            );
+          }
+      }
+    }
+  });
+
+  it("fits a wide world onto the parcel instead of overhanging the globe", () => {
+    expect(parcelWorldRadius([])).toBe(0);
+    expect(
+      parcelWorldRadius([
+        undefined,
+        { min: [-3, 0, -4], max: [1, 9, 2] },
+        { min: [40, 0, -1], max: [44, 2, 3] },
+        { min: [Number.NaN, 0, 0], max: [1, 1, 1] },
+      ]),
+    ).toBeCloseTo(Math.hypot(44, 3), 12);
+    expect(parcelFootprint(6.5)).toBeLessThan(PARCEL_FOOTPRINT_RADIANS);
+    expect(parcelFootprint(60)).toBeCloseTo(PARCEL_FOOTPRINT_RADIANS, 12);
+    // The farthest rim of a flat sheet over a sphere it touches at its
+    // centre: 1/cos(footprint) - 1, with the lowest relief multiplier.
+    const allowed = Math.hypot(1, PARCEL_FOOTPRINT_RADIANS / 0.94) - 1 + 1e-6;
+    const hover = (worldRadius: number, fitted: boolean) => {
+      let highest = -Infinity;
+      let lowest = Infinity;
+      for (const roll of ROLLS)
+        for (const surface of SURFACES)
+          for (const progress of steps) {
+            if (landingOrbOpacity(progress) <= 0.05) continue;
+            const pose = parcelDescentPose(
+              progress,
+              roll,
+              surface,
+              fitted ? worldRadius : 0,
+            );
+            const rotation = quaternion(pose.islandQuaternion);
+            const center = new THREE.Vector3(...pose.planetCenter);
+            for (let step = 0; step < 16; step++) {
+              const around = (step / 16) * Math.PI * 2;
+              const rim = new THREE.Vector3(
+                worldRadius * Math.cos(around),
+                0,
+                worldRadius * Math.sin(around),
+              )
+                .multiplyScalar(pose.islandScale)
+                .applyQuaternion(rotation)
+                .add(new THREE.Vector3(...pose.islandPosition));
+              const height =
+                rim.distanceTo(center) / (pose.planetRadius * pose.surface) - 1;
+              highest = Math.max(highest, height);
+              lowest = Math.min(lowest, height);
+            }
+          }
+      return { highest, lowest };
+    };
+    for (const worldRadius of [6.5, 14, 30, 45, 60, 200]) {
+      const { highest, lowest } = hover(worldRadius, true);
+      expect(lowest).toBeGreaterThanOrEqual(-1e-9);
+      expect(highest).toBeLessThanOrEqual(allowed);
+    }
+    // Without the fit, a 45 m world's rim floated a third of a radius out.
+    expect(hover(45, false).highest).toBeGreaterThan(0.3);
+  });
+
+  it("keeps a wide world inside the globe's screen disc", () => {
+    const destination = {
+      position: [0, 12, 20.78] as const,
+      target: [0, 0, 0] as const,
+    };
+    const outside = (worldRadius: number, fitted: boolean) => {
+      let farthest = -Infinity;
+      for (const [width, height] of [
+        [1440, 900],
+        [390, 844],
+      ]) {
+        const camera = new THREE.PerspectiveCamera(
+          43,
+          width / height,
+          0.1,
+          250,
+        );
+        for (const progress of steps) {
+          if (landingOrbOpacity(progress) <= 0.05) continue;
+          const pose = parcelDescentPose(
+            progress,
+            0.09,
+            1,
+            fitted ? worldRadius : 0,
+          );
+          applyLandingOrbCamera(
+            camera,
+            width,
+            height,
+            true,
+            progress,
+            destination,
+            pose.islandPosition,
+          );
+          const disc = projectLandingOrb(camera, width, height, progress, {
+            center: pose.planetCenter,
+            radius: pose.planetRadius,
+          });
+          const rotation = quaternion(pose.islandQuaternion);
+          for (let step = 0; step < 16; step++) {
+            const around = (step / 16) * Math.PI * 2;
+            const point = new THREE.Vector3(
+              worldRadius * Math.cos(around),
+              0,
+              worldRadius * Math.sin(around),
+            )
+              .multiplyScalar(pose.islandScale)
+              .applyQuaternion(rotation)
+              .add(new THREE.Vector3(...pose.islandPosition))
+              .project(camera);
+            const x = ((point.x + 1) * width) / 2;
+            const y = ((1 - point.y) * height) / 2;
+            farthest = Math.max(
+              farthest,
+              (Math.hypot(x - disc.x, y - disc.y) - disc.radius) / disc.radius,
+            );
+          }
+        }
+      }
+      return farthest;
+    };
+    for (const worldRadius of [14, 45, 60, 200])
+      expect(outside(worldRadius, true)).toBeLessThan(0);
+    // The unfitted 45 m world's rim projected well outside the globe.
+    expect(outside(45, false)).toBeGreaterThan(0.2);
+  });
+
+  it("eases the fitted world radius instead of jumping when seeds widen it", () => {
+    expect(easeParcelWorldRadius(10, 60, 0)).toBe(10);
+    const step = easeParcelWorldRadius(10, 60, 1 / 60);
+    expect(step).toBeGreaterThan(10);
+    expect(step).toBeLessThan(15);
+    let radius = 10;
+    for (let frame = 0; frame < 200; frame++)
+      radius = easeParcelWorldRadius(radius, 60, 1 / 60);
+    expect(radius).toBe(60);
+    expect(easeParcelWorldRadius(10, 60, 1 / 60, true)).toBe(60);
+    expect(easeParcelWorldRadius(Number.NaN, 60, 1 / 60)).toBe(60);
+    expect(easeParcelWorldRadius(10, Number.NaN, 1 / 60)).toBeLessThan(10);
   });
 });

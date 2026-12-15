@@ -227,8 +227,11 @@ import {
   parcelBeaconHandoff,
   parcelDescentPose,
   parcelDescentProbe,
+  parcelSurfaceProfile,
   parcelSurfaceRadius,
   parcelTransitionController,
+  parcelWorldRadius,
+  easeParcelWorldRadius,
   smoothTransition,
   type ParcelDescentPose,
 } from "@/lib/parcel-transition";
@@ -582,13 +585,11 @@ function parcelBeaconMap() {
 function Planet({
   progress,
   pose,
-  parcelSurface,
   theme,
   tier,
 }: {
   progress: React.RefObject<number>;
   pose: React.RefObject<ParcelDescentPose>;
-  parcelSurface: number;
   theme: LandingOrbTheme;
   tier: LandingOrbTier;
 }) {
@@ -743,6 +744,7 @@ function Planet({
     group.current.position.set(...posed.planetCenter);
     if (beacon.current && beaconMaterial.current) {
       beacon.current.visible = posed.beacon > 0;
+      beacon.current.position.z = ORB_PLANET_RADIUS * posed.surface * 1.012;
       beaconMaterial.current.opacity = posed.beacon * opacity;
     }
     if (rings.current && ringShadow) {
@@ -832,7 +834,7 @@ function Planet({
       <sprite
         ref={beacon}
         visible={false}
-        position={[0, 0, ORB_PLANET_RADIUS * parcelSurface * 1.012]}
+        position={[0, 0, ORB_PLANET_RADIUS * 1.012]}
         scale={0.95}
         renderOrder={-1}
       >
@@ -3664,13 +3666,20 @@ function Scene({
   const workspaceWorldFrame = useRef<THREE.Group>(null);
   const renderOrigin = useRef<RenderOriginVec3>(ZERO_RENDER_ORIGIN);
   const initialized = useRef(false);
-  // The globe's surface height at the parcel, so seeds rest on the relief.
+  // The globe's relief around the parcel, so seeds rest on the surface.
   const parcelSurface = useMemo(() => {
     const art = landingOrbArt(landingTheme);
-    return parcelSurfaceRadius(
+    return parcelSurfaceProfile(
       (x, y, z) => sculptedOrbSurface(landingTheme, art, x, y, z).radius,
     );
   }, [landingTheme]);
+  // The world's horizontal reach; a wide world is fitted onto the parcel.
+  const worldRadiusTarget = useMemo(
+    () => parcelWorldRadius(boundsByEntity.values()),
+    [boundsByEntity],
+  );
+  const worldRadius = useRef(worldRadiusTarget);
+  const worldRadiusProject = useRef(projectId);
   // Scene computes one descent pose per frame; Planet reads it afterwards.
   const descentPose = useRef<ParcelDescentPose>(parcelDescentPose(0));
   // The beacon hands the parcel over to the first seed once one arrives.
@@ -4027,10 +4036,24 @@ function Scene({
     progress.current = snapshot.progress;
     spin.current = landingOrbRoll(landingOrbMotion.time);
     const t = progress.current;
+    // A world at rest, or a newly opened one, fits at once; seeds streaming
+    // into a descent widen it smoothly.
+    worldRadius.current =
+      worldRadiusProject.current !== projectId ||
+      (snapshot.settled && (t <= 0 || t >= 1))
+        ? worldRadiusTarget
+        : easeParcelWorldRadius(
+            worldRadius.current,
+            worldRadiusTarget,
+            visible ? dt : 0,
+            reducedMotion,
+          );
+    worldRadiusProject.current = projectId;
     const pose = (descentPose.current = parcelDescentPose(
       t,
       spin.current,
-      parcelSurface,
+      parcelSurfaceRadius(parcelSurface, worldRadius.current),
+      worldRadius.current,
     ));
     beaconHandoff.current = parcelBeaconHandoff(
       beaconHandoff.current,
@@ -4230,7 +4253,7 @@ function Scene({
           pose.islandPosition[1] - pose.planetCenter[1],
           pose.islandPosition[2] - pose.planetCenter[2],
         ) /
-        (pose.planetRadius * parcelSurface);
+        (pose.planetRadius * pose.surface);
       probe.webgl = {
         progress: t,
         planet: {
@@ -4320,7 +4343,6 @@ function Scene({
         <Planet
           progress={progress}
           pose={descentPose}
-          parcelSurface={parcelSurface}
           theme={landingTheme}
           tier={orbTier}
         />
