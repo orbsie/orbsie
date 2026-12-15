@@ -36,8 +36,8 @@ const NIGHT_LUMINANCE_THRESHOLD = 0.046;
 const BALANCE = {
   sunlit: {
     dayKey: "#ffe1b5",
-    ambient: [0.22, 0.24],
-    hemisphere: [0.34, 0.36],
+    ambient: [0.15, 0.17],
+    hemisphere: [0.24, 0.26],
     key: [1.3, 1.75],
     environment: [0.36, 0.4],
     shadowRadius: [2.2, 1.6],
@@ -222,6 +222,20 @@ export function terrainHazeRange(
       ? contentReach - near
       : 0;
   return [near + push, far + push];
+}
+
+/**
+ * Ground distances from the content's centre over which the meadow beyond
+ * the content darkens: clear under the content and a little past it, fully
+ * darkened about a content's width further out.
+ */
+export function terrainStageRange(
+  contentRadius: number,
+): [inner: number, outer: number] {
+  const radius =
+    Number.isFinite(contentRadius) && contentRadius > 0 ? contentRadius : 0;
+  const inner = radius * 0.6 + 1.5;
+  return [inner, inner + Math.max(radius * 0.8, 7)];
 }
 
 /**

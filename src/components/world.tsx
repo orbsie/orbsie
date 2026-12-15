@@ -213,6 +213,7 @@ import {
   proceduralGeometrySource,
 } from "@/lib/procedural-geometry-cache";
 import { cloneOwnedGeometry } from "@/lib/owned-geometry";
+import { createTerrainNoiseTexture } from "@/lib/terrain-noise";
 import {
   contactShadeReach,
   contactShadeStrength,
@@ -239,6 +240,7 @@ import {
   keyLightFollow,
   landingGroundBlend,
   terrainHazeRange,
+  terrainStageRange,
   worldFogRange,
 } from "@/lib/world-lighting";
 import {
@@ -4138,6 +4140,8 @@ class EnvironmentColorTween {
 
 /** Metres of clear ground kept around the content's footprint. */
 const TERRAIN_HAZE_CONTENT_MARGIN = 2;
+/** How much the meadow darkens beyond the content's sunlit pool. */
+const TERRAIN_STAGE_STRENGTH = 0.6;
 
 function WorkspaceTerrain({
   chunks,
@@ -4162,7 +4166,15 @@ function WorkspaceTerrain({
   content: ContentFootprint | undefined;
 }) {
   const group = useRef<THREE.Group>(null);
-  const { material, haze, distance, patches, horizonUniform } = useMemo(() => {
+  const {
+    material,
+    noiseTexture,
+    haze,
+    distance,
+    patches,
+    horizonUniform,
+    stage,
+  } = useMemo(() => {
     const material = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 1,
@@ -4179,11 +4191,20 @@ function WorkspaceTerrain({
     const distance = { value: new THREE.Vector3(40, 180, 0) };
     const patches = { value: 0 };
     const horizonUniform = { value: new THREE.Color() };
+    // The content stands in a pool of sunlit meadow; the ground beyond it
+    // darkens softly before the horizon haze (centre x and z, then the inner
+    // and outer radii of the falloff, in world metres; and its strength).
+    const stage = { value: new THREE.Vector4(0, 0, 1, 2) };
+    const stageStrength = { value: 0 };
+    const noise = { value: createTerrainNoiseTexture() };
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTerrainHaze = haze;
       shader.uniforms.uTerrainDistance = distance;
       shader.uniforms.uTerrainPatches = patches;
       shader.uniforms.uTerrainHorizon = horizonUniform;
+      shader.uniforms.uTerrainStage = stage;
+      shader.uniforms.uTerrainStageStrength = stageStrength;
+      shader.uniforms.uTerrainNoise = noise;
       shader.vertexShader = shader.vertexShader
         .replace(
           "#include <common>",
@@ -4201,6 +4222,9 @@ uniform float uTerrainHaze;
 uniform float uTerrainPatches;
 uniform vec3 uTerrainDistance;
 uniform vec3 uTerrainHorizon;
+uniform vec4 uTerrainStage;
+uniform float uTerrainStageStrength;
+uniform sampler2D uTerrainNoise;
 varying vec2 vTerrainPlane;
 // Meadow patches. Every frequency is a whole number of cycles per 1024 m
 // render-origin cell, so rebasing never shifts the pattern.
@@ -4211,6 +4235,14 @@ float orbsieTerrainPatch(vec2 p, float detail) {
   float mid = sin(p.x * cycle * 71.0 + p.y * cycle * 29.0 + sin(p.y * cycle * 53.0) * 1.3);
   float fine = sin((p.x + p.y) * cycle * 131.0) * sin((p.x - p.y) * cycle * 113.0);
   return smoothstep(-0.95, 0.95, broad * 0.42 + across * 0.28 + (mid * 0.3 + fine * 0.14) * detail);
+}
+// Grass clumps a few metres and a metre across, -1 to 1: a mipmapped noise
+// tile sampled at two scales (16 m and 40.96 m tiles, whole numbers per
+// 1024 m), so detail fades to neutral far away instead of shimmering.
+float orbsieTerrainTufts(vec2 p) {
+  float near = texture2D(uTerrainNoise, p * (1.0 / 16.0)).r;
+  float broad = texture2D(uTerrainNoise, p * (1.0 / 40.96) + 0.37).r;
+  return (near * 0.55 + broad * 0.45) * 2.0 - 1.0;
 }`,
         )
         .replace(
@@ -4221,9 +4253,14 @@ float orbsieTerrainPatch(vec2 p, float detail) {
   float patchFade = 1.0 - smoothstep(80.0, 220.0, viewDistance);
   float detail = 1.0 - smoothstep(35.0, 100.0, viewDistance);
   float meadow = mix(0.5, orbsieTerrainPatch(vTerrainPlane, detail), patchFade * uTerrainPatches);
-  // Cooler, deeper hollows and warm sunny tufts around a neutral mean, so the
-  // ground's own colour is unchanged on average.
-  diffuseColor.rgb *= mix(vec3(0.8, 0.9, 0.98), vec3(1.16, 1.08, 0.98), meadow);
+  // Deeper hollows and sunny swells around a neutral mean, so the ground's
+  // own colour is unchanged on average.
+  diffuseColor.rgb *= mix(vec3(0.76, 0.84, 0.92), vec3(1.2, 1.13, 1.02), meadow);
+  // Light and dark grass clumps.
+  diffuseColor.rgb *= 1.0 + 0.2 * orbsieTerrainTufts(vTerrainPlane) * uTerrainPatches;
+  // The ground around what the camera looks at stays brightest.
+  float fromStage = length(vTerrainPlane - uTerrainStage.xy);
+  diffuseColor.rgb *= 1.0 - uTerrainStageStrength * smoothstep(uTerrainStage.z, uTerrainStage.w, fromStage);
 }`,
         )
         .replace(
@@ -4245,12 +4282,26 @@ float orbsieTerrainPatch(vec2 p, float detail) {
           gl_FragColor.rgb = mix(gl_FragColor.rgb, uTerrainHorizon, uTerrainDistance.z * smoothstep(uTerrainDistance.x, uTerrainDistance.y, length(vViewPosition)));`,
         );
     };
-    material.customProgramCacheKey = () => "orbsie-workspace-terrain-v3";
-    return { material, haze, distance, patches, horizonUniform };
+    material.customProgramCacheKey = () => "orbsie-workspace-terrain-v4";
+    return {
+      material,
+      noiseTexture: noise.value,
+      haze,
+      distance,
+      patches,
+      horizonUniform,
+      stage: { centre: stage.value, strength: stageStrength },
+    };
   }, []);
   const ground = useMemo(() => new EnvironmentColorTween(), []);
   const sky = useMemo(() => new EnvironmentColorTween(), []);
-  useEffect(() => () => material.dispose(), [material]);
+  useEffect(
+    () => () => {
+      material.dispose();
+      noiseTexture.dispose();
+    },
+    [material, noiseTexture],
+  );
   const focusPoint = useMemo(() => new THREE.Vector3(), []);
   const contentPoint = useMemo(() => new THREE.Vector3(), []);
   const [cameraPoint, contentCentre] = useMemo(
@@ -4298,6 +4349,11 @@ float orbsieTerrainPatch(vec2 p, float detail) {
       landed,
     );
     patches.value = landed;
+    if (content) {
+      const [inner, outer] = terrainStageRange(content.radius);
+      stage.centre.set(contentPoint.x, contentPoint.z, inner, outer);
+    }
+    stage.strength.value = content ? TERRAIN_STAGE_STRENGTH * landed : 0;
     const opacity = smoothTransition(p, 0.5, 0.94);
     group.current.visible = opacity > 0;
     if (!group.current.visible) return;

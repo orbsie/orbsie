@@ -12,6 +12,7 @@ import {
   keyShadowExtent,
   landingGroundBlend,
   terrainHazeRange,
+  terrainStageRange,
 } from "../src/lib/world-lighting";
 import { artDirectionSchema } from "../src/lib/art-direction";
 
@@ -67,6 +68,25 @@ describe("shared world lighting", () => {
     // The software renderer keeps its daylight exposure: the WebGL rebalance
     // does not leak into it.
     expect(getWorldLighting("#dceee9", "#91b977").softwareExposure).toBe(0.94);
+  });
+
+  it("keeps the ground under the content in its sunlit pool", () => {
+    for (const radius of [2, 8, 45]) {
+      const [inner, outer] = terrainStageRange(radius);
+      // Clear under most of the content, fully darkened past its edge.
+      expect(inner).toBeGreaterThanOrEqual(radius * 0.6);
+      expect(outer).toBeGreaterThan(radius);
+      expect(outer - inner).toBeGreaterThan(6.99);
+    }
+    const [smallInner, smallOuter] = terrainStageRange(2);
+    const [largeInner, largeOuter] = terrainStageRange(45);
+    expect(largeInner).toBeGreaterThan(smallInner);
+    expect(largeOuter).toBeGreaterThan(smallOuter);
+    for (const malformed of [Number.NaN, -3, Number.POSITIVE_INFINITY]) {
+      const [inner, outer] = terrainStageRange(malformed);
+      expect(Number.isFinite(inner) && Number.isFinite(outer)).toBe(true);
+      expect(outer).toBeGreaterThan(inner);
+    }
   });
 
   it("falls back safely for malformed colors", () => {
