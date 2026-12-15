@@ -331,6 +331,37 @@ export function createOrbEnvironmentTexture(
   };
 }
 
+// One PMREM generator per renderer for the workspace sky. Disposing it after
+// each map deleted its equirect-to-cube-UV and GGX programs, so the descent
+// and every later sky change linked them again on the main thread.
+const workspacePmremGenerators = new WeakMap<
+  THREE.WebGLRenderer,
+  THREE.PMREMGenerator
+>();
+
+function workspacePmremGenerator(gl: THREE.WebGLRenderer) {
+  let generator = workspacePmremGenerators.get(gl);
+  if (!generator) {
+    generator = new THREE.PMREMGenerator(gl);
+    generator.compileEquirectangularShader();
+    workspacePmremGenerators.set(gl, generator);
+  }
+  return generator;
+}
+
+/**
+ * Link the workspace sky's PMREM programs ahead of the descent by building
+ * and discarding one map; later maps reuse the same generator and programs.
+ */
+export function warmWorkspaceEnvironment(gl: THREE.WebGLRenderer) {
+  createWorkspaceEnvironmentTexture(
+    gl,
+    "#cfe3ee",
+    "#8da36f",
+    "#fff3dc",
+  )?.dispose();
+}
+
 /** Build a lightweight sky-matched PMREM environment map for the editing workspace. */
 export function createWorkspaceEnvironmentTexture(
   gl: THREE.WebGLRenderer,
@@ -413,11 +444,8 @@ export function createWorkspaceEnvironmentTexture(
   equirect.colorSpace = THREE.SRGBColorSpace;
   equirect.needsUpdate = true;
 
-  const pmrem = new THREE.PMREMGenerator(gl);
-  pmrem.compileEquirectangularShader();
-  const target = pmrem.fromEquirectangular(equirect);
+  const target = workspacePmremGenerator(gl).fromEquirectangular(equirect);
   equirect.dispose();
-  pmrem.dispose();
 
   return {
     texture: target.texture,

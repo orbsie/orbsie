@@ -2,6 +2,7 @@ import { useThree } from "@react-three/fiber";
 import { useEffect } from "react";
 import * as THREE from "three";
 import { entityLightPoolSize } from "@/lib/entity-light";
+import { warmWorkspaceEnvironment } from "@/lib/landing-orb-environment";
 
 declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
 
@@ -72,7 +73,7 @@ export type ShaderWarmupStage = Readonly<{
 
 export type ShaderWarmupVariant = Readonly<{
   id: string;
-  object: THREE.Mesh | THREE.Points;
+  object: THREE.Mesh | THREE.Points | THREE.Sprite;
   /** Compiled in a render target, as the shadow pass draws depth. */
   shadowPass?: boolean;
   /** Drawn only in the workspace, never while the planet still lights it. */
@@ -267,6 +268,19 @@ export function createShaderWarmupVariants(
         new THREE.MeshBasicMaterial({
           transparent: true,
           side: THREE.DoubleSide,
+        }),
+      ),
+    },
+    {
+      // The planet's parcel beacon: hidden on the landing, so the live sweep
+      // never draws it, and shown from the first frame of the descent.
+      id: "parcel-beacon",
+      object: new THREE.Sprite(
+        new THREE.SpriteMaterial({
+          map: catalogMap,
+          blending: THREE.AdditiveBlending,
+          transparent: true,
+          depthWrite: false,
         }),
       ),
     },
@@ -811,6 +825,8 @@ export function runShaderWarmupStep(
 }
 
 const sessions = new WeakMap<object, ShaderWarmupSession>();
+/** Renderers whose workspace sky PMREM programs are already linked. */
+const environmentWarmed = new WeakSet<object>();
 
 export function shaderWarmupSession(
   renderer: ShaderWarmupRenderer,
@@ -915,6 +931,21 @@ export function startShaderWarmup({
       deadline,
       () => performance.now(),
     );
+    if (
+      (status === "idle" || status === "done") &&
+      !environmentWarmed.has(renderer)
+    ) {
+      // The workspace sky's PMREM programs link on first use. Give them their
+      // own idle slot here instead of the first frames of the descent.
+      environmentWarmed.add(renderer);
+      cancel = scheduleIdle(() => {
+        if (!renderer.getContext().isContextLost())
+          warmWorkspaceEnvironment(renderer as unknown as THREE.WebGLRenderer);
+        if (status === "done") session.release();
+        else cancel = scheduleIdle(step, SHADER_WARMUP_SWEEP_INTERVAL_MS);
+      }, SHADER_WARMUP_LINK_SETTLE_MS);
+      return;
+    }
     if (status === "done") {
       session.release();
       return;

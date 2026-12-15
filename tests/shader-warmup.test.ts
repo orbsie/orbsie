@@ -228,10 +228,20 @@ describe("shader warm-up variant inventory", () => {
       "catalog-batch-untextured",
       "catalog-batch-untextured-shadow-depth",
       "portal",
+      "parcel-beacon",
       "selection-outline",
       "selection-halo",
       "standard",
     ]);
+  });
+
+  it("warms the parcel beacon the descent shows, which the landing hides", () => {
+    const beacon = byId.get("parcel-beacon")!;
+    expect(beacon.object).toBeInstanceOf(THREE.Sprite);
+    expect(beacon.workspaceOnly).toBeFalsy();
+    const sprite = beacon.object.material as THREE.SpriteMaterial;
+    expect(Boolean(sprite.map)).toBe(true);
+    expect(sprite.blending).toBe(THREE.AdditiveBlending);
   });
 
   it("builds formation variants with the components' own shaders", () => {
@@ -395,14 +405,14 @@ describe("shader warm-up session", () => {
     expect(statuses[0]).toBe("waiting");
     expect(statuses.at(-1)).toBe("idle");
     // Every variant under every stage it is drawn in: the desktop workspace
-    // (14), its fog (10: depth is drawn without fog), the light pool (14)
-    // and the pool with fog (10).
-    expect(session.compiled.size).toBe(48);
+    // (15), its fog (11: depth is drawn without fog), the light pool (15)
+    // and the pool with fog (11).
+    expect(session.compiled.size).toBe(52);
     for (const stage of shaderWarmupStages(desktopRig, 8))
       expect(session.compiled).toContain(
         `formation@${shaderWarmupRigKey(stage.rig)}`,
       );
-    expect(programs.length).toBeGreaterThan(48);
+    expect(programs.length).toBeGreaterThan(52);
     // Every program got its first use in an idle step, exactly once.
     for (const program of programs)
       expect(program.getUniforms).toHaveBeenCalledTimes(1);
