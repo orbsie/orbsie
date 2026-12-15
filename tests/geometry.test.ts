@@ -4,7 +4,9 @@ import {
   addFormationSource,
   captureFormationSnapshot,
   entityGeometry,
+  proceduralSphereSegments,
   type FormationSnapshot,
+  type ProceduralColorSlot,
 } from "../src/lib/geometry";
 import { entitySchema, partSchema, type Entity } from "../src/lib/protocol";
 
@@ -587,5 +589,170 @@ describe("formation snapshots", () => {
     // Refined lathes now use 28 radial segments instead of 14.
     expect(counts[0]).toBeGreaterThanOrEqual(28 * 3 * 3);
     geometry.dispose();
+  });
+});
+
+describe("adaptive procedural tessellation", () => {
+  // Triangle counts and bounds recorded before adaptive tessellation, when
+  // every refined sphere used 28 x 28 segments.
+  const before: [
+    kind: string,
+    detail: "refined" | "coarse",
+    triangles: number,
+    min: [number, number, number],
+    max: [number, number, number],
+  ][] = [
+    ["tree", "refined", 4648, [-1.15, 0, -0.9], [1.1, 3.05, 0.9]],
+    ["mushroom", "refined", 12208, [-1.15, 0, -1.15], [1.15, 2.15, 1.15]],
+    ["platform", "refined", 60, [-0.5, -0.025, -0.5], [0.5, 0.52, 0.5]],
+    ["ramp", "refined", 8, [-0.5, 0, -0.5], [0.5, 1, 0.5]],
+    ["arch", "refined", 2544, [-1.125, 0, -0.325], [1.125, 2.91, 0.325]],
+    ["crystal", "refined", 8, [-0.4225, -0.3125, -0.4225], [0.4225, 1.3125, 0.4225]],
+    ["pond", "refined", 224, [-1.3, -0.0075, -1], [1.3, 0.0925, 1]],
+    ["flower", "refined", 13720, [-0.53029, 0, -0.55248], [0.56, 1.25, 0.55248]],
+    ["rock", "refined", 3024, [-0.7, -0.2, -0.6], [0.9, 0.9, 0.6]],
+    ["custom", "refined", 1512, [-0.5, 0, -0.5], [0.5, 1, 0.5]],
+    ["none", "refined", 1512, [-0.5, 0.15, -0.5], [0.5, 1.15, 0.5]],
+    ["tree", "coarse", 84, [-0.95, 0, -0.77942], [0.95, 3.05, 0.77942]],
+    ["mushroom", "coarse", 84, [-1.15, 0, -0.99593], [1.15, 2.15, 0.99593]],
+    ["platform", "coarse", 60, [-0.5, -0.025, -0.5], [0.5, 0.52, 0.5]],
+    ["ramp", "coarse", 8, [-0.5, 0, -0.5], [0.5, 1, 0.5]],
+    ["arch", "coarse", 408, [-1.125, 0, -0.325], [1.125, 2.88, 0.325]],
+    ["crystal", "coarse", 8, [-0.4225, -0.3125, -0.4225], [0.4225, 1.3125, 0.4225]],
+    ["pond", "coarse", 48, [-1.12583, -0.0075, -1], [1.12583, 0.0925, 1]],
+    ["flower", "coarse", 384, [-0.56, 0, -0.52517], [0.56, 1.25, 0.52517]],
+    ["rock", "coarse", 120, [-0.7, -0.2, -0.51962], [0.9, 0.9, 0.51962]],
+    ["custom", "coarse", 60, [-0.5, 0, -0.43301], [0.5, 1, 0.43301]],
+  ];
+
+  function recipe(kind: string, detail: "refined" | "coarse") {
+    return entitySchema.parse({
+      id: `${kind}-${detail}`,
+      label: kind,
+      position: [0, 0, 0],
+      color: "#88aa66",
+      stage: "ready",
+      geometry: kind === "none" ? undefined : { kind, detail },
+    });
+  }
+
+  it("cuts small-part spheres and keeps every recipe's bounds within 2%", () => {
+    const triangles = new Map<string, number>();
+    for (const [kind, detail, previous, min, max] of before) {
+      const geometry = entityGeometry(recipe(kind, detail));
+      const count = geometry.getAttribute("position").count / 3;
+      triangles.set(`${kind}:${detail}`, count);
+      expect(count, `${kind}:${detail}`).toBeLessThanOrEqual(previous);
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox!;
+      const extent = Math.max(...max.map((value, axis) => value - min[axis]));
+      for (let axis = 0; axis < 3; axis++) {
+        expect(
+          Math.abs(box.min.getComponent(axis) - min[axis]) / extent,
+          `${kind}:${detail} min ${axis}`,
+        ).toBeLessThanOrEqual(0.02);
+        expect(
+          Math.abs(box.max.getComponent(axis) - max[axis]) / extent,
+          `${kind}:${detail} max ${axis}`,
+        ).toBeLessThanOrEqual(0.02);
+      }
+      geometry.dispose();
+    }
+    expect(triangles.get("mushroom:refined")).toBeLessThanOrEqual(5000);
+    expect(triangles.get("flower:refined")).toBeLessThanOrEqual(6000);
+    // Coarse previews keep their fixed low tessellation.
+    for (const [kind, detail, previous] of before)
+      if (detail === "coarse" && kind !== "none")
+        expect(triangles.get(`${kind}:coarse`)).toBe(previous);
+  });
+
+  it("chooses longitude segments from part radius in multiples of four", () => {
+    expect(proceduralSphereSegments(0)).toBe(8);
+    expect(proceduralSphereSegments(0.045)).toBe(12);
+    expect(proceduralSphereSegments(0.13)).toBe(16);
+    expect(proceduralSphereSegments(0.26)).toBe(20);
+    expect(proceduralSphereSegments(0.5)).toBe(24);
+    expect(proceduralSphereSegments(1)).toBe(28);
+    expect(proceduralSphereSegments(80)).toBe(28);
+    expect(proceduralSphereSegments(Number.NaN)).toBe(28);
+    for (let radius = 0; radius <= 2; radius += 0.01)
+      expect(proceduralSphereSegments(radius) % 4).toBe(0);
+  });
+
+  it("keeps an axis-aligned custom sphere's exact authored extent", () => {
+    for (const scale of [0.02, 0.13, 0.4, 3]) {
+      const geometry = entityGeometry(
+        entitySchema.parse({
+          id: "orb",
+          label: "Orb",
+          position: [0, 0, 0],
+          stage: "ready",
+          geometry: {
+            kind: "custom",
+            parts: [
+              {
+                shape: "sphere",
+                position: [0, 0, 0],
+                scale: [scale, scale * 0.5, scale],
+                color: "#ffffff",
+              },
+            ],
+          },
+        }),
+      );
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox!;
+      expect(box.max.x).toBeCloseTo(scale, 6);
+      expect(box.min.z).toBeCloseTo(-scale, 6);
+      expect(box.max.y).toBeCloseTo(scale * 0.5, 6);
+      geometry.dispose();
+    }
+  });
+
+  it("reports which merged vertex runs follow the entity color", () => {
+    const slots: ProceduralColorSlot[] = [];
+    const tree = entitySchema.parse({
+      id: "slotted-tree",
+      label: "Tree",
+      position: [0, 0, 0],
+      color: "#43864c",
+      stage: "ready",
+      geometry: {
+        kind: "tree",
+        parts: [
+          {
+            shape: "sphere",
+            position: [1, 2, 0],
+            scale: [0.3, 0.3, 0.3],
+            color: "#2468bd",
+          },
+        ],
+      },
+    });
+    const geometry = entityGeometry(tree, undefined, slots);
+    expect(slots.map(({ color }) => color)).toEqual([
+      "#98775a",
+      undefined,
+      undefined,
+      undefined,
+      "#2468bd",
+    ]);
+    let start = 0;
+    for (const slot of slots) {
+      expect(slot.start).toBe(start);
+      start += slot.count;
+    }
+    expect(start).toBe(geometry.getAttribute("position").count);
+    geometry.dispose();
+
+    const tintedSlots: ProceduralColorSlot[] = [];
+    entityGeometry(
+      { ...tree, geometry: { ...tree.geometry!, tint: "#ed99b5" } } as Entity,
+      undefined,
+      tintedSlots,
+    ).dispose();
+    expect(new Set(tintedSlots.map(({ color }) => color))).toEqual(
+      new Set(["#ed99b5"]),
+    );
   });
 });

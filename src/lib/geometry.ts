@@ -7,14 +7,41 @@ import { RAMP_VERTICES, RAMP_TRIANGLES } from "./walkable-ramp";
 
 const DEFAULT_CUSTOM_ROUGHNESS = 0.76;
 const DEFAULT_CUSTOM_METALNESS = 0.02;
+const MIN_SPHERE_SEGMENTS = 8;
+const MAX_SPHERE_SEGMENTS = 28;
+
+/**
+ * Longitude segments for a refined unit sphere scaled to `partRadius`.
+ * Small parts (mushroom spots, berries) need far fewer triangles than a
+ * canopy. Rounding to a multiple of four keeps vertices on both axis extremes,
+ * so an axis-aligned part keeps its exact bounds at every tessellation.
+ */
+export function proceduralSphereSegments(partRadius: number): number {
+  const radius = Number.isFinite(partRadius) ? Math.max(0, partRadius) : 1;
+  const target = Math.min(
+    MAX_SPHERE_SEGMENTS,
+    Math.max(MIN_SPHERE_SEGMENTS, Math.round(8 + 24 * Math.sqrt(radius))),
+  );
+  return Math.max(MIN_SPHERE_SEGMENTS, Math.round(target / 4) * 4);
+}
+
+/** A run of merged procedural vertices that share one part color. */
+export interface ProceduralColorSlot {
+  readonly start: number;
+  readonly count: number;
+  /** A fixed part color, or undefined when the part follows `entity.color`. */
+  readonly color: string | undefined;
+}
 
 export function entityGeometry(
   entity: Entity,
   customPartVertexCounts?: number[],
+  colorSlots?: ProceduralColorSlot[],
 ): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const surfacePairs: number[] = [];
   let hasAuthoredSurface = false;
+  let vertexOffset = 0;
   const tint =
     entity.geometry?.kind !== "asset" && entity.geometry?.kind !== "generated"
       ? entity.geometry?.tint
@@ -23,11 +50,18 @@ export function entityGeometry(
   const segments = coarse ? 6 : 28;
   const segmentSides = coarse ? 6 : 16;
   const torusTubeSegments = coarse ? 6 : 14;
+  const sphereGeometry = (scale: readonly number[]) => {
+    if (coarse) return new THREE.SphereGeometry(1, segments, segments);
+    // Equal latitude and longitude steps: the side silhouette keeps the same
+    // angular resolution as the top silhouette instead of doubling it.
+    const longitude = proceduralSphereSegments(Math.max(...scale.map(Math.abs)));
+    return new THREE.SphereGeometry(1, longitude, longitude / 2);
+  };
   const add = (
     g: THREE.BufferGeometry,
     p = [0, 0, 0],
     s = [1, 1, 1],
-    color = entity.color,
+    color?: string,
     r = [0, 0, 0],
     surface?: readonly [roughness: number, metalness: number],
   ) => {
@@ -43,7 +77,7 @@ export function entityGeometry(
         new THREE.Vector3(...s),
       ),
     );
-    const c = new THREE.Color(tint ?? color);
+    const c = new THREE.Color(tint ?? color ?? entity.color);
     const count = geometry.attributes.position.count;
     const colors = new Float32Array(count * 3);
     for (let i = 0; i < colors.length; i += 3) {
@@ -52,6 +86,8 @@ export function entityGeometry(
       colors[i + 2] = c.b;
     }
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    colorSlots?.push({ start: vertexOffset, count, color: tint ?? color });
+    vertexOffset += count;
     const roughness = surface ? surface[0] : DEFAULT_CUSTOM_ROUGHNESS;
     const metalness = surface ? surface[1] : DEFAULT_CUSTOM_METALNESS;
     if (surface) hasAuthoredSurface = true;
@@ -61,13 +97,13 @@ export function entityGeometry(
   const sphere = (
     p: number[],
     s: number[],
-    c = entity.color,
+    c?: string,
     surface?: readonly [number, number],
-  ) => add(new THREE.SphereGeometry(1, segments, segments), p, s, c, [0, 0, 0], surface);
+  ) => add(sphereGeometry(s), p, s, c, [0, 0, 0], surface);
   const cylinder = (
     p: number[],
     s: number[],
-    c = entity.color,
+    c?: string,
     surface?: readonly [number, number],
   ) =>
     add(
@@ -183,14 +219,14 @@ export function entityGeometry(
         new THREE.OctahedronGeometry(0.65, 0),
         [0, 0.5, 0],
         [0.65, 1.25, 0.65],
-        entity.color,
+        undefined,
         [0, 0, 0],
         [0.16, 0.14],
       );
       break;
     case "pond":
       cylinder([0, 0.02, 0], [1.3, 0.055, 1], "#d3d7a8");
-      cylinder([0, 0.06, 0], [1.2, 0.065, 0.9], entity.color, [0.1, 0.08]);
+      cylinder([0, 0.06, 0], [1.2, 0.065, 0.9], undefined, [0.1, 0.08]);
       break;
     case "flower":
       cylinder([0, 0.5, 0], [0.055, 1, 0.055], "#779963");
@@ -252,7 +288,7 @@ export function entityGeometry(
                         torusTubeSegments,
                         segments,
                       )
-                    : new THREE.SphereGeometry(1, segments, segments);
+                    : sphereGeometry(part.scale);
         add(g, part.position, part.scale, part.color, part.rotation, partSurface);
       }
       customPartVertexCounts?.push(
