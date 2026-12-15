@@ -377,6 +377,7 @@ export function* fixtureEdit(
         : e.geometry?.kind === "tree",
     );
   let changed = false;
+  let changedGame = false;
   if (target) {
     if (p.includes("mushroom")) {
       yield {
@@ -409,6 +410,32 @@ export function* fixtureEdit(
         id: target.id,
         behavior: { type: "move", speed: 0.3, amplitude: 0.8, axis: "x" },
       };
+      // A typed game program moves the platform along its own path too.
+      const game = project.game;
+      if (
+        game?.rules.some(({ actions }) =>
+          actions.some(
+            (action) =>
+              action.type === "move_path" && action.entityId === target.id,
+          ),
+        )
+      ) {
+        changedGame = true;
+        yield {
+          type: "set_game",
+          game: {
+            ...game,
+            rules: game.rules.map((rule) => ({
+              ...rule,
+              actions: rule.actions.map((action) =>
+                action.type === "move_path" && action.entityId === target.id
+                  ? { ...action, duration: action.duration * 2 }
+                  : action,
+              ),
+            })),
+          },
+        };
+      }
       changed = true;
     }
     if (p.includes("move") || p.includes("moving")) {
@@ -439,10 +466,15 @@ export function* fixtureEdit(
     }
     changed = true;
   }
+  // A changed game program is checked again with the island's own suite.
+  const islandCommit = modernFixtureCommit(false);
   yield {
     type: "commit_revision",
     message: changed
       ? "Done. I kept the rest of your world in place. This is a scripted demo edit; connect an AI provider for open-ended changes."
       : "This demo supports making a tree a giant pink mushroom, moving or slowing a platform, and adding two crystals. Connect an AI provider for other ideas.",
+    ...(changedGame && islandCommit.type === "commit_revision"
+      ? { verification: islandCommit.verification }
+      : {}),
   };
 }

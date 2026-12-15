@@ -22,6 +22,12 @@ type SceneNode = Entity | Group;
 type GameRule = GameProgram["rules"][number];
 type ScopedGameAction = GameRule["actions"][number]["type"];
 type GameOutcome = "win" | "lose";
+// Actions that only move one object along its own path.
+const motionActions = new Set<ScopedGameAction>([
+  "move_path",
+  "animate_transform",
+  "stop_motion",
+]);
 type EnvironmentField =
   "sky" | "ground" | "water" | "lighting" | "palette" | "camera";
 type Selection = {
@@ -133,6 +139,45 @@ const attachToSelection =
 const addOutcomeTrigger =
   /^(?:please\s+)?(?:add|create|set up)\s+(?:(?:a|an|the|new)\s+)*(finish|win|victory|loss|lose|defeat)\s+trigger\b/i;
 const decalRequest = /\b(?:decals?|stickers?|badge|logo|painted mark)\b/i;
+// How an object moves or plays: "make it spin", "make this slower", "make the
+// platform move side to side".
+const behaviorWord =
+  /\b(?:behaviou?rs?|mov(?:e|es|ing)|movement|motion|spin(?:s|ning)?|rotat(?:e|es|ing)|turn(?:s|ing)?(?=\s+(?:around|round|slowly|quickly|gently|in (?:a )?circles?)\b|$)|float(?:s|ing)?|hover(?:s|ing)?|bob(?:s|bing)?|sway(?:s|ing)?|wobbl(?:e|es|ing)|orbit(?:s|ing)?|patrol(?:s|ling)?|drift(?:s|ing)?|puls(?:e|es|ing)|jump(?:s|ing)?|fly|flies|flying|roll(?:s|ing)?|swing(?:s|ing)?|shak(?:e|es|ing)|wiggl(?:e|es|ing)|danc(?:e|es|ing)|slow(?:s|ly|er|ed)?|fast(?:er)?|quick(?:ly|er)?|speed(?:s|ier)?|bounc(?:e|es|y|ing)|animat(?:e|ed|es|ing|ion)|collect(?:ible|able)?|stop(?=\s+(?:moving|spinning|rotating|turning|floating|bobbing|bouncing)\b|$)|static|stationary|solid(?!\s+(?:colou?rs?|red|orange|yellow|green|teal|blue|pink|purple|white|black|gr[ae]y|beige|gold|silver)\b))\b/i;
+// A repeating path is always motion, never a one-time placement.
+const oscillation =
+  /\b(?:back (?:and|&) forth|to (?:and|&) fro|side to side|left (?:and|&) right|up (?:and|&) down|round (?:and|&) round|around (?:and|&) around|in (?:a )?circles?|continuously|constantly|forever|on a loop|in a loop)\b/i;
+// Clauses split at "and", so keep a repeating path in one clause.
+const pairedMotion =
+  /\b(up|back|left|to|round|around)\s+and\s+(down|forth|right|fro|round|around)\b/gi;
+// A motion word naming the object ("the moving platform") is not a request.
+const motionModifier =
+  /\b((?:the|this|that|these|those|a|an|my|each|every|all|both|other)\s+(?:[a-z]+\s+)?)(?:moving|spinning|rotating|turning|floating|hovering|bobbing|swaying|wobbling|orbiting|patrolling|drifting|pulsing|bouncing|rolling|swinging|flying|jumping|dancing)\s+(?=[a-z])/gi;
+// "Move it left 2 meters", "move it next to the pond", "rotate it 90
+// degrees": a one-time change of place, not a way of moving.
+const placementMove =
+  /\b(?:mov(?:e|es|ing)|shift|nudge|slide|push|pull|drag|put|place|position|reposition|rotat(?:e|es|ing)|turn(?:s|ing)?|spin|roll|raise|lower|lift|bring|tilt|flip)\b[^.!?;]*?(?:\b(?:to|toward|towards|into|onto|next to|closer|nearer|farther|further|beside|behind|in front of|above|below|under|over|near|away from|left|right|up|down|forwards?|back|backwards?|north|south|east|west)\b|\d+(?:\.\d+)?\s*(?:°|(?:m|meters?|metres?|units?|cm|ft|feet|foot|degrees?|deg|blocks?|tiles?|spaces?|steps?)\b))/i;
+const imperativePlacement =
+  /^(?:please\s+)?(?:move|shift|nudge|slide|push|pull|drag|put|place|position|reposition|rotate|turn|roll|raise|lower|lift|tilt|flip)\b/i;
+const motionManner =
+  /\b(?:slow(?:ly|er)?|fast(?:er)?|quick(?:ly|er)?|speed|gently|smoothly)\b/i;
+
+const clauseBoundary = /[.!?;\n]|\b(?:and then|then|and|but)\b/i;
+const preservingClause =
+  /^(?:keep|preserve|retain|without|do not|don't|never|avoid)\b/i;
+
+/**
+ * Whether a clause asks to change how an object moves or plays, not where it
+ * is or how it looks: "make it spin", "make the middle platform slower",
+ * "make it float up and down". "Move it left 2 meters", "rotate this", "move
+ * it next to the pond" and "paint the moving platform red" are not.
+ */
+function requestsBehavior(clause: string) {
+  if (directMaterialAction.test(clause)) return false;
+  const request = clause.replace(motionModifier, "$1");
+  if (oscillation.test(request)) return true;
+  if (!behaviorWord.test(request) || placementMove.test(request)) return false;
+  return !imperativePlacement.test(request) || motionManner.test(request);
+}
 const duplicateRequest = /^(?:please\s+)?(?:duplicate|copy|clone)\b/i;
 const removeTarget = /^(?:please\s+)?(?:remove|delete|erase)\s+(?:the\s+)?/i;
 const directEditTarget =
@@ -410,7 +455,7 @@ export function deriveAuthoringEditScope(
     );
 
   const clauses = instruction
-    .split(/[.!?;\n]|\b(?:and then|then|and|but)\b/i)
+    .split(clauseBoundary)
     .map((clause) => clause.trim());
   const named = new Set<string>();
   const environmentFields = new Set<EnvironmentField>();
@@ -550,10 +595,7 @@ export function deriveAuthoringEditScope(
   const preserve =
     preserveShape.test(instruction) || appearanceOnly.test(instruction);
   const descriptiveClauses = clauses.filter(
-    (clause) =>
-      !/^(?:keep|preserve|retain|without|do not|don't|never|avoid)\b/i.test(
-        clause,
-      ),
+    (clause) => !preservingClause.test(clause),
   );
   const hasExistingEdit = descriptiveClauses.some(
     (clause) => directEditTarget.test(clause) && !createStandalone.test(clause),
@@ -640,6 +682,16 @@ export function deriveAuthoringEditScope(
       /^(?:loss|lose|defeat)$/i.test(request[1]) ? "lose" : "win",
     );
   }
+  // A request about how the object moves may change its behavior and its
+  // own motion in the game program, whatever else the request changes.
+  const allowBehavior = instruction
+    .replace(pairedMotion, "$1 & $2")
+    .split(clauseBoundary)
+    .map((clause) => clause.trim())
+    .some(
+      (clause) => !preservingClause.test(clause) && requestsBehavior(clause),
+    );
+  if (allowBehavior) for (const type of motionActions) gameActions.add(type);
   if (intent !== "material") {
     if (
       descriptiveClauses.some((clause) =>
@@ -676,13 +728,7 @@ export function deriveAuthoringEditScope(
     allowDecals:
       intent !== "material" &&
       descriptiveClauses.some((clause) => decalRequest.test(clause)),
-    allowBehavior:
-      intent !== "material" &&
-      descriptiveClauses.some((clause) =>
-        /\b(?:behavior|behaviour|bounce|collect|animate|motion|static|solid|speed)\b/i.test(
-          clause,
-        ),
-      ),
+    allowBehavior,
     allowCollider:
       intent !== "material" &&
       descriptiveClauses.some((clause) =>
@@ -744,8 +790,9 @@ function geometryShape(
   return shape;
 }
 
-function materialInvariant(entity: Entity) {
+function materialInvariant(entity: Entity, allowBehavior: boolean) {
   const {
+    behavior,
     color: _color,
     materialRole: _material,
     surface: _surface,
@@ -757,6 +804,7 @@ function materialInvariant(entity: Entity) {
   } = entity;
   return {
     ...rest,
+    behavior: allowBehavior ? undefined : behavior,
     geometry: geometryShape(geometry),
     light: light
       ? { intensity: light.intensity, distance: light.distance }
@@ -891,21 +939,47 @@ function permitsRuleEdit(scope: Selection, before: GameRule, after: GameRule) {
       : trigger.type === "object-contact"
         ? [trigger.firstId, trigger.secondId]
         : [];
-  if (!targetIds.length || targetIds.some((id) => !scope.entityIds.has(id)))
-    return false;
+  const selectedTrigger =
+    targetIds.length > 0 && targetIds.every((id) => scope.entityIds.has(id));
 
   return oldActions.every((action, index) => {
     const next = newActions[index];
-    return (
-      sameValue(action, next) ||
-      (action.type === next.type &&
-        scope.gameActions.has(next.type) &&
-        (!("entityId" in next) ||
-          ("entityId" in action &&
-            next.entityId === action.entityId &&
-            scope.entityIds.has(next.entityId))))
-    );
+    if (sameValue(action, next)) return true;
+    if (action.type !== next.type || !scope.gameActions.has(next.type))
+      return false;
+    const sameSelectedEntity =
+      "entityId" in next &&
+      "entityId" in action &&
+      next.entityId === action.entityId &&
+      scope.entityIds.has(next.entityId);
+    // A shared rule, such as one start rule that moves every platform, may
+    // change only the selected object's own motion.
+    if (!selectedTrigger)
+      return (
+        scope.allowBehavior &&
+        motionActions.has(next.type) &&
+        sameSelectedEntity
+      );
+    return !("entityId" in next) || sameSelectedEntity;
   });
+}
+
+/** A new rule that only sets the selected objects' own motion. */
+function selectedMotionRule(scope: Selection, rule: GameRule) {
+  const { trigger, conditions, actions } = rule;
+  return (
+    scope.allowBehavior &&
+    (trigger.type === "start" ||
+      ("entityId" in trigger && scope.entityIds.has(trigger.entityId))) &&
+    !conditions.length &&
+    actions.length > 0 &&
+    actions.every(
+      (action) =>
+        motionActions.has(action.type) &&
+        "entityId" in action &&
+        scope.entityIds.has(action.entityId),
+    )
+  );
 }
 
 function gameAllowed(
@@ -947,20 +1021,20 @@ function gameAllowed(
 
   // New terminal rules must follow an interaction with the exact target.
   const remaining = new Set(scope.gameOutcomes);
-  return after.rules
-    .slice(original.rules.length)
-    .every(({ trigger, actions, conditions }) => {
-      const outcome = actions[0]?.type;
-      return (
-        scope.entityIds.has(scope.targetId) &&
-        "entityId" in trigger &&
-        trigger.entityId === scope.targetId &&
-        !conditions.length &&
-        actions.length === 1 &&
-        (outcome === "win" || outcome === "lose") &&
-        remaining.delete(outcome)
-      );
-    });
+  return after.rules.slice(original.rules.length).every((rule) => {
+    if (selectedMotionRule(scope, rule)) return true;
+    const { trigger, actions, conditions } = rule;
+    const outcome = actions[0]?.type;
+    return (
+      scope.entityIds.has(scope.targetId) &&
+      "entityId" in trigger &&
+      trigger.entityId === scope.targetId &&
+      !conditions.length &&
+      actions.length === 1 &&
+      (outcome === "win" || outcome === "lose") &&
+      remaining.delete(outcome)
+    );
+  });
 }
 
 export function assertAuthoringEditCommand(
@@ -1106,7 +1180,8 @@ export function assertAuthoringEditCommand(
       !materialCatalogPart &&
       command.type !== "set_material" &&
       command.type !== "set_surface" &&
-      command.type !== "make_instance_unique"
+      command.type !== "make_instance_unique" &&
+      !(command.type === "set_behavior" && scope.allowBehavior)
     )
       outsideScope(
         "This material edit tried to change the selected object’s shape or behavior.",
@@ -1188,7 +1263,10 @@ export function assertAuthoringEditResult(
     if (!entity || !owned.writableEntity(previous.id)) outsideScope();
     if (
       scope.intent === "material" &&
-      !sameValue(materialInvariant(previous), materialInvariant(entity))
+      !sameValue(
+        materialInvariant(previous, scope.allowBehavior),
+        materialInvariant(entity, scope.allowBehavior),
+      )
     )
       outsideScope(
         "This material edit tried to change the selected object’s shape or behavior.",

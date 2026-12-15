@@ -7,6 +7,14 @@ import {
   deriveAuthoringEditScope,
 } from "../src/lib/authoring-edit-scope";
 import type { AssetId } from "../src/lib/asset-catalog";
+import { deriveAssetPolicy } from "../src/lib/asset-policy";
+import { buildProviderMessages } from "../src/lib/server/generation";
+import {
+  fixtureEdit,
+  fixtureEntities,
+  fixtureVariantCommands,
+  modernFixtureEntities,
+} from "../src/lib/fixtures";
 import {
   applyOperation,
   blankProject,
@@ -59,8 +67,16 @@ const recolor = {
   color: "#aa4433",
 } as const;
 
-function transaction(baseline: Project, prompt: string, selected = "lantern") {
-  const scope = deriveAuthoringEditScope(prompt, selected, baseline);
+function transaction(
+  baseline: Project,
+  prompt: string,
+  selected: string | null = "lantern",
+) {
+  const scope = deriveAuthoringEditScope(
+    prompt,
+    selected ?? undefined,
+    baseline,
+  );
   let cursor = { runId: "follow-up", sequence: 0, seen: new Set<string>() };
   let draft = baseline;
   function apply(command: Command) {
@@ -934,5 +950,287 @@ describe("revision-bound selected follow-ups", () => {
         baseline,
       ).kind,
     ).toBe("selected");
+  });
+});
+
+describe("requests about how the selected object moves", () => {
+  // The flagship island: three moving platforms, five crystals, a portal.
+  function island() {
+    return projectSchema.parse({
+      ...blankProject(),
+      revision: 3,
+      entities: fixtureEntities(),
+    });
+  }
+  function modernIsland() {
+    const game = [...fixtureVariantCommands("modern")].find(
+      (command) => command.type === "set_game",
+    );
+    return projectSchema.parse({
+      ...blankProject(),
+      revision: 3,
+      entities: modernFixtureEntities(),
+      game: game?.type === "set_game" ? game.game : undefined,
+    });
+  }
+  const slower = {
+    type: "set_behavior",
+    id: "platform-1",
+    behavior: { type: "move", speed: 0.3, amplitude: 0.8, axis: "x" },
+  } as const;
+
+  it.each([
+    "make it move",
+    "Make it spin",
+    "make it float up and down",
+    "make this slower",
+    "make it move faster",
+    "make it rotate slowly",
+    "make it hover",
+    "make the platform move side to side",
+    "Make this platform move",
+    "Make it move at half speed",
+    "make it move back and forth",
+    "make it bounce",
+    "Make the moving platform faster",
+    "make it stop moving",
+  ])("lets “%s” change the selection’s behavior", (prompt) => {
+    const scope = deriveAuthoringEditScope(prompt, "platform-1", island());
+    expect(scope).toMatchObject({
+      kind: "selected",
+      targetId: "platform-1",
+      allowBehavior: true,
+    });
+    const run = transaction(island(), prompt, "platform-1");
+    expect(run.apply(slower).entities[4].behavior).toEqual(slower.behavior);
+  });
+
+  it.each([
+    "move it left 2 meters",
+    "move it next to the pond",
+    "make it pink",
+    "Paint the moving platform red",
+    "Rotate it 90 degrees",
+    "Move it to the left",
+    "Move it",
+    "make it bigger",
+    "Turn it pink",
+    "make it turn pink",
+    "make it solid blue",
+    "Keep it moving and make it taller",
+  ])("keeps “%s” from changing behavior", (prompt) => {
+    const scope = deriveAuthoringEditScope(prompt, "platform-1", island());
+    expect(scope).toMatchObject({ kind: "selected", allowBehavior: false });
+    const run = transaction(island(), prompt, "platform-1");
+    expect(() => run.apply(slower)).toThrow(
+      /gameplay behavior|shape or behavior/,
+    );
+  });
+
+  it("slows the named middle platform and adds two crystals with nothing selected", () => {
+    const prompt = "Make the middle platform slower and add two more crystals";
+    const baseline = island();
+    const run = transaction(baseline, prompt, null);
+    expect(run.scope).toMatchObject({
+      kind: "selected",
+      targetId: "platform-1",
+      allowBehavior: true,
+      allowStandaloneAdditions: true,
+    });
+    for (const command of fixtureEdit(baseline, prompt)) run.apply(command);
+    const after = run.draft();
+    expect(
+      after.entities.find(({ id }) => id === "platform-1")?.behavior,
+    ).toMatchObject({ type: "move", speed: 0.3 });
+    expect(
+      after.entities.filter(({ behavior }) => behavior?.type === "collect"),
+    ).toHaveLength(7);
+    expect(after.messages.at(-1)?.text).toMatch(/^Done\./);
+    // Nothing else moves faster or slower.
+    expect(after.entities.find(({ id }) => id === "platform-0")).toEqual(
+      baseline.entities.find(({ id }) => id === "platform-0"),
+    );
+  });
+
+  it("slows only the selected platform's own path in a shared start rule", () => {
+    const prompt = "Make the middle platform slower and add two more crystals";
+    const baseline = modernIsland();
+    const rules = baseline.game!.rules;
+    const paths = rules[0];
+    expect(paths.actions.map((action) => action.type)).toEqual([
+      "move_path",
+      "move_path",
+      "move_path",
+    ]);
+    const withPath = (index: number, change: Record<string, unknown>) => ({
+      ...baseline.game!,
+      rules: [
+        {
+          ...paths,
+          actions: paths.actions.map((action, i) =>
+            i === index ? { ...action, ...change } : action,
+          ),
+        },
+        ...rules.slice(1),
+      ],
+    });
+    const run = transaction(baseline, prompt, null);
+    // Another platform's path, or a non-motion field, stays fixed.
+    expect(() =>
+      run.apply({ type: "set_game", game: withPath(0, { duration: 4 }) }),
+    ).toThrow(/game rules/);
+    expect(() =>
+      run.apply({
+        type: "set_game",
+        game: withPath(1, { entityId: "platform-0", duration: 4 }),
+      }),
+    ).toThrow(/game rules/);
+    expect(() =>
+      run.apply({
+        type: "set_game",
+        game: { ...withPath(1, { duration: 4 }), instructions: "Changed." },
+      }),
+    ).toThrow(/game rules/);
+    const slowed = withPath(1, { duration: 4 });
+    expect(run.apply({ type: "set_game", game: slowed }).game).toEqual(slowed);
+    for (const command of fixtureEdit(baseline, prompt)) run.apply(command);
+    expect(
+      run
+        .draft()
+        .entities.filter(({ behavior }) => behavior?.type === "collect"),
+    ).toHaveLength(7);
+    const durations = run
+      .draft()
+      .game!.rules[0].actions.map((action) =>
+        action.type === "move_path" ? action.duration : undefined,
+      );
+    expect(durations).toEqual([2, 4, 2]);
+
+    // A request about the platform's look cannot touch its motion.
+    const look = transaction(baseline, "Make the middle platform pink", null);
+    expect(() => look.apply({ type: "set_game", game: slowed })).toThrow(
+      /game rules/,
+    );
+  });
+
+  it("adds a start rule that moves only the selected object", () => {
+    const baseline = modernIsland();
+    const spin = {
+      id: "spin-crystal",
+      trigger: { type: "start" },
+      conditions: [],
+      actions: [
+        {
+          type: "animate_transform",
+          entityId: "crystal-0",
+          channel: "rotation",
+          mode: "ping-pong",
+          keyframes: [
+            { seconds: 0, value: [0, 0, 0], easing: "linear" },
+            { seconds: 2, value: [0, 6.28, 0], easing: "linear" },
+          ],
+        },
+      ],
+    } satisfies NonNullable<Project["game"]>["rules"][number];
+    const withRule = (rule: typeof spin | Record<string, unknown>) =>
+      ({
+        ...baseline.game!,
+        rules: [...baseline.game!.rules, rule],
+      }) as NonNullable<Project["game"]>;
+    const run = transaction(baseline, "Make it spin", "crystal-0");
+    expect(() =>
+      run.apply({
+        type: "set_game",
+        game: withRule({
+          ...spin,
+          actions: [{ ...spin.actions[0], entityId: "crystal-1" }],
+        }),
+      }),
+    ).toThrow(/game rules/);
+    expect(() =>
+      run.apply({
+        type: "set_game",
+        game: withRule({
+          ...spin,
+          actions: [...spin.actions, { type: "add_score", amount: 3 }],
+        }),
+      }),
+    ).toThrow(/game rules/);
+    expect(() =>
+      run.apply({
+        type: "set_game",
+        game: withRule({
+          ...spin,
+          conditions: [
+            {
+              operand: { type: "variable", name: "crystals" },
+              comparison: "gte",
+              value: 1,
+            },
+          ],
+        }),
+      }),
+    ).toThrow(/game rules/);
+    expect(
+      run.apply({ type: "set_game", game: withRule(spin) }).game?.rules,
+    ).toHaveLength(baseline.game!.rules.length + 1);
+    const paint = transaction(baseline, "Make it pink", "crystal-0");
+    expect(() =>
+      paint.apply({ type: "set_game", game: withRule(spin) }),
+    ).toThrow(/game rules/);
+  });
+
+  it("changes behavior and color together but keeps the shape fixed", () => {
+    for (const prompt of [
+      "Make it pink and make it spin",
+      "Make the middle platform pink and slower",
+    ]) {
+      const run = transaction(island(), prompt, "platform-1");
+      expect(run.scope).toMatchObject({
+        intent: "material",
+        allowBehavior: true,
+      });
+      run.apply({ type: "set_material", id: "platform-1", color: "#ed99b5" });
+      run.apply(slower);
+      expect(() =>
+        run.apply({
+          type: "set_geometry",
+          id: "platform-1",
+          geometry: { kind: "mushroom", detail: "refined" },
+        }),
+      ).toThrow(/shape or behavior/);
+    }
+  });
+
+  it("tells the model whether the request may change movement", () => {
+    const editScope = (prompt: string) => {
+      const project = island();
+      const messages = buildProviderMessages({
+        project,
+        prompt,
+        selected: "platform-1",
+        localModeling: false,
+        browserModeling: false,
+        assetPolicy: deriveAssetPolicy(prompt, "platform-1", project),
+        assetCatalog: [],
+        outputFormat: "ndjson",
+      });
+      return JSON.parse(String(messages[1].content)).editScope;
+    };
+    expect(editScope("make it spin")).toMatchObject({
+      targetId: "platform-1",
+      allowed: ["behavior"],
+      rule: expect.stringContaining("Movement may change only"),
+    });
+    const look = editScope("make it pink");
+    expect(look).not.toHaveProperty("allowed");
+    expect(look.rule).toContain("Keep behavior and motion unchanged.");
+  });
+
+  it("never lets behavior reach objects outside the selection", () => {
+    const run = transaction(island(), "make it spin", "platform-1");
+    expect(() => run.apply({ ...slower, id: "platform-0" })).toThrow(
+      AuthoringEditScopeError,
+    );
   });
 });
