@@ -1,5 +1,8 @@
 import {
+  browserModelOutputLimits,
   browserModelKernelLimits,
+  MAX_BROWSER_MODEL_WARNING_LENGTH,
+  MAX_BROWSER_MODEL_WARNINGS,
   type BrowserModelEvaluation,
 } from "./browser-modeling-kernel";
 import {
@@ -15,6 +18,7 @@ import {
 import type {
   BrowserModelWorkerRequest,
   BrowserModelWorkerResponse,
+  BrowserModelWorkerWarmRequest,
 } from "./browser-modeling-worker";
 
 const DEFAULT_MAX_PENDING = 8;
@@ -22,21 +26,40 @@ const DEFAULT_DEADLINE_MS = 15_000;
 const MAX_ACTIVE_WORKERS = 2;
 const WORKER_IDLE_TIMEOUT_MS = 30_000;
 const MAX_JOBS_PER_WORKER = 16;
+const DEFAULT_WORKER_URL = "/modeling/worker.js";
+const REASON_CODE = /^[a-z][a-z0-9-]{0,47}$/;
+const NODE_ID = /^[A-Za-z0-9_-]{1,64}$/;
 
 export type BrowserModelWorkerErrorCode =
-  "aborted" | "queue-full" | "unavailable" | "timeout" | "worker" | "protocol";
+  | "aborted"
+  | "queue-full"
+  | "unavailable"
+  | "timeout"
+  | "worker"
+  | "protocol"
+  | "geometry";
 
 export class BrowserModelWorkerError extends Error {
   readonly code: BrowserModelWorkerErrorCode;
+  /** Kernel reason code for a `geometry` rejection, such as `open-edge`. */
+  readonly reason?: string;
+  /** Recipe node a `geometry` rejection is attributed to. */
+  readonly nodeId?: string;
 
   constructor(
     code: BrowserModelWorkerErrorCode,
     message: string,
-    options?: { readonly cause?: unknown },
+    options?: {
+      readonly cause?: unknown;
+      readonly reason?: string;
+      readonly nodeId?: string;
+    },
   ) {
     super(message, options);
     this.name = "BrowserModelWorkerError";
     this.code = code;
+    if (options?.reason !== undefined) this.reason = options.reason;
+    if (options?.nodeId !== undefined) this.nodeId = options.nodeId;
   }
 }
 
@@ -45,7 +68,7 @@ export interface BrowserModelWorkerLike {
   onerror: ((event: ErrorEvent) => void) | null;
   onmessageerror: ((event: MessageEvent) => void) | null;
   postMessage(
-    message: BrowserModelWorkerRequest,
+    message: BrowserModelWorkerRequest | BrowserModelWorkerWarmRequest,
     transfer?: Transferable[],
   ): void;
   terminate(): void;
@@ -60,6 +83,8 @@ export interface EvaluateBrowserModelOptions {
   readonly maxPendingJobs?: number;
   /** Independent jobs can overlap with other opted-in jobs. */
   readonly allowParallel?: boolean;
+  /** Apply checks that only newly authored geometry must pass. */
+  readonly newBuild?: boolean;
 }
 
 interface Job {
@@ -146,7 +171,23 @@ function validateEvaluation(data: unknown, job: Job): BrowserModelEvaluation {
   if (response.type === "error") {
     if (typeof response.error !== "string")
       throw protocolError("Browser modeling worker returned an invalid error.");
-    throw new BrowserModelWorkerError("worker", response.error);
+    const { code, nodeId, healthy } = response;
+    if (
+      (healthy !== undefined && healthy !== true) ||
+      (code !== undefined &&
+        (typeof code !== "string" || !REASON_CODE.test(code))) ||
+      (nodeId !== undefined &&
+        (typeof nodeId !== "string" || !NODE_ID.test(nodeId)))
+    )
+      throw protocolError("Browser modeling worker returned an invalid error.");
+    // A clean geometry rejection leaves the worker usable; anything else is
+    // treated as a worker failure and the worker is recycled.
+    throw healthy
+      ? new BrowserModelWorkerError("geometry", response.error, {
+          ...(code ? { reason: code } : {}),
+          ...(nodeId ? { nodeId } : {}),
+        })
+      : new BrowserModelWorkerError("worker", response.error);
   }
   if (response.type !== "result")
     throw protocolError(
@@ -167,7 +208,7 @@ function validateEvaluation(data: unknown, job: Job): BrowserModelEvaluation {
     vertices === 0 ||
     triangles === 0 ||
     vertices > browserModelKernelLimits.maxVertices ||
-    triangles > browserModelKernelLimits.maxTriangles
+    triangles > browserModelOutputLimits.maxTriangles
   )
     throw protocolError("Browser modeling worker exceeded the mesh budget.");
   for (const value of response.vertices)
@@ -253,12 +294,29 @@ function validateEvaluation(data: unknown, job: Job): BrowserModelEvaluation {
       );
   }
 
+  let warnings: string[] | undefined;
+  if (response.warnings !== undefined) {
+    if (
+      !Array.isArray(response.warnings) ||
+      response.warnings.length > MAX_BROWSER_MODEL_WARNINGS ||
+      response.warnings.some(
+        (warning) =>
+          typeof warning !== "string" ||
+          warning.length === 0 ||
+          warning.length > MAX_BROWSER_MODEL_WARNING_LENGTH,
+      )
+    )
+      throw protocolError("Browser modeling worker returned invalid warnings.");
+    warnings = [...response.warnings];
+  }
+
   return {
     vertices: response.vertices,
     indices: response.indices,
     bounds: { min, max },
     statistics: { triangles, vertices, bytes },
     ...(materialSpans ? { materialSpans } : {}),
+    ...(warnings?.length ? { warnings } : {}),
   };
 }
 
@@ -326,7 +384,12 @@ function startJob(job: Job): void {
       worker.onerror = null;
       worker.onmessageerror = null;
       completed += 1;
-      if (pooled && error === undefined && completed < MAX_JOBS_PER_WORKER)
+      // Only a clean geometry rejection, never a timeout, abort, protocol,
+      // or WASM failure, leaves a pooled worker reusable.
+      const reusable =
+        error === undefined ||
+        (error instanceof BrowserModelWorkerError && error.code === "geometry");
+      if (pooled && reusable && completed < MAX_JOBS_PER_WORKER)
         keepWorkerWarm(worker, completed);
       else worker.terminate();
     }
@@ -341,7 +404,7 @@ function startJob(job: Job): void {
   });
   try {
     worker ??= (job.options.workerFactory ?? defaultWorkerFactory)(
-      job.options.workerUrl ?? "/modeling/worker.js",
+      job.options.workerUrl ?? DEFAULT_WORKER_URL,
     );
   } catch (error) {
     const failure =
@@ -390,6 +453,7 @@ function startJob(job: Job): void {
       type: "evaluate" as const,
       jobId: job.id,
       recipe: job.recipe,
+      ...(job.options.newBuild === true ? { newBuild: true } : {}),
     };
     if (
       browserModelWorkerPayloadBytes(request) >
@@ -480,6 +544,29 @@ export function evaluateBrowserModelRecipeInWorker(
     pending.push(job);
     pump();
   });
+}
+
+/**
+ * Start the pooled modeling worker and its Manifold download and compile
+ * before the first recipe arrives, so that work overlaps model latency. A
+ * no-op while any pooled worker is active or idle, or without Worker support.
+ */
+export function prewarmBrowserModeling(): void {
+  if (active.size > 0 || idle.size > 0 || typeof Worker === "undefined")
+    return;
+  let worker: BrowserModelWorkerLike;
+  try {
+    worker = defaultWorkerFactory(DEFAULT_WORKER_URL);
+  } catch {
+    return;
+  }
+  try {
+    worker.postMessage({ type: "warm" });
+  } catch {
+    worker.terminate();
+    return;
+  }
+  keepWorkerWarm(worker, 0);
 }
 
 export const BROWSER_MODEL_MAX_PENDING = DEFAULT_MAX_PENDING;

@@ -3,16 +3,20 @@ import {
   browserModelRecipeSchema,
   type BrowserModelRecipe,
 } from "./browser-modeling";
-import { evaluateBrowserModelRecipeInWorker } from "./browser-modeling-queue";
+import {
+  BrowserModelWorkerError,
+  evaluateBrowserModelRecipeInWorker,
+} from "./browser-modeling-queue";
 import {
   bakeBrowserModelGLB,
   BrowserModelAssetSizeBudgetError,
 } from "./browser-modeling-glb";
 import { BrowserModelBuildError } from "./browser-modeling-errors";
 import { GeneratedGLBValidationError } from "./generated-glb";
-import type {
-  BrowserModelEvaluation,
-  BrowserModelMeshBounds,
+import {
+  browserModelOutputLimits,
+  type BrowserModelEvaluation,
+  type BrowserModelMeshBounds,
 } from "./browser-modeling-kernel";
 import { browserModelWorkerPayloadBytes } from "./browser-modeling-materials";
 import { saveGeneratedModel } from "./generated-models";
@@ -22,6 +26,11 @@ export interface BrowserModelBuildOptions {
   readonly signal?: AbortSignal;
   /** Enable overlapping worker evaluation for independent model builds. */
   readonly allowParallel?: boolean;
+  /**
+   * Newly authored geometry, as opposed to rebuilding a saved recipe. New
+   * builds must also keep their output inside the ±100 m model space.
+   */
+  readonly newBuild?: boolean;
 }
 
 const MAX_CACHE_ENTRIES = 24;
@@ -87,6 +96,19 @@ async function modelContentKey({ version, output, nodes }: BrowserModelRecipe) {
   ).join("");
 }
 
+function assertNewBuildExtent(bounds: BrowserModelMeshBounds, output: string) {
+  const limit = browserModelOutputLimits.maxExtentMeters;
+  if (
+    [...bounds.min, ...bounds.max].every((value) => Math.abs(value) <= limit)
+  )
+    return;
+  throw new BrowserModelWorkerError(
+    "geometry",
+    `[browser-modeling-kernel] node ${output}: output reaches beyond ±${limit} m model space; lower its scale or move it closer to the origin.`,
+    { reason: "model-extent", nodeId: output },
+  );
+}
+
 function evaluationBytes(evaluation: BrowserModelEvaluation): number {
   const spans = evaluation.materialSpans;
   return (
@@ -130,10 +152,12 @@ export async function buildBrowserModel(
       // Keep in-flight work owned by its caller and populate the cache only
       // once a completed build has been persisted.
       const workerSignal = signal ?? new AbortController().signal;
-      freshEvaluation = await (options.allowParallel === true
-        ? evaluateBrowserModelRecipeInWorker(recipe, workerSignal, {
-            allowParallel: true,
-          })
+      const workerOptions = {
+        ...(options.allowParallel === true ? { allowParallel: true } : {}),
+        ...(options.newBuild === true ? { newBuild: true } : {}),
+      };
+      freshEvaluation = await (Object.keys(workerOptions).length > 0
+        ? evaluateBrowserModelRecipeInWorker(recipe, workerSignal, workerOptions)
         : evaluateBrowserModelRecipeInWorker(recipe, workerSignal));
       signal?.throwIfAborted();
       evaluation = freshEvaluation;
@@ -159,6 +183,9 @@ export async function buildBrowserModel(
   }
 
   signal?.throwIfAborted();
+  // A cached rebuild of a saved recipe skipped the new-build extent check.
+  if (options.newBuild === true)
+    assertNewBuildExtent(baked.bounds, recipe.output);
   // Persist even on a hit. This restores evicted records and performs the
   // same byte and provenance checks as a new build.
   const metadata = await saveGeneratedModel(baked.glb, {

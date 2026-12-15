@@ -4,7 +4,12 @@ import {
   type AssemblySolidInput,
   type AssemblySolidResult,
 } from "./assembly-solid-kernel";
-import type { BrowserModelEvaluation } from "./browser-modeling-kernel";
+import {
+  browserModelGeometryReason,
+  BrowserModelNodeError,
+  isCleanBrowserModelGeometryError,
+  type BrowserModelEvaluation,
+} from "./browser-modeling-kernel";
 import { evaluateManifoldBrowserModelRecipe } from "./browser-modeling-manifold";
 import {
   browserModelRecipeSchema,
@@ -23,6 +28,13 @@ export interface BrowserModelWorkerRequest {
   readonly type: "evaluate";
   readonly jobId: string;
   readonly recipe: BrowserModelRecipe;
+  /** Apply checks that only newly authored geometry must pass. */
+  readonly newBuild?: boolean;
+}
+
+/** Load and compile Manifold ahead of the first job. The worker never replies. */
+export interface BrowserModelWorkerWarmRequest {
+  readonly type: "warm";
 }
 
 export interface BrowserModelWorkerSuccess {
@@ -34,6 +46,7 @@ export interface BrowserModelWorkerSuccess {
   readonly bounds: BrowserModelEvaluation["bounds"];
   readonly statistics: BrowserModelEvaluation["statistics"];
   readonly materialSpans?: BrowserModelEvaluation["materialSpans"];
+  readonly warnings?: BrowserModelEvaluation["warnings"];
 }
 
 export interface BrowserModelWorkerFailure {
@@ -41,6 +54,15 @@ export interface BrowserModelWorkerFailure {
   readonly jobId: string;
   readonly revision: number;
   readonly error: string;
+  /** Reason code of a clean geometry rejection. */
+  readonly code?: string;
+  /** Recipe node that a clean geometry rejection is attributed to. */
+  readonly nodeId?: string;
+  /**
+   * True only for a deterministic recipe rejection; the worker's WASM state is
+   * intact and it can be reused. WASM aborts and other failures omit it.
+   */
+  readonly healthy?: true;
 }
 
 export type BrowserModelWorkerResponse =
@@ -73,10 +95,17 @@ function getManifold(): Promise<ManifoldToplevel> {
   manifoldPromise ??= Module({
     locateFile: () =>
       new URL("/modeling/manifold.wasm", globalThis.location.origin).href,
-  }).then((manifold) => {
-    manifold.setup();
-    return manifold;
-  });
+  }).then(
+    (manifold) => {
+      manifold.setup();
+      return manifold;
+    },
+    (error: unknown) => {
+      // A failed download or compile must not poison a reused worker.
+      manifoldPromise = undefined;
+      throw error;
+    },
+  );
   return manifoldPromise;
 }
 
@@ -95,6 +124,7 @@ function requestFrom(value: unknown): BrowserModelWorkerRequest {
     type: "evaluate" as const,
     jobId: request.jobId,
     recipe,
+    ...(request.newBuild === true ? { newBuild: true } : {}),
   };
   if (
     browserModelWorkerPayloadBytes(normalized) >
@@ -111,11 +141,21 @@ function failure(
   jobId = "",
   revision = -1,
 ): BrowserModelWorkerFailure {
+  const clean = isCleanBrowserModelGeometryError(value);
   return {
     type: "error",
     jobId,
     revision,
     error: value instanceof Error ? value.message : "Browser modeling failed.",
+    ...(clean
+      ? {
+          code: browserModelGeometryReason(value),
+          ...(value instanceof BrowserModelNodeError
+            ? { nodeId: value.nodeId }
+            : {}),
+          healthy: true as const,
+        }
+      : {}),
   };
 }
 
@@ -123,6 +163,7 @@ const scope = globalThis as unknown as {
   onmessage: (
     event: MessageEvent<
       | BrowserModelWorkerRequest
+      | BrowserModelWorkerWarmRequest
       | BrowserAssemblyFitRequest
       | BrowserObjectInspectionRequest
     >,
@@ -139,6 +180,11 @@ const scope = globalThis as unknown as {
 scope.onmessage = async ({ data }) => {
   let request: BrowserModelWorkerRequest | undefined;
   try {
+    if (data?.type === "warm") {
+      // A failed warm-up is retried by the next job's own load.
+      await getManifold().catch(() => undefined);
+      return;
+    }
     if (data?.type === "inspect-object-meshes") {
       if (!Array.isArray(data.meshes) || data.meshes.length > 4)
         throw Error("Object inspection exceeds its mesh budget.");
@@ -168,6 +214,7 @@ scope.onmessage = async ({ data }) => {
     const evaluation = evaluateManifoldBrowserModelRecipe(
       request.recipe,
       manifold,
+      { newBuild: request.newBuild === true },
     );
     const response: BrowserModelWorkerSuccess = {
       type: "result",
@@ -180,6 +227,7 @@ scope.onmessage = async ({ data }) => {
       ...(evaluation.materialSpans
         ? { materialSpans: evaluation.materialSpans }
         : {}),
+      ...(evaluation.warnings ? { warnings: evaluation.warnings } : {}),
     };
     scope.postMessage(response, [
       response.vertices.buffer,

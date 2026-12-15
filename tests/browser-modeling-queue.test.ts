@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import {
   BROWSER_MODEL_MAX_PENDING,
   evaluateBrowserModelRecipeInWorker,
+  prewarmBrowserModeling,
   type BrowserModelWorkerLike,
 } from "../src/lib/browser-modeling-queue";
 import { parseBrowserModelRecipe } from "../src/lib/browser-modeling";
@@ -45,6 +46,17 @@ class FakeWorker implements BrowserModelWorkerLike {
 
   emitError() {
     this.onerror?.({ message: "failed" } as ErrorEvent);
+  }
+
+  reject(fields: Record<string, unknown> = {}) {
+    const request = this.request!;
+    this.emit({
+      type: "error",
+      jobId: request.jobId,
+      revision: request.recipe.revision,
+      error: "[browser-modeling-kernel] node box (box): Browser mesh is invalid. open-edge: edge 1-2 has one triangle.",
+      ...fields,
+    } as BrowserModelWorkerResponse);
   }
 }
 
@@ -260,6 +272,65 @@ describe("browser modeling worker queue", () => {
     });
   });
 
+  it("surfaces a clean geometry rejection with its reason and node", async () => {
+    const first = start();
+    FakeWorker.instances[0].reject({
+      code: "open-edge",
+      nodeId: "box",
+      healthy: true,
+    });
+    await expect(first.promise).rejects.toMatchObject({
+      name: "BrowserModelWorkerError",
+      code: "geometry",
+      reason: "open-edge",
+      nodeId: "box",
+      message: expect.stringMatching(/^\[browser-modeling-kernel\] node box /),
+    });
+  });
+
+  it.each([
+    ["a non-boolean health flag", { healthy: "yes" }],
+    ["an unsafe reason code", { code: "Open Edge!", healthy: true }],
+    ["an unsafe node ID", { nodeId: "a b", healthy: true }],
+  ])("rejects %s as a protocol error", async (_label, fields) => {
+    const first = start();
+    FakeWorker.instances[0].reject(fields);
+    await expect(first.promise).rejects.toMatchObject({ code: "protocol" });
+  });
+
+  it("passes bounded warnings through and rejects malformed ones", async () => {
+    const warned = start();
+    success(FakeWorker.instances[0], {
+      warnings: ["node box: merged touching or overlapping a, b into one solid with union."],
+    });
+    await expect(warned.promise).resolves.toMatchObject({
+      warnings: [expect.stringContaining("merged touching")],
+    });
+    for (const warnings of [
+      Array.from({ length: 9 }, () => "w"),
+      ["x".repeat(201)],
+      [""],
+      [3],
+    ]) {
+      const job = start();
+      success(FakeWorker.instances.at(-1)!, {
+        warnings,
+      } as unknown as Partial<BrowserModelWorkerSuccess>);
+      await expect(job.promise).rejects.toMatchObject({ code: "protocol" });
+    }
+  });
+
+  it("forwards the new-build flag only when requested", async () => {
+    const rebuild = start();
+    expect(FakeWorker.instances[0].request).not.toHaveProperty("newBuild");
+    success(FakeWorker.instances[0]);
+    await rebuild.promise;
+    const fresh = start({ newBuild: true });
+    expect(FakeWorker.instances[1].request).toMatchObject({ newBuild: true });
+    success(FakeWorker.instances[1]);
+    await fresh.promise;
+  });
+
   it.each([
     ["job ID", { jobId: "stale-job" }],
     ["revision", { revision: recipe.revision + 1 }],
@@ -444,6 +515,72 @@ describe("the default browser worker pool", () => {
     });
     vi.advanceTimersByTime(30_000);
     expect(replacement.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("keeps the pooled worker after a clean geometry rejection", async () => {
+    const next = setup();
+    const rejected = next();
+    const [worker] = FakeWorker.instances;
+    worker.reject({ code: "open-edge", nodeId: "box", healthy: true });
+    await expect(rejected.promise).rejects.toMatchObject({ code: "geometry" });
+    expect(worker.terminate).not.toHaveBeenCalled();
+
+    const retry = next({ ...recipe, revision: 4 });
+    expect(FakeWorker.instances).toEqual([worker]);
+    expect(worker.request?.recipe.revision).toBe(4);
+    success(worker);
+    await expect(retry.promise).resolves.toMatchObject({
+      statistics: { triangles: 1 },
+    });
+    vi.advanceTimersByTime(30_000);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [
+      "a WASM abort reported without the health flag",
+      (worker: FakeWorker) =>
+        worker.reject({ error: "RuntimeError: Aborted(). Build with -sASSERTIONS for more info." }),
+    ],
+    ["an uncaught worker error", (worker: FakeWorker) => worker.emitError()],
+  ])("recycles the pooled worker after %s", async (_label, fail) => {
+    const next = setup();
+    const failed = next();
+    const [worker] = FakeWorker.instances;
+    fail(worker);
+    await expect(failed.promise).rejects.toMatchObject({ code: "worker" });
+    expect(worker.terminate).toHaveBeenCalledOnce();
+
+    const retry = next({ ...recipe, revision: 4 });
+    expect(FakeWorker.instances).toHaveLength(2);
+    success(FakeWorker.instances[1]);
+    await retry.promise;
+    vi.advanceTimersByTime(30_000);
+    expect(FakeWorker.instances[1].terminate).toHaveBeenCalledOnce();
+  });
+
+  it("prewarms one pooled worker that the first job then reuses", async () => {
+    const next = setup();
+    prewarmBrowserModeling();
+    prewarmBrowserModeling();
+    expect(FakeWorker.instances).toHaveLength(1);
+    const [worker] = FakeWorker.instances;
+    expect(worker.postMessage).toHaveBeenCalledWith({ type: "warm" });
+
+    const first = next();
+    expect(FakeWorker.instances).toEqual([worker]);
+    success(worker);
+    await first.promise;
+    vi.advanceTimersByTime(30_000);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("lets an unused prewarmed worker expire", () => {
+    setup();
+    prewarmBrowserModeling();
+    const [worker] = FakeWorker.instances;
+    vi.advanceTimersByTime(30_000);
+    expect(worker.terminate).toHaveBeenCalledOnce();
   });
 
   it("only uses a ready worker a bounded number of times", async () => {
