@@ -66,6 +66,7 @@ import {
   WEBGL_CONTEXT_RESTORE_DELAY_MS,
   WebGLContextRecovery,
 } from "@/lib/webgl-context-recovery";
+import { ShaderWarmup, type ShaderWarmupMaterials } from "@/lib/shader-warmup";
 import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
 import {
@@ -1685,6 +1686,139 @@ function disposeFormationResource(resource: FormationResource): void {
   resource.particleGeometry.dispose();
 }
 
+/** Uniform objects a formation's solid material shares with its component. */
+type FormationMaterialUniforms = {
+  formation: { value: number };
+  gameTint: { value: THREE.Color };
+  gameTintEnabled: { value: number };
+  authoredSurface: { value: number };
+  /** Fresnel rim for glowing seeds: rgb is the rim light, w its falloff. */
+  rim: { value: THREE.Vector4 };
+};
+
+/** A formation's solid material; the shader warm-up compiles the same one. */
+function createFormationMaterial(uniforms: FormationMaterialUniforms) {
+  const m = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.76,
+    metalness: 0.02,
+    envMapIntensity: 0.9,
+  });
+  m.onBeforeCompile = (shader) => {
+    shader.uniforms.uFormation = uniforms.formation;
+    shader.uniforms.uGameTint = uniforms.gameTint;
+    shader.uniforms.uGameTintEnabled = uniforms.gameTintEnabled;
+    shader.uniforms.uOrbsieSurfaceEnabled = uniforms.authoredSurface;
+    shader.uniforms.uOrbsieRim = uniforms.rim;
+    shader.fragmentShader =
+      "uniform vec3 uGameTint; uniform float uGameTintEnabled; uniform float uOrbsieSurfaceEnabled; uniform vec4 uOrbsieRim; varying vec2 vOrbsieSurface;\n" +
+      shader.fragmentShader;
+    if (shader.fragmentShader.includes("#include <lights_fragment_begin>"))
+      shader.fragmentShader = shader.fragmentShader.replace(
+        "#include <opaque_fragment>",
+        "outgoingLight += uOrbsieRim.rgb * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), uOrbsieRim.w);\n#include <opaque_fragment>",
+      );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <color_fragment>",
+      `#include <color_fragment>
+if (uGameTintEnabled > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, uGameTint, ${MATERIAL_ROLE_BLEND});
+else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
+    );
+    shader.fragmentShader = shader.fragmentShader.replace(
+      "#include <metalnessmap_fragment>",
+      "#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, vOrbsieSurface.x, uOrbsieSurfaceEnabled);\nmetalnessFactor = mix(metalnessFactor, vOrbsieSurface.y, uOrbsieSurfaceEnabled);",
+    );
+    shader.vertexShader =
+      `attribute vec3 aFrom; attribute vec3 aFromColor; attribute vec2 ${GENERATED_SURFACE_ATTRIBUTE}; varying vec2 vOrbsieSurface; uniform float uFormation;\n` +
+      shader.vertexShader;
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <color_vertex>",
+      "#include <color_vertex>\n#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\nvColor.rgb = mix(aFromColor, color.rgb, smoothstep(0.0,1.0,uFormation));\n#endif",
+    );
+    shader.vertexShader = shader.vertexShader.replace(
+      "#include <begin_vertex>",
+      `vOrbsieSurface = ${GENERATED_SURFACE_ATTRIBUTE};\nvec3 transformed=mix(aFrom,position,smoothstep(0.0,1.0,uFormation));`,
+    );
+  };
+  m.customProgramCacheKey = () => "orbsie-formation-v7";
+  return m;
+}
+
+/** A formation's seed points, lit like the solid they become. */
+function createFormationParticleMaterial(
+  material: THREE.MeshStandardMaterial,
+  particleGlow: { value: number },
+) {
+  const points = new THREE.PointsMaterial({
+    vertexColors: true,
+    size: 0.12,
+    sizeAttenuation: true,
+  });
+  points.onBeforeCompile = (shader, renderer) => {
+    material.onBeforeCompile(shader, renderer);
+    Object.assign(shader.uniforms, formationParticleLight, {
+      uOrbsieParticleGlow: particleGlow,
+    });
+    // Light each point like the solid it becomes (lambert key plus
+    // hemisphere fill), then add the seed glow on top.
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        "#include <common>",
+        "#include <common>\nvarying vec3 vOrbsieNormal;",
+      )
+      .replace(
+        "#include <project_vertex>",
+        "vOrbsieNormal = normalize(mat3(modelMatrix) * normal);\n#include <project_vertex>",
+      );
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+uniform vec3 uOrbsieKeyDirection;
+uniform vec3 uOrbsieKeyLight;
+uniform vec3 uOrbsieSkyLight;
+uniform vec3 uOrbsieGroundLight;
+uniform float uOrbsieParticleGlow;
+varying vec3 vOrbsieNormal;`,
+      )
+      .replace(
+        "#include <clipping_planes_fragment>",
+        "#include <clipping_planes_fragment>\nfloat orbsiePointRadius = distance(gl_PointCoord, vec2(0.5)) * 2.0;\nif (orbsiePointRadius > 1.0) discard;",
+      )
+      .replace(
+        "#include <opaque_fragment>",
+        `{
+  vec3 n = normalize(vOrbsieNormal);
+  vec3 irradiance = uOrbsieKeyLight * max(dot(n, uOrbsieKeyDirection), 0.0)
+    + mix(uOrbsieGroundLight, uOrbsieSkyLight, n.y * 0.5 + 0.5);
+  outgoingLight = outgoingLight * irradiance
+    + vec3(${glslColor(SEED_GLOW_COLOR)}) * uOrbsieParticleGlow * (1.15 - 0.5 * orbsiePointRadius * orbsiePointRadius);
+}
+#include <opaque_fragment>`,
+      );
+  };
+  points.customProgramCacheKey = () => "orbsie-formation-particles-v4";
+  return points;
+}
+
+/** The workspace material factories the shader warm-up compiles. */
+export const SHADER_WARMUP_MATERIALS: ShaderWarmupMaterials = {
+  formation: () =>
+    createFormationMaterial({
+      formation: { value: 0 },
+      gameTint: { value: new THREE.Color() },
+      gameTintEnabled: { value: 0 },
+      authoredSurface: { value: 0 },
+      rim: { value: new THREE.Vector4() },
+    }),
+  formationParticles: (formation) =>
+    createFormationParticleMaterial(formation, { value: 0 }),
+  formationGlow: () =>
+    createFormationGlowMaterial({ value: 0 }, { value: 0 }, { value: 0 }),
+  selectionOutline: () => createSelectionOutlineMaterial({ value: 0 }),
+  selectionHalo: () => selectionHalo().material.clone(),
+};
+
 function Formation({
   entity,
   paletteColor,
@@ -1743,52 +1877,17 @@ function Formation({
   // Fresnel rim for glowing seeds (lit meshes only):
   // rgb is the rim light, w its falloff exponent.
   const rim = useMemo(() => ({ value: new THREE.Vector4(0, 0, 0, 2.6) }), []);
-  const material = useMemo(() => {
-    const m = new THREE.MeshStandardMaterial({
-      vertexColors: true,
-      roughness: 0.76,
-      metalness: 0.02,
-      envMapIntensity: 0.9,
-    });
-    m.onBeforeCompile = (shader) => {
-      shader.uniforms.uFormation = progress.current;
-      shader.uniforms.uGameTint = gameTint;
-      shader.uniforms.uGameTintEnabled = gameTintEnabled.current;
-      shader.uniforms.uOrbsieSurfaceEnabled = authoredSurface.current;
-      shader.uniforms.uOrbsieRim = rim;
-      shader.fragmentShader =
-        "uniform vec3 uGameTint; uniform float uGameTintEnabled; uniform float uOrbsieSurfaceEnabled; uniform vec4 uOrbsieRim; varying vec2 vOrbsieSurface;\n" +
-        shader.fragmentShader;
-      if (shader.fragmentShader.includes("#include <lights_fragment_begin>"))
-        shader.fragmentShader = shader.fragmentShader.replace(
-          "#include <opaque_fragment>",
-          "outgoingLight += uOrbsieRim.rgb * pow(1.0 - saturate(dot(geometryNormal, geometryViewDir)), uOrbsieRim.w);\n#include <opaque_fragment>",
-        );
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <color_fragment>",
-        `#include <color_fragment>
-if (uGameTintEnabled > 1.5) diffuseColor.rgb = mix(diffuseColor.rgb, uGameTint, ${MATERIAL_ROLE_BLEND});
-else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
-      );
-      shader.fragmentShader = shader.fragmentShader.replace(
-        "#include <metalnessmap_fragment>",
-        "#include <metalnessmap_fragment>\nroughnessFactor = mix(roughnessFactor, vOrbsieSurface.x, uOrbsieSurfaceEnabled);\nmetalnessFactor = mix(metalnessFactor, vOrbsieSurface.y, uOrbsieSurfaceEnabled);",
-      );
-      shader.vertexShader =
-        `attribute vec3 aFrom; attribute vec3 aFromColor; attribute vec2 ${GENERATED_SURFACE_ATTRIBUTE}; varying vec2 vOrbsieSurface; uniform float uFormation;\n` +
-        shader.vertexShader;
-      shader.vertexShader = shader.vertexShader.replace(
-        "#include <color_vertex>",
-        "#include <color_vertex>\n#if defined(USE_COLOR) || defined(USE_COLOR_ALPHA)\nvColor.rgb = mix(aFromColor, color.rgb, smoothstep(0.0,1.0,uFormation));\n#endif",
-      );
-      shader.vertexShader = shader.vertexShader.replace(
-        "#include <begin_vertex>",
-        `vOrbsieSurface = ${GENERATED_SURFACE_ATTRIBUTE};\nvec3 transformed=mix(aFrom,position,smoothstep(0.0,1.0,uFormation));`,
-      );
-    };
-    m.customProgramCacheKey = () => "orbsie-formation-v7";
-    return m;
-  }, [rim]);
+  const material = useMemo(
+    () =>
+      createFormationMaterial({
+        formation: progress.current,
+        gameTint,
+        gameTintEnabled: gameTintEnabled.current,
+        authoredSurface: authoredSurface.current,
+        rim,
+      }),
+    [gameTint, rim],
+  );
   const gameplayCulled = useRef(false);
   const target = useMemo(() => new THREE.Vector3(), []);
   const targetScale = useMemo(() => new THREE.Vector3(), []);
@@ -2340,58 +2439,10 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     texture,
   ]);
   const particleGlow = useMemo(() => ({ value: 0 }), []);
-  const particleMaterial = useMemo(() => {
-    const points = new THREE.PointsMaterial({
-      vertexColors: true,
-      size: 0.12,
-      sizeAttenuation: true,
-    });
-    points.onBeforeCompile = (shader, renderer) => {
-      material.onBeforeCompile(shader, renderer);
-      Object.assign(shader.uniforms, formationParticleLight, {
-        uOrbsieParticleGlow: particleGlow,
-      });
-      // Light each point like the solid it becomes (lambert key plus
-      // hemisphere fill), then add the seed glow on top.
-      shader.vertexShader = shader.vertexShader
-        .replace(
-          "#include <common>",
-          "#include <common>\nvarying vec3 vOrbsieNormal;",
-        )
-        .replace(
-          "#include <project_vertex>",
-          "vOrbsieNormal = normalize(mat3(modelMatrix) * normal);\n#include <project_vertex>",
-        );
-      shader.fragmentShader = shader.fragmentShader
-        .replace(
-          "#include <common>",
-          `#include <common>
-uniform vec3 uOrbsieKeyDirection;
-uniform vec3 uOrbsieKeyLight;
-uniform vec3 uOrbsieSkyLight;
-uniform vec3 uOrbsieGroundLight;
-uniform float uOrbsieParticleGlow;
-varying vec3 vOrbsieNormal;`,
-        )
-        .replace(
-          "#include <clipping_planes_fragment>",
-          "#include <clipping_planes_fragment>\nfloat orbsiePointRadius = distance(gl_PointCoord, vec2(0.5)) * 2.0;\nif (orbsiePointRadius > 1.0) discard;",
-        )
-        .replace(
-          "#include <opaque_fragment>",
-          `{
-  vec3 n = normalize(vOrbsieNormal);
-  vec3 irradiance = uOrbsieKeyLight * max(dot(n, uOrbsieKeyDirection), 0.0)
-    + mix(uOrbsieGroundLight, uOrbsieSkyLight, n.y * 0.5 + 0.5);
-  outgoingLight = outgoingLight * irradiance
-    + vec3(${glslColor(SEED_GLOW_COLOR)}) * uOrbsieParticleGlow * (1.15 - 0.5 * orbsiePointRadius * orbsiePointRadius);
-}
-#include <opaque_fragment>`,
-        );
-    };
-    points.customProgramCacheKey = () => "orbsie-formation-particles-v4";
-    return points;
-  }, [material, particleGlow]);
+  const particleMaterial = useMemo(
+    () => createFormationParticleMaterial(material, particleGlow),
+    [material, particleGlow],
+  );
   useEffect(() => () => particleMaterial.dispose(), [particleMaterial]);
   const glowShell = useRef<THREE.Mesh>(null);
   const glowStrength = useMemo(() => ({ value: 0 }), []);
@@ -7568,6 +7619,17 @@ function World({
             onLost={interruptContext}
             onRestored={restoreContext}
           />
+          {/* The standalone player has no landing to warm up during. */}
+          {!(
+            typeof ORBSIE_STANDALONE_PLAYER !== "undefined" &&
+            ORBSIE_STANDALONE_PLAYER
+          ) && (
+            <ShaderWarmup
+              materials={SHADER_WARMUP_MATERIALS}
+              landing={phase === "landing"}
+              enabled={!currentRestore.lost}
+            />
+          )}
           <AdaptiveResolution
             landing={
               phase !== "editing" &&
