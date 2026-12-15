@@ -61,6 +61,18 @@ export function isExistingProjectFrameOpen(
   );
 }
 
+/**
+ * The editor mounts showing a populated world that is already open, as on a
+ * reload that restores the saved world before the canvas loads. It frames
+ * that world once, like a world opened from the planet.
+ */
+export function isExistingProjectFrameMount(
+  current: InitialProjectFrameLifecycle,
+  playing: boolean,
+) {
+  return current.phase === "editing" && !playing && current.entityCount > 0;
+}
+
 export function initialProjectFrameSettlement(
   attempt: InitialProjectFrameAttempt,
   current: InitialProjectFrameSettlement,

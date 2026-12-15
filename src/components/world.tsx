@@ -154,6 +154,7 @@ import {
 } from "@/lib/editor-frame-viewport";
 import {
   initialProjectFrameSettlement,
+  isExistingProjectFrameMount,
   isExistingProjectFrameOpen,
   isInitialProjectFrameBuildStart,
   planFollowConstruction,
@@ -6664,10 +6665,10 @@ function World({
   const error = useOrb((state) => state.error);
   const generationRecovery = useOrb((state) => state.generationRecovery);
   const pendingInitialFrameRef = useRef<InitialProjectFrameAttempt | null>(
-    (authoredCamera || objectInspection) &&
-      phase === "editing" &&
-      !playing &&
-      project.entities.length > 0
+    isExistingProjectFrameMount(
+      { projectId, phase, building, entityCount: project.entities.length },
+      playing,
+    )
       ? { projectId, userNavigated: false }
       : null,
   );

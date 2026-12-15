@@ -34,15 +34,18 @@ const savedProject = {
     geometry: { kind: "rock", detail: "coarse" },
   }],
 };
+// The editor starts empty, at the default camera. (A world that is already
+// open when the editor mounts is framed at once; see mountOpenSaved.)
 useOrb.setState({
-  project: savedProject,
+  project: { ...blankProject(), id: "empty-before-open" },
   phase: "editing",
   playing: false,
   building: false,
   error: "",
   generationRecovery: undefined,
 });
-createRoot(document.getElementById("root")!).render(<World />);
+let root = createRoot(document.getElementById("root")!);
+root.render(<World />);
 
 (window as any).initialProjectFrameFixture = {
   ready: () => {
@@ -79,6 +82,20 @@ createRoot(document.getElementById("root")!).render(<World />);
     });
     await new Promise((resolve) => requestAnimationFrame(() => resolve(undefined)));
     return useOrb.getState().load(savedProject);
+  },
+  mountOpenSaved() {
+    // As on a reload: the saved world is open before the editor mounts.
+    root.unmount();
+    useOrb.setState({
+      project: savedProject,
+      phase: "editing",
+      playing: false,
+      building: false,
+      error: "",
+      generationRecovery: undefined,
+    });
+    root = createRoot(document.getElementById("root")!);
+    root.render(<World />);
   },
   enterLanding() {
     const project = blankProject();
@@ -299,6 +316,39 @@ try {
   assert.deepEqual(savedState.entityScales, [[0.1, 0.1, 0.1]]);
   assert.deepEqual(savedState.entityColors, ["#f0ac52"]);
 
+  // A reload mounts the editor on the saved world that is already open. It
+  // frames that world exactly as opening it from the planet does.
+  await page.evaluate(() => window.initialProjectFrameFixture.mountOpenSaved());
+  await expect
+    .poll(() => page.evaluate(() => window.initialProjectFrameFixture?.ready()))
+    .toBe(true);
+  await expect
+    .poll(() =>
+      page
+        .locator('[aria-label^="Zoom in, currently"]')
+        .getAttribute("aria-label"),
+    )
+    .toBe(savedAfter.zoomLabel);
+  await expect(
+    page.locator('canvas[data-navigation-settled="true"]'),
+  ).toHaveCount(1);
+  const mountedOpen = await page.evaluate(() =>
+    window.initialProjectFrameFixture.camera(),
+  );
+  await page.screenshot({
+    path: resolve(output, "saved-project-mounted-open.png"),
+  });
+  assert.ok(mountedOpen.position);
+  const mountedOffset = Math.hypot(
+    ...mountedOpen.position.map(
+      (value, index) => value - savedAfter.position[index],
+    ),
+  );
+  assert.ok(
+    mountedOffset < 0.01,
+    `the reloaded world should frame like the opened one (${mountedOffset})`,
+  );
+
   const landing = await page.evaluate(() =>
     window.initialProjectFrameFixture.enterLanding(),
   );
@@ -441,6 +491,10 @@ try {
             before: savedBefore,
             after: savedAfter,
           },
+          savedProjectMountedOpen: {
+            camera: mountedOpen,
+            framedLikeOpen: mountedOffset < 0.01,
+          },
           initialBuildReviewFailure: {
             landing: {
               phase: landing.phase,
@@ -493,6 +547,7 @@ try {
         screenshots: [
           "saved-project-before-open.png",
           "saved-project-after-open.png",
+          "saved-project-mounted-open.png",
           "lifecycle-landing.png",
           "lifecycle-building.png",
           "lifecycle-committed-under-review.png",

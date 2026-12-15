@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   followConstructionCommand,
+  isExistingProjectFrameMount,
   isExistingProjectFrameOpen,
   initialProjectFrameSettlement,
   isInitialProjectFrameBuildStart,
@@ -111,6 +112,31 @@ describe("initial project camera framing", () => {
         ...openedSavedProject,
         phase: "descending",
       }),
+    ).toBe(false);
+  });
+
+  it("arms when the editor mounts on an open populated world", () => {
+    expect(isExistingProjectFrameMount(openedSavedProject, false)).toBe(true);
+    // A build in progress frames when it settles, like a new build.
+    expect(
+      isExistingProjectFrameMount(
+        { ...openedSavedProject, building: true },
+        false,
+      ),
+    ).toBe(true);
+    expect(isExistingProjectFrameMount(openedSavedProject, true)).toBe(false);
+    expect(isExistingProjectFrameMount(landing, false)).toBe(false);
+    expect(
+      isExistingProjectFrameMount(
+        { ...openedSavedProject, entityCount: 0 },
+        false,
+      ),
+    ).toBe(false);
+    expect(
+      isExistingProjectFrameMount(
+        { ...openedSavedProject, phase: "descending" },
+        false,
+      ),
     ).toBe(false);
   });
 
