@@ -324,3 +324,147 @@ describe("tight content framing", () => {
     expect(projected.top).toBeLessThanOrEqual(1);
   });
 });
+
+describe("free frame for framing", () => {
+  type Rect = { left: number; right: number; top: number; bottom: number };
+  /** The chosen frame in CSS pixels of a canvas at the page origin. */
+  function framePixels(
+    width: number,
+    height: number,
+    overlays: Rect[],
+    notices: Rect[] = [],
+  ): Rect {
+    const canvas = { left: 0, right: width, top: 0, bottom: height };
+    const { frameViewport: ndc } = editorFrameViewport(
+      canvas,
+      canvas,
+      overlays,
+      notices,
+    )!;
+    return {
+      left: ((ndc.left + 1) / 2) * width,
+      right: ((ndc.right + 1) / 2) * width,
+      top: ((1 - ndc.top) / 2) * height,
+      bottom: ((1 - ndc.bottom) / 2) * height,
+    };
+  }
+  const near = (actual: Rect, expected: Rect) => {
+    for (const side of ["left", "right", "top", "bottom"] as const)
+      expect(actual[side]).toBeCloseTo(expected[side], 6);
+  };
+  // Measured in the editor on an 844x390 phone held sideways.
+  const landscapeChrome: Rect[] = [
+    { left: 24, right: 51, top: 17, bottom: 44 },
+    { left: 643, right: 828, top: 8, bottom: 52 },
+    { left: 16, right: 385, top: 52, bottom: 96 },
+    { left: 502, right: 828, top: 52, bottom: 104 },
+  ];
+  const landscapeSheet = { left: 220, right: 744, top: 200, bottom: 380 };
+
+  it("prefers the column beside a landscape sheet to the short band above it", () => {
+    // The band above the sheet is larger (844 x 96) but would show a typical
+    // world at 96 px tall; the column beside the sheet shows it at 157 px.
+    near(framePixels(844, 390, [...landscapeChrome, landscapeSheet]), {
+      left: 0,
+      right: 220,
+      top: 96,
+      bottom: 390,
+    });
+  });
+
+  it("keeps the area beside a desktop chat panel", () => {
+    near(
+      framePixels(1440, 900, [
+        { left: 20, right: 362, top: 88, bottom: 878 },
+        { left: 390, right: 830, top: 90, bottom: 124 },
+        { left: 1058, right: 1414, top: 90, bottom: 137 },
+      ]),
+      { left: 362, right: 1440, top: 137, bottom: 900 },
+    );
+  });
+
+  it("keeps framed content out of a notice band above a phone sheet", () => {
+    const sheet = { left: 10, right: 380, top: 471, bottom: 834 };
+    const chrome = [{ left: 0, right: 390, top: 0, bottom: 180 }, sheet];
+    const band = { ...sheet, top: sheet.top - 44, bottom: sheet.top };
+    const clear = framePixels(390, 844, chrome);
+    const reserved = framePixels(390, 844, chrome, [band]);
+    // Only what the frame margin does not already cover is given up.
+    const height = clear.bottom - clear.top;
+    const margin = WORLD_NAVIGATION_FRAME_MARGIN;
+    expect(clear.bottom).toBeCloseTo(471, 6);
+    expect(reserved.bottom).toBeCloseTo(
+      471 - (44 - margin * height) / (1 - margin),
+      6,
+    );
+    expect(reserved.top).toBeCloseTo(180, 6);
+    // Framed worlds of any shape end above the band.
+    const canvas = { left: 0, right: 390, top: 0, bottom: 844 };
+    const measured = editorFrameViewport(canvas, canvas, chrome, [band])!;
+    const view: Layout = { name: "phone with notice band", ...measured };
+    for (const content of CONTENTS)
+      for (const heading of HEADINGS) {
+        const { framed } = frame(content.bounds, view, heading);
+        const projected = projectedRect(
+          framed,
+          content.bounds,
+          view.viewportAspect,
+        );
+        const bottomPixels = ((1 - projected.bottom) / 2) * 844;
+        expect(bottomPixels).toBeLessThanOrEqual(band.top + 1e-6);
+      }
+  });
+
+  it("lets notices overlap rather than shrink a small frame by a fifth", () => {
+    const sheet = { left: 10, right: 380, top: 300, bottom: 630 };
+    const chrome = [{ left: 0, right: 390, top: 0, bottom: 180 }, sheet];
+    const band = { ...sheet, top: sheet.top - 60, bottom: sheet.top };
+    near(framePixels(390, 640, chrome, [band]), {
+      left: 0,
+      right: 390,
+      top: 180,
+      bottom: 300,
+    });
+  });
+
+  it("reserves only the excess of a desktop notice band beyond the margin", () => {
+    const chrome = [
+      { left: 20, right: 362, top: 88, bottom: 698 },
+      { left: 390, right: 1254, top: 90, bottom: 137 },
+    ];
+    const band = { left: 0, right: 1280, top: 720 - 66, bottom: 720 };
+    const reserved = framePixels(1280, 720, chrome, [band]);
+    const margin = WORLD_NAVIGATION_FRAME_MARGIN;
+    expect(reserved.bottom).toBeCloseTo(
+      720 - (66 - margin * (720 - 137)) / (1 - margin),
+      6,
+    );
+    // A tall window's margin already covers the band.
+    expect(
+      framePixels(
+        1280,
+        1400,
+        [{ ...chrome[0], bottom: 1378 }, chrome[1]],
+        [{ left: 0, right: 1280, top: 1400 - 66, bottom: 1400 }],
+      ).bottom,
+    ).toBeCloseTo(1400, 6);
+  });
+
+  it("reserves a band at the foot of a narrow column at no cost", () => {
+    // A 568x320 phone held sideways: the column beside the sheet is
+    // limited by its width, so a notice band below the world is free.
+    const chrome = [
+      { left: 16, right: 215, top: 52, bottom: 96 },
+      { left: 222, right: 552, top: 52, bottom: 104 },
+      { left: 220, right: 468, top: 130, bottom: 310 },
+    ];
+    const band = { left: 0, right: 568, top: 320 - 52, bottom: 320 };
+    const margin = WORLD_NAVIGATION_FRAME_MARGIN;
+    near(framePixels(568, 320, chrome, [band]), {
+      left: 0,
+      right: 220,
+      top: 96,
+      bottom: 320 - (52 - margin * (320 - 96)) / (1 - margin),
+    });
+  });
+});
