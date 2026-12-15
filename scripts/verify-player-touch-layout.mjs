@@ -86,7 +86,30 @@ function contentType(path) {
   return "application/octet-stream";
 }
 
+/**
+ * The check serves the committed public/player bundle, so a bundle built
+ * from older sources would test old behaviour. Fail early with the fix.
+ */
+async function assertPlayerBundleCurrent() {
+  const sources = JSON.parse(
+    await readFile("public/player/source.json", "utf8"),
+  );
+  const stale = [];
+  for (const [path, text] of Object.entries(sources)) {
+    // Catalog and material JSON are stored as stubs, not verbatim.
+    if (!path.startsWith("src/") || path.endsWith(".json")) continue;
+    const current = await readFile(path, "utf8").catch(() => undefined);
+    if (current !== text) stale.push(path);
+  }
+  assert.deepEqual(
+    stale,
+    [],
+    `public/player was built from older sources (${stale.slice(0, 4).join(", ")}). Run node scripts/build-player.mjs first.`,
+  );
+}
+
 async function makeStaticFiles() {
+  await assertPlayerBundleCurrent();
   const archive = unzipSync(await readFile(zipPath));
   const projectBytes = archive["project.json"];
   assert(projectBytes, "The touch fixture ZIP omitted project.json.");
