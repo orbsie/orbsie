@@ -594,6 +594,89 @@ describe("Bug #10: campaign run() rollback when failing before any stage commits
   });
 });
 
+describe("free campaign allowance at shared-pool capacity", () => {
+  const freeConnection = { provider: "free" as const, model: "", key: "" };
+  const capacityMessage =
+    "Free building is at capacity today. It resets at 00:00 UTC (00:00 UTC). Connect a provider to keep building now.";
+
+  function landing() {
+    const landingProject = blankProject();
+    useOrb.setState({
+      project: landingProject,
+      phase: "landing",
+      saved: false,
+      building: false,
+      error: "",
+      generationErrorCode: undefined,
+    });
+    return landingProject;
+  }
+
+  it("reports a capacity refusal at campaign start with its code", async () => {
+    const landingProject = landing();
+    mocks.createCampaign.mockRejectedValueOnce(
+      Object.assign(new Error(capacityMessage), {
+        code: "FREE_POOL_AT_CAPACITY",
+        resetAt: "2030-01-02T00:00:00.000Z",
+      }),
+    );
+
+    await useOrb
+      .getState()
+      .run("Make a three-level island campaign.", freeConnection);
+
+    const state = useOrb.getState();
+    expect(mocks.createCampaign).toHaveBeenCalledOnce();
+    expect(state.generationErrorCode).toBe("FREE_POOL_AT_CAPACITY");
+    expect(state.error).toBe(capacityMessage);
+    expect(state.phase).toBe("landing");
+    expect(state.project.title).toBe(landingProject.title);
+  });
+
+  it("says the shared pool ran out mid-campaign and keeps the verified levels", async () => {
+    landing();
+    mocks.createCampaign.mockResolvedValueOnce({
+      status: "partial",
+      calls: 1,
+      freeAccess: Object.assign(new Error(capacityMessage), {
+        code: "FREE_POOL_AT_CAPACITY",
+        resetAt: "2030-01-02T00:00:00.000Z",
+      }),
+    });
+
+    await useOrb
+      .getState()
+      .run("Make a three-level island campaign.", freeConnection);
+
+    const state = useOrb.getState();
+    expect(state.generationErrorCode).toBe("FREE_POOL_AT_CAPACITY");
+    expect(state.error).toBe(
+      `${capacityMessage} Your verified levels are playable.`,
+    );
+  });
+
+  it("rolls back a campaign stopped at capacity before any level was verified", async () => {
+    const landingProject = landing();
+    mocks.createCampaign.mockResolvedValueOnce({
+      status: "failed",
+      calls: 1,
+      freeAccess: Object.assign(new Error(capacityMessage), {
+        code: "FREE_POOL_AT_CAPACITY",
+      }),
+    });
+
+    await useOrb
+      .getState()
+      .run("Make a three-level island campaign.", freeConnection);
+
+    const state = useOrb.getState();
+    expect(state.generationErrorCode).toBe("FREE_POOL_AT_CAPACITY");
+    expect(state.error).toBe(capacityMessage);
+    expect(state.phase).toBe("landing");
+    expect(state.project.title).toBe(landingProject.title);
+  });
+});
+
 describe("Bug #11: redo() clears dangling selected entity ID", () => {
   it("clears selected when the selected entity does not exist in the redone project", () => {
     const entities = fixtureEntities().slice(0, 2);

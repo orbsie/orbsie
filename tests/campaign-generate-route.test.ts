@@ -42,11 +42,12 @@ import {
 import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-config";
 import {
   claimTrial,
+  FreePoolAtCapacity,
   refundTrial,
   requireTrialProvider,
   TrialExhausted,
+  trialAllowance,
   trialProviderAvailable,
-  trialRemaining,
 } from "../src/lib/server/trial";
 
 vi.mock(import("../src/lib/server/trial"), async (original) => ({
@@ -57,7 +58,7 @@ vi.mock(import("../src/lib/server/trial"), async (original) => ({
     model: "gpt-6-astra",
     key: "synthetic-provider-key",
   })),
-  trialRemaining: vi.fn(async () => 25),
+  trialAllowance: vi.fn(async () => ({ remaining: 25, capacity: false })),
   claimTrial: vi.fn(async () => 24),
   refundTrial: vi.fn(async () => 25),
 }));
@@ -1262,7 +1263,10 @@ it("runs a free multi-level campaign on the configured OpenAI free model and enf
     model: openaiModel,
     key,
   });
-  vi.mocked(trialRemaining).mockResolvedValue(12);
+  vi.mocked(trialAllowance).mockResolvedValue({
+    remaining: 12,
+    capacity: false,
+  });
   vi.mocked(claimTrial).mockResolvedValue(11);
   vi.mocked(refundTrial).mockClear();
 
@@ -1302,7 +1306,10 @@ it("runs a free multi-level campaign on the configured OpenAI free model and enf
   expect(claimTrial).toHaveBeenCalledTimes(1);
   expect(inference).toHaveBeenCalledTimes(1);
 
-  vi.mocked(trialRemaining).mockResolvedValueOnce(0);
+  vi.mocked(trialAllowance).mockResolvedValueOnce({
+    remaining: 0,
+    capacity: false,
+  });
   const exhausted = await post(
     {
       action: "start",
@@ -1333,4 +1340,69 @@ it("runs a free multi-level campaign on the configured OpenAI free model and enf
     code: "FREE_PROVIDER_UNAVAILABLE",
   });
   expect(TrialExhausted).toBeDefined();
+
+  // Only the shared pool is empty: the visitor still has prompts.
+  vi.mocked(trialAllowance).mockResolvedValueOnce({
+    remaining: 0,
+    capacity: true,
+  });
+  const capacity = await post(
+    { action: "start", provider: "free", project: base, prompt },
+    cookie,
+  );
+  expect(capacity.status).toBe(429);
+  const capacityJson = await capacity.json();
+  expect(capacityJson).toMatchObject({
+    code: "FREE_POOL_AT_CAPACITY",
+    remaining: 0,
+    resetAt: expect.stringMatching(/^\d{4}-\d{2}-\d{2}T00:00:00\.000Z$/),
+  });
+  expect(capacityJson.error).toMatch(/at capacity/);
+
+  // The shared pool runs out mid-campaign, at a stage's own claim.
+  const inferenceCalls = inference.mock.calls.length;
+  vi.mocked(claimTrial).mockRejectedValueOnce(
+    new FreePoolAtCapacity("2030-01-02T00:00:00.000Z"),
+  );
+  const midCampaign = await post(
+    {
+      action: "generate",
+      provider: "free",
+      handle: startedJson.handle,
+      project: base,
+      prompt,
+      coordinate: { stage: "generate", levelIndex: 0 },
+      capturePlan: true,
+    },
+    cookie,
+  );
+  expect(midCampaign.status).toBe(429);
+  expect(await midCampaign.json()).toMatchObject({
+    code: "FREE_POOL_AT_CAPACITY",
+    remaining: 0,
+    resetAt: "2030-01-02T00:00:00.000Z",
+  });
+  expect(inference).toHaveBeenCalledTimes(inferenceCalls);
+
+  // A personal daily cap keeps its own code and still says when it resets.
+  vi.mocked(claimTrial).mockRejectedValueOnce(
+    new TrialExhausted("Daily cap reached.", "2030-01-02T00:00:00.000Z"),
+  );
+  const daily = await post(
+    {
+      action: "generate",
+      provider: "free",
+      handle: startedJson.handle,
+      project: base,
+      prompt,
+      coordinate: { stage: "generate", levelIndex: 0 },
+      capturePlan: true,
+    },
+    cookie,
+  );
+  expect(daily.status).toBe(429);
+  expect(await daily.json()).toMatchObject({
+    code: "FREE_LIMIT_REACHED",
+    resetAt: "2030-01-02T00:00:00.000Z",
+  });
 });

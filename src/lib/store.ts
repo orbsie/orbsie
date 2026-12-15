@@ -3889,6 +3889,9 @@ export const useOrb = create<State>((setState, getState) => ({
         const latest = getState().project;
         const succeeded =
           result.status === "complete" || result.status === "committed";
+        // The free allowance that stopped a stage request, if one did.
+        const freeAccess =
+          !succeeded && "freeAccess" in result ? result.freeAccess : undefined;
         if (succeeded)
           notify(
             "completed",
@@ -3896,7 +3899,18 @@ export const useOrb = create<State>((setState, getState) => ({
               ? "The campaign edit passed verification."
               : "The full campaign passed verification.",
           );
-        else if (resumingCampaign && "failure" in result) {
+        else if (freeAccess) {
+          rollbackOnFailure =
+            !resumingCampaign &&
+            result.status !== "partial" &&
+            latest.revision === before.revision;
+          const message =
+            result.status === "partial"
+              ? `${freeAccess.message} Your verified levels are playable.`
+              : freeAccess.message;
+          notify("failed", message);
+          setState({ error: message, generationErrorCode: freeAccess.code });
+        } else if (resumingCampaign && "failure" in result) {
           const reason = result.failure?.reason;
           const detail =
             reason === "active-run"
@@ -3939,6 +3953,7 @@ export const useOrb = create<State>((setState, getState) => ({
             error instanceof Error &&
             "code" in error &&
             (error.code === "FREE_LIMIT_REACHED" ||
+              error.code === "FREE_POOL_AT_CAPACITY" ||
               error.code === "FREE_PROVIDER_UNAVAILABLE")
               ? error.code
               : undefined;

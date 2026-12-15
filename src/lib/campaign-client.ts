@@ -107,6 +107,8 @@ type CampaignBuildResult = Omit<
 > & {
   failure?:
     CampaignAuthoringResult<Candidate>["failure"] | { reason: "active-run" };
+  /** The free allowance that stopped a stage request, when one did. */
+  freeAccess?: CampaignFreeAccessError;
 };
 type SavedPrefix = {
   plan: CampaignPlan;
@@ -213,11 +215,31 @@ class CampaignRequestError extends Error {
 
 export class CampaignFreeAccessError extends Error {
   constructor(
-    readonly code: "FREE_LIMIT_REACHED" | "FREE_PROVIDER_UNAVAILABLE",
+    readonly code:
+      | "FREE_LIMIT_REACHED"
+      | "FREE_POOL_AT_CAPACITY"
+      | "FREE_PROVIDER_UNAVAILABLE",
     message: string,
+    /** ISO time when a daily allowance or the shared pool resets. */
+    readonly resetAt?: string,
   ) {
     super(message);
   }
+}
+
+/** Remember the first free-allowance refusal behind a failed stage request. */
+function freeAccessRecorder() {
+  let refused: CampaignFreeAccessError | undefined;
+  return {
+    note: (error: unknown): never => {
+      if (error instanceof CampaignFreeAccessError) refused ??= error;
+      throw error;
+    },
+    attach: <T extends { status: string }>(result: T) =>
+      refused && (result.status === "partial" || result.status === "failed")
+        ? { ...result, freeAccess: refused }
+        : result,
+  };
 }
 
 async function campaignFetch(
@@ -255,6 +277,7 @@ async function campaignPost(body: object, signal: AbortSignal) {
       throw new EditorUpdateRequiredError();
     if (
       error?.code === "FREE_LIMIT_REACHED" ||
+      error?.code === "FREE_POOL_AT_CAPACITY" ||
       error?.code === "FREE_PROVIDER_UNAVAILABLE"
     )
       throw new CampaignFreeAccessError(
@@ -262,6 +285,7 @@ async function campaignPost(body: object, signal: AbortSignal) {
         typeof error.error === "string" && error.error.trim()
           ? error.error
           : "Free generation is temporarily unavailable. Connect your provider to continue.",
+        typeof error.resetAt === "string" ? error.resetAt : undefined,
       );
     throw new CampaignRequestError(response.status);
   }
@@ -1180,6 +1204,7 @@ async function buildCampaign(
   let finished = false;
   const finishWatching = watchCampaignRun(budget, mode, () => finished);
   let terminalWitness: string | undefined;
+  const freeAccess = freeAccessRecorder();
   try {
     const result = await runCampaignAuthoring<Candidate>({
       runId: handle.runId,
@@ -1204,7 +1229,7 @@ async function buildCampaign(
             { stage: "generate", levelIndex: 0 },
             signal,
             { capturePlan: true },
-          );
+          ).catch(freeAccess.note);
 
         const { plan, level } = request;
         const levelIndex = plan.levels.indexOf(level);
@@ -1239,7 +1264,7 @@ async function buildCampaign(
           coordinate,
           signal,
           { plan, baseProject },
-        );
+        ).catch(freeAccess.note);
       },
       verifyLevel: async ({
         candidate,
@@ -1421,7 +1446,7 @@ async function buildCampaign(
           verification: { phase: "campaign", witness: terminalWitness },
         };
     }
-    return result;
+    return freeAccess.attach(result);
   } finally {
     await finishWatching();
   }
@@ -1529,6 +1554,7 @@ export async function editCampaignFromPrompt(
   let finished = false;
   let prepared: Project | undefined;
   let terminalWitness: string | undefined;
+  const freeAccess = freeAccessRecorder();
   try {
     const result = await runCampaignFollowUp<Candidate>({
       runId: budget.handle.runId,
@@ -1582,7 +1608,7 @@ export async function editCampaignFromPrompt(
             baseProject: input.project,
             scope,
           },
-        );
+        ).catch(freeAccess.note);
         return candidate;
       },
       verify: async ({ candidate, signal }) => {
@@ -1676,7 +1702,7 @@ export async function editCampaignFromPrompt(
           witness: terminalWitness,
           calls: result.calls,
         } as const)
-      : result;
+      : freeAccess.attach(result);
   } finally {
     if (!finished) await cancelCampaign(budget.handle);
   }
