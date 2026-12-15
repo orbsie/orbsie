@@ -960,6 +960,12 @@ html:has(.published-orb) body {
 .keyboard-hint > span {
   margin: 0 8px;
 }
+@media (hover: none) and (pointer: coarse) {
+  /* Touch-only devices play with the on-screen controls instead. */
+  .keyboard-hint {
+    display: none;
+  }
+}
 kbd {
   font-family: inherit;
   font-size: 9px;
@@ -2969,6 +2975,15 @@ kbd {
     transform: none;
     font-size: 10px;
   }
+  /* Playing with the sheet open: notices sit below the score, between the
+     104px movement pad and the 64px action button, above the sheet. */
+  .is-workspace.sheet-open:not(.is-public):has(> .touch-controls) > .toast {
+    top: 252px;
+    left: calc(max(20px, env(safe-area-inset-left, 0px)) + 112px);
+    right: calc(max(20px, env(safe-area-inset-right, 0px)) + 72px);
+    width: auto;
+    max-height: calc(57dvh - 270px);
+  }
 }
 
 @media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
@@ -3112,6 +3127,31 @@ kbd {
     }
     > .graphics-error.is-advisory summary {
       font-size: 10px;
+    }
+
+    /* Tiny landscape phones: a 96px pad with the chat right of it, the
+       heading joins the header row, and recovery uses the band under the
+       header above both the pad and the chat. */
+    @media (max-height: 350px) {
+      & {
+        --touch-pad-size: 96px;
+        --play-chat-left: calc(var(--play-left) + var(--touch-pad-size) + 12px);
+      }
+      > .touch-controls {
+        --touch-pad-size: 96px;
+      }
+      > .workspace-heading {
+        top: 8px;
+        left: calc(var(--play-left) + 40px);
+        right: calc(var(--play-right) + 220px);
+      }
+      > .toast {
+        top: 56px;
+        width: min(300px, calc(100% - var(--play-left) - 236px));
+        max-height: calc(
+          100dvh - var(--play-bottom) - var(--play-chat-height) - 64px
+        );
+      }
     }
   }
 }
