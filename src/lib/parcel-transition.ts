@@ -9,19 +9,21 @@ export type ParcelFrame = {
 
 export type ParcelTransitionState = {
   progress: number;
-  spin: number;
   target: 0 | 1;
   elapsed: number;
   uiElapsed: number;
   uiProgress: number;
   settled: boolean;
   from: number;
+  /** Seconds this leg takes: the full descent, or the short reopen arrival. */
+  duration: number;
 };
 
 const TAU = Math.PI * 2;
-const MAX_PLANET_SPIN = 0.08;
-const MAX_SPIN_STEP_SECONDS = 0.1;
 export const PARCEL_TRANSITION_SECONDS = 3.8;
+/** Reopening an Orb from the planet plays only the end of the descent. */
+export const PARCEL_ARRIVAL_FROM = 0.7;
+export const PARCEL_ARRIVAL_SECONDS = 0.95;
 export const COMPOSER_TRANSITION_SECONDS = 0.85;
 export const PARCEL_SETTLE_THRESHOLD = 0.995;
 
@@ -81,22 +83,200 @@ export function smoothTransition(value: number, start = 0, end = 1) {
   return t * t * (3 - 2 * t);
 }
 
-export function patchBlend(progress: number) {
-  return smoothTransition(progress, 0.18, 0.96);
-}
-
-export function globeScale(progress: number) {
+// The parcel's path keeps the original globe proportions: a planet that
+// grows sevenfold and sinks until its top reaches the workspace origin.
+function parcelPathScale(progress: number) {
   const value = clampProgress(progress);
   return 1 + value * value * 6;
 }
 
-export function globeOffsetY(progress: number) {
+// Once the parcel has turned toward the camera, the visible planet grows much
+// faster than the parcel's path, as a planet does while it is approached: its
+// horizon flattens toward the workspace ground before the globe fades out.
+const GLOBE_APPROACH_START = 0.4;
+const GLOBE_APPROACH_GROWTH = 2.77;
+
+/** Uniform scale of the visible planet; its art radius is 3. */
+export function globeScale(progress: number) {
   const value = clampProgress(progress);
-  return -value * 3 * globeScale(value);
+  return (
+    parcelPathScale(value) *
+    Math.exp(
+      GLOBE_APPROACH_GROWTH * smoothTransition(value, GLOBE_APPROACH_START, 1),
+    )
+  );
 }
 
-export function planetSpinRate(progress: number, reducedMotion = false) {
-  return reducedMotion ? 0 : MAX_PLANET_SPIN * (1 - clampProgress(progress));
+export type Quaternion = readonly [number, number, number, number];
+
+/** The landing globe's art radius (ORB_PLANET_RADIUS, which imports this). */
+export const PARCEL_PLANET_RADIUS = 3;
+// The planet holds its authored landing pose through the opening ease, whose
+// framing budgets only the idle roll, then turns the parcel to its top.
+const PLANET_TURN_START = 0.1;
+const PLANET_TURN_END = 0.55;
+// While the globe is visible the parcel keeps the planet's proportions: one
+// planet radius spans this many workspace meters, so the world sits on the
+// curved surface instead of a sheet wider than the planet.
+const PARCEL_WORLD_METERS_PER_RADIUS = 56;
+// After this the globe is fading out and the parcel grows to full size.
+const PARCEL_GROWTH_START = 0.6;
+
+/** Portion of the planet's quarter turn from facing the camera to its top. */
+export function parcelPlanetTurn(progress: number) {
+  return smoothTransition(progress, PLANET_TURN_START, PLANET_TURN_END);
+}
+
+/** World scale of the parcel contents during the descent. */
+export function parcelIslandScale(progress: number) {
+  const value = clampProgress(progress);
+  const attached =
+    (PARCEL_PLANET_RADIUS * parcelPathScale(value)) /
+    PARCEL_WORLD_METERS_PER_RADIUS;
+  // Interpolate in log space so growth reads as a steady approach.
+  return Math.exp(
+    Math.log(attached) * (1 - smoothTransition(value, PARCEL_GROWTH_START, 1)),
+  );
+}
+
+/** Glow of the parcel beacon that marks the landing site before seeds form. */
+export function parcelBeaconIntensity(progress: number) {
+  const value = clampProgress(progress);
+  return (
+    smoothTransition(value, 0, 0.025) * (1 - smoothTransition(value, 0.3, 0.52))
+  );
+}
+
+const BEACON_HANDOFF_SECONDS = 0.45;
+
+/**
+ * Advance the beacon's handoff to the first seed: 0 while the parcel is empty,
+ * easing to 1 once a seed has arrived, when the seed marks the spot instead.
+ */
+export function parcelBeaconHandoff(
+  current: number,
+  seeded: boolean,
+  deltaSeconds: number,
+  reducedMotion = false,
+) {
+  const target = seeded ? 1 : 0;
+  if (reducedMotion) return target;
+  const step =
+    (Number.isFinite(deltaSeconds) ? Math.max(0, deltaSeconds) : 0) /
+    BEACON_HANDOFF_SECONDS;
+  const value = clampProgress(current);
+  return value < target
+    ? Math.min(target, value + step)
+    : Math.max(target, value - step);
+}
+
+/**
+ * Highest surface radius, as a fraction of the planet radius, within the
+ * parcel's footprint around the art's front point (+Z). Seeds rest on it so
+ * surface relief never covers them.
+ */
+export function parcelSurfaceRadius(
+  sample: (x: number, y: number, z: number) => number,
+) {
+  let highest = sample(0, 0, 1);
+  for (const angle of [0.06, 0.12, 0.18])
+    for (let step = 0; step < 12; step++) {
+      const around = (step / 12) * TAU;
+      highest = Math.max(
+        highest,
+        sample(
+          Math.sin(angle) * Math.cos(around),
+          Math.sin(angle) * Math.sin(around),
+          Math.cos(angle),
+        ),
+      );
+    }
+  return Number.isFinite(highest) && highest > 0 ? highest : 1;
+}
+
+export type ParcelDescentPose = {
+  progress: number;
+  /** 0 while the planet faces the camera, 1 once the parcel is on top. */
+  turn: number;
+  planetCenter: Vec3;
+  planetRadius: number;
+  /** Uniform scale of the planet group (its art radius is 3). */
+  planetScale: number;
+  planetQuaternion: Quaternion;
+  /** Surface normal at the parcel, in world space. */
+  parcelNormal: Vec3;
+  islandPosition: Vec3;
+  islandQuaternion: Quaternion;
+  islandScale: number;
+  beacon: number;
+};
+
+/**
+ * The one pose both renderers use for the planet and its parcel.
+ *
+ * The visible parcel is the art's front point, the point facing the landing
+ * camera. After the opening ease the planet turns about +X until that point is
+ * on top (+Z to +Y), unwinding the idle roll on the way, so the parcel always
+ * ends north-up. The parcel rests on the surface at that point, and its
+ * tangent frame is a pure tilt about +X, so its contents never swing in yaw.
+ *
+ * `roll` is the frozen landing roll about the view axis. `surface` is the
+ * planet radius multiplier at the parcel (see parcelSurfaceRadius).
+ */
+export function parcelDescentPose(
+  progress: number,
+  roll = 0,
+  surface = 1,
+): ParcelDescentPose {
+  const value = clampProgress(progress);
+  const turn = parcelPlanetTurn(value);
+  const tilt = (Math.PI / 2) * turn;
+  const unwound = (Number.isFinite(roll) ? roll : 0) * (1 - turn);
+  const planetScale = globeScale(value);
+  const planetRadius = PARCEL_PLANET_RADIUS * planetScale;
+  const lift = Number.isFinite(surface) && surface > 0 ? surface : 1;
+  const normal: Vec3 = [0, Math.sin(tilt), Math.cos(tilt)];
+  // The parcel follows the original globe's surface point, raised by the
+  // relief at first and settling onto the workspace origin at the end. The
+  // visible planet hangs from it, so the parcel always rests on its surface.
+  const pathRadius = PARCEL_PLANET_RADIUS * parcelPathScale(value);
+  const pathReach = pathRadius * (1 + (lift - 1) * (1 - value));
+  const islandPosition: Vec3 = [
+    0,
+    -value * pathRadius + normal[1] * pathReach,
+    normal[2] * pathReach,
+  ];
+  const reach = planetRadius * lift;
+  const planetCenter: Vec3 = [
+    0,
+    islandPosition[1] - normal[1] * reach,
+    islandPosition[2] - normal[2] * reach,
+  ];
+  const sinTilt = Math.sin(tilt / 2);
+  const cosTilt = Math.cos(tilt / 2);
+  const sinRoll = Math.sin(unwound / 2);
+  const cosRoll = Math.cos(unwound / 2);
+  const islandTilt = (Math.PI / 2 - tilt) / 2;
+  return {
+    progress: value,
+    turn,
+    planetCenter,
+    planetRadius,
+    planetScale,
+    // R(X, -tilt) * R(Z, roll)
+    planetQuaternion: [
+      -sinTilt * cosRoll,
+      sinTilt * sinRoll,
+      cosTilt * sinRoll,
+      cosTilt * cosRoll,
+    ],
+    parcelNormal: normal,
+    islandPosition,
+    // R(X, pi/2 - tilt) maps the parcel's up axis onto the surface normal.
+    islandQuaternion: [Math.sin(islandTilt), 0, 0, Math.cos(islandTilt)],
+    islandScale: parcelIslandScale(value),
+    beacon: parcelBeaconIntensity(value),
+  };
 }
 
 export function createParcelTransition(progress = 0): ParcelTransitionState {
@@ -104,13 +284,30 @@ export function createParcelTransition(progress = 0): ParcelTransitionState {
   const target: 0 | 1 = value >= 1 ? 1 : 0;
   return {
     progress: value,
-    spin: 0,
     target,
     elapsed: target === value ? PARCEL_TRANSITION_SECONDS : 0,
     uiElapsed: target === 1 ? COMPOSER_TRANSITION_SECONDS : 0,
     uiProgress: target,
     settled: target === 1 ? value >= PARCEL_SETTLE_THRESHOLD : value <= 0,
     from: value,
+    duration: PARCEL_TRANSITION_SECONDS,
+  };
+}
+
+/**
+ * The short arrival into an Orb opened from the planet: the last part of the
+ * descent, with the composer already in its workspace layout target.
+ */
+export function createParcelArrival(): ParcelTransitionState {
+  return {
+    progress: PARCEL_ARRIVAL_FROM,
+    target: 1,
+    elapsed: 0,
+    uiElapsed: COMPOSER_TRANSITION_SECONDS,
+    uiProgress: 1,
+    settled: false,
+    from: PARCEL_ARRIVAL_FROM,
+    duration: PARCEL_ARRIVAL_SECONDS,
   };
 }
 
@@ -130,11 +327,15 @@ export function stepParcelTransition(
   const dt = Number.isFinite(deltaSeconds) ? Math.max(0, deltaSeconds) : 0;
   const targetChanged = state.target !== target;
   const from = targetChanged ? state.progress : state.from;
+  // A reversal always plays at the full descent pace.
+  const duration =
+    targetChanged || !Number.isFinite(state.duration) || !(state.duration > 0)
+      ? PARCEL_TRANSITION_SECONDS
+      : state.duration;
   const elapsed = targetChanged
-    ? Math.min(PARCEL_TRANSITION_SECONDS, dt)
-    : Math.min(PARCEL_TRANSITION_SECONDS, state.elapsed + dt);
-  const normalized =
-    PARCEL_TRANSITION_SECONDS > 0 ? elapsed / PARCEL_TRANSITION_SECONDS : 1;
+    ? Math.min(duration, dt)
+    : Math.min(duration, state.elapsed + dt);
+  const normalized = elapsed / duration;
   const progress = reducedMotion
     ? target
     : from + (target - from) * smoothTransition(normalized);
@@ -159,10 +360,6 @@ export function stepParcelTransition(
       : target;
   return {
     progress: clampProgress(progress),
-    spin:
-      state.spin +
-      Math.min(MAX_SPIN_STEP_SECONDS, dt) *
-        planetSpinRate(progress, reducedMotion),
     target,
     elapsed,
     uiElapsed,
@@ -172,7 +369,39 @@ export function stepParcelTransition(
         ? progress >= PARCEL_SETTLE_THRESHOLD
         : progress <= 1 - PARCEL_SETTLE_THRESHOLD,
     from,
+    duration,
   };
+}
+
+/**
+ * Browser checks define `globalThis.__orbsieDescentProbe` before the app
+ * loads to pin the shared transition at a fixed progress and read the
+ * renderers' descent geometry. The application never creates it, so a frame
+ * without a probe pays one property read.
+ */
+export type ParcelDescentProbe = {
+  /** Pin the transition at this progress while it is set. */
+  hold?: number;
+  /** Hide the globe or the parcel contents for one-layer comparisons. */
+  hidePlanet?: boolean;
+  hideIsland?: boolean;
+  webgl?: unknown;
+  software?: unknown;
+};
+
+export function parcelDescentProbe(): ParcelDescentProbe | undefined {
+  return (globalThis as { __orbsieDescentProbe?: ParcelDescentProbe })
+    .__orbsieDescentProbe;
+}
+
+function heldParcelTransition(
+  state: ParcelTransitionState,
+): ParcelTransitionState {
+  const hold = parcelDescentProbe()?.hold;
+  if (typeof hold !== "number" || !Number.isFinite(hold)) return state;
+  const progress = clampProgress(hold);
+  // Releasing the hold continues the same elapsed-time move from here.
+  return { ...state, progress, from: progress, elapsed: 0, settled: false };
 }
 
 type UiBox = { x: number; y: number; width: number; height: number };
@@ -223,6 +452,16 @@ export class ParcelTransitionController {
     this.state = createParcelTransition(progress);
   }
 
+  /**
+   * Open an Orb from the planet with the short end of the descent instead of
+   * a cut. Reduced motion still cuts straight to the workspace.
+   */
+  arrive(reducedMotion = false) {
+    this.state = reducedMotion
+      ? createParcelTransition(1)
+      : createParcelArrival();
+  }
+
   setTarget(target: 0 | 1) {
     if (this.state.target === target) return;
     this.state = stepParcelTransition(this.state, target, 0);
@@ -232,11 +471,13 @@ export class ParcelTransitionController {
     const frameSeconds = Number.isFinite(deltaSeconds)
       ? Math.max(0, deltaSeconds)
       : 0;
-    this.state = stepParcelTransition(
-      this.state,
-      this.state.target,
-      frameSeconds,
-      reducedMotion,
+    this.state = heldParcelTransition(
+      stepParcelTransition(
+        this.state,
+        this.state.target,
+        frameSeconds,
+        reducedMotion,
+      ),
     );
     if (this.uiLegProgress < 1) {
       this.uiLegProgress = reducedMotion

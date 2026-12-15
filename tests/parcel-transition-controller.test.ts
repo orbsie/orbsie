@@ -1,5 +1,9 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
-import { ParcelTransitionController } from "../src/lib/parcel-transition";
+import {
+  PARCEL_ARRIVAL_FROM,
+  PARCEL_ARRIVAL_SECONDS,
+  ParcelTransitionController,
+} from "../src/lib/parcel-transition";
 
 type Mode = "landing" | "workspace";
 
@@ -275,5 +279,61 @@ describe("parcel transition controller", () => {
     expect(controller.hasRenderer).toBe(false);
     detach();
     expect(controller.hasRenderer).toBe(false);
+  });
+
+  it("lands an Orb opened from the planet in step with the composer", () => {
+    const controller = new ParcelTransitionController();
+    const composer = fakeComposer();
+    controller.attachRenderer();
+    controller.reset(0);
+    controller.attachUi(composer);
+    controller.setUiLayout(true);
+    composer.setMode("workspace");
+    controller.arrive();
+    controller.setUiLayout(false);
+    expect(controller.snapshot).toMatchObject({
+      progress: PARCEL_ARRIVAL_FROM,
+      target: 1,
+      settled: false,
+    });
+    const seen = new Set<number>();
+    for (let frame = 0; frame < 3; frame++) {
+      controller.step(PARCEL_ARRIVAL_SECONDS / 3 - 0.01);
+      seen.add(controller.snapshot.progress);
+    }
+    expect(seen.size).toBe(3);
+    controller.step(0.05);
+    expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+    expect(composer.style.getPropertyValue("translate")).toBe("");
+  });
+
+  it("cuts straight to the workspace when reduced motion is requested", () => {
+    const controller = new ParcelTransitionController();
+    controller.arrive(true);
+    expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+    controller.step(1 / 60, true);
+    expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+  });
+
+  it("holds the descent at a pinned progress only while a test probe asks", () => {
+    const probe = globalThis as { __orbsieDescentProbe?: { hold?: number } };
+    const controller = new ParcelTransitionController();
+    controller.reset(0);
+    controller.setTarget(1);
+    try {
+      probe.__orbsieDescentProbe = { hold: 0.42 };
+      for (let frame = 0; frame < 5; frame++) controller.step(1);
+      expect(controller.snapshot).toMatchObject({
+        progress: 0.42,
+        settled: false,
+      });
+      probe.__orbsieDescentProbe = {};
+      controller.step(1 / 60);
+      expect(controller.snapshot.progress).toBeGreaterThan(0.42);
+      controller.step(10);
+      expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+    } finally {
+      delete probe.__orbsieDescentProbe;
+    }
   });
 });
