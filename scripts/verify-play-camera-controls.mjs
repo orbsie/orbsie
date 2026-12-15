@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { build } from "esbuild";
+import { playerStubPlugin } from "./player-stubs/player-build.mjs";
 import { chromium, expect } from "@playwright/test";
 
 const standalone = process.argv.includes("--standalone");
@@ -50,6 +51,7 @@ createRoot(document.getElementById("root")).render(<Fixture />);
 
 const {
   outputFiles: [bundle],
+  metafile,
 } = await build({
   stdin: {
     contents: fixture,
@@ -65,8 +67,16 @@ const {
     "process.env.NODE_ENV": '"production"',
     ...(standalone ? { ORBSIE_STANDALONE_PLAYER: "true" } : {}),
   },
+  // The shipped standalone runtime replaces landing-art and editor-only
+  // modules with stand-ins; exercise that same slimmed runtime here.
+  ...(standalone ? { plugins: [playerStubPlugin], metafile: true } : {}),
   write: false,
 });
+if (standalone)
+  assert.ok(
+    metafile.inputs["scripts/player-stubs/landing-art.ts"],
+    "The standalone fixture must bundle the slimmed player runtime.",
+  );
 
 const server = createServer((request, response) => {
   if (request.url === "/fixture.js") {

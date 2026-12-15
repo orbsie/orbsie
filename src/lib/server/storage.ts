@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
-import { getVercelOidcToken } from "@vercel/oidc";
 import { committed, projectSchema, type Project } from "../protocol";
+import { storageAccessToken } from "./generated-storage";
 
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -18,24 +18,12 @@ export async function archiveProjectSnapshot(
   const body = JSON.stringify(snapshot);
   if (Buffer.byteLength(body) > 500_000) throw Error("Archive is too large.");
   const object = `snapshots/${hash(ownerId)}/${hash(snapshot.id)}/${snapshot.revision}-${hash(body)}.json`;
-  const tokenResponse = await fetch("https://sts.googleapis.com/v1/token", {
-    method: "POST",
-    headers: { "Content-Type": "application/json" },
-    body: JSON.stringify({
-      grantType: "urn:ietf:params:oauth:grant-type:token-exchange",
-      audience,
-      scope: "https://www.googleapis.com/auth/devstorage.read_write",
-      requestedTokenType: "urn:ietf:params:oauth:token-type:access_token",
-      subjectTokenType: "urn:ietf:params:oauth:token-type:jwt",
-      subjectToken: await getVercelOidcToken(),
-    }),
-    signal: AbortSignal.timeout(6000),
-    cache: "no-store",
-  });
-  if (!tokenResponse.ok) throw Error("Archive authentication failed.");
-  const token = (await tokenResponse.json()).access_token;
-  if (typeof token !== "string" || !token)
+  let token: string;
+  try {
+    token = await storageAccessToken(audience);
+  } catch {
     throw Error("Archive authentication failed.");
+  }
   const query = new URLSearchParams({
     uploadType: "media",
     name: object,

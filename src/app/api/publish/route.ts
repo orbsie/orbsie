@@ -3,8 +3,10 @@ import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { bundleGeneratedAssets } from "../../../lib/generated-bundle";
 import { requireCloudGeneratedModels } from "../../../lib/server/generated-registry";
 import { readCloudGeneratedModel } from "../../../lib/server/generated-storage";
-import { createHash } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { readFile } from "node:fs/promises";
+import { isDeepStrictEqual } from "node:util";
+import type { PoolClient } from "pg";
 import { z } from "zod";
 import {
   requireUser,
@@ -56,6 +58,143 @@ export const maxDuration = 60;
 const PUBLICATION_RECOVERY_BUDGET_MS = 15000;
 const PUBLICATION_TRANSFER_BUDGET_MS = 30000;
 const publicPath = (id: string) => `/o/${encodeURIComponent(id)}`;
+// A reservation outlives the 60 s function limit only if its request died
+// before releasing it; expire it so a crashed publish cannot hold a slot.
+const PUBLISH_RESERVATION_TTL = "5 minutes";
+function publishedWorldLimit() {
+  return Number(process.env.MAX_PUBLISHED_ORBS?.trim() || 5);
+}
+function dailyPublishLimit() {
+  const configured = process.env.ORBSIE_PUBLISH_DAILY_LIMIT?.trim();
+  if (!configured) return undefined;
+  const limit = Number(configured);
+  if (!Number.isSafeInteger(limit) || limit < 0) {
+    console.error(
+      JSON.stringify({
+        event: "publish-config-invalid",
+        variable: "ORBSIE_PUBLISH_DAILY_LIMIT",
+      }),
+    );
+    // Fail closed: a broken ceiling must not silently allow unlimited publishes.
+    throw new HttpError(
+      503,
+      "Publishing is temporarily unavailable. Your world is saved.",
+    );
+  }
+  return limit;
+}
+/**
+ * Reserves a publication slot inside the caller's transaction, before any
+ * Vercel request. Under a per-owner advisory lock, a world's first publish
+ * counts the owner's published worlds plus other worlds with an in-flight
+ * first publish, so concurrent publishes of different worlds cannot both pass
+ * the quota and create Vercel projects. With ORBSIE_PUBLISH_DAILY_LIMIT set,
+ * every deployment attempt in the last 24 hours also counts against one global
+ * ceiling. Callers release the reservation on every failure path, or commit it
+ * together with the orb update.
+ */
+// The publish_attempts table arrives through `npm run db:migrate`. Until an
+// environment has it, keep publishing on the legacy path (the commit-time
+// world-limit check still applies) instead of failing every publish. The
+// probe is a catalog lookup and publishing is rare, so it is not cached.
+async function publishAttemptsAvailable(client: PoolClient) {
+  const result = await client.query(
+    "SELECT to_regclass('public.publish_attempts') IS NOT NULL AS ready",
+  );
+  const ready = result.rows[0]?.ready === true;
+  if (!ready)
+    console.error(
+      JSON.stringify({ event: "publish-reservations-unavailable" }),
+    );
+  return ready;
+}
+async function reservePublication(
+  client: PoolClient,
+  ownerId: string,
+  orbId: string,
+  needsWorldSlot: boolean,
+  dailyLimit: number | undefined,
+): Promise<string | undefined> {
+  if (!(await publishAttemptsAvailable(client))) {
+    // Without the table the optional global ceiling cannot be counted; fail
+    // closed rather than allowing unlimited publishes.
+    if (dailyLimit !== undefined)
+      throw new HttpError(
+        503,
+        "Publishing is temporarily unavailable. Your world is saved.",
+      );
+    return undefined;
+  }
+  const id = randomUUID();
+  await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+    `publish:${ownerId}`,
+  ]);
+  if (dailyLimit !== undefined)
+    await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
+      "publish:global",
+    ]);
+  // Each cleanup touches only rows its held lock covers, so concurrent
+  // reservations of different owners never lock the same rows (no deadlock).
+  await client.query(
+    `DELETE FROM publish_attempts
+     WHERE owner_id=$2
+       AND ((state='reserved' AND created_at < now() - $1::interval)
+            OR created_at < now() - interval '1 day')`,
+    [PUBLISH_RESERVATION_TTL, ownerId],
+  );
+  if (dailyLimit !== undefined)
+    await client.query(
+      "DELETE FROM publish_attempts WHERE created_at < now() - interval '1 day'",
+    );
+  if (needsWorldSlot) {
+    const quota = await client.query(
+      `SELECT (SELECT count(*) FROM orbs
+               WHERE owner_id=$1 AND id<>$2 AND vercel_project_id IS NOT NULL)
+            + (SELECT count(DISTINCT a.orb_id) FROM publish_attempts a
+               WHERE a.owner_id=$1 AND a.orb_id<>$2 AND a.state='reserved'
+                 AND NOT EXISTS (SELECT 1 FROM orbs o
+                                 WHERE o.id=a.orb_id AND o.vercel_project_id IS NOT NULL))
+            AS count`,
+      [ownerId, orbId],
+    );
+    if (Number(quota.rows[0].count) >= publishedWorldLimit())
+      throw new HttpError(
+        429,
+        "Your account has reached its published-world limit.",
+      );
+  }
+  if (dailyLimit !== undefined) {
+    const attempts = await client.query(
+      "SELECT count(*) FROM publish_attempts WHERE created_at >= now() - interval '1 day'",
+    );
+    if (Number(attempts.rows[0].count) >= dailyLimit)
+      throw new HttpError(
+        429,
+        "Orbsie has reached today's publishing limit. Try again tomorrow. Your world is saved.",
+      );
+  }
+  await client.query(
+    "INSERT INTO publish_attempts(id,owner_id,orb_id,state) VALUES($1,$2,$3,'reserved')",
+    [id, ownerId, orbId],
+  );
+  return id;
+}
+async function releasePublication(reservation: string) {
+  try {
+    await database().query(
+      "DELETE FROM publish_attempts WHERE id=$1 AND state='reserved'",
+      [reservation],
+    );
+  } catch (error) {
+    // The reservation expires on its own; never mask the publish outcome.
+    console.error(
+      JSON.stringify({
+        event: "publish-reservation-release-failed",
+        name: error instanceof Error ? error.name : typeof error,
+      }),
+    );
+  }
+}
 function publicationFileBytes(file: PublicationFile) {
   return typeof file.data === "string"
     ? Buffer.byteLength(file.data)
@@ -128,6 +267,7 @@ async function vercel(
   return response.json();
 }
 export async function POST(request: Request) {
+  let reservation: string | undefined;
   try {
     checkOrigin(request);
     const user = await requireUser(request);
@@ -149,12 +289,12 @@ export async function POST(request: Request) {
         "Check your world and revision before publishing.",
       );
     const { projectId, revision, snapshotToken, thumbnail } = parsed.data;
-    // Phase 1: short read + quota check so no DB connection or row lock is held
-    // across external Vercel API calls or file transfers.
+    // Phase 1: short read + quota reservation so no DB connection or row lock
+    // is held across external Vercel API calls or file transfers.
     let orb;
-    let publishedCount = 0;
     {
       const readClient = await database().connect();
+      let releaseError: Error | undefined;
       try {
         const result = await readClient.query(
           "SELECT * FROM orbs WHERE id=$1 AND owner_id=$2",
@@ -179,15 +319,36 @@ export async function POST(request: Request) {
             409,
             "The cloud save changed. Save or reopen this world, then try publishing again.",
           );
-        if (!orb.vercel_project_id) {
-          const quota = await readClient.query(
-            "SELECT count(*) FROM orbs WHERE owner_id=$1 AND vercel_project_id IS NOT NULL",
-            [user.id],
-          );
-          publishedCount = Number(quota.rows[0].count);
+        const dailyLimit = dailyPublishLimit();
+        // Reserve before any Vercel call. Once the optional daily ceiling is
+        // reached this also answers a re-POST of a still-pending revision
+        // with 429; its status stays available from GET.
+        if (!orb.vercel_project_id || dailyLimit !== undefined) {
+          await readClient.query("BEGIN");
+          try {
+            const reserved = await reservePublication(
+              readClient,
+              user.id,
+              projectId,
+              !orb.vercel_project_id,
+              dailyLimit,
+            );
+            await readClient.query("COMMIT");
+            reservation = reserved;
+          } catch (error) {
+            try {
+              await readClient.query("ROLLBACK");
+            } catch (rollbackError) {
+              releaseError =
+                rollbackError instanceof Error
+                  ? rollbackError
+                  : new Error(String(rollbackError));
+            }
+            throw error;
+          }
         }
       } finally {
-        readClient.release();
+        readClient.release(releaseError);
       }
     }
     const served = servedPublication(
@@ -217,14 +378,6 @@ export async function POST(request: Request) {
         orb.vercel_project_id,
       );
     }
-    if (
-      !orb.vercel_project_id &&
-      publishedCount >= Number(process.env.MAX_PUBLISHED_ORBS ?? 5)
-    )
-      throw new HttpError(
-        429,
-        "Your account has reached its published-world limit.",
-      );
     await ensureCatalogRelease();
     const snapshot = projectSchema.parse(orb.snapshot);
     const publicSnapshot = { ...snapshot, messages: [] };
@@ -517,10 +670,7 @@ export async function POST(request: Request) {
             "SELECT count(*) FROM orbs WHERE owner_id=$1 AND vercel_project_id IS NOT NULL",
             [user.id],
           );
-          if (
-            Number(quota.rows[0].count) >=
-            Number(process.env.MAX_PUBLISHED_ORBS ?? 5)
-          )
+          if (Number(quota.rows[0].count) >= publishedWorldLimit())
             throw new HttpError(
               429,
               "Your account has reached its published-world limit.",
@@ -536,7 +686,13 @@ export async function POST(request: Request) {
             projectId,
           ],
         );
+        if (reservation)
+          await commitClient.query(
+            "UPDATE publish_attempts SET state='committed' WHERE id=$1",
+            [reservation],
+          );
         await commitClient.query("COMMIT");
+        reservation = undefined;
       } catch (error) {
         try {
           await commitClient.query("ROLLBACK");
@@ -561,7 +717,10 @@ export async function POST(request: Request) {
   } catch (e) {
     return apiError(
       e instanceof PublicationCapacityError ? new HttpError(413, e.message) : e,
+      "POST /api/publish",
     );
+  } finally {
+    if (reservation) await releasePublication(reservation);
   }
 }
 export async function GET(request: Request) {
@@ -603,6 +762,27 @@ export async function GET(request: Request) {
           error: retryable
             ? "This deployment is missing immutable integrity metadata. Publish this revision again to create a verifiable release."
             : "The deployment URL is unavailable. Verification will retry.",
+        });
+      // This exact deployment was verified when it was promoted, and no newer
+      // attempt or metadata repair is pending: skip re-downloading the release.
+      const reportedDeploymentId =
+        typeof d.id === "string" && d.id.length > 0 ? d.id : d.uid;
+      if (
+        reportedDeploymentId === orb.deployment_id &&
+        orb.public_url === deploymentUrl &&
+        orb.published_revision === orb.publication_revision &&
+        isDeepStrictEqual(
+          orb.published_metadata ?? null,
+          orb.publication_metadata ?? null,
+        )
+      )
+        return Response.json({
+          state: "READY",
+          deploymentId: orb.deployment_id,
+          ...served,
+          url: publicPath(id!),
+          deploymentUrl,
+          vercelProjectId: orb.vercel_project_id ?? null,
         });
       try {
         await ensureCatalogRelease();
@@ -692,6 +872,6 @@ export async function GET(request: Request) {
       vercelProjectId: orb.vercel_project_id ?? null,
     });
   } catch (e) {
-    return apiError(e);
+    return apiError(e, "GET /api/publish");
   }
 }

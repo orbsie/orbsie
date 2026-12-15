@@ -251,3 +251,31 @@ it("rejects fabricated bounds before upload and after downloading valid bytes", 
     storage.readCloudGeneratedModel("owner", value.metadata),
   ).rejects.toMatchObject({ status: 502 });
 });
+
+it("reuses a federated access token until shortly before it expires", async () => {
+  const storage = await loadStorage();
+  const value = model();
+  let now = Date.parse("2026-12-14T00:00:00Z");
+  vi.spyOn(Date, "now").mockImplementation(() => now);
+  transport.mockImplementation(async (url: string) =>
+    url.includes("sts.googleapis.com")
+      ? Response.json({ access_token: "cached-access", expires_in: 3600 })
+      : Response.json({ generation: "123" }),
+  );
+  const stsCalls = () =>
+    transport.mock.calls.filter(([url]) =>
+      String(url).includes("sts.googleapis.com"),
+    ).length;
+
+  await Promise.all([
+    storage.writeCloudGeneratedModel("owner-a", value),
+    storage.writeCloudGeneratedModel("owner-b", value),
+  ]);
+  await storage.writeCloudGeneratedModel("owner-c", value);
+  expect(stsCalls()).toBe(1);
+
+  now += 3600_000 - 30_000;
+  await storage.writeCloudGeneratedModel("owner-d", value);
+  expect(stsCalls()).toBe(2);
+  vi.restoreAllMocks();
+});

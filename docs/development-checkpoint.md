@@ -26,6 +26,13 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
 1. Physical mid-range phone 30 FPS / mobile GPU memory / accessibility audit (requires physical phone hardware).
 2. Full 40-prompt human blind A/B preference evaluation and long-term 3,000 / 10,000-model inventory expansion waves.
 
+## Deploy order for the publish hardening (branch `bic/WP01`)
+
+1. Ship the hotfix `00562d49` (runtime.js ceiling and player build gate) alone first. It has no schema dependency. Without it, every publish from `bad5f6a8` onward returns 413.
+2. Run `npm run db:migrate` against each target database: development first, then production. It adds the `publish_attempts` table. Confirm with `SELECT to_regclass('public.publish_attempts')`.
+3. Deploy `56cddcf2` and later only after step 2. Without the table, every first publish returns 500, and so does every publish when `ORBSIE_PUBLISH_DAILY_LIMIT` is set. Nothing in the Vercel build runs migrations.
+4. Ship `afcc0efa` (guests get 403 on cloud features) only together with `1855fed3`, the editor change that keeps guest sessions signed out. Without that change, a browser with a leftover guest cookie fails every build at "completion could not be recorded".
+
 ## Operating notes
 
 - Use `TMPDIR=/dev/shm` for builds/tests; `gcloud` at `/home/marcos/.local/opt/google-cloud-sdk/bin/gcloud`, `vercel` at `/home/marcos/.local/bin/vercel` (scope `grappeggias-projects`).

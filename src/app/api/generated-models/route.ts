@@ -32,12 +32,13 @@ const inputSchema = z
       ),
   })
   .strict();
-function failure(error: unknown) {
-  return apiError(
-    error instanceof CloudGeneratedModelError
-      ? new HttpError(error.status, error.message)
-      : error,
-  );
+function failure(error: unknown, route: string) {
+  if (!(error instanceof CloudGeneratedModelError))
+    return apiError(error, route);
+  const response = new HttpError(error.status, error.message);
+  // Keep the storage failure's cause chain in the structured error log.
+  response.cause = error;
+  return apiError(response, route);
 }
 export async function PUT(request: Request) {
   try {
@@ -70,6 +71,7 @@ export async function PUT(request: Request) {
     }
     const client = await database().connect();
     let savedMetadata = metadata;
+    let alreadyStored = false;
     try {
       await client.query("BEGIN");
       await client.query(
@@ -77,7 +79,7 @@ export async function PUT(request: Request) {
         [`generated-models:${user.id}`],
       );
       const existing = await client.query(
-        "SELECT metadata FROM generated_models WHERE owner_id=$1 AND sha256=$2",
+        "SELECT metadata,bytes,ready FROM generated_models WHERE owner_id=$1 AND sha256=$2",
         [user.id, metadata.sha256],
       );
       if (existing.rows[0]) {
@@ -89,6 +91,11 @@ export async function PUT(request: Request) {
             409,
             "This model conflicts with its saved cloud provenance.",
           );
+        // The object is content-addressed and was verified when it became
+        // ready, so identical bytes need no second write or read-back.
+        alreadyStored =
+          existing.rows[0].ready === true &&
+          Number(existing.rows[0].bytes) === glb.byteLength;
       } else {
         const quota = await client.query(
           "SELECT count(*)::integer AS count,COALESCE(sum(bytes),0)::bigint AS bytes FROM generated_models WHERE owner_id=$1",
@@ -114,18 +121,20 @@ export async function PUT(request: Request) {
     } finally {
       client.release();
     }
-    // A failed upload leaves a bounded pending reservation; retry uses the same identity.
-    await writeCloudGeneratedModel(user.id, { metadata: savedMetadata, glb });
-    await database().query(
-      "UPDATE generated_models SET ready=true,updated_at=now() WHERE owner_id=$1 AND sha256=$2",
-      [user.id, metadata.sha256],
-    );
+    if (!alreadyStored) {
+      // A failed upload leaves a bounded pending reservation; retry uses the same identity.
+      await writeCloudGeneratedModel(user.id, { metadata: savedMetadata, glb });
+      await database().query(
+        "UPDATE generated_models SET ready=true,updated_at=now() WHERE owner_id=$1 AND sha256=$2",
+        [user.id, metadata.sha256],
+      );
+    }
     return Response.json(
       { metadata: savedMetadata },
       { headers: { "Cache-Control": "no-store" } },
     );
   } catch (error) {
-    return failure(error);
+    return failure(error, "PUT /api/generated-models");
   }
 }
 export async function GET(request: Request) {
@@ -157,6 +166,6 @@ export async function GET(request: Request) {
       },
     );
   } catch (error) {
-    return failure(error);
+    return failure(error, "GET /api/generated-models");
   }
 }

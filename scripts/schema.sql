@@ -19,3 +19,18 @@ CREATE TABLE IF NOT EXISTS generated_models (
   updated_at timestamptz NOT NULL DEFAULT now(),
   PRIMARY KEY(owner_id, sha256)
 );
+
+-- Publish quota reservations and the optional global daily ceiling
+-- (ORBSIE_PUBLISH_DAILY_LIMIT). A row is reserved under a per-owner advisory
+-- lock before any Vercel request, deleted if the attempt fails, and marked
+-- committed with the orb update. Reserved rows expire after 5 minutes and
+-- committed rows after one day.
+CREATE TABLE IF NOT EXISTS publish_attempts (
+  id text PRIMARY KEY,
+  owner_id text NOT NULL REFERENCES "user"(id) ON DELETE CASCADE,
+  orb_id text NOT NULL,
+  state text NOT NULL CHECK (state IN ('reserved','committed')),
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS publish_attempts_owner_idx ON publish_attempts(owner_id, state);
+CREATE INDEX IF NOT EXISTS publish_attempts_created_idx ON publish_attempts(created_at);

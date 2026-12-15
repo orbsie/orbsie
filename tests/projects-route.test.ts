@@ -14,6 +14,15 @@ const state = vi.hoisted(() => ({
   boundedJSON: vi.fn(),
   checkOrigin: vi.fn(),
   archive: vi.fn(),
+  after: [] as Array<() => unknown>,
+}));
+
+// Route handlers run after() callbacks once the response is sent; collect them
+// so a test can prove the response never waits for the archive.
+vi.mock("next/server", () => ({
+  after: (callback: () => unknown) => {
+    state.after.push(callback);
+  },
 }));
 
 vi.mock("@/lib/server/auth", () => ({
@@ -125,6 +134,7 @@ beforeEach(() => {
   state.boundedJSON.mockReset();
   state.checkOrigin.mockReset();
   state.archive.mockReset();
+  state.after.length = 0;
   state.user.mockResolvedValue({ id: "owner" });
   state.archive.mockResolvedValue(null);
 });
@@ -170,15 +180,72 @@ describe("projects route snapshot CAS", () => {
     const putResponse = await PUT(request());
 
     expect(putResponse.status).toBe(200);
-    expect(await putResponse.json()).toMatchObject({
+    expect(await putResponse.json()).toEqual({
       revision: 2,
       snapshotToken: projectSnapshotToken(committed(newSnapshot)),
-      archivePending: false,
     });
     expect(state.clientQuery).toHaveBeenCalledWith(
       expect.stringContaining("UPDATE orbs"),
       expect.any(Array),
     );
+  });
+
+  it("answers a cloud save before its best-effort archive finishes", async () => {
+    const stored = { ...project, revision: 1 };
+    const incoming = { ...project, revision: 2, title: "Updated world" };
+    state.boundedJSON.mockResolvedValue({
+      project: incoming,
+      baseRevision: 1,
+      baseSnapshotToken: projectSnapshotToken(stored),
+    });
+    installClient({ rows: [row(stored, { revision: 1 })] });
+    let finishArchive = () => {};
+    state.archive.mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          const timer = setTimeout(() => resolve(null), 5_000);
+          finishArchive = () => {
+            clearTimeout(timer);
+            resolve(null);
+          };
+        }),
+    );
+
+    const started = performance.now();
+    const response = await PUT(request());
+    const elapsed = performance.now() - started;
+
+    expect(response.status).toBe(200);
+    expect(elapsed).toBeLessThan(200);
+    const body = await response.json();
+    expect(body).not.toHaveProperty("archivePending");
+    expect(state.archive).not.toHaveBeenCalled();
+    expect(state.after).toHaveLength(1);
+    const archived = state.after[0]();
+    expect(state.archive).toHaveBeenCalledWith("owner", committed(incoming));
+    finishArchive();
+    await archived;
+  });
+
+  it("keeps a saved world saved when its archive fails", async () => {
+    const stored = { ...project, revision: 1 };
+    state.boundedJSON.mockResolvedValue({
+      project: { ...project, revision: 2 },
+      baseRevision: 1,
+      baseSnapshotToken: projectSnapshotToken(stored),
+    });
+    installClient({ rows: [row(stored, { revision: 1 })] });
+    state.archive.mockRejectedValue(new Error("gcs offline"));
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+
+    const response = await PUT(request());
+    await state.after[0]();
+
+    expect(response.status).toBe(200);
+    expect(await response.json()).not.toHaveProperty("archivePending");
+    expect(warn).toHaveBeenCalledOnce();
+    expect(String(warn.mock.calls[0][0])).not.toContain("gcs offline");
+    warn.mockRestore();
   });
 
   it("rejects a stale token even when its base revision is unchanged", async () => {
