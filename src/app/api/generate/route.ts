@@ -177,6 +177,17 @@ export async function POST(request: Request) {
       });
       return respond(editorSceneStreamUpdateResponse());
     }
+    const rawBody = await boundedJSON(request, 512 * 1024);
+    const rawProvider =
+      rawBody && typeof rawBody === "object" && "provider" in rawBody
+        ? (rawBody as { provider?: unknown }).provider
+        : undefined;
+    if (
+      rawProvider !== "openrouter" &&
+      rawProvider !== "openai" &&
+      rawProvider !== "free"
+    )
+      throw new HttpError(400, "Check your connection and world data.");
     await ensureCatalogRelease();
     const parsed = z
       .object({
@@ -198,7 +209,7 @@ export async function POST(request: Request) {
         authoringCheckpoints: z.boolean().optional(),
         authoringResume: authoringResumeSchema.optional(),
       })
-      .safeParse(await boundedJSON(request, 512 * 1024));
+      .safeParse(rawBody);
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
     if (parsed.data.authoringResume) {

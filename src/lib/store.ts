@@ -3400,11 +3400,13 @@ export const useOrb = create<State>((setState, getState) => ({
           prompt,
           connection: {
             provider:
-              connection.provider === "openai"
-                ? ("openai" as const)
-                : ("openrouter" as const),
-            model: connection.model,
-            key: connection.key,
+              connection.provider === "free"
+                ? ("free" as const)
+                : connection.provider === "openai"
+                  ? ("openai" as const)
+                  : ("openrouter" as const),
+            model: connection.provider === "free" ? "" : connection.model,
+            key: connection.provider === "free" ? "" : connection.key,
           },
           signal,
           getProject: () => getState().project,
@@ -3488,12 +3490,22 @@ export const useOrb = create<State>((setState, getState) => ({
           rollbackOnFailure =
             !resumingCampaign &&
             getState().project.revision === before.revision;
+          const freeCode =
+            error instanceof Error &&
+            "code" in error &&
+            (error.code === "FREE_LIMIT_REACHED" ||
+              error.code === "FREE_PROVIDER_UNAVAILABLE")
+              ? error.code
+              : undefined;
           const message =
-            error instanceof EditorUpdateRequiredError
-              ? error.message
+            error instanceof EditorUpdateRequiredError || freeCode
+              ? (error as Error).message
               : "The campaign build was interrupted. Your last saved levels are safe.";
           if (resumingCampaign) notify("failed", message);
-          setState({ error: message });
+          setState({
+            error: message,
+            ...(freeCode ? { generationErrorCode: freeCode } : {}),
+          });
         }
       } finally {
         if (

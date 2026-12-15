@@ -40,6 +40,27 @@ import {
   startCampaignRunBudget,
 } from "../src/lib/server/campaign-run-budget";
 import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-config";
+import {
+  claimTrial,
+  refundTrial,
+  requireTrialProvider,
+  TrialExhausted,
+  trialProviderAvailable,
+  trialRemaining,
+} from "../src/lib/server/trial";
+
+vi.mock(import("../src/lib/server/trial"), async (original) => ({
+  ...(await original()),
+  trialProviderAvailable: vi.fn(async () => true),
+  requireTrialProvider: vi.fn(() => ({
+    provider: "openai" as const,
+    model: "gpt-6-astra",
+    key: "synthetic-provider-key",
+  })),
+  trialRemaining: vi.fn(async () => 25),
+  claimTrial: vi.fn(async () => 24),
+  refundTrial: vi.fn(async () => 25),
+}));
 
 vi.mock(import("../src/lib/server/campaign-run-budget"), async (original) => ({
   ...(await original()),
@@ -1230,4 +1251,86 @@ it("does not let a new campaign request the one-stage follow-up budget when fini
   expect(finishRun.mock.calls.map(([input]) => input.followUp)).not.toContain(
     true,
   );
+});
+
+it("runs a free multi-level campaign on the configured OpenAI free model and enforces trial limits", async () => {
+  vi.stubEnv("FREE_GENERATION_PROVIDER", "openai");
+  vi.stubEnv("OPENAI_API_KEY", key);
+  vi.mocked(trialProviderAvailable).mockResolvedValue(true);
+  vi.mocked(requireTrialProvider).mockReturnValue({
+    provider: "openai",
+    model: openaiModel,
+    key,
+  });
+  vi.mocked(trialRemaining).mockResolvedValue(12);
+  vi.mocked(claimTrial).mockResolvedValue(11);
+  vi.mocked(refundTrial).mockClear();
+
+  const started = await post({
+    action: "start",
+    provider: "free",
+    project: base,
+    prompt,
+  });
+  expect(started.status).toBe(200);
+  const cookie = started.headers.get("set-cookie")?.split(";")[0];
+  expect(cookie).toBeTruthy();
+  const startedJson = await started.json();
+  expect(startedJson.handle).toMatchObject({
+    provider: "free",
+    model: openaiModel,
+    projectId: base.id,
+  });
+  expect(startRun).toHaveBeenCalledWith(
+    expect.objectContaining({ provider: "openai", model: openaiModel }),
+  );
+
+  const generated = await post(
+    {
+      action: "generate",
+      provider: "free",
+      handle: startedJson.handle,
+      project: base,
+      prompt,
+      coordinate: { stage: "generate", levelIndex: 0 },
+      capturePlan: true,
+    },
+    cookie,
+  );
+  expect(generated.status).toBe(200);
+  expect(generated.headers.get("x-orbsie-trial-remaining")).toBe("11");
+  expect(claimTrial).toHaveBeenCalledTimes(1);
+  expect(inference).toHaveBeenCalledTimes(1);
+
+  vi.mocked(trialRemaining).mockResolvedValueOnce(0);
+  const exhausted = await post(
+    {
+      action: "start",
+      provider: "free",
+      project: base,
+      prompt,
+    },
+    cookie,
+  );
+  expect(exhausted.status).toBe(429);
+  expect(await exhausted.json()).toMatchObject({
+    code: "FREE_LIMIT_REACHED",
+    remaining: 0,
+  });
+
+  vi.mocked(trialProviderAvailable).mockResolvedValueOnce(false);
+  const unavailable = await post(
+    {
+      action: "start",
+      provider: "free",
+      project: base,
+      prompt,
+    },
+    cookie,
+  );
+  expect(unavailable.status).toBe(503);
+  expect(await unavailable.json()).toMatchObject({
+    code: "FREE_PROVIDER_UNAVAILABLE",
+  });
+  expect(TrialExhausted).toBeDefined();
 });

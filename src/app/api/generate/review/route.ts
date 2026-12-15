@@ -253,10 +253,19 @@ export async function POST(request: Request) {
         503,
         "Authoring review is temporarily unavailable. Retry shortly.",
       );
+    const rawBody = await boundedJSON(request, 512 * 1024);
+    const rawProvider =
+      rawBody && typeof rawBody === "object" && "provider" in rawBody
+        ? (rawBody as { provider?: unknown }).provider
+        : undefined;
+    if (
+      rawProvider !== "openrouter" &&
+      rawProvider !== "openai" &&
+      rawProvider !== "free"
+    )
+      throw new HttpError(400, "Check your connection and world data.");
     await ensureCatalogRelease();
-    const parsed = reviewRequestSchema.safeParse(
-      await boundedJSON(request, 512 * 1024),
-    );
+    const parsed = reviewRequestSchema.safeParse(rawBody);
     if (!parsed.success)
       throw new HttpError(400, "Check your connection and world data.");
     const input = parsed.data;

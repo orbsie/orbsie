@@ -55,14 +55,29 @@ import {
   type CampaignRunBinding,
 } from "@/lib/server/campaign-run-budget";
 import { generateCampaignStage } from "@/lib/server/campaign-stage-generation";
+import { isFreeCampaignSupported } from "@/lib/generation-connection";
+import { isRecommendedModel } from "@/lib/model-modes";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { DEEPSEEK_REQUEST_DEADLINE_MS } from "@/lib/server/deepseek-generation";
+import { freeProviderConfig } from "@/lib/server/free-provider-config";
 import { requireGenerationModel } from "@/lib/server/model-preflight";
+import {
+  claimTrial,
+  FREE_PROVIDER_UNAVAILABLE_MESSAGE,
+  FreeProviderUnavailable,
+  refundTrial,
+  requireTrialProvider,
+  TrialExhausted,
+  trialIdentity,
+  trialProviderAvailable,
+  trialRemaining,
+  type TrialIdentity,
+} from "@/lib/server/trial";
 
 export const maxDuration = 300;
 const digest = z.string().regex(/^[0-9a-f]{64}$/);
 const modelId = z.string().min(1).max(150);
-const campaignProvider = z.enum(["openrouter", "openai"]);
+const campaignProvider = z.enum(["openrouter", "openai", "free"]);
 const userPrompt = z.string().trim().min(1).max(4000);
 const hash = (value: string) =>
   createHash("sha256").update(value).digest("hex");
@@ -73,9 +88,10 @@ const campaignModelAllowed = ({
   provider,
   model,
 }: {
-  provider?: CampaignProvider;
+  provider?: z.infer<typeof campaignProvider>;
   model: string;
 }) =>
+  provider === "free" ||
   provider === "openai" ||
   (model.length >= 10 && model.startsWith("deepseek/"));
 
@@ -94,8 +110,8 @@ const start = z
   .object({
     action: z.literal("start"),
     provider: campaignProvider.default("openrouter"),
-    model: modelId,
-    key: z.string().min(10).max(1024),
+    model: z.string().max(150).default(""),
+    key: z.string().max(1024).default(""),
     prompt: userPrompt,
     project: projectSchema,
     scope: z
@@ -106,34 +122,43 @@ const start = z
     resume: z.uuidv4().optional(),
   })
   .refine(({ scope, resume }) => !(scope && resume))
+  .refine(({ provider, model, key }) =>
+    provider === "free"
+      ? true
+      : model.length >= 1 && key.length >= 10,
+  )
   .refine(campaignModelAllowed);
-const scene = z.object({
-  action: z.literal("generate"),
-  provider: campaignProvider.optional(),
-  handle: ledgerHandle,
-  key: z.string().min(10).max(1024),
-  prompt: z.string().min(1).max(20_000),
-  project: projectSchema,
-  plan: campaignPlanSchema.optional(),
-  coordinate: z.discriminatedUnion("stage", [
-    z.object({
-      stage: z.literal("generate"),
-      levelIndex: z.number().int().min(0).max(5),
-    }),
-    z.object({
-      stage: z.literal("repair"),
-      levelIndex: z.number().int().min(0).max(5),
-      repairAttempt: z.union([z.literal(1), z.literal(2)]),
-    }),
-  ]),
-  capturePlan: z.boolean().default(false),
-  baseProject: projectSchema.optional(),
-  scope: campaignFollowUpScopeSchema.optional(),
-  selected: z
-    .string()
-    .regex(/^[\w-]{1,80}$/)
-    .optional(),
-});
+const scene = z
+  .object({
+    action: z.literal("generate"),
+    provider: campaignProvider.optional(),
+    handle: ledgerHandle,
+    key: z.string().max(1024).default(""),
+    prompt: z.string().min(1).max(20_000),
+    project: projectSchema,
+    plan: campaignPlanSchema.optional(),
+    coordinate: z.discriminatedUnion("stage", [
+      z.object({
+        stage: z.literal("generate"),
+        levelIndex: z.number().int().min(0).max(5),
+      }),
+      z.object({
+        stage: z.literal("repair"),
+        levelIndex: z.number().int().min(0).max(5),
+        repairAttempt: z.union([z.literal(1), z.literal(2)]),
+      }),
+    ]),
+    capturePlan: z.boolean().default(false),
+    baseProject: projectSchema.optional(),
+    scope: campaignFollowUpScopeSchema.optional(),
+    selected: z
+      .string()
+      .regex(/^[\w-]{1,80}$/)
+      .optional(),
+  })
+  .refine(({ provider, handle, key }) =>
+    (provider ?? handle.provider) === "free" ? true : key.length >= 10,
+  );
 const finish = z.object({
   action: z.literal("finish"),
   provider: campaignProvider.optional(),
@@ -252,17 +277,42 @@ function preservesResumePrefix(
 
 export async function POST(request: Request) {
   let trialCookie: string | undefined;
+  let trialRemainingHeader: number | undefined;
   function respond(data: unknown) {
     return Response.json(data, {
       headers: {
         "Cache-Control": "no-store",
         ...(trialCookie && { "Set-Cookie": trialCookie }),
+        ...(trialRemainingHeader !== undefined && {
+          "X-Orbsie-Trial-Remaining": String(trialRemainingHeader),
+        }),
       },
     });
+  }
+  async function requireFreeCampaignProvider() {
+    if (!(await trialProviderAvailable())) throw new FreeProviderUnavailable();
+    const free = requireTrialProvider();
+    if (!isFreeCampaignSupported(free.provider, free.model))
+      throw new FreeProviderUnavailable();
+    return free;
   }
   try {
     checkOrigin(request);
     const body = await boundedJSON(request, 4 * 1024 * 1024);
+    const rawProvider =
+      body && typeof body === "object" && "provider" in body
+        ? (body as { provider?: unknown }).provider
+        : undefined;
+    if (
+      rawProvider !== undefined &&
+      rawProvider !== "openrouter" &&
+      rawProvider !== "openai" &&
+      rawProvider !== "free"
+    )
+      throw new HttpError(
+        400,
+        "Check the campaign request and its current revision.",
+      );
     await ensureCatalogRelease();
     const parsed = requestSchema.safeParse(body);
     if (!parsed.success)
@@ -284,10 +334,29 @@ export async function POST(request: Request) {
           422,
           "Resume needs a saved playable campaign with levels still to build.",
         );
+      const isFree = data.provider === "free";
+      let resolvedProvider: CampaignProvider;
+      let resolvedModel: string;
+      let resolvedKey: string;
+      let availableTrial: number | undefined;
+      if (data.provider === "free") {
+        const free = await requireFreeCampaignProvider();
+        const visitor = trialIdentity(request);
+        if (!trialCookie) trialCookie = visitor.cookie;
+        availableTrial = await trialRemaining(visitor);
+        if (availableTrial < 1) throw new TrialExhausted();
+        resolvedProvider = free.provider;
+        resolvedModel = free.model;
+        resolvedKey = free.key;
+      } else {
+        resolvedProvider = data.provider;
+        resolvedModel = data.model;
+        resolvedKey = data.key;
+      }
       const admitted = await preflightCampaignModel(
-        data.provider,
-        data.model,
-        data.key,
+        resolvedProvider,
+        resolvedModel,
+        resolvedKey,
         request.signal,
       );
       const baseDigest = data.resume
@@ -297,17 +366,19 @@ export async function POST(request: Request) {
         ? [data.resume.toLowerCase(), data.prompt]
         : data.prompt;
       const fingerprint = hash(
-        data.provider === "openai"
-          ? JSON.stringify([data.provider, purpose])
-          : typeof purpose === "string"
-            ? purpose
-            : JSON.stringify(purpose),
+        isFree
+          ? JSON.stringify(["free", resolvedProvider, purpose])
+          : resolvedProvider === "openai"
+            ? JSON.stringify([resolvedProvider, purpose])
+            : typeof purpose === "string"
+              ? purpose
+              : JSON.stringify(purpose),
       );
       const binding: CampaignRunBinding = {
         identityHash: identity.identityHash,
         projectId: data.project.id,
-        provider: data.provider,
-        model: data.provider === "openai" ? admitted.id : data.model,
+        provider: resolvedProvider,
+        model: resolvedProvider === "openai" ? admitted.id : resolvedModel,
         baseRevision: data.project.revision,
         baseDigest,
         requestFingerprint: (
@@ -328,20 +399,48 @@ export async function POST(request: Request) {
       return respond({
         handle: {
           ...visibleBinding,
-          ...(data.provider === "openai" && { provider: data.provider }),
+          ...(isFree
+            ? { provider: "free" as const }
+            : resolvedProvider === "openai"
+              ? { provider: "openai" as const }
+              : {}),
           runId: budget.runId,
         },
         expiresAt: budget.expiresAt,
-        remainingCalls: budget.remainingCalls,
+        remainingCalls:
+          availableTrial !== undefined
+            ? Math.min(budget.remainingCalls, availableTrial)
+            : budget.remainingCalls,
       });
     }
-    const binding = { identityHash: identity.identityHash, ...data.handle };
-    const provider = binding.provider ?? "openrouter";
-    if (data.provider && data.provider !== provider)
+    const handleProvider = data.handle.provider ?? "openrouter";
+    if (data.provider && data.provider !== handleProvider)
       throw new HttpError(
         409,
         "The campaign connection changed during the run.",
       );
+    const isFree = handleProvider === "free";
+    let freeConfig:
+      | { provider: CampaignProvider; model: string; key: string }
+      | undefined;
+    let resolvedProvider: CampaignProvider;
+    if (isFree) {
+      if (data.action === "generate") {
+        freeConfig = await requireFreeCampaignProvider();
+        resolvedProvider = freeConfig.provider;
+      } else {
+        const configured = freeProviderConfig();
+        resolvedProvider = configured?.provider ?? "openai";
+      }
+    } else {
+      resolvedProvider = handleProvider;
+    }
+    const { provider: rawHandleProvider, ...handleBase } = data.handle;
+    const binding: CampaignRunBinding & { runId: string } = {
+      identityHash: identity.identityHash,
+      ...handleBase,
+      ...(rawHandleProvider !== undefined && { provider: resolvedProvider }),
+    };
     const followUp = binding.requestFingerprint.startsWith("e1");
     const resume = binding.requestFingerprint.startsWith(
       CAMPAIGN_RESUME_FINGERPRINT_PREFIX,
@@ -520,17 +619,39 @@ export async function POST(request: Request) {
           );
       }
     }
+    const stageKey = isFree ? freeConfig!.key : data.key;
+    if (isFree && binding.model !== freeConfig!.model)
+      throw new HttpError(
+        409,
+        "The free campaign model does not match the configured server model.",
+      );
     const admittedModel = await preflightCampaignModel(
-      provider,
+      resolvedProvider,
       binding.model,
-      data.key,
+      stageKey,
       request.signal,
     );
-    const claim = await claimCampaignInference({
-      ...binding,
-      ...data.coordinate,
-      signal: request.signal,
-    });
+    let visitor: TrialIdentity | undefined;
+    let trialClaimed = false;
+    if (isFree) {
+      visitor = trialIdentity(request);
+      if (!trialCookie) trialCookie = visitor.cookie;
+      trialRemainingHeader = await claimTrial(visitor);
+      trialClaimed = true;
+    }
+    let claim;
+    try {
+      claim = await claimCampaignInference({
+        ...binding,
+        ...data.coordinate,
+        signal: request.signal,
+      });
+    } catch (error) {
+      if (trialClaimed && visitor) {
+        await refundTrial(visitor).catch(() => {});
+      }
+      throw error;
+    }
     const authority = { ...binding, claimToken: claim.claimToken };
     const timeout = Math.max(
       1,
@@ -559,9 +680,10 @@ export async function POST(request: Request) {
           CATALOG_ARTICULATION_PROFILE
             ? CATALOG_ARTICULATION_PROFILE
             : undefined,
-        provider,
-        key: data.key,
+        provider: resolvedProvider,
+        key: stageKey,
         model: binding.model,
+        ...(isRecommendedModel(binding.model) && { reasoningEffort: "low" }),
         capabilities: admittedModel.capabilities,
         project: data.project,
         prompt: data.prompt,
@@ -597,6 +719,25 @@ export async function POST(request: Request) {
       throw error;
     }
   } catch (error) {
+    if (error instanceof FreeProviderUnavailable)
+      return Response.json(
+        {
+          error: FREE_PROVIDER_UNAVAILABLE_MESSAGE,
+          code: "FREE_PROVIDER_UNAVAILABLE",
+        },
+        { status: error.status, headers: { "Cache-Control": "no-store" } },
+      );
+    if (error instanceof TrialExhausted)
+      return Response.json(
+        { error: error.message, code: "FREE_LIMIT_REACHED", remaining: 0 },
+        {
+          status: 429,
+          headers: {
+            "Cache-Control": "no-store",
+            ...(trialCookie && { "Set-Cookie": trialCookie }),
+          },
+        },
+      );
     if (error instanceof CampaignRunBudgetError)
       return apiError(
         new HttpError(error.code === "exhausted" ? 429 : 409, error.message),

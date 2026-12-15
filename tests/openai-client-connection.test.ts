@@ -7,6 +7,7 @@ import {
   canUseImplicitFree,
   generationRequest,
   isCampaignConnectionReady,
+  isFreeCampaignSupported,
   isGenerationReady,
 } from "../src/lib/generation-connection";
 import {
@@ -192,5 +193,24 @@ describe("OpenAI API connections", () => {
       expect(headers.get("X-Orbsie-Extended-Background-Consent")).toBeNull();
       expect(headers.get("X-Orbsie-Extended-Background")).toBeNull();
     }
+  });
+
+  it("admits free multi-level campaigns only when the free provider supports campaigns", () => {
+    const free = { provider: "free", model: "", key: "" };
+    expect(isFreeCampaignSupported("openai", "gpt-6-astra")).toBe(true);
+    expect(
+      isFreeCampaignSupported(
+        "openrouter",
+        "deepseek/deepseek-v4.1-flash-1017",
+      ),
+    ).toBe(true);
+    expect(isFreeCampaignSupported("openrouter", "openai/gpt-6-astra")).toBe(
+      false,
+    );
+    expect(isFreeCampaignSupported(null, null)).toBe(false);
+    expect(isCampaignConnectionReady(free, { freeSupported: true })).toBe(true);
+    expect(isCampaignConnectionReady(free, { freeSupported: false })).toBe(
+      false,
+    );
   });
 });

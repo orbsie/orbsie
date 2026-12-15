@@ -78,7 +78,7 @@ export type CampaignClientInput = {
   project: Project;
   prompt: string;
   connection: {
-    provider?: "openai" | "openrouter";
+    provider?: "openai" | "openrouter" | "free";
     model: string;
     key: string;
   };
@@ -120,16 +120,19 @@ const handleSchema = z
   .strictObject({
     runId: z.uuid(),
     projectId: z.string().min(1).max(80),
-    provider: z.enum(["openai", "openrouter"]).optional(),
+    provider: z.enum(["openai", "openrouter", "free"]).optional(),
     model: z.string().min(1).max(150),
     baseRevision: z.number().int().nonnegative(),
     baseDigest: z.string().regex(/^[0-9a-f]{64}$/),
     requestFingerprint: z.string().regex(/^[0-9a-f]{64}$/),
   })
   .refine(({ model, provider }) =>
-    provider === "openai"
-      ? isOpenAIAuthoringModel(model)
-      : model.length >= 10 && model.startsWith("deepseek/"),
+    provider === "free"
+      ? isOpenAIAuthoringModel(model) ||
+        (model.length >= 10 && model.startsWith("deepseek/"))
+      : provider === "openai"
+        ? isOpenAIAuthoringModel(model)
+        : model.length >= 10 && model.startsWith("deepseek/"),
   );
 type Handle = z.infer<typeof handleSchema>;
 
@@ -208,6 +211,15 @@ class CampaignRequestError extends Error {
   }
 }
 
+export class CampaignFreeAccessError extends Error {
+  constructor(
+    readonly code: "FREE_LIMIT_REACHED" | "FREE_PROVIDER_UNAVAILABLE",
+    message: string,
+  ) {
+    super(message);
+  }
+}
+
 async function campaignFetch(
   body: object,
   signal: AbortSignal,
@@ -238,11 +250,19 @@ async function campaignFetch(
 async function campaignPost(body: object, signal: AbortSignal) {
   const response = await campaignFetch(body, signal);
   if (!response.ok) {
-    if (response.status === 409) {
-      const error = await response.json().catch(() => undefined);
-      if (error?.code === EDITOR_UPDATE_REQUIRED)
-        throw new EditorUpdateRequiredError();
-    }
+    const error = await response.json().catch(() => undefined);
+    if (response.status === 409 && error?.code === EDITOR_UPDATE_REQUIRED)
+      throw new EditorUpdateRequiredError();
+    if (
+      error?.code === "FREE_LIMIT_REACHED" ||
+      error?.code === "FREE_PROVIDER_UNAVAILABLE"
+    )
+      throw new CampaignFreeAccessError(
+        error.code,
+        typeof error.error === "string" && error.error.trim()
+          ? error.error
+          : "Free generation is temporarily unavailable. Connect your provider to continue.",
+      );
     throw new CampaignRequestError(response.status);
   }
   const json: unknown = await response.json();
@@ -262,8 +282,7 @@ async function startCampaign(
       {
         action: "start",
         ...(provider && { provider }),
-        model,
-        key,
+        ...(provider !== "free" && { model, key }),
         project: input.project,
         prompt: input.prompt,
         resume,
@@ -276,7 +295,7 @@ async function startCampaign(
   if (
     handle.projectId !== input.project.id ||
     handle.baseRevision !== input.project.revision ||
-    handle.model !== model ||
+    (provider !== "free" && handle.model !== model) ||
     (handle.provider ?? "openrouter") !== (provider ?? "openrouter")
   )
     throw new Error("The campaign allowance did not match this project.");
@@ -310,7 +329,7 @@ async function requestStage(
         action: "generate",
         handle,
         ...(handle.provider && { provider: handle.provider }),
-        key,
+        ...(handle.provider !== "free" && { key }),
         project: draft,
         prompt: scope ? prompt : `${prompt}\n\n${sharedAssetInstructions}`,
         coordinate,
@@ -1137,7 +1156,11 @@ async function buildCampaign(
       resume: saved && crypto.randomUUID(),
     });
   } catch (error) {
-    if (error instanceof EditorUpdateRequiredError) throw error;
+    if (
+      error instanceof EditorUpdateRequiredError ||
+      error instanceof CampaignFreeAccessError
+    )
+      throw error;
     const conflict =
       saved && error instanceof CampaignRequestError && error.status === 409;
     return initialFailure(
@@ -1490,7 +1513,11 @@ export async function editCampaignFromPrompt(
   ]);
   const budget = await startCampaign(input, operationSignal, { scope }).catch(
     (error: unknown) => {
-      if (error instanceof EditorUpdateRequiredError) throw error;
+      if (
+        error instanceof EditorUpdateRequiredError ||
+        error instanceof CampaignFreeAccessError
+      )
+        throw error;
       return undefined;
     },
   );

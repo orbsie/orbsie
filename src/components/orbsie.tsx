@@ -135,6 +135,7 @@ import {
 import {
   canUseImplicitFree,
   isCampaignConnectionReady,
+  isFreeCampaignSupported,
   isGenerationReady,
   supportsCatalogReferenceImages,
   type GenerationConnection,
@@ -526,7 +527,15 @@ type FollowUp = FollowUpDraft & {
   );
 
 type PendingConnectionSubmission =
-  | { kind: "campaign" }
+  | {
+      kind: "campaign";
+      text?: string;
+      selected?: string | null;
+      retrying?: boolean;
+      queued?: FollowUp;
+      campaignResume?: boolean;
+      isCurrent?: () => boolean;
+    }
   | {
       kind: "free";
       text: string;
@@ -1367,6 +1376,7 @@ export default function Orbsie() {
     freeGenerationProvider: null as string | null,
     freeGenerationModel: null as string | null,
   });
+  const [configLoaded, setConfigLoaded] = useState(false);
   const [extendedAuthoring, setExtendedAuthoring] = useState(false);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -2351,6 +2361,7 @@ export default function Orbsie() {
             durationMs: performance.now() - startedAt,
           });
           setCapabilities(nextCapabilities);
+          setConfigLoaded(true);
           setChatGPTStartupNeedsConfig(false);
           if (!nextCapabilities.accounts || !nextCapabilities.chatgptHosted) {
             setChatGPTStartupNeedsSession(true);
@@ -3076,6 +3087,7 @@ export default function Orbsie() {
           chatgptHosted: false,
           chatgptGeneration: false,
         });
+        setConfigLoaded(true);
         if (startupCurrent && (!c.accounts || !c.chatgptHosted)) {
           setChatGPTStartupNeedsConfig(false);
           setChatGPTStartupNeedsSession(true);
@@ -3462,12 +3474,55 @@ export default function Orbsie() {
       campaignResume ||
       Boolean(current.project.campaign?.plan) ||
       classifyBuildScope(instruction) === "campaign";
+    const freeCampaignSupported =
+      (!configLoaded ||
+        isFreeCampaignSupported(
+          capabilities.freeGenerationProvider,
+          capabilities.freeGenerationModel,
+        )) &&
+      s.generationErrorCode !== "FREE_PROVIDER_UNAVAILABLE";
     const requestedConnection = useFreeAccess
       ? { provider: "free", model: "", key: "" }
       : connection;
-    if (wantsCampaign && !isCampaignConnectionReady(requestedConnection)) {
-      if (queued) setFollowUp({ ...queued, status: "paused" });
-      setPendingConnectionSubmission({ kind: "campaign" });
+    const canTryFreeForCampaign =
+      wantsCampaign &&
+      freeCampaignSupported &&
+      (useFreeAccess ||
+        (!isGenerationReady(requestedConnection) &&
+          canUseImplicitFree(requestedConnection.provider, explicitOpenAI)));
+    if (
+      wantsCampaign &&
+      !canTryFreeForCampaign &&
+      !isCampaignConnectionReady(requestedConnection, {
+        freeSupported: freeCampaignSupported,
+      })
+    ) {
+      const paused = queued && { ...queued, status: "paused" as const };
+      if (paused) setFollowUp(paused);
+      const savedWorld = captureCloudRequest();
+      const startProject = current.project;
+      const startPhase = current.phase;
+      const startSelected = current.selected;
+      setPendingConnectionSubmission({
+        kind: "campaign",
+        text,
+        selected:
+          selectedOverride === undefined
+            ? (current.selected ?? null)
+            : selectedOverride,
+        retrying,
+        queued: paused,
+        campaignResume,
+        isCurrent: () => {
+          const latest = useOrb.getState();
+          return (
+            savedWorld() &&
+            latest.project === startProject &&
+            latest.phase === startPhase &&
+            (Boolean(paused) || latest.selected === startSelected)
+          );
+        },
+      });
       setModalNotice(
         "Connect the OpenAI API or DeepSeek through OpenRouter to build or revise a multi-level game.",
       );
@@ -3861,12 +3916,21 @@ export default function Orbsie() {
   const chooseFreeAccess = () => {
     if (submission.current.checking) return;
     const pending = pendingConnectionSubmission;
-    const ready = pending?.kind === "free" && pending.isCurrent();
+    const canSubmitPending =
+      pending !== null &&
+      typeof pending.text === "string" &&
+      (pending.kind === "free" ||
+        (pending.kind === "campaign" &&
+          isFreeCampaignSupported(
+            capabilities.freeGenerationProvider,
+            capabilities.freeGenerationModel,
+          ))) &&
+      (pending.isCurrent ? pending.isCurrent() : true);
     setExplicitOpenAI(false);
     setOpenAIKeyDraft("");
     setConnection({ provider: "openai", model: "", key: "" });
     closeDialog();
-    if (pending?.kind !== "free" || !ready) return;
+    if (!canSubmitPending || !pending?.text) return;
 
     const queued = pending.queued && {
       ...pending.queued,
@@ -3877,8 +3941,9 @@ export default function Orbsie() {
     if (queued) setFollowUp(queued);
     void submit(pending.text, {
       selectedOverride: pending.selected,
-      retrying: pending.retrying,
+      retrying: Boolean(pending.retrying),
       queued,
+      campaignResume: pending.kind === "campaign" ? pending.campaignResume : undefined,
       useFreeAccess: true,
     });
   };
@@ -6122,7 +6187,11 @@ export default function Orbsie() {
                     </span>
                   </label>
                 )}
-              {pendingConnectionSubmission?.kind !== "campaign" &&
+              {(pendingConnectionSubmission?.kind !== "campaign" ||
+                isFreeCampaignSupported(
+                  capabilities.freeGenerationProvider,
+                  capabilities.freeGenerationModel,
+                )) &&
                 trial.enabled &&
                 trial.remaining > 0 &&
                 s.generationErrorCode !== "FREE_PROVIDER_UNAVAILABLE" && (
@@ -6381,7 +6450,9 @@ export default function Orbsie() {
                       )}
                       {models.length === 0 && (
                         <p className="fine-print" role="status">
-                          No models available yet.
+                          {connection.provider === "openai" && !connection.key
+                            ? "Enter and check your OpenAI API key above to load available models."
+                            : "No models available yet."}
                         </p>
                       )}
                     </div>

@@ -83,9 +83,23 @@ export function isGenerationReady(connection: GenerationConnection): boolean {
   return Boolean(connection.key.trim() && connection.model.trim());
 }
 
+export function isFreeCampaignSupported(
+  provider: string | null | undefined,
+  model: string | null | undefined,
+): boolean {
+  return (
+    provider === "openai" ||
+    (provider === "openrouter" &&
+      typeof model === "string" &&
+      model.startsWith("deepseek/"))
+  );
+}
+
 export function isCampaignConnectionReady(
   connection: GenerationConnection,
+  options?: { freeSupported?: boolean },
 ): boolean {
+  if (connection.provider === "free") return options?.freeSupported !== false;
   return (
     isGenerationReady(connection) &&
     (connection.provider === "openai" ||

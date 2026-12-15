@@ -26,6 +26,7 @@ export async function generateCampaignStage({
   provider = "openrouter",
   key,
   model,
+  reasoningEffort,
   capabilities,
   prompt,
   project,
@@ -39,6 +40,7 @@ export async function generateCampaignStage({
   provider?: CampaignProvider;
   key: string;
   model: string;
+  reasoningEffort?: "low" | "medium" | "high" | "xhigh";
   capabilities?: Awaited<
     ReturnType<typeof requireGenerationModel>
   >["capabilities"];
@@ -69,6 +71,7 @@ export async function generateCampaignStage({
     provider,
     key,
     model,
+    ...(reasoningEffort && { reasoningEffort }),
     outputFormat: "json-object",
     observability: observation,
     maxTokens,
