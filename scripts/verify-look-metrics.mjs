@@ -7,8 +7,9 @@
  * non-loopback request is aborted, so no model inference can happen.
  *
  * Usage: TEST_URL=http://127.0.0.1:3621 node scripts/verify-look-metrics.mjs NEW_EVIDENCE_DIRECTORY
- *   LOOK_ONLY=default,selection,reduced,shadows,continuity,bridge,wide  (sections)
- *   LOOK_DEFAULT_THEME=fern-archipelago  (pin the landing theme for default)
+ *   LOOK_ONLY=default,garden,themes,selection,reduced,shadows,continuity,bridge,wide  (sections)
+ *   LOOK_DEFAULT_THEME=fern-archipelago  (pin the landing theme for default and garden)
+ *   LOOK_THEMES=ice-fractures,candy-strata  (themes for continuity and themes)
  *   LOOK_VIEWPORTS=desktop,mobile
  *   LOOK_RENDERER=gpu|swiftshader       (gpu uses the host GPU through ANGLE/Vulkan)
  *   LOOK_RECORD_ONLY=1                  (record a baseline without asserting)
@@ -33,7 +34,7 @@ await mkdir(out, { recursive: true });
 const sections = new Set(
   (
     process.env.LOOK_ONLY ??
-    "default,selection,reduced,shadows,continuity,bridge,wide"
+    "default,garden,themes,selection,reduced,shadows,continuity,bridge,wide"
   ).split(","),
 );
 const viewportNames = (process.env.LOOK_VIEWPORTS ?? "desktop,mobile").split(
@@ -53,6 +54,7 @@ const VIEWPORTS = {
 };
 const FLAGSHIP =
   "Make a sunny little island game where I collect five glowing crystals, bounce across three moving platforms, and reach a portal. Add friendly trees and a pond.";
+const GARDEN = "A garden whose flowers open when clicked";
 const THEMES = [
   "fern-archipelago",
   "deep-sea-currents",
@@ -68,6 +70,8 @@ const THEMES = [
 const THRESHOLDS = {
   luminanceStd: 0.1,
   seedContrast: 0.25,
+  /** Every landing theme, pale ones included (the themes section). */
+  themeSeedContrast: 0.3,
   selectionCoverage: 0.02,
   bridgeCoverage: 0.6,
   shadowParity: 0.1,
@@ -654,7 +658,13 @@ const entityRects = (page, ids) =>
         )
           return;
         if (child.type !== "Mesh" && child.type !== "Points") return;
-        if (child.name.startsWith("formation-selection")) return;
+        // Selection marks and ground decals (a seed's contact shadow, a
+        // collectible's glow ring) lie on the ground, not on the object.
+        if (
+          child.name.startsWith("formation-selection") ||
+          child.name.startsWith("formation-ground")
+        )
+          return;
         child.geometry.computeBoundingBox?.();
         const b = child.geometry.boundingBox;
         if (!b) return;
@@ -736,29 +746,18 @@ const programCount = (page) =>
   );
 
 // ---------------------------------------------------------------- sections --
-async function defaultWorld(viewportName) {
-  // The parcel lands in the planet's colour, so seed contrast depends on the
-  // landing theme; LOOK_DEFAULT_THEME pins one for comparable runs.
-  const { context, page, errors } = await open(viewportName, {
-    theme: process.env.LOOK_DEFAULT_THEME || undefined,
-  });
-  const scale = await scaleOf(page);
-  const result = {};
-  await page.waitForTimeout(2000);
-  const landingStart = await now(page);
-  await page.waitForTimeout(3000);
-  result.landingFrames = await frameStats(page, landingStart, await now(page));
-  await screenshot(page, `${viewportName}-landing`);
-  const submittedAt = await submit(page, FLAGSHIP, viewportName);
-
-  // Seed legibility 3-5 s after submit, sampled on frozen frames.
+/**
+ * Seed legibility 3-5 s after submit, sampled on frozen frames: mean
+ * luminance contrast between each seed's core and the ground around it.
+ */
+async function seedContrast(page, submittedAt, scale, name) {
   const seedSamples = [];
   for (const at of [3000, 3500, 4000, 4500, 5000]) {
     const wait = at - (Date.now() - submittedAt);
     if (wait > 0) await page.waitForTimeout(wait);
     await freeze(page);
     const rects = await entityRects(page);
-    const image = await screenshot(page, `${viewportName}-seeds-${at}`);
+    const image = await screenshot(page, `${name}-${at}`);
     await thaw(page);
     const seeds = Object.entries(rects).filter(([, r]) => r.seedLike);
     for (const [id, r] of seeds) {
@@ -808,10 +807,33 @@ async function defaultWorld(viewportName) {
       });
     }
   }
-  result.seeds = seedSamples;
   const meanContrast = seedSamples.length
     ? seedSamples.reduce((s, v) => s + v.contrast, 0) / seedSamples.length
     : 0;
+  return { seedSamples, meanContrast };
+}
+
+async function defaultWorld(viewportName) {
+  // The parcel lands in the planet's colour, so seed contrast depends on the
+  // landing theme; LOOK_DEFAULT_THEME pins one for comparable runs.
+  const { context, page, errors } = await open(viewportName, {
+    theme: process.env.LOOK_DEFAULT_THEME || undefined,
+  });
+  const scale = await scaleOf(page);
+  const result = {};
+  await page.waitForTimeout(2000);
+  const landingStart = await now(page);
+  await page.waitForTimeout(3000);
+  result.landingFrames = await frameStats(page, landingStart, await now(page));
+  await screenshot(page, `${viewportName}-landing`);
+  const submittedAt = await submit(page, FLAGSHIP, viewportName);
+  const { seedSamples, meanContrast } = await seedContrast(
+    page,
+    submittedAt,
+    scale,
+    `${viewportName}-seeds`,
+  );
+  result.seeds = seedSamples;
   check(
     `${viewportName}: seed contrast 3-5 s after submit`,
     recordOnly || meanContrast >= THRESHOLDS.seedContrast,
@@ -907,6 +929,82 @@ async function defaultWorld(viewportName) {
   result.errors = errors;
   await context.close();
   return result;
+}
+
+/** The fixture garden: luminance spread of the completed world. */
+async function gardenWorld(viewportName) {
+  const { context, page, errors } = await open(viewportName, {
+    theme: process.env.LOOK_DEFAULT_THEME || undefined,
+  });
+  const scale = await scaleOf(page);
+  const result = {};
+  await submit(page, GARDEN, viewportName);
+  await waitComplete(page, "Your little garden is ready.");
+  await page.waitForTimeout(1500);
+  const region = await sceneRegion(page);
+  await freeze(page);
+  const complete = await screenshot(page, `${viewportName}-garden-complete`);
+  await thaw(page);
+  result.region = region;
+  result.luminance = lumaStats(complete, region, scale);
+  check(
+    `${viewportName}: completed garden world luminance std`,
+    recordOnly || result.luminance.std >= THRESHOLDS.luminanceStd,
+    {
+      ...result.luminance,
+      threshold: THRESHOLDS.luminanceStd,
+    },
+  );
+  result.errors = errors;
+  await context.close();
+  return result;
+}
+
+/**
+ * Seed contrast on every landing theme: the parcel lands in the planet's
+ * own colour, so pale planets (ice, candy, lunar, ringed) are the hard case.
+ */
+async function themeSeeds(viewportName) {
+  const themes = {};
+  for (const theme of process.env.LOOK_THEMES?.split(",") ?? THEMES) {
+    const { context, page } = await open(viewportName, { theme });
+    const scale = await scaleOf(page);
+    const actualTheme = await page.evaluate(
+      () => document.querySelector("canvas")?.dataset.landingOrbTheme,
+    );
+    const submittedAt = await submit(page, FLAGSHIP, viewportName);
+    const { seedSamples, meanContrast } = await seedContrast(
+      page,
+      submittedAt,
+      scale,
+      `${viewportName}-theme-${theme}-seeds`,
+    );
+    const contrasts = seedSamples.map((sample) => sample.contrast);
+    const mean = (values) =>
+      values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0;
+    themes[theme] = {
+      actualTheme,
+      meanContrast: +meanContrast.toFixed(3),
+      minContrast: contrasts.length ? Math.min(...contrasts) : 0,
+      samples: seedSamples.length,
+      seedLuma: +mean(seedSamples.map((s) => s.seedLuma)).toFixed(3),
+      groundLuma: +mean(seedSamples.map((s) => s.groundLuma)).toFixed(3),
+    };
+    await context.close();
+  }
+  const worst = Math.min(
+    ...Object.values(themes).map((theme) => theme.meanContrast),
+  );
+  check(
+    `${viewportName}: seed contrast on every landing theme`,
+    recordOnly ||
+      (worst >= THRESHOLDS.themeSeedContrast &&
+        Object.entries(themes).every(
+          ([id, theme]) => theme.actualTheme === id && theme.samples > 0,
+        )),
+    { worst, threshold: THRESHOLDS.themeSeedContrast, themes },
+  );
+  return themes;
 }
 
 async function selection(page, viewportName, scale) {
@@ -1092,7 +1190,8 @@ const RENDER_ALONE = (entityId) => {
       if (
         (child.type === "Mesh" || child.type === "Points") &&
         child.name !== "formation-glow" &&
-        !child.name.startsWith("formation-selection")
+        !child.name.startsWith("formation-selection") &&
+        !child.name.startsWith("formation-ground")
       ) {
         child.layers.enable(layer);
         tagged.push(child);
@@ -1773,6 +1872,13 @@ try {
     for (const viewportName of viewportNames)
       report.results[`default-${viewportName}`] =
         await defaultWorld(viewportName);
+  if (sections.has("garden"))
+    for (const viewportName of viewportNames)
+      report.results[`garden-${viewportName}`] =
+        await gardenWorld(viewportName);
+  if (sections.has("themes"))
+    for (const viewportName of viewportNames)
+      report.results[`themes-${viewportName}`] = await themeSeeds(viewportName);
   if (sections.has("reduced")) report.results.reduced = await reducedMotion();
   if (sections.has("bridge"))
     for (const viewportName of viewportNames)
