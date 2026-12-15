@@ -117,10 +117,40 @@ const toLinear = (channel: number) =>
     : Math.pow((channel + 0.055) / 1.055, 2.4);
 
 /**
+ * The one flat colour a collectible's whole body shows, which its body tint
+ * may enrich, or undefined when the body shows anything else. The tint
+ * multiplies the material colour of every part and zeroes whole channels,
+ * so it is only safe when every vertex has that one colour: never a
+ * flower's green stem and yellow centre, a custom shape's fixed part
+ * colours, a model's own vertex colours, or a texture, surface maps or
+ * per-slot materials.
+ */
+export function emphasisBodyColor(body: {
+  /** The entity's colour, which procedural parts without their own follow. */
+  readonly color: string;
+  /** A tint that recoloured every vertex (a recipe's or a model's). */
+  readonly tint?: string;
+  /**
+   * The procedural build's part colours (undefined follows `color`); left
+   * out for a model, whose vertex colours are its own.
+   */
+  readonly slots?: readonly { readonly color: string | undefined }[];
+  /** A texture, surface maps or per-slot materials cover the body. */
+  readonly mapped: boolean;
+}): string | undefined {
+  if (body.mapped) return undefined;
+  if (body.tint !== undefined) return body.tint;
+  return body.slots?.every(({ color }) => color === undefined)
+    ? body.color
+    : undefined;
+}
+
+/**
  * Linear per-channel multiplier that turns a collectible's own colour into a
  * richer version of its hue (saturated, no lighter than mid-tone), so a pale
  * mint crystal reads as a mint gem on pale-green grass. Greys and invalid
- * colours keep their colour: [1, 1, 1].
+ * colours keep their colour: [1, 1, 1]. Apply it only to a body that shows
+ * this one colour (emphasisBodyColor).
  */
 export function emphasisBodyTint(hex: string): Rgb {
   const rgb = hexToRgb(hex);
@@ -139,10 +169,30 @@ const smoothstep = (edge0: number, edge1: number, value: number) => {
   return t * t * (3 - 2 * t);
 };
 
+const unit = (value: number) => Math.min(1, Math.max(0, value));
+
 /** Ready shapes' contact shadow at its centre. */
 export const CONTACT_SHADE_READY = 0.36;
 /** Seeds' and forming shapes' deeper pool. */
 export const CONTACT_SHADE_SEED = 0.46;
+
+/**
+ * Heights (m) of a shape's base above the ground over which its ground mark
+ * fades out; it is gone at the upper one.
+ */
+export const GROUND_MARK_FADE_HEIGHTS = [1.6, 3] as const;
+
+/**
+ * How much of a shape's ground mark remains at this height of its base above
+ * the ground (1 on the ground, 0 from 3 m up). A mark always lies on the
+ * ground: a shape well above it (a cloud, a sun, a lamp on a tower) leaves
+ * none, rather than a dark disc or a ring floating in the air.
+ */
+export function groundMarkHeightFade(gap: number): number {
+  if (Number.isNaN(gap)) return 0;
+  const [start, end] = GROUND_MARK_FADE_HEIGHTS;
+  return 1 - smoothstep(start, end, gap);
+}
 
 /**
  * Darkness at the centre of a shape's soft contact shadow on the ground, in
@@ -150,9 +200,11 @@ export const CONTACT_SHADE_SEED = 0.46;
  *
  * - Ready shapes get ambient occlusion by how upright they are: a tree or a
  *   rock darkens the grass under it, a pond or a flat path does not. A shape
- *   hovering above the ground casts a lighter one.
+ *   hovering above the ground casts a lighter one. `occlusion` false leaves
+ *   it out (phones and instanced batches skip plain contact shadows).
  * - Seeds and forming shapes (glow 1) get a deeper pool, so a pale seed
  *   reads against pale planets; it fades as the shape solidifies.
+ * - Both fade out with height (groundMarkHeightFade).
  */
 export function contactShadeStrength(
   /** World height of the shape. */
@@ -163,27 +215,46 @@ export function contactShadeStrength(
   gap: number,
   /** Seed and forming glow, 1 while forming and 0 once solid. */
   glow: number,
+  /** Whether a ready shape darkens the ground under it. */
+  occlusion = true,
 ): number {
   const upright =
-    width > 0 && Number.isFinite(height / width)
+    occlusion && width > 0 && Number.isFinite(height / width)
       ? smoothstep(0.12, 0.55, height / width)
       : 0;
   const lift = 1 - 0.55 * smoothstep(0, 1.6, Math.max(0, gap));
-  const occlusion = CONTACT_SHADE_READY * upright * lift;
-  const seed = CONTACT_SHADE_SEED * Math.min(1, Math.max(0, glow));
-  return Math.max(occlusion, seed);
+  const shade = CONTACT_SHADE_READY * upright * lift;
+  const seed = CONTACT_SHADE_SEED * unit(glow);
+  return Math.max(shade, seed) * groundMarkHeightFade(gap);
 }
 
 /** A seed's pool radius as a multiple of its footprint's. */
 const CONTACT_SHADE_SEED_REACH = 3;
+/**
+ * The most a seed's pool spreads past its footprint, in metres: a broad
+ * island base or lake keeps its pool under itself instead of darkening a
+ * field three times its size.
+ */
+export const CONTACT_SHADE_SEED_SPREAD = 2;
 
 /**
- * Radius of the ground mark quad as a multiple of the footprint's: seeds
- * spread a wide pool, a glow ring needs room outside the footprint, and a
- * solid shape's contact shadow stays tight.
+ * World radius of a shape's ground mark along one footprint axis, from that
+ * axis's half width (margin included). A solid shape's contact shadow stays
+ * tight, a glow ring needs room outside the footprint, and a seed spreads a
+ * wider pool: up to three times its footprint, but at most
+ * CONTACT_SHADE_SEED_SPREAD past it.
  */
-export function contactShadeReach(glow: number, emphasized: boolean): number {
-  const t = Math.min(1, Math.max(0, glow));
-  const base = emphasized ? 2.1 : 1.35;
-  return base + (CONTACT_SHADE_SEED_REACH - base) * t;
+export function groundMarkRadius(
+  half: number,
+  /** Seed and forming glow, 1 while forming and 0 once solid. */
+  glow: number,
+  emphasized: boolean,
+): number {
+  const size = Number.isFinite(half) ? Math.max(0, half) : 0;
+  const solid = (emphasized ? 2.1 : 1.35) * size;
+  const seed = Math.min(
+    CONTACT_SHADE_SEED_REACH * size,
+    size + CONTACT_SHADE_SEED_SPREAD,
+  );
+  return solid + (seed - solid) * unit(glow);
 }

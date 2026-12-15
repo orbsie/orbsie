@@ -215,10 +215,12 @@ import {
 import { cloneOwnedGeometry } from "@/lib/owned-geometry";
 import { createTerrainNoiseTexture } from "@/lib/terrain-noise";
 import {
-  contactShadeReach,
   contactShadeStrength,
+  emphasisBodyColor,
   emphasisBodyTint,
   emphasisGlowColor,
+  groundMarkHeightFade,
+  groundMarkRadius,
   worldEmphasis,
   type WorldEmphasis,
 } from "@/lib/world-emphasis";
@@ -1329,6 +1331,8 @@ interface FormationAppearance {
   readonly surface?: CatalogSurfaceTextures;
   readonly slotMaterials?: THREE.MeshStandardMaterial[];
   readonly release?: () => void;
+  /** The one flat colour the whole body shows, if any (emphasisBodyColor). */
+  readonly bodyColor?: string;
 }
 
 // Render can be restarted before a layout effect commits. Keep the initial
@@ -2104,6 +2108,11 @@ function Formation({
     let sourceTexture: THREE.DataTexture | undefined;
     let sourceSurface: CatalogSurfaceTextures | undefined;
     let proceduralParticles: THREE.BufferGeometry | undefined;
+    // What the body's vertex colours are: a tint over every vertex, or the
+    // procedural parts' own colours (a model's are its own).
+    let bodyTint: string | undefined;
+    let bodySlots:
+      readonly { readonly color: string | undefined }[] | undefined;
     if (assetRecipe && asset?.geometry) {
       source = cloneOwnedGeometry(asset.geometry);
       if (!assetRecipe.tint && assetTexture)
@@ -2117,6 +2126,8 @@ function Formation({
       const appearance = proceduralAppearance(recipe, entity.color);
       source = instantiateProceduralGeometry(shared, appearance);
       source.userData.formationArea = shared.area;
+      bodyTint = appearance.tint;
+      bodySlots = shared.slots;
       if (!(wholeMaps && wholeSurface))
         proceduralParticles = instantiateProceduralParticles(
           shared,
@@ -2139,6 +2150,7 @@ function Formation({
         for (let i = 0; i < colors.count; i++)
           colors.setXYZ(i, tint.r, tint.g, tint.b);
         colors.needsUpdate = true;
+        bodyTint = assetRecipe.tint;
       }
       const sampledColors = source.getAttribute("formationColor");
       if (sampledColors) {
@@ -2160,19 +2172,21 @@ function Formation({
           max: box.max.toArray(),
         });
     }
+    const slotMaterials =
+      slotSpans && loadedSurfaceMaps
+        ? formationSlotMaterials(source, slotSpans, loadedSurfaceMaps, material)
+        : undefined;
     const nextAppearance = {
       geometry: source,
       texture: sourceTexture,
       surface: sourceSurface,
-      slotMaterials:
-        slotSpans && loadedSurfaceMaps
-          ? formationSlotMaterials(
-              source,
-              slotSpans,
-              loadedSurfaceMaps,
-              material,
-            )
-          : undefined,
+      slotMaterials,
+      bodyColor: emphasisBodyColor({
+        color: entity.color,
+        tint: bodyTint,
+        slots: bodySlots,
+        mapped: Boolean(sourceTexture || sourceSurface || slotMaterials),
+      }),
     } satisfies FormationAppearance;
     let nextParticles: THREE.BufferGeometry;
     try {
@@ -2559,18 +2573,31 @@ function Formation({
   const halo = useRef<THREE.Mesh>(null);
   // Collectibles glint in a vivid version of their own hue, and collectibles
   // and goals ring the ground in it (renderer only).
-  const glowHex = emphasisGlowColor(paletteColor ?? entity.color);
+  const glowHex = emphasisGlowColor(
+    paletteColor ?? appearance.bodyColor ?? entity.color,
+  );
   const collectibleEmissive = useMemo(
     () => new THREE.Color(glowHex),
     [glowHex],
   );
-  const bodyHex = paletteColor ?? entity.color;
+  // The body takes a richer version of its hue only when it shows that one
+  // colour: the tint multiplies every part, so part colours, a texture or a
+  // palette colour mixed over the body would be discoloured.
+  const bodyHex = paletteColor ? undefined : appearance.bodyColor;
   const collectibleBody = useMemo(
-    () => new THREE.Color(...emphasisBodyTint(bodyHex)),
+    () =>
+      bodyHex === undefined
+        ? UNTINTED_BODY
+        : new THREE.Color(...emphasisBodyTint(bodyHex)),
     [bodyHex],
   );
   const groundMark = useRef<THREE.Mesh>(null);
   const groundMarkMaterial = useMemo(() => createGroundMarkMaterial(), []);
+  // Phones (coarse pointers, which also take the smaller shadow map) skip
+  // plain contact shadows: each is one more blended draw.
+  const [plainGroundMarksSkipped] = useState(
+    () => matchMedia("(pointer: coarse)").matches,
+  );
   useEffect(() => () => groundMarkMaterial.dispose(), [groundMarkMaterial]);
   useLayoutEffect(() => {
     groundMarkMaterial.uniforms.uGlowColor.value.setStyle(
@@ -2646,7 +2673,7 @@ function Formation({
     }
   }, -0.5);
   // Static batches sample the completed Formation pose at frame priority zero.
-  useFrame(({ clock, camera, size, gl }, dt) => {
+  useFrame(({ clock, camera, size, gl, scene }, dt) => {
     progress.current.value = Math.min(
       1,
       progress.current.value + dt / (reduced() ? 0.02 : 0.9),
@@ -2969,55 +2996,74 @@ function Formation({
         !entity.attachment &&
         entity.geometry?.kind !== "decal"
       ) {
-        // Like the selection halo: a hovering shape marks the ground under
-        // it, a shape standing higher up marks its own base.
+        // The mark lies on the ground under the shape and fades out as the
+        // shape's base rises from 1.6 to 3 m: a cloud or a lamp on a tower
+        // leaves no disc or ring floating in the air.
         const pose = group.current.matrix.elements;
         const hierarchicalPose = !group.current.matrixAutoUpdate;
         const { scale } = group.current;
         const sx = poseAxisScale(hierarchicalPose, pose, 0, scale.x);
         const sy = poseAxisScale(hierarchicalPose, pose, 4, scale.y);
         const sz = poseAxisScale(hierarchicalPose, pose, 8, scale.z);
-        // A tilted pose has no flat footprint on the ground: the local up
-        // axis must stay within about 18 degrees of world up.
+        // A tilted or upside-down pose has no flat footprint on the ground:
+        // the local up axis must stay within about 18 degrees of world up.
         const { x: qx, z: qz } = group.current.quaternion;
         const upright =
-          (hierarchicalPose
-            ? Math.abs(pose[5]) / sy
-            : 1 - 2 * (qx * qx + qz * qz)) > 0.95;
+          (hierarchicalPose ? pose[5] / sy : 1 - 2 * (qx * qx + qz * qz)) >
+          0.95;
         const groupY = hierarchicalPose ? pose[13] : group.current.position.y;
         const gap = groupY + footprint.base * sy;
         const halfX = footprint.halfX * sx;
         const halfZ = footprint.halfZ * sz;
-        // Fade in with the terrain during the descent.
-        const terrain = smoothTransition(
+        // Fade in with the terrain during the descent, and into authored
+        // horizon fog with the shape (the mark's own shader takes no fog).
+        let fade = smoothTransition(
           parcelTransitionController.snapshot.progress,
           0.5,
           0.94,
         );
+        if (scene.fog instanceof THREE.Fog) {
+          const world = group.current.matrixWorld.elements;
+          const view = camera.matrixWorldInverse.elements;
+          const depth = -(
+            view[2] * world[12] +
+            view[6] * world[13] +
+            view[10] * world[14] +
+            view[14]
+          );
+          fade *=
+            1 -
+            THREE.MathUtils.smoothstep(depth, scene.fog.near, scene.fog.far);
+        }
+        const emphasized = emphasis !== undefined && entity.stage === "ready";
+        // Phones, and catalog copies drawn in one instanced batch, skip the
+        // plain contact shadow under a solid shape: it costs a blended draw
+        // per shape. Seeds keep their pool and collectibles and goals their
+        // ring (and the shadow under it, which then costs nothing more).
+        const occlusion =
+          emphasized ||
+          (!plainGroundMarksSkipped && !catalogInstances?.has(entity.id));
         const shade =
           contactShadeStrength(
             footprint.height * sy,
             2 * Math.max(halfX, halfZ),
             gap,
             glow,
-          ) * terrain;
-        const emphasized = emphasis !== undefined && entity.stage === "ready";
+            occlusion,
+          ) * fade;
         const ring = emphasized
-          ? (0.8 + 0.2 * pulse) * (1 - glow) * terrain
+          ? (0.8 + 0.2 * pulse) * (1 - glow) * groundMarkHeightFade(gap) * fade
           : 0;
         shown = upright && (shade > 0.004 || ring > 0.004);
         if (shown) {
-          const reach = contactShadeReach(glow, emphasized);
-          mark.scale.set(
-            ((halfX + GROUND_MARK_MARGIN) * reach) / sx,
-            ((halfZ + GROUND_MARK_MARGIN) * reach) / sz,
-            1,
-          );
+          const markHalfX = halfX + GROUND_MARK_MARGIN;
+          const markHalfZ = halfZ + GROUND_MARK_MARGIN;
+          const radiusX = groundMarkRadius(markHalfX, glow, emphasized);
+          const radiusZ = groundMarkRadius(markHalfZ, glow, emphasized);
+          mark.scale.set(radiusX / sx, radiusZ / sz, 1);
           mark.position.set(
             footprint.centreX,
-            gap < SELECTION_HALO_GROUND_REACH
-              ? (GROUND_MARK_LIFT - groupY) / sy
-              : footprint.base + GROUND_MARK_LIFT / sy,
+            (GROUND_MARK_LIFT - groupY) / sy,
             footprint.centreZ,
           );
           const uniforms = groundMarkMaterial.uniforms;
@@ -3026,7 +3072,12 @@ function Formation({
           // broad, flat disc around it.
           uniforms.uCore.value = THREE.MathUtils.lerp(0.2, 0.5, glow);
           uniforms.uGlow.value = ring;
-          uniforms.uRing.value = Math.min(0.86, 1.18 / reach);
+          // The ring sits just outside the footprint.
+          uniforms.uRing.value = Math.min(
+            0.86,
+            (1.18 * Math.max(markHalfX, markHalfZ)) /
+              Math.max(radiusX, radiusZ, 1e-3),
+          );
         }
       }
       mark.visible = shown;

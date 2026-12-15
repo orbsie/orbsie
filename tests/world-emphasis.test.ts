@@ -1,14 +1,19 @@
 import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import type { GameProgram } from "../src/lib/game-program";
+import { proceduralGeometrySource } from "../src/lib/procedural-geometry-cache";
+import type { Entity } from "../src/lib/protocol";
 import {
   CONTACT_SHADE_READY,
   CONTACT_SHADE_SEED,
-  contactShadeReach,
+  CONTACT_SHADE_SEED_SPREAD,
   contactShadeStrength,
   EMPHASIS_NEUTRAL_GLOW,
+  emphasisBodyColor,
   emphasisBodyTint,
   emphasisGlowColor,
+  groundMarkHeightFade,
+  groundMarkRadius,
   worldEmphasis,
 } from "../src/lib/world-emphasis";
 
@@ -133,6 +138,98 @@ describe("emphasis colours", () => {
     }
   });
 
+  describe("which bodies the tint may enrich", () => {
+    const procedural = (recipe: Entity["geometry"], color = "#f4c2c2") => ({
+      color,
+      slots: proceduralGeometrySource(recipe).slots,
+      mapped: false,
+    });
+
+    it("enriches a single-colour procedural body in the entity's colour", () => {
+      expect(
+        emphasisBodyColor(
+          procedural({ kind: "crystal", detail: "refined" }, "#a1f0d7"),
+        ),
+      ).toBe("#a1f0d7");
+      // A custom shape whose parts all follow the entity colour.
+      expect(
+        emphasisBodyColor(
+          procedural({
+            kind: "custom",
+            detail: "refined",
+            parts: [
+              { shape: "box", position: [0, 0, 0], scale: [1, 1, 1] },
+              { shape: "sphere", position: [0, 1, 0], scale: [0.5, 0.5, 0.5] },
+            ],
+          } as Entity["geometry"]),
+        ),
+      ).toBe("#f4c2c2");
+    });
+
+    it("leaves a flower's stem, leaves and centre their own colours", () => {
+      expect(
+        emphasisBodyColor(procedural({ kind: "flower", detail: "refined" })),
+      ).toBeUndefined();
+      for (const kind of ["mushroom", "tree", "arch"] as const)
+        expect(
+          emphasisBodyColor(procedural({ kind, detail: "refined" })),
+        ).toBeUndefined();
+    });
+
+    it("leaves a multi-part custom shape with its own part colours alone", () => {
+      expect(
+        emphasisBodyColor(
+          procedural({
+            kind: "custom",
+            detail: "refined",
+            parts: [
+              { shape: "box", position: [0, 0, 0], scale: [1, 1, 1] },
+              {
+                shape: "sphere",
+                position: [0, 1, 0],
+                scale: [0.5, 0.5, 0.5],
+                color: "#3b6e2f",
+              },
+            ],
+          } as Entity["geometry"]),
+        ),
+      ).toBeUndefined();
+    });
+
+    it("enriches the tint when one recolours every part", () => {
+      expect(
+        emphasisBodyColor({
+          ...procedural({ kind: "flower", detail: "refined" }),
+          tint: "#8fd3ff",
+        }),
+      ).toBe("#8fd3ff");
+      // An untextured model tinted whole.
+      expect(
+        emphasisBodyColor({ color: "#ffffff", tint: "#8fd3ff", mapped: false }),
+      ).toBe("#8fd3ff");
+    });
+
+    it("leaves textured, surfaced and untinted models alone", () => {
+      // A catalog or generated model's own vertex colours.
+      expect(
+        emphasisBodyColor({ color: "#a1f0d7", mapped: false }),
+      ).toBeUndefined();
+      // A texture, surface maps or slot materials over any body.
+      expect(
+        emphasisBodyColor({ color: "#a1f0d7", mapped: true }),
+      ).toBeUndefined();
+      expect(
+        emphasisBodyColor({
+          ...procedural({ kind: "crystal", detail: "refined" }),
+          mapped: true,
+        }),
+      ).toBeUndefined();
+      expect(
+        emphasisBodyColor({ color: "#a1f0d7", tint: "#8fd3ff", mapped: true }),
+      ).toBeUndefined();
+    });
+  });
+
   it("leaves greys, invalid colours and already rich colours as they are", () => {
     expect(emphasisBodyTint("#808080")).toEqual([1, 1, 1]);
     expect(emphasisBodyTint("not a colour")).toEqual([1, 1, 1]);
@@ -153,10 +250,40 @@ describe("contact shade", () => {
   it("lightens the contact shadow of a hovering shape", () => {
     const grounded = contactShadeStrength(1, 1, 0, 0);
     const hovering = contactShadeStrength(1, 1, 0.8, 0);
-    const high = contactShadeStrength(1, 1, 5, 0);
+    const higher = contactShadeStrength(1, 1, 2, 0);
     expect(hovering).toBeLessThan(grounded);
-    expect(high).toBeLessThan(hovering);
-    expect(high).toBeGreaterThan(0);
+    expect(higher).toBeLessThan(hovering);
+    expect(higher).toBeGreaterThan(0);
+  });
+
+  it("leaves no shadow or pool under a shape high above the ground", () => {
+    // A cloud, a sun or a lamp on a tower: nothing floats in the air.
+    for (const glow of [0, 0.5, 1]) {
+      expect(contactShadeStrength(4, 2, 3, glow)).toBe(0);
+      expect(contactShadeStrength(4, 2, 10, glow)).toBe(0);
+    }
+    expect(groundMarkHeightFade(0)).toBe(1);
+    expect(groundMarkHeightFade(-0.5)).toBe(1);
+    expect(groundMarkHeightFade(1.6)).toBe(1);
+    expect(groundMarkHeightFade(3)).toBe(0);
+    expect(groundMarkHeightFade(Number.NaN)).toBe(0);
+    // Continuous, so a vertical mover's mark never jumps.
+    let previous = 1;
+    for (let gap = 0; gap <= 3.2; gap += 0.05) {
+      const fade = groundMarkHeightFade(gap);
+      expect(fade).toBeLessThanOrEqual(previous);
+      expect(previous - fade).toBeLessThan(0.06);
+      previous = fade;
+    }
+  });
+
+  it("drops the plain contact shadow but keeps the seed pool when occlusion is off", () => {
+    expect(contactShadeStrength(3, 2, 0, 0, false)).toBe(0);
+    expect(contactShadeStrength(3, 2, 0, 1, false)).toBe(CONTACT_SHADE_SEED);
+    expect(contactShadeStrength(3, 2, 0, 0.5, false)).toBeCloseTo(
+      CONTACT_SHADE_SEED / 2,
+      5,
+    );
   });
 
   it("gives seeds a deeper pool that fades as the shape solidifies", () => {
@@ -175,12 +302,36 @@ describe("contact shade", () => {
   });
 
   it("spreads seeds and emphasized shapes wider than a plain contact shadow", () => {
-    expect(contactShadeReach(0, false)).toBeLessThan(
-      contactShadeReach(0, true),
+    expect(groundMarkRadius(0.5, 0, false)).toBeLessThan(
+      groundMarkRadius(0.5, 0, true),
     );
-    expect(contactShadeReach(1, false)).toBe(contactShadeReach(1, true));
-    expect(contactShadeReach(0.5, false)).toBeGreaterThan(
-      contactShadeReach(0, false),
+    expect(groundMarkRadius(0.5, 1, false)).toBe(
+      groundMarkRadius(0.5, 1, true),
     );
+    expect(groundMarkRadius(0.5, 0.5, false)).toBeGreaterThan(
+      groundMarkRadius(0.5, 0, false),
+    );
+    // A small seed's pool is three times its footprint.
+    expect(groundMarkRadius(0.6, 1, false)).toBeCloseTo(1.8, 5);
+  });
+
+  it("keeps a broad seed's pool within a few metres of its footprint", () => {
+    // A 40 m island base or lake: no 120 m dark disc while it forms.
+    for (const half of [5, 20.12, 200]) {
+      const pool = groundMarkRadius(half, 1, false);
+      expect(pool).toBeLessThanOrEqual(half + CONTACT_SHADE_SEED_SPREAD);
+      expect(pool).toBeGreaterThan(half);
+      for (const glow of [0, 0.25, 0.5, 0.75, 1])
+        expect(groundMarkRadius(half, glow, false)).toBeLessThanOrEqual(
+          Math.max(half * 1.35, half + CONTACT_SHADE_SEED_SPREAD) + 1e-9,
+        );
+    }
+    // Everyday seeds up to 2 m across keep their full pool.
+    expect(groundMarkRadius(1, 1, false)).toBeCloseTo(3, 5);
+  });
+
+  it("survives degenerate mark sizes", () => {
+    for (const half of [0, -1, Number.NaN])
+      expect(groundMarkRadius(half, 1, true)).toBe(0);
   });
 });
