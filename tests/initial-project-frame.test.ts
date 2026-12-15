@@ -4,6 +4,7 @@ import {
   isExistingProjectFrameOpen,
   initialProjectFrameSettlement,
   isInitialProjectFrameBuildStart,
+  planFollowConstruction,
   type InitialProjectFrameLifecycle,
   type InitialProjectFrameSettlement,
 } from "../src/lib/initial-project-frame";
@@ -372,6 +373,139 @@ describe("following construction", () => {
         frameViewport: desktopSafe,
       }),
     ).toBeUndefined();
+  });
+
+  it("keeps a user-navigated view during a follow-up build", () => {
+    // The user framed one object, then asked for an addition far away.
+    const framed = createWorldNavigationState({
+      target: [10, 0, 10],
+      distance: 8,
+      heading: 0.4,
+    });
+    const plan = planFollowConstruction({
+      navigation: framed,
+      userNavigated: true,
+      newWorld: false,
+      recentered: false,
+      bounds: [seed(60, -40)],
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(plan).toEqual({});
+    // The same holds while a new world builds once the user takes the view.
+    expect(
+      planFollowConstruction({
+        navigation: createWorldNavigationState(),
+        userNavigated: true,
+        newWorld: true,
+        recentered: false,
+        bounds: [seed(30, 0)],
+        ...projection,
+        frameViewport: desktopSafe,
+      }),
+    ).toEqual({});
+  });
+
+  it("only zooms out for a follow-up build the user has not navigated", () => {
+    const overview = createWorldNavigationState({ target: [4, 0, 0] });
+    const nearby = planFollowConstruction({
+      navigation: overview,
+      userNavigated: false,
+      newWorld: false,
+      recentered: false,
+      bounds: [seed(-14, 0)],
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(nearby.centering).toBeUndefined();
+    expect(nearby.follow?.type).toBe("transform_view");
+    const zoomed = applyWorldNavigationCommand(overview, nearby.follow!);
+    expect(zoomed.distance).toBeGreaterThan(overview.distance);
+    expect(
+      worldNavigationBoundsInsideFrame(
+        zoomed,
+        seed(-14, 0),
+        projection.viewportAspect,
+        projection.verticalFovRadians,
+        desktopSafe,
+      ),
+    ).toBe(true);
+    // Too far for a modest zoom-out: the view is left alone, not re-centered.
+    expect(
+      planFollowConstruction({
+        navigation: overview,
+        userNavigated: false,
+        newWorld: false,
+        recentered: false,
+        bounds: [seed(400, 0)],
+        ...projection,
+        frameViewport: desktopSafe,
+      }),
+    ).toEqual({ centering: undefined, follow: undefined });
+    expect(
+      followConstructionCommand({
+        navigation: overview,
+        bounds: [seed(400, 0)],
+        ...projection,
+        frameViewport: desktopSafe,
+        recenter: false,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("centers a new world's parcel in the safe rect before following it", () => {
+    const origin: WorldNavigationBounds = { min: [0, 0, 0], max: [0, 0, 0] };
+    const start = createWorldNavigationState();
+    const plan = planFollowConstruction({
+      navigation: start,
+      userNavigated: false,
+      newWorld: true,
+      recentered: false,
+      bounds: [],
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(plan.follow).toBeUndefined();
+    expect(plan.centering?.type).toBe("frame_content");
+    const centered = applyWorldNavigationCommand(start, plan.centering!);
+    expect(centered.distance).toBe(start.distance);
+    expect(centered.heading).toBe(start.heading);
+    const ndc = worldNavigationProjectBounds(
+      centered,
+      origin,
+      projection.viewportAspect,
+      projection.verticalFovRadians,
+    )!;
+    expect(ndc.left).toBeCloseTo((desktopSafe.left + desktopSafe.right) / 2, 6);
+    expect(ndc.top).toBeCloseTo((desktopSafe.bottom + desktopSafe.top) / 2, 6);
+    // Once centered (or after following re-centered), it stays put.
+    for (const [navigation, recentered] of [
+      [centered, false],
+      [start, true],
+    ] as const)
+      expect(
+        planFollowConstruction({
+          navigation,
+          userNavigated: false,
+          newWorld: true,
+          recentered,
+          bounds: [],
+          ...projection,
+          frameViewport: desktopSafe,
+        }).centering,
+      ).toBeUndefined();
+    // Hidden seeds are followed from the centered pose.
+    const following = planFollowConstruction({
+      navigation: start,
+      userNavigated: false,
+      newWorld: true,
+      recentered: false,
+      bounds: [seed(-30, 0), seed(30, 0)],
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(following.centering?.type).toBe("frame_content");
+    expect(following.follow).toBeDefined();
   });
 
   it("projects bounds behind the camera as outside", () => {

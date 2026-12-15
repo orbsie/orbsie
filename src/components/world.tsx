@@ -112,8 +112,8 @@ import {
   worldNavigationFarPlane,
   worldNavigationFollowState,
   worldNavigationHeadingDelta,
-  worldNavigationProjectBounds,
   WorldNavigationMotion,
+  type WorldNavigationMotionMode,
   type WorldNavigationProjectState,
   type WorldNavigationCommand,
   type WorldNavigationVec3,
@@ -130,10 +130,10 @@ import {
   type EditorFrameViewport,
 } from "@/lib/editor-frame-viewport";
 import {
-  followConstructionCommand,
   initialProjectFrameSettlement,
   isExistingProjectFrameOpen,
   isInitialProjectFrameBuildStart,
+  planFollowConstruction,
   type InitialProjectFrameAttempt,
   type InitialProjectFrameLifecycle,
 } from "@/lib/initial-project-frame";
@@ -3096,6 +3096,8 @@ type NavigationDispatchOptions = Readonly<{
    * "discrete" (default): eased and committed immediately.
    */
   input?: "discrete" | "gesture" | "wheel";
+  /** Overrides how the renderer presents the move (see `input`). */
+  motion?: WorldNavigationMotionMode;
 }>;
 type NavigationDispatch = (
   command: WorldNavigationCommand,
@@ -4057,6 +4059,10 @@ const Scene = memo(function Scene({
     const settledAttribute = navigationSettled ? "true" : "false";
     if (gl.domElement.dataset.navigationSettled !== settledAttribute)
       gl.domElement.dataset.navigationSettled = settledAttribute;
+    // Browser checks read the descent's final frame from this flag.
+    const descentAttribute = snapshot.progress >= 1 ? "true" : "false";
+    if (gl.domElement.dataset.descentComplete !== descentAttribute)
+      gl.domElement.dataset.descentComplete = descentAttribute;
     const terrainSource = terrainSourceRef.current;
     if (
       terrainSource.navigation !== displayedNavigation ||
@@ -4123,8 +4129,9 @@ const Scene = memo(function Scene({
         !initialized.current ||
         camera.view?.enabled)
     ) {
-      // Descent destination: the displayed editor pose, which already places
-      // the parcel center in the unobscured canvas once the layout settles.
+      // Descent destination: the displayed editor pose. A new world aims it
+      // at the unobscured canvas as the descent starts (follow construction),
+      // so the parcel center lands beside the panel or above the sheet.
       const landingPose = worldNavigationCameraPose(displayedNavigation);
       applyLandingOrbCamera(
         camera,
@@ -4596,8 +4603,26 @@ type NavigationHud = {
 const NAVIGATION_HUD_INTERVAL_MS = 125;
 /** A wheel or gesture that pauses this long commits its view to React. */
 const NAVIGATION_COMMIT_IDLE_MS = 160;
+/** Following construction gathers a burst of reservations this long... */
+const FOLLOW_CONSTRUCTION_DEBOUNCE_MS = 250;
+/** ...but never holds a new object out of view longer than this. */
+const FOLLOW_CONSTRUCTION_MAX_WAIT_MS = 500;
 /** Heading beyond which the compass offers a way back to north. */
 const COMPASS_VISIBLE_RADIANS = Math.PI / 180;
+
+/** The composer moving between layouts counts where it will come to rest. */
+function restingComposerRect(element: Element) {
+  if (!element.hasAttribute("data-parcel-moving")) return undefined;
+  const box = parcelTransitionController.uiDestination;
+  return (
+    box && {
+      left: box.x,
+      top: box.y,
+      right: box.x + box.width,
+      bottom: box.y + box.height,
+    }
+  );
+}
 
 function createNavigationHud(
   initial: EditorNavigationProjectState,
@@ -5130,6 +5155,7 @@ function World({
         framesSelection = false,
         keepsOverview = false,
         input = "discrete",
+        motion,
       } = {},
     ) => {
       const pendingInitialFrame = pendingInitialFrameRef.current;
@@ -5197,7 +5223,7 @@ function World({
           navigationMotion.retarget(
             projectId,
             navigation,
-            input === "gesture" ? "instant" : "ease",
+            motion ?? (input === "gesture" ? "instant" : "ease"),
           );
           // Report a started move at once rather than at the next frame, so
           // automation that waits for a settled view sees this one.
@@ -5413,10 +5439,10 @@ function World({
     )
       return;
     const host = frameAnchorRef.current?.parentElement;
-    // The composer moves into place during descent; wait for its layout.
-    if (!host || host.closest(".app")?.querySelector("[data-parcel-moving]"))
-      return;
-    const viewport = measureEditorFrameViewport(host);
+    if (!host) return;
+    // During the descent the composer moves into place; frame against where
+    // it will rest, so the parcel lands centered instead of sliding later.
+    const viewport = measureEditorFrameViewport(host, restingComposerRect);
     if (!viewport) return;
     const current = worldNavigationForProject(
       projectId,
@@ -5424,66 +5450,40 @@ function World({
       initialNavigationDistance,
       authoredCamera,
     );
-    const verticalFovRadians = (43 * Math.PI) / 180;
     const boundsByEntity = worldNavigationBoundsByEntity(scene);
-    const bounds = scene.entities.flatMap(({ id }) => {
-      if (follow.baseline.has(id)) return [];
-      const box = boundsByEntity.get(id);
-      return box ? [box] : [];
+    const plan = planFollowConstruction({
+      navigation: current.navigation,
+      userNavigated: current.userNavigated,
+      newWorld: follow.baseline.size === 0,
+      recentered: follow.moved,
+      bounds: scene.entities.flatMap(({ id }) => {
+        if (follow.baseline.has(id)) return [];
+        const box = boundsByEntity.get(id);
+        return box ? [box] : [];
+      }),
+      verticalFovRadians: (43 * Math.PI) / 180,
+      ...viewport,
     });
-    // Descent destination for a new world: the parcel center lands in the
-    // middle of the canvas left unobscured by the chat panel or sheet.
-    let centering: WorldNavigationCommand | undefined;
-    let basis = current.navigation;
-    if (follow.baseline.size === 0 && !follow.moved) {
-      const { frameViewport, viewportAspect } = viewport;
-      const origin = worldNavigationProjectBounds(
-        current.navigation,
-        { min: [0, 0, 0], max: [0, 0, 0] },
-        viewportAspect,
-        verticalFovRadians,
-      );
-      const centerX = (frameViewport.left + frameViewport.right) / 2;
-      const centerY = (frameViewport.bottom + frameViewport.top) / 2;
-      if (
-        !origin ||
-        Math.abs(origin.left - centerX) >= 0.02 ||
-        Math.abs(origin.bottom - centerY) >= 0.02
-      ) {
-        centering = {
-          type: "frame_content",
-          committedEntityBounds: [{ min: [0, 0, 0], max: [0, 0, 0] }],
-          verticalFovRadians,
-          ...viewport,
-          minimumDistance: current.navigation.distance,
-        };
-        try {
-          basis = applyWorldNavigationCommand(basis, centering);
-        } catch {
-          centering = undefined;
-        }
-      }
-    }
-    // Following only zooms out or re-centers when new work would be hidden.
-    const command =
-      bounds.length > 0
-        ? followConstructionCommand({
-            navigation: basis,
-            bounds,
-            verticalFovRadians,
-            ...viewport,
-          })
-        : undefined;
-    if (centering)
-      dispatchNavigation(centering, {
+    if (plan.centering)
+      dispatchNavigation(plan.centering, {
+        userInitiated: false,
+        keepsOverview: true,
+        // Before the descent visibly starts, aim its destination outright,
+        // so the descent itself is unchanged and lands on the safe center.
+        motion:
+          state.phase === "descending" &&
+          parcelTransitionController.snapshot.progress < 0.01
+            ? "instant"
+            : undefined,
+      });
+    if (plan.follow) {
+      // Zooming out about the safe center keeps the parcel centered; a
+      // re-center on new objects ends the parcel centering for this build.
+      if (plan.follow.type === "frame_content") follow.moved = true;
+      dispatchNavigation(plan.follow, {
         userInitiated: false,
         keepsOverview: true,
       });
-    if (command) {
-      // Zooming out about the safe center keeps the parcel centered; a
-      // re-center on new objects ends the parcel centering for this build.
-      if (command.type === "frame_content") follow.moved = true;
-      dispatchNavigation(command, { userInitiated: false });
     }
   }, [
     authoredCamera,
@@ -5500,15 +5500,21 @@ function World({
     const now = performance.now();
     pending.firstRequest ??= now;
     if (pending.timer !== undefined) clearTimeout(pending.timer);
-    // Debounce bursts of reservations by about half a second, but never
-    // hold a new object out of view for more than 0.8 s.
+    // Debounce bursts of reservations by a quarter second, but never hold a
+    // new object out of view for more than half a second before moving.
     pending.timer = setTimeout(
       () => {
         pending.timer = undefined;
         pending.firstRequest = undefined;
         runFollowConstruction();
       },
-      Math.max(0, Math.min(450, pending.firstRequest + 800 - now)),
+      Math.max(
+        0,
+        Math.min(
+          FOLLOW_CONSTRUCTION_DEBOUNCE_MS,
+          pending.firstRequest + FOLLOW_CONSTRUCTION_MAX_WAIT_MS - now,
+        ),
+      ),
     );
   }, [runFollowConstruction]);
   useEffect(
@@ -5520,6 +5526,14 @@ function World({
     },
     [],
   );
+  // A new world's descent starts aimed at the unobscured canvas.
+  const aimedDescentRef = useRef<string | undefined>(undefined);
+  useEffect(() => {
+    if (!building || phase !== "descending") return;
+    if (aimedDescentRef.current === projectId) return;
+    aimedDescentRef.current = projectId;
+    runFollowConstruction();
+  }, [building, phase, projectId, runFollowConstruction]);
   useEffect(() => {
     if (!building || playing || phase === "landing") return;
     scheduleFollowConstruction();

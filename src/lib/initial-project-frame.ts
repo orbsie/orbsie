@@ -1,6 +1,7 @@
 import {
   applyWorldNavigationCommand,
   worldNavigationBoundsInsideFrame,
+  worldNavigationSafeViewportTarget,
   type WorldNavigationBounds,
   type WorldNavigationCommand,
   type WorldNavigationFrameViewport,
@@ -88,6 +89,11 @@ export type FollowConstructionInput = Readonly<{
   frameViewport: WorldNavigationFrameViewport;
   /** Authored composition distance the camera must not move inside of. */
   minimumDistance?: number;
+  /**
+   * Allow a frame_content that re-centers on the new objects when zooming
+   * out is not enough. Defaults to true; a follow-up edit only zooms out.
+   */
+  recenter?: boolean;
 }>;
 
 /** Largest zoom-out that following tries before it re-centers instead. */
@@ -175,6 +181,7 @@ export function followConstructionCommand(
       )
         return zoom;
     }
+    if (input.recenter === false) return undefined;
     const command: WorldNavigationCommand = {
       type: "frame_content",
       committedEntityBounds: [union],
@@ -190,4 +197,93 @@ export function followConstructionCommand(
   } catch {
     return undefined;
   }
+}
+
+export type FollowConstructionPlanInput = Readonly<{
+  /** Current authoritative (goal) navigation. */
+  navigation: WorldNavigationState;
+  /** The user has moved this project's view, during this build or before. */
+  userNavigated: boolean;
+  /** The build started from an empty world: a new world's first build. */
+  newWorld: boolean;
+  /** Following already re-centered this build on its new objects. */
+  recentered: boolean;
+  /** World bounds of entities reserved or committed during this build. */
+  bounds: readonly WorldNavigationBounds[];
+  viewportAspect: number;
+  verticalFovRadians: number;
+  /** Unobscured canvas rectangle from measureEditorFrameViewport. */
+  frameViewport: WorldNavigationFrameViewport;
+}>;
+
+export type FollowConstructionPlan = Readonly<{
+  /** Puts a new world's parcel center in the middle of the safe rectangle. */
+  centering?: WorldNavigationCommand;
+  /** Brings hidden new objects into the safe rectangle. */
+  follow?: WorldNavigationCommand;
+}>;
+
+/** Parcel offset from the safe center, as a fraction of view distance. */
+const FOLLOW_CENTER_TOLERANCE = 0.01;
+const PARCEL_CENTER: WorldNavigationBounds = {
+  min: [0, 0, 0],
+  max: [0, 0, 0],
+};
+
+/**
+ * What following construction does next. A view the user has moved in this
+ * project is never touched. A new world first centers its parcel in the
+ * unobscured canvas (the descent lands there), then follows its objects by
+ * zooming out or, if that is not enough, re-centering on them. A follow-up
+ * edit to an existing world only zooms out, so a view that frames part of the
+ * world is not pulled elsewhere.
+ */
+export function planFollowConstruction(
+  input: FollowConstructionPlanInput,
+): FollowConstructionPlan {
+  if (input.userNavigated) return {};
+  const projection = {
+    viewportAspect: input.viewportAspect,
+    verticalFovRadians: input.verticalFovRadians,
+    frameViewport: input.frameViewport,
+  };
+  let basis = input.navigation;
+  let centering: WorldNavigationCommand | undefined;
+  if (input.newWorld && !input.recentered) {
+    try {
+      const target = worldNavigationSafeViewportTarget(
+        basis,
+        [0, 0, 0],
+        input.viewportAspect,
+        input.verticalFovRadians,
+        input.frameViewport,
+      );
+      const offset = Math.hypot(
+        target[0] - basis.target[0],
+        target[1] - basis.target[1],
+        target[2] - basis.target[2],
+      );
+      if (offset > FOLLOW_CENTER_TOLERANCE * basis.distance) {
+        // The same image-plane shift at the current distance, as a command.
+        const command: WorldNavigationCommand = {
+          type: "frame_content",
+          committedEntityBounds: [PARCEL_CENTER],
+          ...projection,
+          minimumDistance: basis.distance,
+        };
+        basis = applyWorldNavigationCommand(basis, command);
+        centering = command;
+      }
+    } catch {
+      basis = input.navigation;
+      centering = undefined;
+    }
+  }
+  const follow = followConstructionCommand({
+    navigation: basis,
+    bounds: input.bounds,
+    ...projection,
+    recenter: input.newWorld,
+  });
+  return { centering, follow };
 }

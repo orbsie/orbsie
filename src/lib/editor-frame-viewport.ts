@@ -75,7 +75,15 @@ export function editorFrameViewport(
   };
 }
 
-export function measureEditorFrameViewport(host: HTMLElement) {
+/**
+ * Measure the unobscured canvas. `restingRect` may report where a moving
+ * overlay will come to rest (such as the composer during the descent), so
+ * the result does not depend on how far that move has progressed.
+ */
+export function measureEditorFrameViewport(
+  host: HTMLElement,
+  restingRect?: (element: Element) => FrameRect | undefined,
+) {
   const canvas = (host.querySelector("canvas") ?? host).getBoundingClientRect();
   const editor = host.closest(editorSelector);
   if (!editor) return editorFrameViewport(canvas, canvas, []);
@@ -95,7 +103,7 @@ export function measureEditorFrameViewport(host: HTMLElement) {
     (element) => {
       const style = getComputedStyle(element);
       return style.visibility === "visible" && Number(style.opacity) > 0
-        ? [element.getBoundingClientRect()]
+        ? [restingRect?.(element) ?? element.getBoundingClientRect()]
         : [];
     },
   );
