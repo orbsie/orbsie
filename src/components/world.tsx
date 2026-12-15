@@ -49,7 +49,15 @@ import {
   type SceneReviewSourceState,
 } from "@/lib/scene-review-capture";
 import type { Entity, Project } from "@/lib/protocol";
-import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
+import {
+  GameSession,
+  GAME_RULES_RESTART_NOTICE,
+  type GameSessionSnapshot,
+} from "@/lib/game-session";
+import {
+  WEBGL_CONTEXT_RESTORE_DELAY_MS,
+  WebGLContextRecovery,
+} from "@/lib/webgl-context-recovery";
 import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
 import {
@@ -280,33 +288,46 @@ function pointerIdFromEvent(event: Event): number | undefined {
   const pointerId = (event as PointerEvent).pointerId;
   return Number.isInteger(pointerId) && pointerId >= 0 ? pointerId : undefined;
 }
+type AdaptiveRenderBudgets = { world: RenderBudget; landing: RenderBudget };
 function AdaptiveResolution({
   landing,
   onChange,
+  budgets,
+  paused,
 }: {
   landing: boolean;
   onChange: (dpr: number) => void;
+  /** Owned by World so a rebuilt Canvas keeps the level and its history. */
+  budgets: { current: AdaptiveRenderBudgets | undefined };
+  /** Throttled frames are not evidence of GPU load. */
+  paused?: { readonly current: boolean };
 }) {
   const { size } = useThree();
-  const budgets = useRef<
-    { world: RenderBudget; landing: RenderBudget } | undefined
-  >(undefined);
   useEffect(() => {
     const device = window.devicePixelRatio || 1;
     const world = maximumRenderDpr(size.width, size.height, device);
     const detailed = maximumLandingRenderDpr(size.width, size.height, device);
-    budgets.current = {
-      world: new RenderBudget(world),
-      landing: new RenderBudget(detailed, world),
-    };
-  }, [size.width, size.height]);
+    if (!budgets.current)
+      budgets.current = {
+        world: new RenderBudget(world),
+        landing: new RenderBudget(detailed, world),
+      };
+    else {
+      // A resize keeps the reduced level as a share of the new cap.
+      budgets.current.world.resize(world);
+      budgets.current.landing.resize(detailed);
+    }
+  }, [budgets, size.width, size.height]);
   useEffect(() => {
     const current = landing ? budgets.current?.landing : budgets.current?.world;
     if (current) onChange(current.dpr);
-  }, [landing, onChange, size.width, size.height]);
+  }, [budgets, landing, onChange, size.width, size.height]);
   useFrame((_, dt) => {
     const current = landing ? budgets.current?.landing : budgets.current?.world;
-    const next = current?.sample(dt, document.visibilityState === "visible");
+    const next = current?.sample(
+      dt,
+      document.visibilityState === "visible" && !paused?.current,
+    );
     if (next !== undefined) onChange(next);
   });
   return null;
@@ -415,16 +436,31 @@ function useOrbSurfaceMaps(base: string | undefined, hasEmissive: boolean) {
   return ready;
 }
 
-function WebGLContextLoss({ onLoss }: { onLoss: (message: string) => void }) {
+/**
+ * A lost context is an interruption, not an initialization failure. Prevent
+ * the default so the browser may restore it, and report both edges; the
+ * caller rebuilds the renderer rather than trusting three's partial restore.
+ */
+function WebGLContextLoss({
+  onLost,
+  onRestored,
+}: {
+  onLost: () => void;
+  onRestored: () => void;
+}) {
   const canvas = useThree((state) => state.gl.domElement);
   useEffect(() => {
-    const handle = (event: Event) => {
+    const lost = (event: Event) => {
       event.preventDefault();
-      onLoss(webglUnavailableMessage);
+      onLost();
     };
-    canvas.addEventListener("webglcontextlost", handle);
-    return () => canvas.removeEventListener("webglcontextlost", handle);
-  }, [canvas, onLoss]);
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", onRestored);
+    return () => {
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+    };
+  }, [canvas, onLost, onRestored]);
   return null;
 }
 
@@ -2281,6 +2317,7 @@ function FormationProxy({
 
 function Player({
   session,
+  resume,
   countdownHud,
   followStateRef,
   movementHeading,
@@ -2290,6 +2327,8 @@ function Player({
   onInputLatency,
 }: {
   session: GameSession;
+  /** The avatar of a run restored into `session` after a renderer rebuild. */
+  resume?: { player: PlayerState; generation: number };
   countdownHud?: GameCountdownHudStore;
   followStateRef: { current: PlayerState };
   movementHeading: number;
@@ -2300,12 +2339,15 @@ function Player({
 }) {
   const inputsReady = useRef(false);
   const announcedReady = useRef(false);
-  const generation = useRef(-1);
+  const generation = useRef(resume ? resume.generation : -1);
   const ref = useRef<THREE.Group>(null);
-  const [initialPlayerState] = useState<PlayerState>(() => ({
-    position: playerSpawnForProject(renderedProject(useOrb.getState())),
-    velocityY: 0,
-  }));
+  const [initialPlayerState] = useState<PlayerState>(
+    () =>
+      resume?.player ?? {
+        position: playerSpawnForProject(renderedProject(useOrb.getState())),
+        velocityY: 0,
+      },
+  );
   const state = useRef<PlayerState>(initialPlayerState);
   const flatFacing = useRef(0);
   const inputs = useRef(
@@ -3056,6 +3098,16 @@ export function visibleWebGLNavigationEntityIds(
   }
 }
 
+/** What a rebuilt Scene needs to continue exactly where a lost one stopped. */
+type ScenePlayResume = Readonly<{
+  projectId: string;
+  session: GameSessionSnapshot | undefined;
+  player: PlayerState;
+  elapsedTime: number;
+  completionRecords: FormationCompletionRecords;
+  displayedRecipes: DisplayedGameplayRecipeScope;
+}>;
+
 function Scene({
   onReady,
   onInputLatency,
@@ -3072,6 +3124,8 @@ function Scene({
   navigation,
   getNavigation,
   landingTheme,
+  resume,
+  playResumeSource,
 }: {
   onReady?: () => void;
   onInputLatency?: (snapshot: PlayerInputLatencySnapshot) => void;
@@ -3088,14 +3142,31 @@ function Scene({
   navigation: WorldNavigationProjectState["navigation"];
   getNavigation: () => WorldNavigationProjectState["navigation"];
   landingTheme: LandingOrbTheme;
+  /** Present only on a Canvas rebuilt after a lost WebGL context. */
+  resume?: ScenePlayResume;
+  playResumeSource?: { current: (() => ScenePlayResume | undefined) | undefined };
 }) {
-  const session = useMemo(
-    () => new GameSession(createBrowserRigidBodySession, onGameFeedback),
-    [onGameFeedback],
-  );
-  useEffect(() => () => session.dispose(), [session]);
   const project = useOrb(renderedProject);
   const projectId = project.id;
+  const [sceneResume] = useState(() =>
+    resume?.projectId === projectId ? resume : undefined,
+  );
+  const { session, resumedPlayer } = useMemo(() => {
+    const session = new GameSession(
+      createBrowserRigidBodySession,
+      onGameFeedback,
+    );
+    // A restored session keeps its reset generation, so the avatar stays put.
+    const resumedPlayer =
+      sceneResume?.session && session.restore(sceneResume.session)
+        ? {
+            player: structuredClone(sceneResume.player),
+            generation: session.resetGeneration,
+          }
+        : undefined;
+    return { session, resumedPlayer };
+  }, [onGameFeedback, sceneResume]);
+  useEffect(() => () => session.dispose(), [session]);
   const phase = useOrb((s) => s.phase),
     revision = project.revision,
     entities = project.entities,
@@ -3112,6 +3183,13 @@ function Scene({
     [environment.sky, environment.ground, environment.artDirection?.lighting],
   );
   const { camera, size, gl, scene } = useThree();
+  const clock = useThree((state) => state.clock);
+  useLayoutEffect(() => {
+    if (!sceneResume) return;
+    // Moving platforms and authored motion read this clock; keep their phase.
+    if (!clock.running) clock.start();
+    clock.elapsedTime = sceneResume.elapsedTime;
+  }, [clock, sceneResume]);
   const orbOpening = useMemo(
     () =>
       landingOrbOpeningFrame(size.width, size.height, landingTheme.hasRings),
@@ -3129,13 +3207,15 @@ function Scene({
       ),
   );
   const [orbTier, setOrbTier] = useState(orbQuality.tier);
-  const [initialPlayerPosition] = useState(() =>
-    playerSpawnForProject(project),
+  const [initialPlayerPosition] = useState(
+    () => resumedPlayer?.player.position ?? playerSpawnForProject(project),
   );
-  const playerStateRef = useRef<PlayerState>({
-    position: initialPlayerPosition,
-    velocityY: 0,
-  });
+  const playerStateRef = useRef<PlayerState>(
+    resumedPlayer?.player ?? {
+      position: initialPlayerPosition,
+      velocityY: 0,
+    },
+  );
   const planetController =
     project.game?.controller?.type === "planet"
       ? project.game.controller
@@ -3217,7 +3297,7 @@ function Scene({
     size.width,
   ]);
   const formationCompletionRecords = useRef<FormationCompletionRecords>(
-    new Map(),
+    sceneResume?.completionRecords ?? new Map(),
   );
   const recipeByEntity = useMemo(
     () =>
@@ -3229,15 +3309,33 @@ function Scene({
       ),
     [entities],
   );
-  const displayedRecipeScopeRef = useRef<DisplayedGameplayRecipeScope>({
-    projectId,
-    registry: new Map(),
-  });
+  const displayedRecipeScopeRef = useRef<DisplayedGameplayRecipeScope>(
+    sceneResume?.displayedRecipes ?? {
+      projectId,
+      registry: new Map(),
+    },
+  );
   displayedRecipeScopeRef.current = displayedGameplayRecipeScopeForProject(
     displayedRecipeScopeRef.current,
     projectId,
   );
   const displayedGameplayRecipes = displayedRecipeScopeRef.current.registry;
+  useLayoutEffect(() => {
+    if (!playResumeSource) return;
+    const capture = (): ScenePlayResume => ({
+      projectId,
+      session: session.snapshot(performance.now()),
+      player: structuredClone(playerStateRef.current),
+      elapsedTime: clock.elapsedTime,
+      completionRecords: formationCompletionRecords.current,
+      displayedRecipes: displayedRecipeScopeRef.current,
+    });
+    playResumeSource.current = capture;
+    return () => {
+      if (playResumeSource.current === capture)
+        playResumeSource.current = undefined;
+    };
+  }, [clock, playResumeSource, projectId, session]);
   const [completionEpoch, setCompletionEpoch] = useState(0);
   const completionRefreshPending = useRef(false);
   const notifyFormationComplete = useCallback(() => {
@@ -4302,6 +4400,7 @@ function Scene({
           ))}
           <Player
             session={session}
+            resume={resumedPlayer}
             countdownHud={countdownHud}
             followStateRef={playerStateRef}
             movementHeading={
@@ -4321,6 +4420,8 @@ function Scene({
 }
 const webglUnavailableMessage =
   "Your world needs WebGL2, but WebGL2 could not initialize in this browser.";
+const webglInterruptedMessage =
+  "The browser interrupted graphics and they could not be restored, so your world is using compatibility graphics. Check again to restore full graphics.";
 export function isAndroidEmulatorSwiftShaderRenderer(
   rendererName: unknown,
 ): boolean {
@@ -4371,6 +4472,14 @@ function CanvasFallback() {
   return (
     <div className="webgl-fallback" aria-hidden="true">
       <span>Preparing graphics…</span>
+    </div>
+  );
+}
+function RestoringGraphics() {
+  // Play is paused while the browser gives the page a new graphics context.
+  return (
+    <div className="webgl-fallback" role="status" data-webgl-restoring="">
+      <span>Restoring graphics…</span>
     </div>
   );
 }
@@ -5002,31 +5111,45 @@ export default function World({
     project,
     projectId,
   ]);
-  const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
+  const [failedAttempt, setFailedAttempt] = useState<string | null>(null);
   const [softwareFailedAttempt, setSoftwareFailedAttempt] = useState<
-    number | null
+    string | null
   >(null);
   const [rendererProbe, setRendererProbe] = useState<{
     attempt: number;
     result: "pending" | "webgl" | "software";
   }>(() => ({ attempt: rendererRetryToken, result: "pending" }));
   const rendererProbeAttemptRef = useRef<number | null>(null);
-  const attemptRef = useRef(rendererRetryToken);
-  const failedAttemptRef = useRef<number | null>(null);
-  const softwareFailedAttemptRef = useRef<number | null>(null);
+  // A lost WebGL context rebuilds the Canvas as a new restore generation of
+  // the same retry attempt, so navigation and play survive in this World.
+  const [contextRecovery] = useState(() => new WebGLContextRecovery());
+  const [contextRestore, setContextRestore] = useState<{
+    token: number;
+    generation: number;
+    lost: boolean;
+    resume?: ScenePlayResume;
+  }>({ token: rendererRetryToken, generation: 0, lost: false });
+  const currentRestore =
+    contextRestore.token === rendererRetryToken
+      ? contextRestore
+      : { token: rendererRetryToken, generation: 0, lost: false };
+  const playResumeRef = useRef<ScenePlayResume | undefined>(undefined);
+  const playResumeSourceRef = useRef<
+    (() => ScenePlayResume | undefined) | undefined
+  >(undefined);
+  const attempt = `${rendererRetryToken}:${currentRestore.generation}`;
+  const attemptRef = useRef(attempt);
+  const failedAttemptRef = useRef<string | null>(null);
+  const softwareFailedAttemptRef = useRef<string | null>(null);
+  const lostAttemptRef = useRef<string | null>(null);
   // A retry creates a new attempt. Late callbacks from the disposed Canvas
   // must not mark the new attempt ready or revive a failed one.
-  attemptRef.current = rendererRetryToken;
+  attemptRef.current = attempt;
   if (failedAttemptRef.current !== failedAttempt)
     failedAttemptRef.current = failedAttempt;
-  const attempt = rendererRetryToken;
-  const notifyPrimaryFailure = useCallback(
+  const restoringContext = currentRestore.generation > 0;
+  const fallBack = useCallback(
     (message: string) => {
-      if (
-        attemptRef.current !== attempt ||
-        failedAttemptRef.current === attempt
-      )
-        return;
       failedAttemptRef.current = attempt;
       countdownHud?.update();
       clearNavigationGestures();
@@ -5036,6 +5159,92 @@ export default function World({
     },
     [attempt, clearNavigationGestures, countdownHud, onRendererFallback],
   );
+  /** A lost context, or a rebuilt renderer that failed to start. */
+  const interruptContext = useCallback(() => {
+    if (
+      attemptRef.current !== attempt ||
+      failedAttemptRef.current === attempt ||
+      lostAttemptRef.current === attempt
+    )
+      return;
+    lostAttemptRef.current = attempt;
+    // Capture play before anything else runs; a renderer that never started
+    // keeps the capture from the interruption before it.
+    const capture = playResumeSourceRef.current?.();
+    if (capture) playResumeRef.current = capture;
+    clearNavigationGestures();
+    setNavigationReady(false);
+    if (contextRecovery.interrupt(performance.now()) === "fallback") {
+      fallBack(webglInterruptedMessage);
+      return;
+    }
+    setContextRestore((current) => ({
+      ...(current.token === rendererRetryToken
+        ? current
+        : { token: rendererRetryToken, generation: 0 }),
+      lost: true,
+    }));
+  }, [
+    attempt,
+    clearNavigationGestures,
+    contextRecovery,
+    fallBack,
+    rendererRetryToken,
+  ]);
+  const restoreContext = useCallback(() => {
+    if (
+      attemptRef.current !== attempt ||
+      lostAttemptRef.current !== attempt ||
+      failedAttemptRef.current === attempt
+    )
+      return;
+    const resume = playResumeRef.current;
+    setContextRestore((current) =>
+      current.token === rendererRetryToken && current.lost
+        ? {
+            token: current.token,
+            generation: current.generation + 1,
+            lost: false,
+            resume,
+          }
+        : current,
+    );
+  }, [attempt, rendererRetryToken]);
+  const notifyPrimaryFailure = useCallback(
+    (message: string) => {
+      if (
+        attemptRef.current !== attempt ||
+        failedAttemptRef.current === attempt
+      )
+        return;
+      // A rebuilt renderer that cannot start counts as a failed restore.
+      if (restoringContext) {
+        interruptContext();
+        return;
+      }
+      fallBack(message);
+    },
+    [attempt, fallBack, interruptContext, restoringContext],
+  );
+  useEffect(() => {
+    if (!currentRestore.lost || lostAttemptRef.current !== attempt) return;
+    // Rebuild when the browser restores the context, or soon after the page
+    // is visible again if it never does (as after a failed rebuild).
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer =
+        document.visibilityState === "visible"
+          ? setTimeout(restoreContext, WEBGL_CONTEXT_RESTORE_DELAY_MS)
+          : undefined;
+    };
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [attempt, currentRestore.lost, restoreContext]);
   const notifyPrimaryFailureRef = useRef(notifyPrimaryFailure);
   notifyPrimaryFailureRef.current = notifyPrimaryFailure;
   const notifySoftwareFailure = (message: string) => {
@@ -5076,23 +5285,28 @@ export default function World({
     )
       notifySceneReady();
   };
+  // The SwiftShader probe runs once per explicit retry, not per restore.
   useEffect(() => {
-    if (rendererProbeAttemptRef.current === attempt) return;
-    rendererProbeAttemptRef.current = attempt;
+    if (rendererProbeAttemptRef.current === rendererRetryToken) return;
+    rendererProbeAttemptRef.current = rendererRetryToken;
     const useSoftwareRenderer = hasAndroidEmulatorSwiftShaderRenderer();
-    if (attemptRef.current !== attempt) return;
+    if (attemptRef.current !== `${rendererRetryToken}:0`) return;
     setRendererProbe({
-      attempt,
+      attempt: rendererRetryToken,
       result: useSoftwareRenderer ? "software" : "webgl",
     });
     if (useSoftwareRenderer)
       notifyPrimaryFailureRef.current(webglUnavailableMessage);
-  }, [attempt]);
+  }, [rendererRetryToken]);
   const rendererProbePending =
-    rendererProbe.attempt !== attempt || rendererProbe.result === "pending";
+    rendererProbe.attempt !== rendererRetryToken ||
+    rendererProbe.result === "pending";
   // Canvas reapplies its DPR prop on parent renders. Keep it in sync with
   // adaptation so typing and scene revisions cannot restore full resolution.
   const [renderDpr, setRenderDpr] = useState(1);
+  const renderBudgetsRef = useRef<AdaptiveRenderBudgets | undefined>(
+    undefined,
+  );
   // Keep gameplay's scene input exclusive to the player controls.
   const navigationGesturesEnabled =
     navigationReady && phase === "editing" && !playing;
@@ -5130,6 +5344,9 @@ export default function World({
       <Boundary key={attempt} onError={notifyPrimaryFailure}>
         <Canvas
           key={attempt}
+          // A lost context keeps its canvas only to hear the restore event;
+          // nothing simulates or draws until the rebuilt Canvas resumes play.
+          frameloop={currentRestore.lost ? "never" : "always"}
           shadows={{ type: THREE.PCFShadowMap }}
           dpr={renderDpr}
           camera={{
@@ -5166,13 +5383,17 @@ export default function World({
               useOrb.getState().set({ selected: undefined });
           }}
         >
-          <WebGLContextLoss onLoss={notifyPrimaryFailure} />
+          <WebGLContextLoss
+            onLost={interruptContext}
+            onRestored={restoreContext}
+          />
           <AdaptiveResolution
             landing={
               phase !== "editing" &&
               Boolean(landingOrbVisualBase(landingTheme.id))
             }
             onChange={setRenderDpr}
+            budgets={renderBudgetsRef}
           />
           <Scene
             countdownHud={countdownHud}
@@ -5190,6 +5411,8 @@ export default function World({
             navigationEnabled={navigationGesturesEnabled}
             getNavigation={getNavigation}
             landingTheme={landingTheme}
+            resume={restoringContext ? currentRestore.resume : undefined}
+            playResumeSource={playResumeSourceRef}
           />
         </Canvas>
       </Boundary>
@@ -5243,6 +5466,9 @@ export default function World({
         ? createPortal(navigationControls, cameraControlsHost)
         : navigationControls}
       {renderer}
+      {currentRestore.lost && failedAttempt !== attempt && (
+        <RestoringGraphics />
+      )}
       <GameplayFeedback
         settings={project.environment.artDirection?.feedback}
         source={feedback}

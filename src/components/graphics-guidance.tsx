@@ -71,6 +71,7 @@ export function GraphicsGuidance({
       >
         <details>
           <summary>Using compatibility graphics · Options</summary>
+          {detail && <p className="graphics-guidance-detail">{detail}</p>}
           <p>
             Your world is playable. For smoother graphics, you can check your
             browser settings.
