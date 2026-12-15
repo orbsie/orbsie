@@ -3613,6 +3613,8 @@ function Player({
         )
       : undefined;
     const collected = useOrb.getState().score;
+    const gameplayDelta =
+      session.state && session.state.status !== "playing" ? 0 : dt;
     const result = stepPhysics
       ? stepGameplay(
           state.current,
@@ -3629,7 +3631,7 @@ function Player({
             .filter((entity): entity is Entity => entity !== null),
           collected,
           clock.elapsedTime,
-          session.state && session.state.status !== "playing" ? 0 : dt,
+          gameplayDelta,
           session.collisionTargets,
           worldMatrices,
           controller,
@@ -3644,7 +3646,8 @@ function Player({
       controller?.type === "grid"
         ? result.position[2] - state.current.position[2]
         : moveInput.z;
-    if (stepPhysics) kickAvatarSquash(squash, state.current, result);
+    if (stepPhysics)
+      kickAvatarSquash(squash, state.current, result, gameplayDelta);
     state.current = result;
     followStateRef.current = result;
     if (stepPhysics) {
