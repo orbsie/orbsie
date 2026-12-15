@@ -59,6 +59,12 @@ export type NavigationWheelInput = Readonly<{
   /** WheelEvent.timeStamp in milliseconds; groups events into one gesture. */
   timeStamp?: number;
   /**
+   * window.devicePixelRatio: the display's backing scale times the page zoom.
+   * Browsers divide wheel deltas by the page zoom, so this lets a macOS
+   * wheel's steps be recognized at any zoom.
+   */
+  pixelRatio?: number;
+  /**
    * Pointer position in CSS pixels; zoom keeps this ground point fixed and a
    * trackpad pan moves it with the fingers.
    */
@@ -147,6 +153,16 @@ const WHEEL_NOTCH_MIN_PIXELS = 30;
  */
 const MAC_WHEEL_STEP = 4.000244140625;
 /**
+ * At a page zoom other than 100% the browser divides each step by its zoom
+ * factor, which Chromium holds in single precision (110% is
+ * 1.100000023841858, as devicePixelRatio shows). This relative tolerance
+ * covers such rounding; a trackpad's whole-pixel step of 4 differs from one
+ * wheel step by 6e-5.
+ */
+const MAC_WHEEL_ZOOMED_TOLERANCE = 2e-6;
+/** Mac displays have a backing scale of 1 or 2. */
+const MAC_BACKING_SCALES = [1, 2] as const;
+/**
  * Wheel events this close together continue one gesture, so a trackpad
  * scroll and its momentum keep panning and a run of notches keeps zooming.
  */
@@ -190,8 +206,26 @@ function normalizedMidpoint(
   ];
 }
 
-function macWheelStep(delta: number) {
-  return delta !== 0 && Math.abs(delta) % MAC_WHEEL_STEP === 0;
+/**
+ * True when `delta` is a whole number of macOS wheel steps at the page zoom.
+ * At 100% the steps are exact; at 110% a step reads 4.000244140625 / 1.1, and
+ * the page zoom is the pixel ratio over the display's backing scale.
+ */
+function macWheelStep(delta: number, pixelRatio: number | undefined) {
+  if (delta === 0 || !Number.isFinite(delta)) return false;
+  const size = Math.abs(delta);
+  if (size % MAC_WHEEL_STEP === 0) return true;
+  if (pixelRatio === undefined || !Number.isFinite(pixelRatio)) return false;
+  return MAC_BACKING_SCALES.some((scale) => {
+    const zoom = pixelRatio / scale;
+    if (!(zoom > 0) || zoom === 1) return false;
+    const steps = (size * zoom) / MAC_WHEEL_STEP;
+    const whole = Math.round(steps);
+    return (
+      whole >= 1 &&
+      Math.abs(steps - whole) <= steps * MAC_WHEEL_ZOOMED_TOLERANCE
+    );
+  });
 }
 
 /** True when `delta` is a whole number of `step`s (a notched wheel run). */
@@ -467,12 +501,12 @@ export class WorldNavigationGestureController {
     } else if (
       deltaX !== 0 &&
       Math.abs(deltaX) < WHEEL_NOTCH_MIN_PIXELS &&
-      !macWheelStep(deltaX)
+      !macWheelStep(deltaX, input.pixelRatio)
     ) {
       device = "trackpad";
       certain = true;
     } else if (continuing?.certain) device = continuing.device;
-    else if (macWheelStep(deltaY !== 0 ? deltaY : deltaX)) {
+    else if (macWheelStep(deltaY !== 0 ? deltaY : deltaX, input.pixelRatio)) {
       device = "notch";
       certain = true;
     } else if (continuing) {

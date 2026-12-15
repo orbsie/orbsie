@@ -694,6 +694,7 @@ describe("world navigation gesture recognizer", () => {
         deltaY: number;
         deltaMode?: number;
         ctrlKey?: boolean;
+        pixelRatio?: number;
       }>;
       const cursor = { x: 820, y: 520 };
       const replay = (samples: readonly WheelSample[]) => {
@@ -796,6 +797,101 @@ describe("world navigation gesture recognizer", () => {
           expect(state.distance).not.toBeCloseTo(initial.distance);
         });
 
+      // Chromium divides wheel deltas by the page zoom. Measured in Chromium
+      // with its default zoom set (CDP wheel events, devicePixelRatio
+      // alongside): a 4.000244140625 px step reads 3.6365855035654957 at
+      // 110%, 4.444715829550315 at 90% and 3.2001953125 at 125%.
+      const measuredZoomedMacSteps = [
+        { deltaY: 3.6365855035654957, pixelRatio: 1.100000023841858 },
+        { deltaY: 7.273171007130991, pixelRatio: 1.100000023841858 },
+        { deltaY: 4.444715829550315, pixelRatio: 0.8999999761581421 },
+        { deltaY: 8.88943165910063, pixelRatio: 0.8999999761581421 },
+        { deltaY: 3.2001953125, pixelRatio: 1.25 },
+        { deltaY: 6.400390625, pixelRatio: 1.25 },
+        // The same at 110% on a 2x display.
+        { deltaY: 3.6365855035654957, pixelRatio: 2.200000047683716 },
+      ];
+      // Chromium's preset page zooms; its devicePixelRatio is the display's
+      // backing scale times the single-precision zoom.
+      const pageZooms = [
+        0.5,
+        2 / 3,
+        0.75,
+        0.8,
+        0.9,
+        1,
+        1.1,
+        1.25,
+        1.5,
+        1.75,
+        2,
+        2.5,
+        3,
+      ];
+
+      it("zooms a macOS mouse wheel at the measured Chromium page zooms", () => {
+        for (const step of measuredZoomedMacSteps) {
+          const { types } = replay([{ t: 3000, ...step }]);
+          expect(types, JSON.stringify(step)).toEqual(["transform_view"]);
+        }
+      });
+
+      it("zooms every macOS notch at any page zoom on 1x and 2x displays", () => {
+        for (const zoom of pageZooms)
+          for (const backingScale of [1, 2]) {
+            const browserZoom = Math.fround(zoom);
+            const samples = macNotches.map((sample) => ({
+              ...sample,
+              deltaY: sample.deltaY / browserZoom,
+              pixelRatio: browserZoom * backingScale,
+            }));
+            expect(replay(samples).types, `${zoom} x${backingScale}`).toEqual(
+              samples.map(() => "transform_view"),
+            );
+          }
+      });
+
+      it("never reads a trackpad's whole or fractional pixel step as a zoomed macOS notch", () => {
+        // Trackpad steps in twentieths of a pixel, divided by the page zoom,
+        // each starting a gesture: below notch size they all pan.
+        const viewportAtInitial = viewportFor(initial);
+        let checked = 0;
+        for (const zoom of pageZooms)
+          for (const backingScale of [1, 2]) {
+            const browserZoom = Math.fround(zoom);
+            for (let twentieths = 1; twentieths <= 600; twentieths++) {
+              const deltaY = twentieths / 20 / browserZoom;
+              if (deltaY >= 30) break;
+              const types = new WorldNavigationGestureController()
+                .wheel(
+                  {
+                    deltaY,
+                    timeStamp: 1000,
+                    pixelRatio: browserZoom * backingScale,
+                    ...cursor,
+                  },
+                  viewportAtInitial,
+                )
+                .commands.map(({ type }) => type);
+              if (types[0] !== "pan")
+                expect.fail(`${deltaY} at ${zoom} x${backingScale}: ${types}`);
+              checked += 1;
+            }
+          }
+        expect(checked).toBeGreaterThan(10000);
+      });
+
+      it("ignores a missing or invalid pixel ratio", () => {
+        for (const pixelRatio of [undefined, 0, -1.1, Number.NaN, Infinity]) {
+          expect(
+            replay([{ t: 3000, deltaY: 3.6365855035654957, pixelRatio }]).types,
+          ).toEqual(["pan"]);
+          expect(
+            replay([{ t: 3000, deltaY: -4.000244140625, pixelRatio }]).types,
+          ).toEqual(["transform_view"]);
+        }
+      });
+
       it("pans a macOS trackpad swipe and its momentum under the fingers", () => {
         const { types, state } = replay(macTrackpadPan);
         expect(types).toEqual(macTrackpadPan.map(() => "pan"));
@@ -813,11 +909,7 @@ describe("world navigation gesture recognizer", () => {
             viewportFor(step),
           );
           step = apply(step, result.commands);
-          const after = groundPoint(
-            step,
-            cursor.x - deltaX,
-            cursor.y - deltaY,
-          );
+          const after = groundPoint(step, cursor.x - deltaX, cursor.y - deltaY);
           expect(after!.distanceTo(before!)).toBeLessThan(0.05);
         }
       });

@@ -6057,6 +6057,7 @@ const Scene = memo(function Scene({
           deltaX: event.deltaX * pixelMultiplier,
           deltaMode: event.deltaMode,
           timeStamp: event.timeStamp,
+          pixelRatio: window.devicePixelRatio,
           x: event.clientX,
           y: event.clientY,
           ctrlKey: event.ctrlKey,
