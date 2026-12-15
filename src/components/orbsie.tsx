@@ -5,6 +5,7 @@ import dynamic from "next/dynamic";
 import { markExperience } from "@/lib/experience-metrics";
 import { capturePublicationThumbnail } from "@/lib/publication-thumbnail";
 import { useStore } from "zustand";
+import { useShallow } from "zustand/react/shallow";
 import {
   useCallback,
   useEffect,
@@ -42,12 +43,27 @@ import {
   MousePointer2,
   Sun,
 } from "lucide-react";
+import { ChatFollowLatest } from "./shell/chat-follow-latest";
 import { ComposerPrompt } from "./shell/composer-prompt";
+import { OrbSlice } from "./shell/orb-slice";
 import {
   createPromptStore,
   PromptHasText,
   PromptText,
 } from "./shell/prompt-store";
+import {
+  catalogScopeKeyOf,
+  editProjectOf,
+  editScopeOf,
+  hasCampaignResumePrefix,
+  isTerminalActivity,
+  latestTerminalActivityOf,
+  scopeEntities,
+  selectedEntityOf,
+  selectShellState,
+  settledActivityOf,
+  type EditScope,
+} from "./shell/shell-state";
 import {
   authoringEntityLabel,
   type AuthoringActivity,
@@ -927,25 +943,44 @@ function CampaignBuildProgress({
 }
 
 export default function Orbsie() {
-  const s = useOrb();
+  // Streamed scene operations re-render the world and the sections that show
+  // them, not this shell. Read anything else from the store when it is used.
+  const s = useOrb(useShallow(selectShellState));
   useEffect(() => {
     readGenerationDiagnostics();
   }, []);
   const [countdownHud] = useState(createGameCountdownHud);
   const [cameraControlsHost, setCameraControlsHost] =
     useState<HTMLDivElement | null>(null);
-  const playProject = renderedProject(s);
-  const campaign = useCampaignPlayback(s.project, s.playing, "editor");
+  // Play HUD values; they are shown only while playing or after a result.
+  const playProject = useOrb((state) =>
+    state.playing || state.won || state.lost
+      ? renderedProject(state)
+      : undefined,
+  );
+  // Campaign playback publishes its progress through the store and reads it
+  // when the shell renders, so play re-renders on every store change.
+  useOrb((state) => (state.playing ? state : null));
+  const playingProject = useOrb((state) =>
+    state.playing ? state.project : undefined,
+  );
+  const [idlePlaybackProject] = useState(() => useOrb.getState().project);
+  const campaign = useCampaignPlayback(
+    playingProject ?? idlePlaybackProject,
+    s.playing,
+    "editor",
+  );
   const campaignProgress = campaign.progress;
+  const activeGuidance = useOrb(useShallow(activeCampaignGuidance));
   const campaignGuidance =
-    activeCampaignGuidance(s) ??
-    (!campaignProgress && playProject.game?.instructions
+    activeGuidance ??
+    (!campaignProgress && playProject?.game?.instructions
       ? [playProject.game.instructions]
       : undefined);
   const intermission = campaignProgress?.status === "intermission";
   const campaignComplete = campaignProgress?.status === "completed";
   const nextLevel = campaignProgress?.nextLevel;
-  const spaceControl = playerSpaceControl(playProject);
+  const spaceControl = playProject && playerSpaceControl(playProject);
   const lossCountdownName = useStore(
     countdownHud,
     (state) => state.lossCountdownName,
@@ -965,19 +1000,20 @@ export default function Orbsie() {
       return;
     playResultAction.current?.focus({ preventScroll: true });
   }, [playResultOpen, intermission, nextLevel?.ready]);
-  const editView = activeCampaignEditView(s);
-  const editProject = editView?.project ?? s.project;
-  const editableEntities = editView?.sharedSourceId
-    ? editProject.entities.filter(({ id }) => id === editView.sharedSourceId)
-    : editProject.entities;
-  const campaignDefinition = s.project.campaign;
+  const editProjectId = useOrb((state) => editProjectOf(state).id);
+  const editSharedSourceId = useOrb(
+    (state) => activeCampaignEditView(state)?.sharedSourceId,
+  );
+  const campaignDefinition = s.projectCampaign;
   const readyCampaignLevels =
     campaignDefinition?.manifest.levels.filter(({ id }) =>
       id === campaignDefinition.manifest.startLevelId
-        ? Boolean(s.project.game)
+        ? s.projectHasGame
         : campaignDefinition.levels.some((level) => level.id === id),
     ) ?? [];
-  const activeCampaignScope = editView?.scope;
+  const activeCampaignScope = useOrb(
+    useShallow((state) => activeCampaignEditView(state)?.scope),
+  );
   const selectCampaignEditScope = (
     scope: CampaignFollowUpScope,
     {
@@ -987,7 +1023,7 @@ export default function Orbsie() {
   ) => {
     const current = useOrb.getState();
     if (
-      current.project.id !== s.project.id ||
+      current.project.id !== s.projectId ||
       (current.playing && !leavePlay) ||
       current.building ||
       current.readOnly
@@ -1418,14 +1454,16 @@ export default function Orbsie() {
   }, []);
   useEffect(() => {
     const draft = oauthDraft.current;
-    if (!draft || draft.projectId !== s.project.id) return;
+    if (!draft || draft.projectId !== s.projectId) return;
     if (
       draft.selectedId &&
-      editProject.entities.some((entity) => entity.id === draft.selectedId)
+      editProjectOf(useOrb.getState()).entities.some(
+        (entity) => entity.id === draft.selectedId,
+      )
     )
       s.set({ selected: draft.selectedId });
     oauthDraft.current = null;
-  }, [s.project.id]);
+  }, [s.projectId]);
   const [trial, setTrial] = useState({
     enabled: false,
     remaining: 0,
@@ -1478,11 +1516,12 @@ export default function Orbsie() {
     revision: number;
     url: string;
   }> | null>(null);
-  const projectShareLink = scopedValue(shareLink, s.project.id);
+  const projectShareLink = scopedValue(shareLink, s.projectId);
+  const shareLinkCurrent = useOrb(
+    (state) => projectShareLink?.revision === state.project.revision,
+  );
   const shareUrl =
-    projectShareLink?.revision === s.project.revision
-      ? projectShareLink.url
-      : "";
+    shareLinkCurrent && projectShareLink ? projectShareLink.url : "";
   const [modalError, setModalError] = useState("");
   const [modalNotice, setModalNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -1552,7 +1591,7 @@ export default function Orbsie() {
     revision: number;
     snapshotToken: string;
   }> | null>(null);
-  const cloudVersion = scopedValue(cloudBaseline, s.project.id);
+  const cloudVersion = scopedValue(cloudBaseline, s.projectId);
   const cloudRevision = cloudVersion?.revision ?? null;
   const [cloudProjects, setCloudProjects] = useState<CloudProject[]>([]);
   const [conflict, setConflict] = useState<CloudProject | null>(null);
@@ -1576,16 +1615,17 @@ export default function Orbsie() {
   }, []);
   const publishing = publicationPhase !== null;
   const publicationRequestVersion = useRef(0);
-  const publication = scopedValue(publicationRecord, s.project.id);
-  const publicationChecked = publicationRecord?.projectId === s.project.id;
+  const publication = scopedValue(publicationRecord, s.projectId);
+  const publicationChecked = publicationRecord?.projectId === s.projectId;
   const publicationNeedsPolling =
     publication != null && publicationPending(publication);
   const publicationInProgress =
     publicationNeedsPolling && !publication?.retryable;
+  const releaseRevisionCurrent = useOrb(
+    (state) => publication?.release?.revision === state.project.revision,
+  );
   const releaseCandidate =
-    !s.building &&
-    publication?.state === "READY" &&
-    publication.release?.revision === s.project.revision
+    !s.building && publication?.state === "READY" && releaseRevisionCurrent
       ? publication.release
       : undefined;
   const servedSnapshotToken = releaseCandidate?.snapshotToken;
@@ -1594,16 +1634,23 @@ export default function Orbsie() {
     servedSnapshotToken: string;
     matches: boolean;
   } | null>(null);
+  const releaseCheckCurrent = useOrb(
+    (state) => releaseCheck?.project === state.project,
+  );
   const checkedRelease =
-    releaseCheck?.project === s.project &&
-    releaseCheck.servedSnapshotToken === servedSnapshotToken
+    releaseCheckCurrent &&
+    releaseCheck?.servedSnapshotToken === servedSnapshotToken
       ? releaseCheck
       : null;
   const checkingRelease = Boolean(servedSnapshotToken && !checkedRelease);
   const currentRelease = checkedRelease?.matches ? releaseCandidate : undefined;
+  // The world to compare with the release, while the share dialog shows it.
+  const releaseProject = useOrb((state) =>
+    modal === "share" && servedSnapshotToken ? state.project : undefined,
+  );
   useEffect(() => {
-    if (modal !== "share" || !servedSnapshotToken) return;
-    const project = s.project;
+    const project = releaseProject;
+    if (!project || !servedSnapshotToken) return;
     let active = true;
     void (async () => {
       let matches = false;
@@ -1620,7 +1667,7 @@ export default function Orbsie() {
     return () => {
       active = false;
     };
-  }, [modal, s.project, servedSnapshotToken]);
+  }, [releaseProject, servedSnapshotToken]);
   let publishLabel = "Publish Orb";
   if (publication?.state === "READY") publishLabel = "Publish updated Orb";
   else if (publication) publishLabel = "Retry publication";
@@ -1641,7 +1688,7 @@ export default function Orbsie() {
     },
     [],
   );
-  const projectScope = useRef(createProjectScope(s.project.id));
+  const projectScope = useRef(createProjectScope(s.projectId));
   const accountGeneration = useRef(0);
   useEffect(() => {
     const providerChanged =
@@ -2671,30 +2718,31 @@ export default function Orbsie() {
     setObjectList(false);
     objectListToggle.current?.focus({ preventScroll: true });
   };
-  const selectListedObject = (id: string) => {
+  // Selections apply only to the edit scope the list or chat rendered.
+  const selectListedObject = (id: string, rendered: EditScope) => {
     const current = useOrb.getState();
     const view = activeCampaignEditView(current);
     if (
-      current.project.id !== s.project.id ||
+      current.project.id !== s.projectId ||
       current.phase === "landing" ||
-      (view?.project ?? current.project) !== editProject ||
+      (view?.project ?? current.project) !== rendered.project ||
       (view?.sharedSourceId && view.sharedSourceId !== id) ||
-      !editableEntities.some((entity) => entity.id === id)
+      !scopeEntities(rendered).some((entity) => entity.id === id)
     )
       return;
     current.set({ selected: id, playing: false });
     closeObjectList();
   };
   /** Reselect an object named in the chat or offered as a scope choice. */
-  const selectMessageEntity = (id: string) => {
+  const selectMessageEntity = (id: string, rendered: EditScope) => {
     const current = useOrb.getState();
     const view = activeCampaignEditView(current);
     if (
-      current.project.id !== s.project.id ||
+      current.project.id !== s.projectId ||
       current.phase === "landing" ||
-      (view?.project ?? current.project) !== editProject ||
+      (view?.project ?? current.project) !== rendered.project ||
       (view?.sharedSourceId && view.sharedSourceId !== id) ||
-      !editableEntities.some((entity) => entity.id === id)
+      !scopeEntities(rendered).some((entity) => entity.id === id)
     )
       return;
     setScopeHint(null);
@@ -2730,41 +2778,78 @@ export default function Orbsie() {
   const compactSheet = useCompactSheet();
   // Off screen below the fold, the collapsed sheet must not take focus.
   const sheetCollapsed = !landing && !sheet && compactSheet;
-  const selected = editableEntities.find((e) => e.id === s.selected);
-  // Hidden while building, so streamed operations do not re-derive them.
+  // The selection's id and label, so streamed changes to the selected object
+  // do not re-render the shell.
+  const selected = useOrb(
+    useShallow((state) => {
+      const entity = selectedEntityOf(state);
+      return entity && { id: entity.id, label: entity.label };
+    }),
+  );
+  const reviewAvailable = useOrb(
+    (state) => state.reviewAvailableRevision === state.project.revision,
+  );
+  // Dialogs follow the edited project while they are open.
+  const modalEditProject = useOrb((state) =>
+    modal ? editProjectOf(state) : undefined,
+  );
+  const catalogEditScope = useOrb(
+    useShallow((state) => (catalogOpen ? editScopeOf(state) : undefined)),
+  );
+  const catalogSelected = useOrb((state) =>
+    catalogOpen ? selectedEntityOf(state) : undefined,
+  );
+  // The edited project while no build streams into it. Suggestions are
+  // hidden while building, so streamed operations do not re-derive them.
+  const idleEditProject = useOrb((state) =>
+    state.building ? undefined : editProjectOf(state),
+  );
   const suggestions = useMemo(
-    () => (s.building ? [] : editSuggestions(editProject, selected?.id)),
-    [s.building, editProject, selected?.id],
+    () =>
+      idleEditProject ? editSuggestions(idleEditProject, selected?.id) : [],
+    [idleEditProject, selected?.id],
   );
   const visibleScopeHint =
     scopeHint &&
     !landing &&
     !selected &&
     !s.playing &&
-    scopeHint.projectId === editProject.id
+    scopeHint.projectId === editProjectId
       ? scopeHint
       : null;
-  const scopeCandidates = (visibleScopeHint?.candidateIds ?? []).flatMap(
-    (id) => editableEntities.find((entity) => entity.id === id) ?? [],
+  // The scope the hint's choices were rendered for, while it is visible.
+  const scopeHintEditScope = useOrb(
+    useShallow((state) => (visibleScopeHint ? editScopeOf(state) : undefined)),
   );
-  const catalogScopeKey = catalogDraftScopeKey({
-    projectId: s.project.id,
-    revision: s.project.revision,
-    sceneRevision: editProject.revision,
-    selectedId: selected?.id,
-    campaign: activeCampaignScope,
-  });
+  const scopeCandidates = (visibleScopeHint?.candidateIds ?? []).flatMap(
+    (id) =>
+      (scopeHintEditScope ? scopeEntities(scopeHintEditScope) : []).find(
+        (entity) => entity.id === id,
+      ) ?? [],
+  );
+  // A catalog draft belongs to the world revision and selection it was made
+  // for; streamed operations change the revision without rendering the shell.
   useLayoutEffect(() => {
-    const draft = catalogDraft.current;
-    if (!draft) return;
-    if (draft.scopeKey === catalogScopeKey) {
-      if (!promptStore.get().includes(draft.text.trimStart()))
-        catalogDraft.current = null;
-      return;
-    }
-    catalogDraft.current = null;
-    setPrompt((current) => removeCatalogDraft(current, draft.text));
-  }, [catalogScopeKey, promptStore, setPrompt]);
+    let scopeKey = catalogScopeKeyOf(useOrb.getState());
+    const check = () => {
+      const draft = catalogDraft.current;
+      if (!draft) return;
+      if (draft.scopeKey === scopeKey) {
+        if (!promptStore.get().includes(draft.text.trimStart()))
+          catalogDraft.current = null;
+        return;
+      }
+      catalogDraft.current = null;
+      setPrompt((current) => removeCatalogDraft(current, draft.text));
+    };
+    check();
+    return useOrb.subscribe((state) => {
+      const next = catalogScopeKeyOf(state);
+      if (next === scopeKey) return;
+      scopeKey = next;
+      check();
+    });
+  }, [promptStore, setPrompt]);
   // Editing the catalog instruction out of the draft forgets it.
   useEffect(
     () =>
@@ -2776,7 +2861,7 @@ export default function Orbsie() {
     [promptStore],
   );
   const scopedCatalogDraftFor = (text: string) =>
-    catalogDraft.current?.scopeKey === catalogScopeKey &&
+    catalogDraft.current?.scopeKey === catalogScopeKeyOf(useOrb.getState()) &&
     text.includes(catalogDraft.current.text.trimStart())
       ? catalogDraft.current
       : undefined;
@@ -2813,16 +2898,19 @@ export default function Orbsie() {
       return "Catalog preview views attached to this draft.";
     return "Catalog description added. Preview views require a supported model.";
   };
-  const total = playProject.entities.filter(
+  const total = (playProject?.entities ?? []).filter(
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   ).length;
-  const collected = playProject.entities.filter(
-    (e) =>
-      e.stage === "ready" &&
-      e.behavior?.type === "collect" &&
-      s.score.includes(e.id),
-  ).length;
-  const collectible = collectibleNoun(playProject.entities);
+  const collected = useOrb(
+    (state) =>
+      (playProject?.entities ?? []).filter(
+        (e) =>
+          e.stage === "ready" &&
+          e.behavior?.type === "collect" &&
+          state.score.includes(e.id),
+      ).length,
+  );
+  const collectible = collectibleNoun(playProject?.entities ?? []);
   const qualityOptions = modelQualityOptions(
     connection.provider,
     modelsProvider === connection.provider ? models : [],
@@ -2877,29 +2965,37 @@ export default function Orbsie() {
         : {}),
     });
   };
-  const latestActivity = s.authoringActivity.at(-1);
-  const latestActivityId = latestActivity?.id;
+  // The latest update once a run has ended; it does not change while building.
+  const settledActivity = useOrb(settledActivityOf);
+  const hasActivity = useOrb((state) => state.authoringActivity.length > 0);
+  // A campaign build's progress follows each of its updates.
+  const campaignActivity = useOrb(
+    useShallow((state) => {
+      if (!state.project.campaign && state.campaignResumeRun === undefined)
+        return undefined;
+      const latest = state.authoringActivity.at(-1);
+      return {
+        latest,
+        current:
+          latest?.projectId === state.project.id &&
+          latest.revision === state.project.revision,
+      };
+    }),
+  );
+  const latestActivity = campaignActivity?.latest;
   const buildingCampaign = campaignDefinition?.status === "building";
   const resumingCampaign =
     s.building &&
     s.campaignResumeRun !== undefined &&
     s.campaignResumeRun === latestActivity?.runId;
-  const canResumeCampaign = useMemo(
-    () =>
+  const canResumeCampaign = useOrb(
+    (state) =>
       !publicView &&
-      s.saved &&
-      !s.building &&
-      !s.readOnly &&
+      state.saved &&
+      !state.building &&
+      !state.readOnly &&
       rendererAvailability === "ready" &&
-      Boolean(campaignResumePrefix(s.project)),
-    [
-      publicView,
-      rendererAvailability,
-      s.building,
-      s.project,
-      s.readOnly,
-      s.saved,
-    ],
+      hasCampaignResumePrefix(state.project),
   );
   const partialCampaign =
     !resumingCampaign &&
@@ -2913,8 +3009,7 @@ export default function Orbsie() {
     s.building &&
     nextUnbuiltLevel &&
     latestActivity?.kind === "constructing" &&
-    latestActivity.projectId === s.project.id &&
-    latestActivity.revision === s.project.revision
+    campaignActivity?.current
       ? { label: nextUnbuiltLevel.label, activity: latestActivity }
       : undefined;
   const resumePlanning =
@@ -2946,70 +3041,75 @@ export default function Orbsie() {
         }
       : undefined;
   const failedAttempt = s.failedAuthoringAttempt;
+  const failedCheckpointCurrent = useOrb(
+    (state) =>
+      state.failedAuthoringAttempt?.recovery.checkpoint === state.project,
+  );
   const rolledBackPrompt =
-    latestActivity?.kind === "failed" &&
-    failedAttempt?.runId === latestActivity.runId &&
-    failedAttempt.recovery.checkpoint === s.project
+    settledActivity?.kind === "failed" &&
+    failedAttempt?.runId === settledActivity.runId &&
+    failedCheckpointCurrent
       ? failedAttempt.recovery
       : undefined;
   // A stopped prompt stays visible until the world changes. When nothing was
   // kept it is not part of the saved conversation, so it is shown after it.
+  const stoppedAttemptCurrent = useOrb(
+    (state) => state.stoppedAttempt?.project === state.project,
+  );
   const stoppedAttempt =
     !s.building &&
-    s.stoppedAttempt?.project === s.project &&
-    latestActivity?.kind === "cancelled" &&
-    latestActivity.runId === s.stoppedAttempt.runId
+    s.stoppedAttempt &&
+    stoppedAttemptCurrent &&
+    settledActivity?.kind === "cancelled" &&
+    settledActivity.runId === s.stoppedAttempt.runId
       ? s.stoppedAttempt
       : undefined;
   const stoppedPrompt =
     stoppedAttempt?.messageIndex === undefined ? stoppedAttempt : undefined;
   const lastUserMessageIndex =
-    latestActivity && !rolledBackPrompt && !stoppedPrompt
-      ? s.project.messages.reduce(
+    hasActivity && !rolledBackPrompt && !stoppedPrompt
+      ? s.projectMessages.reduce(
           (last, message, index) => (message.role === "user" ? index : last),
           -1,
         )
       : -1;
   const messagesBeforeActivity =
     lastUserMessageIndex >= 0
-      ? s.project.messages.slice(0, lastUserMessageIndex + 1)
-      : s.project.messages;
+      ? s.projectMessages.slice(0, lastUserMessageIndex + 1)
+      : s.projectMessages;
   const messagesAfterActivity =
     lastUserMessageIndex >= 0
-      ? s.project.messages.slice(lastUserMessageIndex + 1)
+      ? s.projectMessages.slice(lastUserMessageIndex + 1)
       : [];
-  const nonterminalActivity = s.authoringActivity.filter(
-    (activity) =>
-      activity.kind !== "completed" &&
-      activity.kind !== "paused" &&
-      activity.kind !== "cancelled" &&
-      activity.kind !== "failed",
+  const latestTerminalActivity = useOrb(latestTerminalActivityOf);
+  const terminalRevisionCurrent = useOrb(
+    (state) =>
+      latestTerminalActivityOf(state)?.revision === state.project.revision,
   );
-  const terminalActivity = s.authoringActivity.filter(
-    (activity) =>
-      activity.kind === "completed" ||
-      activity.kind === "paused" ||
-      activity.kind === "cancelled" ||
-      activity.kind === "failed",
-  );
-  const latestTerminalActivity = terminalActivity.at(-1);
   const interruptedReviewCanResume =
     s.interruptedReviewContinuation?.backgroundConfirmation === true ||
-    s.authoringActivity.length === 0 ||
+    !hasActivity ||
     (latestTerminalActivity?.kind === "failed" &&
-      latestTerminalActivity.projectId === s.project.id &&
-      latestTerminalActivity.revision === s.project.revision);
+      latestTerminalActivity.projectId === s.projectId &&
+      terminalRevisionCurrent);
+  const reviewRevisionCurrent = useOrb(
+    (state) => state.reviewContinuation?.revision === state.project.revision,
+  );
   const reviewContinuation =
-    s.reviewContinuation?.projectId === s.project.id &&
-    s.reviewContinuation.revision === s.project.revision &&
+    s.reviewContinuation?.projectId === s.projectId &&
+    reviewRevisionCurrent &&
     latestTerminalActivity?.kind === "failed" &&
-    latestTerminalActivity.projectId === s.project.id &&
-    latestTerminalActivity.revision === s.project.revision
+    latestTerminalActivity.projectId === s.projectId &&
+    terminalRevisionCurrent
       ? s.reviewContinuation
       : undefined;
+  const interruptedRevisionCurrent = useOrb(
+    (state) =>
+      state.interruptedReviewContinuation?.revision === state.project.revision,
+  );
   const interruptedReviewContinuation =
-    s.interruptedReviewContinuation?.projectId === s.project.id &&
-    s.interruptedReviewContinuation.revision === s.project.revision &&
+    s.interruptedReviewContinuation?.projectId === s.projectId &&
+    interruptedRevisionCurrent &&
     s.interruptedReviewContinuation.expiresAt > Date.now() &&
     s.saved &&
     !s.building &&
@@ -3049,7 +3149,7 @@ export default function Orbsie() {
     });
   };
   const renderProjectMessage = (
-    m: (typeof s.project.messages)[number],
+    m: (typeof s.projectMessages)[number],
     index: number,
     stopped = stoppedAttempt?.messageIndex === index,
     // An Undo or Redo note; the latest one offers Redo while it can apply.
@@ -3077,39 +3177,53 @@ export default function Orbsie() {
           <span className="assistant-icon">✧</span>
         ))}
       <div>
-        {m.entityId &&
-          (editableEntities.some((entity) => entity.id === m.entityId) ? (
-            <button
-              type="button"
-              className="entity-chip"
-              title="Select this object"
-              onClick={() => selectMessageEntity(m.entityId!)}
-            >
-              <Leaf size={12} />
-              {editableEntities.find((entity) => entity.id === m.entityId)
-                ?.label ?? "Selected object"}
-            </button>
-          ) : (
-            <span className="entity-chip">
-              <Leaf size={12} />
-              {s.project.entities.find((entity) => entity.id === m.entityId)
-                ?.label ?? "Removed object"}
-            </span>
-          ))}
+        {m.entityId && (
+          // The chip follows the object's label through streamed changes.
+          <OrbSlice select={editScopeOf}>
+            {(scope) =>
+              scopeEntities(scope).some(
+                (entity) => entity.id === m.entityId,
+              ) ? (
+                <button
+                  type="button"
+                  className="entity-chip"
+                  title="Select this object"
+                  onClick={() => selectMessageEntity(m.entityId!, scope)}
+                >
+                  <Leaf size={12} />
+                  {scopeEntities(scope).find(
+                    (entity) => entity.id === m.entityId,
+                  )?.label ?? "Selected object"}
+                </button>
+              ) : (
+                <span className="entity-chip">
+                  <Leaf size={12} />
+                  <OrbSlice
+                    select={(state) =>
+                      state.project.entities.find(
+                        (entity) => entity.id === m.entityId,
+                      )?.label
+                    }
+                  >
+                    {(label) => label ?? "Removed object"}
+                  </OrbSlice>
+                </span>
+              )
+            }
+          </OrbSlice>
+        )}
         <p>{m.text}</p>
-        {historyStep &&
-          index === s.project.messages.length - 1 &&
-          s.future.length > 0 && (
-            <button
-              type="button"
-              className="history-marker-redo"
-              title={redoTitle}
-              disabled={s.building || s.playing || s.readOnly}
-              onClick={s.redo}
-            >
-              <Redo2 size={12} /> Redo
-            </button>
-          )}
+        {historyStep && index === s.projectMessages.length - 1 && s.canRedo && (
+          <button
+            type="button"
+            className="history-marker-redo"
+            title={redoTitle}
+            disabled={s.building || s.playing || s.readOnly}
+            onClick={s.redo}
+          >
+            <Redo2 size={12} /> Redo
+          </button>
+        )}
         {stopped && (
           <span className="stopped-prompt-actions">
             <span className="stopped-marker">Stopped</span>
@@ -3172,8 +3286,8 @@ export default function Orbsie() {
   const readOnlyHint =
     "This world is open in another tab. Choose Edit here instead to make changes.";
   // Tooltips name the request each step reverses or repeats.
-  const undoLabel = undoStepLabel(s);
-  const redoLabel = redoStepLabel(s);
+  const undoLabel = useOrb(undoStepLabel);
+  const redoLabel = useOrb(redoStepLabel);
   const undoTitle = s.readOnly
     ? readOnlyHint
     : undoLabel
@@ -3747,29 +3861,22 @@ export default function Orbsie() {
     if (previous !== "landing" || s.phase === "landing") return;
     if (publicView || location.hash.startsWith("#orb=")) return;
     if (isWorkspaceHistoryEntry(history.state)) return;
-    pushWorkspaceEntry(s.project.id);
+    pushWorkspaceEntry(s.projectId);
     pushedWorkspaceEntry.current = true;
-  }, [s.phase, s.project.id, publicView]);
+  }, [s.phase, s.projectId, publicView]);
   useEffect(() => {
     if (s.phase === "landing") return;
-    const url = setOrbSession(new URL(location.href), s.project.id);
+    const url = setOrbSession(new URL(location.href), s.projectId);
     const state: unknown = history.state;
     const staleEntry =
-      isWorkspaceHistoryEntry(state) && state.projectId !== s.project.id;
+      isWorkspaceHistoryEntry(state) && state.projectId !== s.projectId;
     if (url.href !== location.href || staleEntry)
       history.replaceState(
-        staleEntry ? { ...state, projectId: s.project.id } : state,
+        staleEntry ? { ...state, projectId: s.projectId } : state,
         "",
         url.href,
       );
-  }, [s.phase, s.project.id]);
-  useEffect(() => {
-    if (!chatFollowsLatest.current) return;
-    const frame = window.requestAnimationFrame(() => {
-      scrollChatToLatest();
-    });
-    return () => window.cancelAnimationFrame(frame);
-  }, [latestActivityId, s.project.messages.length, scrollChatToLatest]);
+  }, [s.phase, s.projectId]);
   useEffect(() => {
     const element = chat.current;
     if (!element || typeof ResizeObserver === "undefined") return;
@@ -3817,7 +3924,7 @@ export default function Orbsie() {
       (modal !== "share" && !publicationNeedsPolling)
     )
       return;
-    const projectId = s.project.id;
+    const projectId = s.projectId;
     const origin = location.origin;
     const inProject = captureCloudRequest();
     const version = publicationRequestVersion.current;
@@ -3872,7 +3979,7 @@ export default function Orbsie() {
     modal,
     user,
     capabilities.publishing,
-    s.project.id,
+    s.projectId,
     publicationNeedsPolling,
     publishing,
     rememberPublication,
@@ -3885,9 +3992,13 @@ export default function Orbsie() {
   const [submitting, setSubmitting] = useState<string | null>(null);
   const submitPreflight = useRef<AbortController | null>(null);
   const followUpAccountId = user?.id ?? null;
+  // The follow-up check waits for a build to end, so it skips its revisions.
+  const idleRevision = useOrb((state) =>
+    state.building ? undefined : state.project.revision,
+  );
   const visibleFollowUp =
     !landing &&
-    followUp?.projectId === s.project.id &&
+    followUp?.projectId === s.projectId &&
     followUp.accountId === followUpAccountId
       ? followUp
       : null;
@@ -3897,10 +4008,11 @@ export default function Orbsie() {
     if (landing || !s.saved || s.readOnly || s.building || followUpRef.current)
       return;
     const draft = readFollowUpDraft({
-      projectId: s.project.id,
+      projectId: s.projectId,
       accountId: followUpAccountId,
     });
-    if (draft && wasFollowUpApplied(draft, s.project)) setFollowUp(null);
+    if (draft && wasFollowUpApplied(draft, useOrb.getState().project))
+      setFollowUp(null);
     else if (draft)
       setFollowUp({
         ...draft,
@@ -3913,8 +4025,8 @@ export default function Orbsie() {
     followUpAccountId,
     landing,
     s.building,
-    s.project.id,
-    s.project.revision,
+    s.projectId,
+    idleRevision,
     s.readOnly,
     s.saved,
     setFollowUp,
@@ -4808,9 +4920,12 @@ export default function Orbsie() {
     window.requestAnimationFrame(() => textarea.current?.focus());
   };
   const generationRecovery =
-    s.generationRecovery?.projectId === s.project.id
+    s.generationRecovery?.projectId === s.projectId
       ? s.generationRecovery
       : undefined;
+  const recoveryCheckpointCurrent = useOrb(
+    (state) => state.generationRecovery?.checkpoint === state.project,
+  );
   const keptFinished = generationRecovery?.keptFinished;
   const canContinueBuild =
     generationRecovery?.localBuildCheckpoint ||
@@ -4833,13 +4948,15 @@ export default function Orbsie() {
     return () => window.clearTimeout(timer);
   }, [s.notice, s.error, canContinueBuild, toastHeld]);
   const checkedBuild =
-    s.checkedBuild?.id === s.project.id ? s.checkedBuild : undefined;
+    s.checkedBuild?.id === s.projectId ? s.checkedBuild : undefined;
   const newerCheckedBuild =
     checkedBuild &&
     s.roundProject &&
     checkedBuild.revision > s.roundProject.revision;
   const firstSectionReady = checkedBuild && (s.building || canContinueBuild);
-  const checkpointResume = s.draftHistory[s.project.id]?.buildResume;
+  const checkpointResume = useOrb(
+    (state) => state.draftHistory[state.project.id]?.buildResume,
+  );
   const nextBuildStep =
     s.building && firstSectionReady
       ? checkpointResume?.plan.steps.find(
@@ -5112,7 +5229,7 @@ export default function Orbsie() {
   const download = async () => {
     setBusy(true);
     try {
-      await exportWorld(s.project);
+      await exportWorld(useOrb.getState().project);
     } catch (e) {
       setModalError(e instanceof Error ? e.message : "Export failed.");
     } finally {
@@ -5213,7 +5330,11 @@ export default function Orbsie() {
     }
   };
   const selectedModel =
-    modal === "share" && editProject.entities.length > 1 ? selected : undefined;
+    modal === "share" &&
+    modalEditProject &&
+    modalEditProject.entities.length > 1
+      ? selected
+      : undefined;
   const downloadDiagnostics = () => {
     try {
       const blob = new Blob([exportGenerationDiagnostics()], {
@@ -5235,10 +5356,11 @@ export default function Orbsie() {
     setModalError("");
     setShareLink(null);
     try {
-      const url = currentRelease?.href ?? shareWorld(s.project);
+      const { project } = useOrb.getState();
+      const url = currentRelease?.href ?? shareWorld(project);
       setShareLink({
-        projectId: s.project.id,
-        value: { revision: s.project.revision, url },
+        projectId: s.projectId,
+        value: { revision: project.revision, url },
       });
       await navigator.clipboard.writeText(url);
       s.set({ notice: "Play link copied." });
@@ -5254,7 +5376,7 @@ export default function Orbsie() {
   };
   const recoverGeneration = async () => {
     const isCurrent = captureCloudRequest();
-    const projectId = s.project.id;
+    const projectId = s.projectId;
     setBusy(true);
     setModalError("");
     try {
@@ -5857,7 +5979,7 @@ export default function Orbsie() {
               <ChevronLeft size={14} />
               Back to planet
             </button>
-            <h2>{s.project.title}</h2>
+            <h2>{s.projectTitle}</h2>
           </div>
           {leaveBuildChoice && (
             <div
@@ -5925,7 +6047,7 @@ export default function Orbsie() {
             <button
               aria-label="Undo last change"
               aria-keyshortcuts="Control+Z Meta+Z"
-              disabled={!s.history.length || s.building || s.playing}
+              disabled={!s.canUndo || s.building || s.playing}
               aria-disabled={s.readOnly || undefined}
               title={undoTitle}
               onClick={s.undo}
@@ -5935,7 +6057,7 @@ export default function Orbsie() {
             <button
               aria-label="Redo last change"
               aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
-              disabled={!s.future.length || s.building || s.playing}
+              disabled={!s.canRedo || s.building || s.playing}
               aria-disabled={s.readOnly || undefined}
               title={redoTitle}
               onClick={s.redo}
@@ -5969,15 +6091,20 @@ export default function Orbsie() {
                 <ChevronDown size={15} />
               </button>
               {objectList && (
-                <ObjectFinder
-                  key={`${editProject.id}:${activeCampaignScope?.kind ?? ""}:${sheet}`}
-                  entities={editableEntities}
-                  groups={editProject.groups}
-                  selected={s.selected}
-                  onSelect={selectListedObject}
-                  onClose={closeObjectList}
-                  inert={sheetCollapsed}
-                />
+                // The list follows streamed objects on its own subscription.
+                <OrbSlice select={editScopeOf}>
+                  {(editScope) => (
+                    <ObjectFinder
+                      key={`${editScope.project.id}:${activeCampaignScope?.kind ?? ""}:${sheet}`}
+                      entities={scopeEntities(editScope)}
+                      groups={editScope.project.groups}
+                      selected={s.selected}
+                      onSelect={(id) => selectListedObject(id, editScope)}
+                      onClose={closeObjectList}
+                      inert={sheetCollapsed}
+                    />
+                  )}
+                </OrbSlice>
               )}
               <div
                 id="world-chat"
@@ -6040,13 +6167,22 @@ export default function Orbsie() {
                     messagesBeforeActivity.length,
                     true,
                   )}
-                {nonterminalActivity.map((activity, index) =>
-                  renderAuthoringActivity(
-                    activity,
-                    terminalActivity.length === 0 &&
-                      index === nonterminalActivity.length - 1,
-                  ),
-                )}
+                <OrbSlice select={(state) => state.authoringActivity}>
+                  {(activity) => {
+                    const nonterminalActivity = activity.filter(
+                      (entry) => !isTerminalActivity(entry),
+                    );
+                    const terminalCount =
+                      activity.length - nonterminalActivity.length;
+                    return nonterminalActivity.map((entry, index) =>
+                      renderAuthoringActivity(
+                        entry,
+                        terminalCount === 0 &&
+                          index === nonterminalActivity.length - 1,
+                      ),
+                    );
+                  }}
+                </OrbSlice>
                 {messagesAfterActivity.map((message, index) => {
                   // Keep persisted verification in reopened threads and use
                   // the live status for its announcement during this turn.
@@ -6054,7 +6190,7 @@ export default function Orbsie() {
                     index === messagesAfterActivity.length - 1 &&
                     message.role === "assistant" &&
                     message.text === latestTerminalActivity?.message &&
-                    latestTerminalActivity.revision === s.project.revision
+                    terminalRevisionCurrent
                   )
                     return null;
                   return renderProjectMessage(
@@ -6062,12 +6198,18 @@ export default function Orbsie() {
                     messagesBeforeActivity.length + index,
                   );
                 })}
-                {terminalActivity.map((activity, index) =>
-                  renderAuthoringActivity(
-                    activity,
-                    index === terminalActivity.length - 1,
-                  ),
-                )}
+                <OrbSlice select={(state) => state.authoringActivity}>
+                  {(activity) => {
+                    const terminalActivity =
+                      activity.filter(isTerminalActivity);
+                    return terminalActivity.map((entry, index) =>
+                      renderAuthoringActivity(
+                        entry,
+                        index === terminalActivity.length - 1,
+                      ),
+                    );
+                  }}
+                </OrbSlice>
                 {submitting !== null &&
                   !s.building &&
                   renderProjectMessage({ role: "user", text: submitting }, -1)}
@@ -6244,7 +6386,7 @@ export default function Orbsie() {
               <div className="selection-chip">
                 <Leaf size={13} />
                 {selected.label}
-                {!editView?.sharedSourceId && (
+                {!editSharedSourceId && (
                   <button
                     type="button"
                     aria-label="Clear selected object"
@@ -6263,7 +6405,10 @@ export default function Orbsie() {
                     <button
                       type="button"
                       key={entity.id}
-                      onClick={() => selectMessageEntity(entity.id)}
+                      onClick={() =>
+                        scopeHintEditScope &&
+                        selectMessageEntity(entity.id, scopeHintEditScope)
+                      }
                     >
                       <Leaf size={12} />
                       {scopeCandidates.length > 1 &&
@@ -6557,7 +6702,7 @@ export default function Orbsie() {
                       <Square size={13} />
                       Stop
                     </button>
-                    {s.reviewAvailableRevision === s.project.revision && (
+                    {reviewAvailable && (
                       <button
                         type="button"
                         className="stop-build-button"
@@ -6682,7 +6827,7 @@ export default function Orbsie() {
               >
                 {campaignGuidance && !s.lost && (
                   <CampaignObjectives
-                    key={playProject.id}
+                    key={playProject?.id}
                     guidance={campaignGuidance}
                     editor
                     advisory={graphicsAdvisory && graphicsHelpVisible}
@@ -6703,11 +6848,11 @@ export default function Orbsie() {
                   </span>
                 )}
                 <div className="game-hud">
-                  {playProject.game || total ? (
+                  {playProject?.game || total ? (
                     <>
                       <span className="crystal-symbol">◆</span>
                       <strong>
-                        {playProject.game ? (
+                        {playProject?.game ? (
                           s.gameScore
                         ) : (
                           <>
@@ -6716,7 +6861,7 @@ export default function Orbsie() {
                         )}
                       </strong>
                       <span>
-                        {playProject.game
+                        {playProject?.game
                           ? "Score"
                           : `${collectible.many.charAt(0).toLocaleUpperCase()}${collectible.many.slice(1)} collected`}
                       </span>
@@ -6751,7 +6896,7 @@ export default function Orbsie() {
                 <kbd>A</kbd>
                 <kbd>S</kbd>
                 <kbd>D</kbd>{" "}
-                {playProject.game?.controller?.type === "grid"
+                {playProject?.game?.controller?.type === "grid"
                   ? "Step"
                   : "Move"}
                 {spaceControl && (
@@ -6765,7 +6910,7 @@ export default function Orbsie() {
               <TouchControls
                 className="touch-controls"
                 controller={
-                  playProject.game?.controller?.type === "grid"
+                  playProject?.game?.controller?.type === "grid"
                     ? "dpad"
                     : "stick"
                 }
@@ -6798,11 +6943,11 @@ export default function Orbsie() {
               {s.lost && (
                 <GameCountdownLossReason
                   store={countdownHud}
-                  program={playProject.game}
+                  program={playProject?.game}
                 />
               )}
               <p id="play-result-detail">
-                {playProject.game
+                {playProject?.game
                   ? `Final score: ${s.gameScore}`
                   : `You found every ${collectible.one} and made it home.`}
               </p>
@@ -6902,9 +7047,7 @@ export default function Orbsie() {
                       type="button"
                       className="toast-action"
                       disabled={
-                        s.building ||
-                        s.playing ||
-                        generationRecovery?.checkpoint !== s.project
+                        s.building || s.playing || !recoveryCheckpointCurrent
                       }
                       onClick={undoKeptDraft}
                     >
@@ -6943,26 +7086,26 @@ export default function Orbsie() {
           </button>
         </div>
       )}
-      {catalogOpen && !publicView && (
+      {catalogOpen && catalogEditScope && !publicView && (
         <PromptText store={promptStore}>
           {(promptText) => (
             <CatalogDialog
-              selectedLabel={selected?.label}
+              selectedLabel={catalogSelected?.label}
               allowReferenceCapture={
                 !catalogCampaignFor(promptText) && !s.building
               }
               canScalePart={(asset) =>
                 canTransformCatalogPart(
                   {
-                    id: selected?.id ?? "catalog-preview",
-                    behavior: selected?.behavior,
+                    id: catalogSelected?.id ?? "catalog-preview",
+                    behavior: catalogSelected?.behavior,
                     geometry: {
                       kind: "asset",
                       assetId: asset.id,
                       detail: "refined",
                     },
                   },
-                  selected ? editProject.game : undefined,
+                  catalogSelected ? catalogEditScope.project.game : undefined,
                   asset,
                 )
               }
@@ -6971,8 +7114,8 @@ export default function Orbsie() {
                   catalogDraft.current
                     ? removeCatalogDraft(promptText, catalogDraft.current.text)
                     : promptText,
-                  selected?.id,
-                  { entities: editableEntities },
+                  catalogSelected?.id,
+                  { entities: scopeEntities(catalogEditScope) },
                 ).requestAssetPolicy !== "new-only"
               }
               onClose={() => setCatalogOpen(false)}
@@ -6985,8 +7128,8 @@ export default function Orbsie() {
                   : draft;
                 if (
                   mode !== "reference" &&
-                  deriveAssetPolicy(promptBeforeCatalog, selected?.id, {
-                    entities: editableEntities,
+                  deriveAssetPolicy(promptBeforeCatalog, catalogSelected?.id, {
+                    entities: scopeEntities(catalogEditScope),
                   }).requestAssetPolicy === "new-only"
                 )
                   return "This draft requires original geometry.";
@@ -6995,16 +7138,20 @@ export default function Orbsie() {
                     ? catalogPartDraftInstruction(
                         reference,
                         choice.patch,
-                        selected && {
-                          id: selected.id,
+                        catalogSelected && {
+                          id: catalogSelected.id,
                           assetId:
-                            selected.geometry?.kind === "asset"
-                              ? selected.geometry.assetId
+                            catalogSelected.geometry?.kind === "asset"
+                              ? catalogSelected.geometry.assetId
                               : undefined,
-                          linkedCopy: Boolean(selected.geometrySourceId),
+                          linkedCopy: Boolean(catalogSelected.geometrySourceId),
                         },
                       )
-                    : catalogDraftInstruction(reference, mode, selected?.id);
+                    : catalogDraftInstruction(
+                        reference,
+                        mode,
+                        catalogSelected?.id,
+                      );
                 if (!modelDraft)
                   return "Choose an editable model part and change.";
                 const text = (promptBeforeCatalog ? "\n\n" : "") + modelDraft;
@@ -7013,9 +7160,9 @@ export default function Orbsie() {
                 let visualReference: CatalogVisualReference | undefined;
                 if (mode === "reference" && choice.capture) {
                   const scope = {
-                    projectId: s.project.id,
-                    revision: s.project.revision,
-                    selectedId: selected?.id,
+                    projectId: s.projectId,
+                    revision: useOrb.getState().project.revision,
+                    selectedId: catalogSelected?.id,
                   };
                   try {
                     visualReference = validateCatalogVisualReference(
@@ -7032,7 +7179,7 @@ export default function Orbsie() {
                 }
                 cancelDictation.current();
                 catalogDraft.current = {
-                  scopeKey: catalogScopeKey,
+                  scopeKey: catalogScopeKeyOf(useOrb.getState()),
                   text,
                   mode,
                   visualReference,
@@ -7573,7 +7720,7 @@ export default function Orbsie() {
                   <ArrowUpRight size={18} />
                 )}
               </button>
-              {canExportStaticModel(editProject) && (
+              {modalEditProject && canExportStaticModel(modalEditProject) && (
                 <button
                   className="share-option"
                   onClick={() => void downloadModel()}
@@ -7590,7 +7737,8 @@ export default function Orbsie() {
                 </button>
               )}
               {selectedModel &&
-                canExportStaticModel(editProject, selectedModel.id) && (
+                modalEditProject &&
+                canExportStaticModel(modalEditProject, selectedModel.id) && (
                   <button
                     className="share-option"
                     onClick={() => void downloadModel(selectedModel.id)}
@@ -7604,7 +7752,7 @@ export default function Orbsie() {
                     <ArrowUpRight size={18} />
                   </button>
                 )}
-              {canExportAnimatedModel(editProject) && (
+              {modalEditProject && canExportAnimatedModel(modalEditProject) && (
                 <button
                   className="share-option"
                   onClick={() => void downloadModel(undefined, true)}
@@ -7621,7 +7769,8 @@ export default function Orbsie() {
                 </button>
               )}
               {selectedModel &&
-                canExportAnimatedModel(editProject, selectedModel.id) && (
+                modalEditProject &&
+                canExportAnimatedModel(modalEditProject, selectedModel.id) && (
                   <button
                     className="share-option"
                     onClick={() => void downloadModel(selectedModel.id, true)}
@@ -8085,6 +8234,10 @@ export default function Orbsie() {
           )}
         </div>
       </dialog>
+      <ChatFollowLatest
+        follows={chatFollowsLatest}
+        scroll={scrollChatToLatest}
+      />
     </main>
   );
 }

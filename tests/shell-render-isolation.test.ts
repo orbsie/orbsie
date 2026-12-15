@@ -4,6 +4,21 @@ import { chromium, type Page } from "@playwright/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createPromptStore } from "../src/components/shell/prompt-store";
 
+declare global {
+  interface Window {
+    renderCounter: {
+      start: () => void;
+      stop: () => Record<string, number>;
+    };
+    shellFixture: {
+      openWorkspace: () => void;
+      startBuild: (text: string, entityId?: string) => void;
+      operation: (index: number) => void;
+      finishBuild: () => void;
+    };
+  }
+}
+
 const root = fileURLToPath(new URL("..", import.meta.url));
 const origin = "https://orbsie-shell-fixture.test";
 
@@ -123,57 +138,63 @@ const project = {
     { role: "assistant", text: "The garden is ready." },
   ],
 };
+const activity = (state, kind, message) => ({
+  id: "activity-" + state.authoringActivity.length,
+  runId: "run",
+  projectId: state.project.id,
+  revision: state.project.revision,
+  kind,
+  message,
+  at: Date.now(),
+});
 window.shellFixture = {
   openWorkspace() {
     useOrb.setState({ project, phase: "editing", selected: undefined, saved: true });
   },
-  /** Streams entities into the open world like a build does. */
-  streamEntities(count) {
-    for (let index = 0; index < count; index++) {
-      const current = useOrb.getState().project;
-      useOrb.setState({
-        project: {
-          ...current,
-          entities: [...current.entities, entity("streamed-" + index, "Streamed " + index, index + 2)],
-        },
-      });
-    }
-  },
-  select(id) {
-    useOrb.setState({ selected: id });
-  },
-  /** Moves an entity, like a scene operation that changes geometry. */
-  moveEntity(id) {
-    const current = useOrb.getState().project;
+  /** Starts a scoped build the way run() does. */
+  startBuild(text, entityId) {
+    const state = useOrb.getState();
     useOrb.setState({
+      building: true,
+      saved: false,
+      authoringActivity: [activity(state, "waiting", "Waiting for a response…")],
       project: {
-        ...current,
-        entities: current.entities.map((item) =>
-          item.id === id ? { ...item, position: [item.position[0] + 1, 0, 0] } : item,
-        ),
+        ...state.project,
+        messages: [...state.project.messages, { role: "user", text, entityId }],
       },
     });
   },
-  setActivity(message) {
-    const current = useOrb.getState();
+  /** One streamed scene operation, with a creation update like run() sends. */
+  operation(index) {
+    const state = useOrb.getState();
+    const next = {
+      ...state.project,
+      revision: state.project.revision + 1,
+      entities: [
+        ...state.project.entities.map((item) =>
+          item.id === "tree" ? { ...item, label: "Friendly tree " + index } : item,
+        ),
+        entity("streamed-" + index, "Streamed " + index, index + 2),
+      ],
+    };
+    useOrb.setState({ project: next });
     useOrb.setState({
       authoringActivity: [
-        ...current.authoringActivity,
-        {
-          id: "activity-" + current.authoringActivity.length,
-          runId: "run",
-          projectId: current.project.id,
-          revision: current.project.revision,
-          kind: "applied",
-          message,
-          at: Date.now(),
-        },
+        ...state.authoringActivity,
+        activity({ ...state, project: next }, "constructing", "Placed seed " + index + "."),
       ],
     });
   },
-  state() {
-    const { project, selected } = useOrb.getState();
-    return { entities: project.entities.length, selected };
+  finishBuild() {
+    const state = useOrb.getState();
+    useOrb.setState({
+      building: false,
+      saved: true,
+      authoringActivity: [
+        ...state.authoringActivity,
+        activity(state, "completed", "Generation complete."),
+      ],
+    });
   },
 };
 createRoot(document.getElementById("root")).render(<Orbsie />);
@@ -291,5 +312,48 @@ describe("editor shell render isolation in a browser", () => {
         .getByRole("button", { name: "Create", exact: true })
         .isEnabled(),
     ).toBe(false);
+  });
+  it("streams a build into the chat, object list and chips without rendering the shell", async () => {
+    await page.evaluate(() => window.shellFixture.openWorkspace());
+    await page
+      .getByRole("button", { name: "Show objects", exact: true })
+      .click();
+    const rows = page.locator(".object-list button");
+    await expect.poll(() => rows.count()).toBe(2);
+    await page.evaluate(() =>
+      window.shellFixture.startBuild("Make the tree taller.", "tree"),
+    );
+    await expect
+      .poll(() =>
+        page.locator(".message.user .entity-chip").last().textContent(),
+      )
+      .toBe("Friendly tree");
+    const counts = await renders(async () => {
+      for (let index = 0; index < 12; index++) {
+        await page.evaluate(
+          (index) => window.shellFixture.operation(index),
+          index,
+        );
+        await page.waitForTimeout(16);
+      }
+    });
+    expect(counts.Orbsie ?? 0).toBe(0);
+    expect(counts.ComposerPrompt ?? 0).toBe(0);
+    expect(counts.ObjectFinder).toBeGreaterThan(0);
+    await expect.poll(() => rows.count()).toBe(14);
+    expect(
+      await page.locator(".authoring-activity-latest p").textContent(),
+    ).toBe("Placed seed 11.");
+    expect(
+      await page.locator(".message.user .entity-chip").last().textContent(),
+    ).toBe("Friendly tree 11");
+    // The end of a build renders the shell, which shows its result.
+    const finished = await renders(() =>
+      page.evaluate(() => window.shellFixture.finishBuild()),
+    );
+    expect(finished.Orbsie).toBeGreaterThan(0);
+    expect(
+      await page.locator(".authoring-activity-latest p").textContent(),
+    ).toBe("Generation complete.");
   });
 });
