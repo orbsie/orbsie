@@ -298,6 +298,7 @@ const cases = {
     assert.equal((await seen(page)).dialogs, 0);
     await expect(toastButton(page, "Try again")).toBeEnabled();
     await expect(toastButton(page, "Use last working")).toHaveCount(0);
+    await expect(toastButton(page, "Connect provider")).toBeVisible();
     await expect(landing(page)).toBeVisible();
     // Try again sends the same prompt and can finish the build.
     state.generate = streamed("normal");
@@ -310,6 +311,28 @@ const cases = {
       [opening, opening],
     );
     return { copy, retried: true };
+  },
+  async "free-provider-payment"(page, state) {
+    // The free pool's own provider could not take payment: trying again
+    // may keep failing, so the toast also offers a connection.
+    state.generate = fulfill(402, {
+      error:
+        "Free generation is temporarily unavailable. Connect your provider to continue.",
+      code: "FREE_PROVIDER_UNAVAILABLE",
+    });
+    await send(page, opening, "Create");
+    await expect(toast(page)).toBeVisible();
+    await page.waitForTimeout(1_000);
+    const copy = await toast(page).locator(".toast-copy").innerText();
+    // The server's own words: an instruction to connect, never blame.
+    assert.match(copy, /^Free generation is temporarily unavailable\./);
+    assert.doesNotMatch(copy, /AI provider/i);
+    await expect(page.locator("dialog[open]")).toHaveCount(0);
+    assert.equal((await seen(page)).dialogs, 0);
+    await expect(toastButton(page, "Try again")).toBeEnabled();
+    await toastButton(page, "Connect provider").click();
+    await expect(page.locator("dialog[open]")).toHaveCount(1);
+    return { copy, connectOpensDialog: true };
   },
   async "free-limit-reached"(page, state) {
     state.generate = async (route) => {
@@ -329,6 +352,33 @@ const cases = {
     await expect(toast(page)).toHaveCount(0);
     await expect(page.locator("#prompt")).toHaveValue(opening);
     return { errorToasts: observed.toasts.length, dialog: true };
+  },
+  async "free-limit-reached-world"(page, state) {
+    // A spent allowance on an existing world: the dialog explains it, the
+    // chat says the prompt didn't start, and no chat line is empty.
+    await buildIsland(page, state);
+    state.generate = async (route) => {
+      state.trial = { enabled: true, remaining: 0, limit: 3 };
+      return fulfill(429, freeLimit, { "X-Orbsie-Trial-Remaining": "0" })(
+        route,
+      );
+    };
+    await send(page, edit);
+    await expect(page.locator("dialog[open]")).toBeVisible();
+    await page.waitForTimeout(1_000);
+    assert.deepEqual((await seen(page)).toasts, []);
+    const failed = page.locator(".authoring-activity-message.is-failed");
+    await expect(failed.last()).toContainText(
+      "No free prompts are available right now, so this prompt didn’t start.",
+    );
+    const lines = await page
+      .locator(".authoring-activity-message")
+      .allInnerTexts();
+    assert.deepEqual(
+      lines.filter((line) => !line.trim()),
+      [],
+    );
+    return { dialog: true, failedLine: await failed.last().innerText() };
   },
   async "free-allowance-empty"(page, state) {
     // Known before sending: the dialog opens without a request or a toast,
