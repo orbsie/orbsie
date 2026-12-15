@@ -577,6 +577,104 @@ describe("GameSession", () => {
     value.advance(0, []);
     expect(value.state).toBe(before);
   });
+
+  it("round-trips a running session through snapshot and restore", () => {
+    const program: GameProgram = gameProgramSchema.parse({
+      variables: [{ name: "hits", initial: 0 }],
+      rules: [
+        {
+          id: "coin",
+          trigger: { type: "collect", entityId: "coin" },
+          actions: [
+            { type: "add_score", amount: 5 },
+            { type: "start_countdown", name: "storm", seconds: 3 },
+          ],
+        },
+        {
+          id: "wall",
+          trigger: { type: "collision", entityId: "wall" },
+          actions: [{ type: "add_variable", name: "hits", amount: 1 }],
+        },
+        {
+          id: "storm",
+          trigger: { type: "countdown", name: "storm" },
+          actions: [{ type: "lose" }],
+        },
+      ],
+    });
+    const original = new GameSession();
+    original.sync("project", program, 2);
+    original.advanceFrame(0, 1000);
+    original.emitCollections(["coin"]);
+    original.emitContacts(["wall"]);
+    original.advanceFrame(0.04, 1500);
+    const snapshot = original.snapshot(2000);
+    expect(snapshot).toBeDefined();
+    original.dispose();
+
+    const restored = new GameSession();
+    expect(restored.restore(snapshot!)).toBe(true);
+    expect(restored.state).toBe(snapshot!.state);
+    expect(restored.state?.score).toBe(5);
+    expect(restored.state?.variables.hits).toBe(1);
+    expect(restored.acceptedCollections).toEqual(["coin"]);
+    expect(restored.resetGeneration).toBe(snapshot!.generation);
+    // The next frame's sync with the same store identities is a no-op.
+    expect(restored.sync("project", program, 2)).toBeUndefined();
+    expect(restored.state).toBe(snapshot!.state);
+
+    // Accepted collections and held contacts do not fire again.
+    restored.emitCollections(["coin"]);
+    restored.emitContacts(["wall"]);
+    expect(restored.state?.score).toBe(5);
+    expect(restored.state?.variables.hits).toBe(1);
+
+    // 1 s of countdown ran before the snapshot; the 9 s outage is not counted.
+    restored.advanceFrame(0.04, 11000);
+    expect(restored.state?.status).toBe("playing");
+    expect(restored.state?.countdowns?.storm).toBeCloseTo(2, 5);
+    restored.advanceFrame(0.04, 13100);
+    expect(restored.state?.status).toBe("lost");
+  });
+
+  it("continues a restored run exactly like the uninterrupted one", () => {
+    const program = curtainProgram(1.3);
+    const reference = session(program);
+    const interrupted = session(program);
+    for (const value of [reference, interrupted]) {
+      value.queueClick("curtain");
+      value.advanceFrame(0, 0);
+      value.advanceFrame(0.04, 400);
+    }
+    const snapshot = interrupted.snapshot(400)!;
+    interrupted.dispose();
+    const restored = new GameSession();
+    expect(restored.restore(snapshot)).toBe(true);
+    let nowMs = 400;
+    let resumedMs = 5400;
+    for (let index = 0; index < 40; index += 1) {
+      nowMs += 40;
+      resumedMs += 40;
+      reference.advanceFrame(0.04, nowMs);
+      restored.advanceFrame(0.04, resumedMs);
+    }
+    expect(restored.state).toEqual(reference.state);
+    expect(restored.state?.status).toBe("won");
+  });
+
+  it("rejects a snapshot whose rules no longer match and keeps a fresh run", () => {
+    const value = session(stormProgram(3));
+    value.advanceFrame(0, 0);
+    value.emitCollections(["key"]);
+    const snapshot = value.snapshot(10)!;
+    const restored = new GameSession();
+    expect(
+      restored.restore({ ...snapshot, programSignature: "different" }),
+    ).toBe(false);
+    expect(restored.acceptedCollections).toEqual([]);
+    expect(restored.state?.countdowns).toBeUndefined();
+    expect(new GameSession().snapshot(0)).toBeUndefined();
+  });
 });
 
 it("preserves separate input press edges between frames without held-key repeats", () => {

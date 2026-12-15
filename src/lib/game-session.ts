@@ -65,6 +65,33 @@ export type GameSessionCheckpointEntry = GameSessionCheckpoint & {
   spawn: GameCheckpointRespawn["spawn"];
 };
 
+/**
+ * In-memory continuation of one running session, taken when the renderer that
+ * owns it must be rebuilt (for example after a lost WebGL context). Program,
+ * entry and checkpoint keep their store identities so the next frame's sync()
+ * recognizes the same run. Engine states are immutable, so they are shared.
+ */
+export type GameSessionSnapshot = Readonly<{
+  projectId: string;
+  program: GameProgram | undefined;
+  programSignature: string;
+  restartToken: number | undefined;
+  entry: GameProgramEntry | undefined;
+  checkpoint: GameSessionCheckpointEntry | undefined;
+  state: GameProgramState | undefined;
+  started: boolean;
+  stopped: boolean;
+  error: Error | undefined;
+  generation: number;
+  collected: readonly string[];
+  contacts: readonly string[];
+  checkpointChanged: boolean;
+  catalogTerminalSeconds: number | undefined;
+  /** Active countdown time not yet delivered to the engine. */
+  countdownSeconds: number;
+  objectSamples: GameSessionObjectSamples | undefined;
+}>;
+
 export const GAME_SESSION_INPUTS = [
   "jump",
   "up",
@@ -172,6 +199,11 @@ function sanitizeInputs(actions: readonly GameSessionInput[]) {
 }
 
 type ObjectSample = { bounds: ObjectContactBounds; epoch: number };
+type GameSessionObjectSamples = Readonly<{
+  project: Project;
+  time: number;
+  objects: ReadonlyMap<string, ObjectSample>;
+}>;
 type ObjectPair = Pick<GameObjectContactEvent, "firstId" | "secondId">;
 const NO_OBJECT_CONTACTS: readonly GameObjectContactEvent[] = Object.freeze([]);
 
@@ -351,6 +383,75 @@ export class GameSession {
       ...(animations ? { animations } : {}),
       ...(steering ? { steering } : {}),
     };
+  }
+
+  /**
+   * Capture this run so a replacement session can continue it in place.
+   * Countdown time that was active until `nowMs` is carried as pending time;
+   * the gap until the replacement's first frame is not counted. Rigid-body
+   * physics is not captured: a restored physics scene restarts from its
+   * initial poses.
+   */
+  snapshot(nowMs: number): GameSessionSnapshot | undefined {
+    if (!this.hasSynced || this.projectId === undefined) return;
+    const active =
+      this.countdownActiveAtMs === undefined || !Number.isFinite(nowMs)
+        ? 0
+        : Math.max(0, nowMs - this.countdownActiveAtMs) / 1000;
+    return {
+      projectId: this.projectId,
+      program: this.sourceProgram,
+      programSignature: this.programSignature ?? "",
+      restartToken: this.restartToken,
+      entry: this.entry,
+      checkpoint: this.checkpointEntry,
+      state: this.currentState,
+      started: this.started,
+      stopped: this.stopped,
+      error: this.currentError,
+      generation: this.generation,
+      collected: [...this.collectionIds],
+      contacts: [...this.contactIds],
+      checkpointChanged: this.checkpointChanged,
+      catalogTerminalSeconds: this.catalogTerminalSeconds,
+      countdownSeconds: this.pendingCountdownSeconds + active,
+      objectSamples: this.objectSamples,
+    };
+  }
+
+  /**
+   * Continue a captured run in this fresh session. Returns false, leaving a
+   * normal first sync in place, when the snapshot's program no longer parses
+   * to the same rules.
+   */
+  restore(snapshot: GameSessionSnapshot): boolean {
+    this.sync(
+      snapshot.projectId,
+      snapshot.program,
+      snapshot.restartToken ?? 0,
+      snapshot.entry,
+      snapshot.checkpoint,
+    );
+    if (
+      !this.hasSynced ||
+      this.projectId !== snapshot.projectId ||
+      this.programSignature !== snapshot.programSignature
+    )
+      return false;
+    this.currentState = snapshot.state;
+    this.started = snapshot.started;
+    this.stopped = snapshot.stopped;
+    this.currentError = snapshot.error;
+    this.generation = snapshot.generation;
+    this.collectionIds = new Set(snapshot.collected);
+    this.contactIds = new Set(snapshot.contacts);
+    this.checkpointChanged = snapshot.checkpointChanged;
+    this.catalogTerminalSeconds = snapshot.catalogTerminalSeconds;
+    this.countdownActiveAtMs = undefined;
+    this.pendingCountdownSeconds = Math.max(0, snapshot.countdownSeconds);
+    this.objectSamples = snapshot.objectSamples;
+    this.objectEvents = NO_OBJECT_CONTACTS;
+    return true;
   }
 
   /** Connect the session to the current project snapshot. */
