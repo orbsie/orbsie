@@ -3393,7 +3393,7 @@ button.entity-chip:hover {
 /* Editing on a landscape phone: notices without actions sit above the
    sheet's handle, right-aligned with it, in a band the camera frame keeps
    clear of the world. */
-@media (orientation: landscape) and (min-height: 351px) and (max-height: 600px) and (pointer: coarse) {
+@media (orientation: landscape) and (min-height: 350.02px) and (max-height: 600px) and (pointer: coarse) {
   .is-workspace:not(.is-public):not(:has(> .touch-controls)) > .chat-panel {
     --sheet-notice-band: 62px;
   }
