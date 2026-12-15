@@ -738,6 +738,7 @@ const report = {
     requestSummaries: [],
   },
   externalRequests: [],
+  abortedApiRequests: [],
   standaloneRequests: [],
   pageErrors: [],
   checks: {},
@@ -782,6 +783,15 @@ try {
     return route.abort();
   };
   await editorContext.route("**/*", (route) => rejectExternal(route));
+  // Model-backed and account routes stay offline; /api/generate is fulfilled
+  // by the fixture below.
+  await editorContext.route(
+    /\/api\/(generate\/review|generate\/campaign|chatgpt\/|publish|provider-session)(\/|\?|$)/,
+    (route) => {
+      report.abortedApiRequests.push(route.request().url());
+      return route.abort();
+    },
+  );
   await editorContext.route("**/api/trial", (route) =>
     route.fulfill({ json: { enabled: true, remaining: 3, limit: 3 } }),
   );
@@ -845,13 +855,17 @@ try {
   await editorPage.screenshot({ path: join(output, "editor-created.png") });
 
   await editorPage.reload();
+  // The workspace reopens the saved world directly on reload; the landing's
+  // "Continue your saved world" prompt is no longer part of this flow.
+  await expect(
+    editorPage.getByText("A moving bounce platform is ready.", {
+      exact: false,
+    }),
+  ).toBeVisible({ timeout: 15000 });
   await expect(
     editorPage.getByRole("button", { name: "Continue your saved world" }),
-  ).toBeVisible({ timeout: 15000 });
-  report.checks.reloadPrompt = true;
-  await editorPage
-    .getByRole("button", { name: "Continue your saved world" })
-    .click();
+  ).toHaveCount(0);
+  report.checks.reloadResume = "direct";
   await expect(
     editorPage.getByText("A moving bounce platform is ready.", {
       exact: false,
