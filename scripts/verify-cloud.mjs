@@ -123,9 +123,11 @@ try {
     200,
     `Save: ${saved.status} ${JSON.stringify(saved.body)}`,
   );
-  assert.equal(saved.body.archivePending, false, "GCS archive pending");
+  // The GCS archive is best-effort and runs after the response, so a save
+  // never reports or waits on it.
+  assert(!("archivePending" in saved.body), "Save reported archive state");
   await record(
-    `Saved flagship project ${project.id}, revision ${project.revision}; GCS archive completed (archivePending=false).`,
+    `Saved flagship project ${project.id}, revision ${project.revision}; GCS archive is best-effort after the response.`,
   );
   const listed = await call(users[0], "get", "/api/projects");
   assert(listed.body.projects.some((p) => p.id === project.id));
@@ -175,7 +177,7 @@ try {
       });
       assert.equal(r.status, 200);
       snapshotToken = r.body.snapshotToken;
-      assert.equal(r.body.archivePending, false);
+      assert(!("archivePending" in r.body), "Save reported archive state");
     }
     assert(
       state.deployments.length < 2 ||
