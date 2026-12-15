@@ -1,5 +1,8 @@
 import {
-  zipSync,
+  AsyncZipDeflate,
+  Zip,
+  ZipDeflate,
+  ZipPassThrough,
   strToU8,
   compressSync,
   decompressSync,
@@ -91,7 +94,72 @@ export function shareWorld(project: Project) {
   return url.href;
 }
 export function playerHTML(title: string) {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${title.replace(/[<>&"']/g, "")} — Orbsie</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>`;
+  const safeTitle = title.replace(/[<>&"']/g, "");
+  // Browsers block module scripts and fetch from file://, so a double-clicked
+  // index.html would stay blank. Explain how to serve it; React replaces this
+  // markup when the game mounts.
+  const fileHelp = `<div id="orbsie-file-help" hidden style="max-width:34rem;margin:12vh auto;padding:24px;font:16px/1.5 system-ui,sans-serif;color:#31594c"><h1 style="font-size:24px;margin:0 0 12px">${safeTitle}</h1><p>This game runs from a small local web server. Opening index.html straight from your files does not work.</p><ol><li>Open a terminal in this folder.</li><li>Run <code>npx serve</code> (or <code>npm install</code>, then <code>npm run dev</code>).</li><li>Open the address it prints, such as http://localhost:3000.</li></ol></div>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${safeTitle} — Orbsie</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root">${fileHelp}</div><script>if(location.protocol==="file:")document.getElementById("orbsie-file-help").hidden=false</script><script type="module" src="runtime.js"></script></body></html>`;
+}
+
+/** Already-compressed payloads are stored; deflating them again only costs time. */
+const STORED_ZIP_ENTRY = /\.(glb|pbr|png|jpe?g|webp|avif|ktx2|gz|br|zip)$/i;
+/** Larger entries deflate in a worker; smaller ones in short main-thread slices. */
+const WORKER_DEFLATE_BYTES = 160_000;
+const ZIP_SLICE_MS = 12;
+
+const nextTask = () =>
+  new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+/**
+ * Build a ZIP without long main-thread tasks: big entries deflate in fflate
+ * workers, small ones run in time-sliced batches, compressed media is stored.
+ */
+export async function zipWorldFiles(
+  files: Record<string, Uint8Array>,
+): Promise<Blob> {
+  const parts: Uint8Array<ArrayBuffer>[] = [];
+  let finish = () => {};
+  let fail: (error: unknown) => void = () => {};
+  const done = new Promise<void>((resolve, reject) => {
+    finish = resolve;
+    fail = reject;
+  });
+  done.catch(() => undefined);
+  const zip = new Zip((error, chunk, final) => {
+    if (error) return fail(error);
+    parts.push(chunk as Uint8Array<ArrayBuffer>);
+    if (final) finish();
+  });
+  try {
+    let sliceStart = performance.now();
+    for (const [path, bytes] of Object.entries(files)) {
+      if (STORED_ZIP_ENTRY.test(path)) {
+        const entry = new ZipPassThrough(path);
+        zip.add(entry);
+        entry.push(bytes, true);
+      } else if (bytes.length >= WORKER_DEFLATE_BYTES) {
+        const entry = new AsyncZipDeflate(path, { level: 6 });
+        zip.add(entry);
+        // The worker takes ownership of the buffer, so hand it a copy.
+        entry.push(bytes.slice(), true);
+      } else {
+        const entry = new ZipDeflate(path, { level: 6 });
+        zip.add(entry);
+        entry.push(bytes, true);
+      }
+      if (performance.now() - sliceStart > ZIP_SLICE_MS) {
+        await nextTask();
+        sliceStart = performance.now();
+      }
+    }
+    zip.end();
+  } catch (error) {
+    zip.terminate();
+    throw error;
+  }
+  await done;
+  return new Blob(parts, { type: "application/zip" });
 }
 export async function exportWorld(project: Project) {
   if (
@@ -189,7 +257,7 @@ export async function exportWorld(project: Project) {
       ),
     ),
     "README.md": strToU8(
-      `# ${project.title}\n\nAn independent Orbsie world. No account, AI credentials, editor services, or API is required to play.\n\nRun npm install and npm run dev, or serve this directory with any static HTTP server. Use WASD/arrow keys and Space to jump; touch controls are included.\n\nThe pinned, bundled runtime.js and runtime.css work directly. Runtime source is included under src. To rebuild from source: npm run build:source. Project content is project.json.\n\nThe Orbsie runtime is Apache-2.0 licensed. Original creator retains their project content rights.\n`,
+      `# ${project.title}\n\nAn independent Orbsie world. No account, AI credentials, editor services, or API is required to play.\n\nRun npm install and npm run dev, or serve this directory with any static HTTP server such as npx serve. Opening index.html directly from disk does not work because browsers block its scripts there. Use WASD/arrow keys and Space to jump; touch controls are included.\n\nThe pinned, bundled runtime.js and runtime.css work directly. Runtime source is included under src. To rebuild from source: npm run build:source. Project content is project.json.\n\nThe Orbsie runtime is Apache-2.0 licensed. Original creator retains their project content rights.\n`,
     ),
   };
   files["build.mjs"] = strToU8(
@@ -242,12 +310,12 @@ export async function exportWorld(project: Project) {
     );
   }
   Object.assign(files, await bundleGeneratedAssets({ ...snapshot, entities }));
-  const data = zipSync(files, { level: 6 });
-  const blob = new Blob([new Uint8Array(data)], { type: "application/zip" });
+  const blob = await zipWorldFiles(files);
   const url = URL.createObjectURL(blob);
   const a = document.createElement("a");
   a.href = url;
   a.download = `orbsie-${project.id.slice(0, 8)}.zip`;
   a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
+  // Large downloads, notably on Safari and iOS, can still be reading the blob.
+  setTimeout(() => URL.revokeObjectURL(url), 60_000);
 }
