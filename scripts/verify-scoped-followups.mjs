@@ -123,6 +123,7 @@ const report = {
 };
 const requests = [];
 const unexpected = [];
+let diagnosticsReports = 0;
 const errors = [];
 const browser = await chromium.launch({
   args: [
@@ -347,6 +348,12 @@ try {
           .join(""),
       });
     }
+    // The editor's generation incident outbox reports the refused and
+    // rolled-back cases this script provokes on purpose; accept and count.
+    if (url.pathname === "/api/generation-diagnostics") {
+      diagnosticsReports += 1;
+      return route.fulfill({ status: 202, body: "" });
+    }
     if (url.pathname.startsWith("/api/")) {
       unexpected.push(url.pathname);
       return route.abort();
@@ -524,6 +531,7 @@ try {
 } finally {
   report.requests = requests;
   report.unexpected = unexpected;
+  report.diagnosticsReports = diagnosticsReports;
   report.pageErrors = errors;
   report.passed =
     !report.error &&

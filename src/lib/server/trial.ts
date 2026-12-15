@@ -51,7 +51,7 @@ export function freeVisitorDailyLimit() {
 }
 /** Free prompts one network (IPv4 address or IPv6 /64) may start per UTC day. */
 export function freeNetworkDailyLimit() {
-  return positiveLimit(process.env.FREE_PROMPTS_NETWORK_DAILY_LIMIT, 25);
+  return positiveLimit(process.env.FREE_PROMPTS_NETWORK_DAILY_LIMIT, 100);
 }
 /** Start of the next UTC day, when every daily free bucket resets. */
 export function nextTrialReset(now = new Date()) {
