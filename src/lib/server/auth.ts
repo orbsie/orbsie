@@ -3,13 +3,14 @@ import { anonymous } from "better-auth/plugins";
 import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { ORBSIE_ACCOUNT_HEADER } from "../account-request";
+import { strictDatabaseUrl } from "./database-url";
 let pool: Pool | undefined;
 let auth: ReturnType<typeof betterAuth> | undefined;
 export function database() {
   if (!process.env.DATABASE_URL)
     throw Error("Cloud storage is not configured.");
   return (pool ??= new Pool({
-    connectionString: process.env.DATABASE_URL,
+    connectionString: strictDatabaseUrl(process.env.DATABASE_URL),
     max: 10,
   }));
 }
