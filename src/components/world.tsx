@@ -478,6 +478,12 @@ function LandingSceneLights({
   useEffect(() => {
     // Opt-in browser look probe (scripts/verify-look-metrics.mjs); absent in
     // normal sessions, so nothing is exposed unless a test defines it first.
+    // The standalone player build drops it entirely.
+    if (
+      typeof ORBSIE_STANDALONE_PLAYER !== "undefined" &&
+      ORBSIE_STANDALONE_PLAYER
+    )
+      return;
     const probe = (
       globalThis as typeof globalThis & {
         __orbsieLookProbe?: { webgl?: unknown };
@@ -1117,7 +1123,8 @@ function formationSlotMaterials(
 // Seeds read as glowing orbs: a mint fresnel rim on the body plus an additive
 // back-face halo shell. Both fade out as the finished shape solidifies.
 const SEED_GLOW_COLOR = "#78f5d4";
-const SEED_EMISSIVE = "#5fe8c6";
+const SEED_EMISSIVE = new THREE.Color("#5fe8c6");
+const SELECTION_EMISSIVE = new THREE.Color("#497d6c");
 const SEED_RIM = new THREE.Color("#9af8e0");
 const SELECTION_RIM = new THREE.Color("#ffe39a");
 const ignoreRaycast = () => {};
@@ -1130,6 +1137,13 @@ function glslColor(hex: string) {
 }
 /** The halo quad reaches past the fitted ellipse for its soft outer edge. */
 const SELECTION_HALO_REACH = 1.25;
+/**
+ * A selected shape whose base hovers less than this far above the ground
+ * (floating crystals, low platforms) has its halo on the ground below it.
+ * Higher bases, such as objects standing on a raised platform, keep the halo
+ * at their own base.
+ */
+const SELECTION_HALO_GROUND_REACH = 1.6;
 
 /**
  * Scene light as seen by formation points, which are unlit PointsMaterials:
@@ -2073,6 +2087,11 @@ varying vec3 vOrbsieNormal;`,
   );
   useEffect(() => () => outlineMaterial.dispose(), [outlineMaterial]);
   const outline = useRef<THREE.Mesh>(null);
+  const halo = useRef<THREE.Mesh>(null);
+  const collectibleEmissive = useMemo(
+    () => new THREE.Color(entity.color),
+    [entity.color],
+  );
   const haloPlacement = useMemo(() => {
     if (!selected || geometry === EMPTY_FORMATION_GEOMETRY) return undefined;
     if (!geometry.boundingBox) geometry.computeBoundingBox();
@@ -2347,16 +2366,16 @@ varying vec3 vOrbsieNormal;`,
       entity.behavior?.type === "collect" && entity.stage === "ready";
     if (!surface?.emissive) {
       if (glow > 0) {
-        material.emissive.set(SEED_EMISSIVE);
+        material.emissive.copy(SEED_EMISSIVE);
         material.emissiveIntensity = glow * (0.72 + pulse * 0.1);
       } else if (selected) {
-        material.emissive.set("#497d6c");
+        material.emissive.copy(SELECTION_EMISSIVE);
         material.emissiveIntensity = 0.18;
       } else if (collectible) {
-        material.emissive.set(entity.color);
+        material.emissive.copy(collectibleEmissive);
         material.emissiveIntensity = 0.32 + pulse * 0.08;
       } else {
-        material.emissive.set("#000000");
+        material.emissive.setRGB(0, 0, 0);
         material.emissiveIntensity = 0;
       }
     }
@@ -2364,11 +2383,12 @@ varying vec3 vOrbsieNormal;`,
       rim.value.set(SEED_RIM.r, SEED_RIM.g, SEED_RIM.b, 0);
       rim.value.multiplyScalar(glow * 1.1).setW(2.6);
     } else if (selected)
-      // A soft gold sheen; the outline and ground halo carry the selection.
+      // A faint gold sheen at grazing angles only; the outline and ground
+      // halo carry the selection, so large rounded shapes keep their colour.
       rim.value
         .set(SELECTION_RIM.r, SELECTION_RIM.g, SELECTION_RIM.b, 0)
-        .multiplyScalar(0.6)
-        .setW(2.0);
+        .multiplyScalar(0.25)
+        .setW(3.0);
     else rim.value.set(0, 0, 0, 2.6);
     glowStrength.value = glow * (0.9 + pulse * 0.1);
     particleGlow.value = glow * (1.3 + pulse * 0.1);
@@ -2412,6 +2432,26 @@ varying vec3 vOrbsieNormal;`,
         Math.max(1, size.width),
         Math.max(1, size.height),
       );
+    }
+    if (halo.current && haloPlacement) {
+      // Rest a hovering shape's halo on the ground under it, following the
+      // crystal bob, so it reads as a ground mark rather than a floating disc.
+      const pose = group.current.matrix.elements;
+      const hierarchicalPose = !group.current.matrixAutoUpdate;
+      const groupY = hierarchicalPose ? pose[13] : group.current.position.y;
+      const scaleY = Math.max(
+        hierarchicalPose
+          ? Math.hypot(pose[4], pose[5], pose[6])
+          : Math.abs(group.current.scale.y),
+        1e-3,
+      );
+      // World height of the halo plane, which sits 2.5 cm over the shape's
+      // base; on the ground it keeps the same 2.5 cm over the terrain.
+      const lift = groupY + haloPlacement.position[1] * scaleY - 0.025;
+      halo.current.position.y =
+        lift > 0.01 && lift < SELECTION_HALO_GROUND_REACH
+          ? haloPlacement.position[1] - lift / scaleY
+          : haloPlacement.position[1];
     }
     for (const slotMaterial of slotMaterials ?? []) {
       slotMaterial.emissive.copy(material.emissive);
@@ -2577,6 +2617,7 @@ varying vec3 vOrbsieNormal;`,
       )}
       {selected && !playing && haloPlacement && (
         <mesh
+          ref={halo}
           name="formation-selection"
           geometry={selectionHalo().geometry}
           material={selectionHalo().material}
@@ -4934,7 +4975,6 @@ function Scene({
     );
     if (!handle) return;
     scene.environment = handle.texture;
-    scene.environmentIntensity = lighting.environmentIntensity;
     return () => {
       if (scene.environment === handle.texture) scene.environment = null;
       handle.dispose();
@@ -4946,10 +4986,13 @@ function Scene({
     lighting.fogColor,
     lighting.hemisphereGround,
     lighting.hemisphereSky,
-    lighting.environmentIntensity,
     lighting.keyColor,
     scene,
   ]);
+  // A scalar: an intensity-only change must not rebuild the PMREM texture.
+  useEffect(() => {
+    scene.environmentIntensity = lighting.environmentIntensity;
+  }, [lighting.environmentIntensity, scene]);
   return (
     <>
       {phase === "editing" && lighting.fogColor && (
@@ -5341,8 +5384,10 @@ function WorkspaceSky({
 }) {
   const [layers, setLayers] = useState(() => [{ id: 0, background }]);
   const latest = layers[layers.length - 1];
+  // Keep a layer that is still fading in above the base, so a change that
+  // arrives mid-fade does not snap that layer to full opacity.
   if (latest.background !== background)
-    setLayers([latest, { id: latest.id + 1, background }]);
+    setLayers([...layers.slice(-2), { id: latest.id + 1, background }]);
   return (
     <div
       className="orb-workspace-sky"
