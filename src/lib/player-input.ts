@@ -197,6 +197,157 @@ export class TouchInputEmitter {
   }
 }
 
+export type TouchPadMode = "stick" | "dpad";
+export type TouchPadRect = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+/** Stick base and knob offsets from the pad centre, in CSS pixels. */
+export type TouchPadKnob = {
+  baseX: number;
+  baseY: number;
+  knobX: number;
+  knobY: number;
+};
+
+export const TOUCH_PAD_DEAD_ZONE = 12;
+/** Knob travel as a share of the pad; the stick base follows beyond it. */
+const TOUCH_PAD_TRAVEL = 0.32;
+/** How far the stick base may follow the thumb from its resting place. */
+const TOUCH_PAD_MAX_FOLLOW = 0.75;
+const TOUCH_PAD_DIRECTIONS: readonly PlayerDirection[] = [
+  "up",
+  "down",
+  "left",
+  "right",
+];
+
+type TouchPadPointer = {
+  mode: TouchPadMode;
+  restX: number;
+  restY: number;
+  originX: number;
+  originY: number;
+  size: number;
+  dx: number;
+  dy: number;
+  directions: readonly PlayerDirection[];
+};
+
+/**
+ * Steering for the touch movement pad. Every finger on the pad steers on its
+ * own and holds its own direction set, so chorded fingers add up (one finger
+ * on Right and one on Up hold up+right) and lifting one finger leaves the
+ * others held. Directions are re-derived from geometry on every move, so one
+ * finger can also slide between directions. The visible stick knob follows
+ * the earliest finger that is still down.
+ */
+export class TouchPadSteering {
+  private readonly pointers = new Map<number, TouchPadPointer>();
+
+  constructor(private readonly emitter: TouchInputEmitter) {}
+
+  has(pointerId: number): boolean {
+    return this.pointers.has(pointerId);
+  }
+
+  begin(
+    pointerId: number,
+    mode: TouchPadMode,
+    pad: TouchPadRect,
+    x: number,
+    y: number,
+  ): boolean {
+    if (this.pointers.has(pointerId)) return false;
+    const restX = pad.left + pad.width / 2;
+    const restY = pad.top + pad.height / 2;
+    this.pointers.set(pointerId, {
+      mode,
+      restX,
+      restY,
+      originX: restX,
+      originY: restY,
+      size: Math.min(pad.width, pad.height),
+      dx: 0,
+      dy: 0,
+      directions: [],
+    });
+    return this.move(pointerId, x, y);
+  }
+
+  move(pointerId: number, x: number, y: number): boolean {
+    const pointer = this.pointers.get(pointerId);
+    if (!pointer) return false;
+    let dx = x - pointer.originX;
+    let dy = y - pointer.originY;
+    if (pointer.mode === "stick") {
+      const travel = pointer.size * TOUCH_PAD_TRAVEL;
+      const distance = Math.hypot(dx, dy);
+      if (distance > travel) {
+        const follow = (distance - travel) / distance;
+        let originX = pointer.originX + dx * follow;
+        let originY = pointer.originY + dy * follow;
+        const limit = pointer.size * TOUCH_PAD_MAX_FOLLOW;
+        const driftX = originX - pointer.restX;
+        const driftY = originY - pointer.restY;
+        const drift = Math.hypot(driftX, driftY);
+        if (drift > limit) {
+          originX = pointer.restX + (driftX * limit) / drift;
+          originY = pointer.restY + (driftY * limit) / drift;
+        }
+        pointer.originX = originX;
+        pointer.originY = originY;
+        dx = x - originX;
+        dy = y - originY;
+      }
+    }
+    pointer.dx = dx;
+    pointer.dy = dy;
+    pointer.directions =
+      pointer.mode === "stick"
+        ? stickDirections(dx, dy, TOUCH_PAD_DEAD_ZONE)
+        : [dpadDirection(dx, dy, TOUCH_PAD_DEAD_ZONE)].filter(
+            (direction): direction is PlayerDirection => !!direction,
+          );
+    this.emitter.set(pointerId, pointer.directions);
+    return true;
+  }
+
+  end(pointerId: number): boolean {
+    if (!this.pointers.delete(pointerId)) return false;
+    this.emitter.release(pointerId);
+    return true;
+  }
+
+  clear(): void {
+    for (const pointerId of [...this.pointers.keys()]) this.end(pointerId);
+  }
+
+  /** Every direction any finger on the pad holds, in a fixed order. */
+  held(): PlayerDirection[] {
+    const held = new Set<PlayerDirection>();
+    for (const pointer of this.pointers.values())
+      for (const direction of pointer.directions) held.add(direction);
+    return TOUCH_PAD_DIRECTIONS.filter((direction) => held.has(direction));
+  }
+
+  knob(): TouchPadKnob {
+    const pointer = this.pointers.values().next().value;
+    if (!pointer) return { baseX: 0, baseY: 0, knobX: 0, knobY: 0 };
+    const travel = pointer.size * TOUCH_PAD_TRAVEL;
+    const distance = Math.hypot(pointer.dx, pointer.dy);
+    const scale = distance > travel ? travel / distance : 1;
+    return {
+      baseX: pointer.originX - pointer.restX,
+      baseY: pointer.originY - pointer.restY,
+      knobX: pointer.dx * scale,
+      knobY: pointer.dy * scale,
+    };
+  }
+}
+
 const MAX_LATENCY_SAMPLES = 128;
 
 export type PlayerInputTrackerOptions = {

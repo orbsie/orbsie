@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import {
   TouchInputEmitter,
-  dpadDirection,
-  stickDirections,
+  TouchPadSteering,
   type PlayerDirection,
+  type TouchPadKnob,
 } from "../lib/player-input";
 import styles from "./touch-controls.module.css";
 
@@ -16,20 +16,6 @@ const ARM_ROTATION: Record<PlayerDirection, number> = {
   right: 90,
   down: 180,
   left: 270,
-};
-const DEAD_ZONE = 12;
-/** Knob travel as a share of the pad; the stick base follows beyond it. */
-const TRAVEL = 0.32;
-/** How far the stick base may follow the thumb from its resting place. */
-const MAX_FOLLOW = 0.75;
-
-type Steering = {
-  pointerId: number;
-  restX: number;
-  restY: number;
-  originX: number;
-  originY: number;
-  size: number;
 };
 
 function capture(event: ReactPointerEvent<HTMLElement>) {
@@ -95,7 +81,8 @@ function ActionGlyph({ action }: { action: "Jump" | "Action" }) {
  * Free movement uses a thumbstick quantized to eight held directions at full
  * speed; its base follows the thumb past the rim so reversing is immediate.
  * Grid movement uses a four-way D-pad. Both re-derive the direction from the
- * thumb position on every move, so one finger can slide between directions.
+ * thumb position on every move, so one finger can slide between directions,
+ * and every finger on the pad steers on its own, so chords add up.
  * Input flows through the existing orbsie-input events.
  */
 export function TouchControls({
@@ -110,13 +97,13 @@ export function TouchControls({
   labels: TouchMovementLabels;
 }) {
   const [emitter] = useState(() => new TouchInputEmitter());
+  const [steering] = useState(() => new TouchPadSteering(emitter));
   const pad = useRef<HTMLDivElement>(null);
-  const steering = useRef<Steering | null>(null);
   const actionPointers = useRef(new Set<number>());
   const [held, setHeld] = useState("");
   const [actionHeld, setActionHeld] = useState(false);
 
-  const paint = (baseX = 0, baseY = 0, knobX = 0, knobY = 0) => {
+  const paint = ({ baseX, baseY, knobX, knobY }: TouchPadKnob) => {
     const element = pad.current;
     if (!element) return;
     element.style.setProperty("--touch-pad-x", `${baseX}px`);
@@ -125,74 +112,31 @@ export function TouchControls({
     element.style.setProperty("--touch-knob-y", `${knobY}px`);
   };
 
-  const steer = (x: number, y: number) => {
-    const current = steering.current;
-    if (!current) return;
-    let dx = x - current.originX;
-    let dy = y - current.originY;
-    const travel = current.size * TRAVEL;
-    if (controller === "stick") {
-      const distance = Math.hypot(dx, dy);
-      if (distance > travel) {
-        const follow = (distance - travel) / distance;
-        let originX = current.originX + dx * follow;
-        let originY = current.originY + dy * follow;
-        const limit = current.size * MAX_FOLLOW;
-        const driftX = originX - current.restX;
-        const driftY = originY - current.restY;
-        const drift = Math.hypot(driftX, driftY);
-        if (drift > limit) {
-          originX = current.restX + (driftX * limit) / drift;
-          originY = current.restY + (driftY * limit) / drift;
-        }
-        current.originX = originX;
-        current.originY = originY;
-        dx = x - originX;
-        dy = y - originY;
-      }
-    }
-    const directions =
-      controller === "stick"
-        ? stickDirections(dx, dy, DEAD_ZONE)
-        : [dpadDirection(dx, dy, DEAD_ZONE)].filter(
-            (direction): direction is PlayerDirection => !!direction,
-          );
-    emitter.set(current.pointerId, directions);
-    const knob = Math.hypot(dx, dy);
-    const scale = knob > travel ? travel / knob : 1;
-    paint(
-      current.originX - current.restX,
-      current.originY - current.restY,
-      dx * scale,
-      dy * scale,
+  /** Show what every finger on the pad holds together. */
+  const showSteering = () => {
+    paint(steering.knob());
+    setHeld(steering.held().join(" "));
+  };
+
+  // Each finger on the pad steers on its own, so a second finger adds its
+  // direction and lifting either finger leaves the other held.
+  const beginSteering = (event: ReactPointerEvent<HTMLDivElement>) => {
+    if (event.button > 0 || !pad.current || steering.has(event.pointerId))
+      return;
+    event.preventDefault();
+    capture(event);
+    steering.begin(
+      event.pointerId,
+      controller,
+      pad.current.getBoundingClientRect(),
+      event.clientX,
+      event.clientY,
     );
-    setHeld(directions.join(" "));
+    showSteering();
   };
 
   const endSteering = (pointerId: number) => {
-    if (steering.current?.pointerId !== pointerId) return;
-    steering.current = null;
-    emitter.release(pointerId);
-    paint();
-    setHeld("");
-  };
-
-  const beginSteering = (event: ReactPointerEvent<HTMLDivElement>) => {
-    if (steering.current || event.button > 0 || !pad.current) return;
-    event.preventDefault();
-    const box = pad.current.getBoundingClientRect();
-    const restX = box.left + box.width / 2;
-    const restY = box.top + box.height / 2;
-    capture(event);
-    steering.current = {
-      pointerId: event.pointerId,
-      restX,
-      restY,
-      originX: restX,
-      originY: restY,
-      size: Math.min(box.width, box.height),
-    };
-    steer(event.clientX, event.clientY);
+    if (steering.end(pointerId)) showSteering();
   };
 
   const releaseAction = (pointerId: number) => {
@@ -204,10 +148,10 @@ export function TouchControls({
   useEffect(() => {
     const pointers = actionPointers.current;
     const releaseAll = () => {
-      steering.current = null;
+      steering.clear();
       pointers.clear();
       emitter.releaseAll();
-      paint();
+      paint(steering.knob());
       setHeld("");
       setActionHeld(false);
     };
@@ -223,7 +167,7 @@ export function TouchControls({
       document.removeEventListener("visibilitychange", hidden);
       releaseAll();
     };
-  }, [emitter]);
+  }, [emitter, steering]);
 
   const heldDirections = held ? held.split(" ") : [];
   return (
@@ -237,8 +181,8 @@ export function TouchControls({
         aria-label={controller === "stick" ? "Movement stick" : "Direction pad"}
         onPointerDown={beginSteering}
         onPointerMove={(event) => {
-          if (steering.current?.pointerId === event.pointerId)
-            steer(event.clientX, event.clientY);
+          if (steering.move(event.pointerId, event.clientX, event.clientY))
+            showSteering();
         }}
         onPointerUp={(event) => endSteering(event.pointerId)}
         onPointerCancel={(event) => endSteering(event.pointerId)}

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   PlayerInputTracker,
   TouchInputEmitter,
+  TouchPadSteering,
   actionForPlayerKey,
   dpadDirection,
   playerGameplayInput,
@@ -351,5 +352,96 @@ describe("touch stick and D-pad input", () => {
     expect(tracker.isHeld("left")).toBe(false);
     tracker.setDirections(1.5, ["up"]);
     expect(tracker.isHeld("up")).toBe(false);
+  });
+});
+
+describe("touch pad steering with several fingers", () => {
+  // A 112px pad at the origin; each point is the centre of one arm.
+  const pad = { left: 0, top: 0, width: 112, height: 112 };
+  const arm = {
+    up: [56, 18],
+    left: [18, 56],
+    right: [94, 56],
+    down: [56, 94],
+  } as const;
+
+  for (const mode of ["stick", "dpad"] as const) {
+    it(`replays chorded traversal steps on the ${mode}`, () => {
+      const { emitter, held } = touchRig();
+      const steering = new TouchPadSteering(emitter);
+      // Traversal replays put one finger per held key: [d, w] then [w].
+      steering.begin(201, mode, pad, ...arm.right);
+      steering.begin(202, mode, pad, ...arm.up);
+      expect(held()).toEqual(["up", "right"]);
+      expect(steering.held()).toEqual(["up", "right"]);
+
+      steering.end(201);
+      expect(held()).toEqual(["up"]);
+      expect(steering.held()).toEqual(["up"]);
+
+      // [w, space]: the action button is a separate pointer on the emitter.
+      emitter.set(203, ["jump"]);
+      expect(held()).toEqual(["up", "jump"]);
+      emitter.release(203);
+
+      // [a]: the up finger lifts and a new finger lands on left.
+      steering.end(202);
+      steering.begin(204, mode, pad, ...arm.left);
+      expect(held()).toEqual(["left"]);
+      steering.end(204);
+      expect(held()).toEqual([]);
+      expect(steering.held()).toEqual([]);
+    });
+  }
+
+  it("lets the first finger lift while a second keeps steering and sliding", () => {
+    const { emitter, held } = touchRig();
+    const steering = new TouchPadSteering(emitter);
+    steering.begin(1, "stick", pad, ...arm.up);
+    steering.begin(2, "stick", pad, ...arm.left);
+    expect(held()).toEqual(["up", "left"]);
+    steering.end(1);
+    expect(held()).toEqual(["left"]);
+    // The remaining finger slides onto the right arm.
+    expect(steering.move(2, ...arm.right)).toBe(true);
+    expect(held()).toEqual(["right"]);
+    // Moves and ends for fingers that are not on the pad are ignored.
+    expect(steering.move(9, ...arm.down)).toBe(false);
+    expect(steering.end(9)).toBe(false);
+    expect(steering.begin(2, "stick", pad, ...arm.down)).toBe(false);
+    expect(held()).toEqual(["right"]);
+  });
+
+  it("keeps an action held while another finger still steers that way", () => {
+    const { emitter, held } = touchRig();
+    const steering = new TouchPadSteering(emitter);
+    steering.begin(1, "dpad", pad, ...arm.up);
+    steering.begin(2, "dpad", pad, 56, 10);
+    steering.end(1);
+    expect(held()).toEqual(["up"]);
+  });
+
+  it("draws the knob for the earliest finger still down", () => {
+    const { emitter } = touchRig();
+    const steering = new TouchPadSteering(emitter);
+    expect(steering.knob()).toEqual({ baseX: 0, baseY: 0, knobX: 0, knobY: 0 });
+    steering.begin(1, "stick", pad, 66, 56);
+    steering.begin(2, "stick", pad, 56, 36);
+    expect(steering.knob()).toMatchObject({ knobX: 10, knobY: 0 });
+    steering.end(1);
+    expect(steering.knob()).toMatchObject({ knobX: 0, knobY: -20 });
+    steering.clear();
+    expect(steering.knob()).toEqual({ baseX: 0, baseY: 0, knobX: 0, knobY: 0 });
+  });
+
+  it("releases every finger on clear", () => {
+    const { emitter, held, events } = touchRig();
+    const steering = new TouchPadSteering(emitter);
+    steering.begin(1, "stick", pad, ...arm.down);
+    steering.begin(2, "stick", pad, ...arm.right);
+    steering.clear();
+    expect(held()).toEqual([]);
+    expect(steering.has(1) || steering.has(2)).toBe(false);
+    expect(events.filter((event) => !event.down)).toHaveLength(2);
   });
 });
