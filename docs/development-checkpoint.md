@@ -34,6 +34,11 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
   - WP18: coyote time and jump buffering, plus a bounded landing squash. The strict-trace digests in `tests/gameplay-strict-trace.test.ts` pin strict physics: re-record them, with a stated reason, for any intended change.
   - WP19: a formation preparation queue with a 6 ms frame budget that commits through `flushSync`, and store record application that yields every 8 ms.
   - Residency now keeps visible collectibles, goals and batchable catalog copies as full formations (`preferredIds` in `src/lib/formation-residency.ts`).
+- **Wave 6:**
+  - WP20: Create paints the departure first and mounts the workspace in its own task. At 4x the submit task is 37-59 ms, against 150-225 ms. The end-of-build save completes in its own task (2-6 ms), followed by the outcome record and then the finished-build render, each in a later frame. Stop during those 2 finalizing frames shows the saved world instead of stopping it. `tests/save-format-round-trip.test.ts` pins the local save format against the `cd212766` records.
+  - WP21: with 100 objects at 4x, Undo and Redo take 55-90 ms, against about 340 ms. This comes from stable entity identity across history, in-place recolor (`recolorProceduralInstance`) and a save deferred one task after a history step.
+  - WP22: the planet controller steps onto solid tops up to a 1.2 m-per-metre rise. The bounce-route, moving-bounce, fresh-flagship, selected-object framing and editor-overlay framing verifiers work again. `scripts/build-player.mjs` also rebuilds `public/modeling/game-verification-worker.js`: commit it with the player bundle.
+  - WP23: notices clamp to 2 lines with More and Less (`scripts/verify-notice-overlap.mjs`); trackpad two-finger pan, with pinch and wheel notch still zooming; an eased camera and a review-capture gate in the Canvas2D renderer.
 - **Open owner decision:** WP12 proposes removing molten, lunar and neon from the default landing-theme pool.
 - **Database:** the additive `publish_attempts` table is applied in development and production. The publish route also checks `to_regclass('public.publish_attempts')` and falls back to the legacy quota check if the table is missing.
 - **Free tier** (no migration; keys in `orbsie_trial_usage`): 10 prompts per visitor per UTC day (`FREE_PROMPTS_VISITOR_DAILY_LIMIT`), 100 per network (`FREE_PROMPTS_NETWORK_DAILY_LIMIT`), and the 100-unit shared pool. See `docs/free-prompts.md`.
@@ -41,26 +46,25 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
   - full vitest (only the bwrap Blender files fail on this host: `prlimit --nproc` against more than 11k user threads), `tsc --noEmit`, and `node scripts/build-player.mjs` with the bundles committed;
   - the fixture browser journey at 1440x900 and 390x844 on the RTX 5080;
   - `verify-workspace-history`, `verify-player-touch-layout`, `verify-scoped-followups`, `verify-context-restore`, `verify-shader-warmup`, `verify-touch-input-lifecycle` and `verify-mobile-navigation-overlays` (the last needs a new child directory of `docs/evidence/mobile-navigation-overlays/` as its argument);
+  - since wave 6, also `verify-moving-bounce`, `verify-fresh-flagship-gameplay`, `verify-notice-overlap`, `verify-departure-cancel`, `verify-saved-bounce-route`, `verify-selected-object-framing-browser`, `verify-editor-overlay-framing-browser` and `verify-flagship-platforms`;
   - after deploy, a fixture-generation journey against `https://orbsie.com` that blocks every API write, plus `vercel logs --environment production --level error --no-branch`.
 - **Pulling:** pull before deploying from any checkout. A local `main` behind `origin/main` would roll production back.
 - **Warm-globe memory:** WP12 keeps the landing globe resident in the workspace for an instant return: about 36-47 MB on the high tier and 10-13 MB compact. It stays warm only with `deviceMemory >= 4` or a fine pointer.
 - **Known follow-ups:**
   - cloned BufferGeometry shares `userData` with cached templates;
-  - trackpad two-finger pan;
-  - camera easing on the software renderer;
   - a dithered globe fade;
   - formation particle instantiation still makes one 50-66 ms task at 4x CPU throttle (spread it across frames);
   - Play mode still re-renders the shell on each store change, because campaign playback reads progress at render;
-  - `verify-fresh-flagship-gameplay.mjs` still uses a legacy inline fixture;
-  - the Create submit task takes 136-199 ms at 4x CPU throttle (split the workspace mount out of the submit event);
-  - end-of-build save completion takes 36-65 ms at 4x (zod parse and the IndexedDB history write);
-  - with 100 objects at 4x, an Undo click takes 290-350 ms and each streamed `set_material` record takes 24-54 ms;
+  - the workspace mount after Create is still one 107-185 ms task at 4x. It covers React commit, framing layout reads and the run() prologue; see WP20's profile;
+  - each streamed `set_material` record costs 27-47 ms at 4x, because World subscribes to the whole project (narrow its selector and make Scene's memos incremental);
+  - a follow-up submit in a 100-object world is a 318-473 ms task at 4x (scene-review capture inside the submit handler);
   - burst completion at 4x is 1.25-1.5 s, against about 1 s before WP19, because shapes commit one per frame;
   - the ringed-gas-giant descent continuity is ΔE 10.39 against a limit of 10, so the look check reports it;
   - the cost of the compact tier is not measured on a real Android device;
-  - on phones 360 px wide or less, a notice of 3+ lines covers top-bar buttons until it is dismissed;
+  - in a 650x420 fine-pointer window, the heading-row notice sits above the scrolled view;
+  - on the planet controller, step-down reach depends on frame rate below about 45 Hz;
   - WP15: a review-only recovery prompt is never refunded, and a refund that times out on a finalized run keeps its units charged;
-  - the pre-existing verifier failures are `verify-moving-bounce.mjs` (expects the old resume prompt), `verify-saved-bounce-route.mjs`, `verify-selected-object-framing-browser.mjs` (software-renderer click) and `verify-editor-overlay-framing-browser.mjs` (CSS modules).
+  - review round 2 (after wave 5) produced the wave 7 packages (WP24-WP27) and a wave 8 backlog: reload during the first build loses the world (RB1), phone and 200% zoom layout, play camera occlusion, Canvas2D redraw cost, keyboard orbit, named worlds and link previews.
 
 ## Operating notes
 
