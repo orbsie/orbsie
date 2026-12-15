@@ -6,7 +6,13 @@ import {
 import { gameProgramActionSchema } from "../src/lib/game-program";
 import { GameSession } from "../src/lib/game-session";
 import {
+  MAX_AUTHORING_PLAYTEST_FRAMES,
+  authoringPlaytestInputSchema,
+} from "../src/lib/authoring-playtest-input";
+import {
+  gameVerificationPlanSchema,
   MAX_GRID_ROUTE_FRAMES,
+  MAX_VERIFICATION_FRAMES,
   missingGameVerificationCoverage,
   type GameVerificationPlan,
   type GridVerificationRoute,
@@ -1721,6 +1727,41 @@ it("does not witness a click target hidden during its first session tick", async
   expect(result.frames).toBe(1);
 });
 
+function segmentsTotalling(frames: number) {
+  return Array.from({ length: Math.ceil(frames / 180) }, (_, index) => ({
+    frames: Math.min(180, frames - index * 180),
+    held: ["up" as const],
+  }));
+}
+
+it("lets one playtest or verification case spend the whole frame budget", () => {
+  const atCap = segmentsTotalling(MAX_AUTHORING_PLAYTEST_FRAMES);
+  const overCap = segmentsTotalling(MAX_AUTHORING_PLAYTEST_FRAMES + 1);
+  expect(
+    authoringPlaytestInputSchema.safeParse({ expected: "won", segments: atCap })
+      .success,
+  ).toBe(true);
+  expect(
+    authoringPlaytestInputSchema.safeParse({
+      expected: "won",
+      segments: overCap,
+    }).success,
+  ).toBe(false);
+  const plan = (frames: number) =>
+    gameVerificationPlanSchema.safeParse({
+      version: 1,
+      cases: [
+        {
+          id: "finish",
+          segments: segmentsTotalling(frames),
+          checks: [{ type: "outcome", outcome: "won" }],
+        },
+      ],
+    }).success;
+  expect(plan(MAX_VERIFICATION_FRAMES)).toBe(true);
+  expect(plan(MAX_VERIFICATION_FRAMES + 1)).toBe(false);
+});
+
 it("rejects oversized input and honors an already cancelled run", async () => {
   const project = crystalGame();
   const controller = new AbortController();
@@ -1729,10 +1770,7 @@ it("rejects oversized input and honors an already cancelled run", async () => {
       project,
       {
         expected: "won",
-        segments: Array.from({ length: 6 }, () => ({
-          frames: 180,
-          held: ["up"],
-        })),
+        segments: segmentsTotalling(MAX_AUTHORING_PLAYTEST_FRAMES + 180),
       },
       controller.signal,
     ),

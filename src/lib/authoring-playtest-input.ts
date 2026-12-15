@@ -1,7 +1,9 @@
 import { z } from "zod";
 import { GAME_SESSION_INPUTS } from "./game-session";
 
-const MAX_FRAMES = 1500;
+// One playtest trace, or one verification case built from these segments, may
+// spend the whole gameplay verification frame budget (MAX_VERIFICATION_FRAMES).
+export const MAX_AUTHORING_PLAYTEST_FRAMES = 1500;
 const entityId = z.string().regex(/^[\w-]{1,80}$/);
 
 export const authoringPlaytestSegmentsSchema = z
@@ -19,7 +21,7 @@ export const authoringPlaytestSegmentsSchema = z
   .refine(
     (segments) =>
       segments.reduce((total, segment) => total + segment.frames, 0) <=
-        MAX_FRAMES &&
+        MAX_AUTHORING_PLAYTEST_FRAMES &&
       segments.every(({ held }) => new Set(held).size === held.length),
     "The playtest input is too long or contains duplicate keys.",
   );
