@@ -307,6 +307,21 @@ type FormationMesh = THREE.Mesh<
 >;
 type FormationPoints = THREE.Points<THREE.BufferGeometry, THREE.Material>;
 
+// Formation draws its seed glow shell and the selection outline with the
+// formation geometry itself (so they carry aFrom/aFromColor). They are
+// presentation overlays, not formation solids.
+const FORMATION_OVERLAY_NAMES = new Set([
+  "formation-glow",
+  "formation-selection-outline",
+]);
+// The selection outline renders whenever a full formation is selected in edit
+// mode; the ground halo ("formation-selection") renders when the shape has
+// bounds.
+const FORMATION_SELECTION_NAMES = new Set([
+  "formation-selection-outline",
+  "formation-selection",
+]);
+
 function navigationGroups(scene: THREE.Scene) {
   const groups: {
     id: string | undefined;
@@ -322,8 +337,9 @@ function navigationGroups(scene: THREE.Scene) {
     for (const child of group.children) {
       const mesh = child as FormationMesh;
       const particles = child as FormationPoints;
-      if (mesh.isMesh && mesh.geometry.type === "RingGeometry")
+      if (mesh.isMesh && FORMATION_SELECTION_NAMES.has(mesh.name))
         hasSelectionRing = true;
+      if (FORMATION_OVERLAY_NAMES.has(child.name)) continue;
       const geometry = mesh.geometry;
       if (
         !geometry?.hasAttribute("aFrom") ||
