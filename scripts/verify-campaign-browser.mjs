@@ -533,6 +533,10 @@ async function openPlayer(page, layer, origin, reload = false) {
     await expect(page.locator("main[data-ready=true]")).toBeVisible({
       timeout,
     });
+    // A shared campaign opens on its title card, after a reload too.
+    const startCard = page.locator("[data-play-card=start]");
+    await button(startCard, "Play").click({ timeout });
+    await expect(startCard).toHaveCount(0);
   }
 }
 

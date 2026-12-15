@@ -292,6 +292,10 @@ try {
   await player.goto(origin);
   await expect(player.locator("main[data-ready=true]")).toBeVisible();
   await expect(player.locator(".message")).toHaveCount(0);
+  // A shared game opens on its title card; Play starts it.
+  const startCard = player.locator("[data-play-card=start]");
+  await startCard.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(startCard).toHaveCount(0);
   await exercise(player, false, report.standalone);
   expect(report.pageErrors).toEqual([]);
   expect(report.externalStandaloneRequests).toEqual([]);

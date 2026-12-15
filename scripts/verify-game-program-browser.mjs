@@ -112,9 +112,7 @@ try {
   await page.getByRole("button", { name: "Restart game", exact: true }).click();
   await expect(page.locator(".game-hud strong")).toHaveText("16");
   await page.keyboard.press("a", { delay: 100 });
-  await expect(page.locator(".win-card")).toContainText(
-    "Try another adventure",
-  );
+  await expect(page.locator(".win-card")).toContainText("So close! Try again?");
   await page.getByRole("button", { name: "Share Orb", exact: true }).click();
   const downloadPromise = page.waitForEvent("download");
   await page.getByRole("button", { name: /^Download your world/ }).click();
@@ -156,7 +154,8 @@ try {
     if (!r.url().startsWith(origin) && !r.url().startsWith("data:"))
       external.push(r.url());
   });
-  await player.goto(origin);
+  // ?autoplay=1 skips the title card so the score timeline starts at load.
+  await player.goto(`${origin}/?autoplay=1`);
   await expect(player.locator("main[data-ready=true]")).toBeVisible();
   await expect(player.locator(".message")).toHaveCount(0);
   await expect(player.locator(".score")).toBeVisible();
@@ -175,7 +174,7 @@ try {
   await player.getByRole("button", { name: /Restart/ }).click();
   await expect(player.locator(".score")).toHaveText("Score: 16");
   await player.keyboard.press("a", { delay: 100 });
-  await expect(player.locator(".win")).toContainText("Try another adventure");
+  await expect(player.locator(".win")).toContainText("So close! Try again?");
   await player.screenshot({ path: directory + "/standalone-loss.png" });
   await expect(player.locator(".message")).toHaveCount(0);
   expect(external).toEqual([]);

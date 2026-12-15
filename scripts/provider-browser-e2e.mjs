@@ -6217,7 +6217,7 @@ export async function runFreshFlagshipGameplay(
       await expect(page.locator(".score")).toBeVisible({ timeout: 30000 });
       await expect(page.locator(".score")).toHaveText(
         new RegExp(
-          `^(?:Score: 0|◆\\s*0\\s*/\\s*${targets.collectibles.length})$`,
+          `^(?:Score: 0|◆\\s*0\\s*/\\s*${targets.collectibles.length}(?:\\s+\\S.*)?)$`,
         ),
       );
     } else {
@@ -6644,7 +6644,7 @@ export async function runFreshFlagshipGameplay(
     if (standalone) {
       await expect(page.locator(".score")).toHaveText(
         new RegExp(
-          `^(?:Score: 0|◆\\s*0\\s*/\\s*${targets.collectibles.length})$`,
+          `^(?:Score: 0|◆\\s*0\\s*/\\s*${targets.collectibles.length}(?:\\s+\\S.*)?)$`,
         ),
       );
       await expect(page.locator(".win")).toHaveCount(0);
@@ -8239,7 +8239,10 @@ export async function verifyStandalone(
       )
         unexpected.push(path);
     });
-    await page.goto(`${served.origin}/`, { waitUntil: "networkidle" });
+    // ?autoplay=1 skips the title card that a shared game shows visitors.
+    await page.goto(`${served.origin}/?autoplay=1`, {
+      waitUntil: "networkidle",
+    });
     await expect(page.locator("canvas")).toBeVisible({ timeout: 30000 });
     await expect(page.locator(".score")).toBeVisible({ timeout: 30000 });
     await expect(page.locator(".message")).toHaveCount(0, {

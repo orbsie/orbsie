@@ -375,6 +375,11 @@ async function verifyCountdownTouch(
   await page.goto(`${origin}${fixturePath}/`);
   const main = page.locator('main[data-ready="true"]');
   await expect(main).toBeVisible();
+  // The campaign waits on its title card; its countdowns start with Play.
+  const startCard = page.locator("[data-play-card=start]");
+  await expect(page.getByRole("list", { name: "Countdowns" })).toHaveCount(0);
+  await startCard.getByRole("button", { name: "Play", exact: true }).tap();
+  await expect(startCard).toHaveCount(0);
   await main.evaluate((node, safeArea) => {
     for (const [side, value] of Object.entries(safeArea))
       node.style.setProperty(`--player-safe-${side}`, `${value}px`);
@@ -588,6 +593,22 @@ async function runMode(browser, origin, mode, report, projectSha256) {
         timeout: 30_000,
       });
       await expect(page.locator("canvas")).toBeVisible({ timeout: 30_000 });
+      // A shared game opens on its title card; nothing runs until Play.
+      const startCard = page.locator("[data-play-card=start]");
+      await expect(startCard).toBeVisible();
+      await expect(page.locator(".controls")).toHaveCount(0);
+      const startPlay = startCard.getByRole("button", {
+        name: "Play",
+        exact: true,
+      });
+      await expect(startPlay).toBeFocused();
+      const startBox = await startPlay.boundingBox();
+      assert(
+        startBox && startBox.height >= 44 && startBox.width >= 44,
+        `${mode.name} ${scenario.name}: the Play target is too small.`,
+      );
+      await startPlay.tap();
+      await expect(startCard).toHaveCount(0);
       await expect(page.locator(".score")).toHaveText("Score: 0");
       await expect(page.locator("footer")).toContainText(
         "Use the controls below to move and jump",
@@ -617,15 +638,21 @@ async function runMode(browser, origin, mode, report, projectSha256) {
       await page.getByRole("button", { name: /Restart/ }).click();
       await expect(page.locator(".score")).toHaveText("Score: 0");
       await touchButton(page, cdp, "Left");
-      await expect(result).toContainText("Try another adventure");
+      await expect(result).toContainText("So close! Try again?");
       await expect(
         result.getByRole("button", { name: "Play again" }),
       ).toBeFocused();
-      const finalLayout = await layoutSnapshot(page);
-      assertTouchLayout(finalLayout, `${label} final`, scenario.insets);
+      // The result card replaces the controls until the next round.
+      await expect(page.locator(".controls")).toHaveCount(0);
+      await expect(page.locator("footer")).toHaveCount(0);
       await page.screenshot({
         path: `${evidenceDir}/${mode.name}${suffix}-loss.png`,
       });
+      await result.getByRole("button", { name: "Play again" }).tap();
+      await expect(result).toHaveCount(0);
+      await expect(page.locator(".score")).toHaveText("Score: 0");
+      const finalLayout = await layoutSnapshot(page);
+      assertTouchLayout(finalLayout, `${label} final`, scenario.insets);
       scenarioReports.push({
         name: scenario.name,
         insets: scenario.insets,
