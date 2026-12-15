@@ -3,6 +3,7 @@ import type { BrowserModelRecipe } from "./browser-modeling";
 import { BrowserModelGeometryError } from "./browser-modeling-errors";
 import {
   evaluateBrowserModelRecipe,
+  type BrowserModelEvaluationOptions,
   type BrowserModelKernel,
 } from "./browser-modeling-kernel";
 import {
@@ -29,6 +30,10 @@ function createKernel(manifold: ManifoldToplevel): BrowserModelKernel {
       manifold.Manifold.compose(
         manifolds as unknown as ReturnType<typeof manifold.Manifold.cube>[],
       ),
+    union: (manifolds) =>
+      manifold.Manifold.union(
+        manifolds as unknown as ReturnType<typeof manifold.Manifold.cube>[],
+      ),
     mesh: (vertices, triangles) =>
       manifold.Manifold.ofMesh(
         new manifold.Mesh({
@@ -43,8 +48,13 @@ function createKernel(manifold: ManifoldToplevel): BrowserModelKernel {
 export function evaluateManifoldBrowserModelRecipe(
   recipe: BrowserModelRecipe,
   manifold: ManifoldToplevel,
+  options: BrowserModelEvaluationOptions = {},
 ) {
-  const evaluation = evaluateBrowserModelRecipe(recipe, createKernel(manifold));
+  const evaluation = evaluateBrowserModelRecipe(
+    recipe,
+    createKernel(manifold),
+    options,
+  );
   if (
     evaluation.materialSpans &&
     browserModelWorkerPayloadBytes(evaluation.materialSpans) >

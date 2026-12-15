@@ -1,11 +1,11 @@
 import {
   BROWSER_MESH_EPSILON,
-  BROWSER_MESH_INVALID_ERROR,
+  formatMeshCount,
+  invalidBrowserMesh,
   MAX_BROWSER_MESH_TRIANGLES,
   MAX_BROWSER_MESH_VERTICES,
   validateBrowserMesh,
 } from "./browser-mesh-validation";
-import { BrowserModelGeometryError } from "./browser-modeling-errors";
 import {
   polygonProfileIssue,
   triangulatePolygonProfile,
@@ -44,9 +44,7 @@ export interface BrowserSweepMesh {
   readonly triangles: Uint32Array;
 }
 
-function invalid(): never {
-  throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR);
-}
+const invalid: (reason: string, detail: string) => never = invalidBrowserMesh;
 
 function dot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -71,7 +69,7 @@ function length(value: Vec3): number {
 function normalize(value: Vec3): MutableVec3 {
   const magnitude = length(value);
   if (!Number.isFinite(magnitude) || magnitude <= BROWSER_MESH_EPSILON)
-    invalid();
+    invalid("degenerate-direction", "a sweep direction has zero length");
   return [value[0] / magnitude, value[1] / magnitude, value[2] / magnitude];
 }
 
@@ -133,11 +131,15 @@ function sampleSweep(
 
 function validatePathPoints(path: readonly Vec3[]): void {
   const pointKeys = new Set<string>();
-  for (const point of path) {
+  for (const [index, point] of path.entries()) {
     if (point.some((value) => !Number.isFinite(value) || Math.abs(value) > 100))
-      invalid();
+      invalid("coordinate-range", `path point ${index} lies outside ±100 m`);
     const key = point.join(",");
-    if (pointKeys.has(key)) invalid();
+    if (pointKeys.has(key))
+      invalid(
+        "duplicate-point",
+        `path point ${index} repeats an earlier point`,
+      );
     pointKeys.add(key);
   }
 }
@@ -148,7 +150,7 @@ function getSegmentTangents(path: readonly Vec3[]): MutableVec3[] {
     segmentTangents.push(normalize(subtract(path[index + 1], path[index])));
   for (let index = 0; index < segmentTangents.length - 1; index += 1)
     if (dot(segmentTangents[index], segmentTangents[index + 1]) <= -1 + 1e-5)
-      invalid();
+      invalid("path-reversal", `path reverses at point ${index + 1}`);
   return segmentTangents;
 }
 
@@ -306,17 +308,20 @@ function validateOptions(
   knotCount: number,
 ): void {
   if (!options || typeof options !== "object" || Array.isArray(options))
-    invalid();
+    invalid("sweep-options", "sweep options must be an object");
   const { interpolation, rollDegrees, section } = options;
   if (rollDegrees !== undefined) {
     if (!Array.isArray(rollDegrees) || rollDegrees.length !== knotCount)
-      invalid();
+      invalid("sweep-roll", `rollDegrees needs ${knotCount} angles`);
     for (const roll of rollDegrees)
       if (
         !Number.isFinite(roll) ||
         Math.abs(roll) > MAX_BROWSER_SWEEP_ROLL_DEGREES
       )
-        invalid();
+        invalid(
+          "sweep-roll",
+          `roll angles must be within ±${MAX_BROWSER_SWEEP_ROLL_DEGREES} degrees`,
+        );
   }
   if (
     interpolation !== undefined &&
@@ -325,7 +330,7 @@ function validateOptions(
       interpolation.samplesPerSpan < 2 ||
       interpolation.samplesPerSpan > 8)
   )
-    invalid();
+    invalid("sweep-interpolation", "use catmull-rom with 2–8 samplesPerSpan");
   if (section === undefined) return;
   switch (section?.kind) {
     case "ellipse":
@@ -335,7 +340,7 @@ function validateOptions(
         section.segments > 32 ||
         section.segments % 4 !== 0
       )
-        invalid();
+        invalid("sweep-section", "ellipse segments must be 8–32 in steps of 4");
       break;
     case "rounded-rectangle":
       if (
@@ -346,13 +351,18 @@ function validateOptions(
         section.cornerFraction < 0.05 ||
         section.cornerFraction > 0.95
       )
-        invalid();
+        invalid(
+          "sweep-section",
+          "rounded-rectangle needs cornerFraction 0.05–0.95 and 1–6 segmentsPerCorner",
+        );
       break;
-    case "polygon":
-      if (browserSweepPolygonIssue(section.points)) invalid();
+    case "polygon": {
+      const issue = browserSweepPolygonIssue(section.points);
+      if (issue) invalid("sweep-section", issue);
       break;
+    }
     default:
-      invalid();
+      invalid("sweep-section", "unknown section kind");
   }
 }
 
@@ -365,7 +375,7 @@ function normalizeWidthDirection(
     direction.length !== 3 ||
     direction.some((value) => !Number.isFinite(value) || Math.abs(value) > 100)
   )
-    invalid();
+    invalid("sweep-width-direction", "widthDirection must be a finite [x,y,z]");
   return normalize(direction);
 }
 
@@ -412,7 +422,10 @@ export function validateBrowserSweep(
     pathInput.length > MAX_BROWSER_SWEEP_PATH_POINTS ||
     profilesInput.length !== pathInput.length
   )
-    invalid();
+    invalid(
+      "sweep-path",
+      `needs 2–${MAX_BROWSER_SWEEP_PATH_POINTS} path points and one profile per point`,
+    );
   validateOptions(options, pathInput.length);
   const widthDirection = normalizeWidthDirection(options.widthDirection);
   const rings = browserSweepRingCount(pathInput.length, options);
@@ -422,10 +435,14 @@ export function validateBrowserSweep(
     counts.vertices > MAX_BROWSER_MESH_VERTICES ||
     counts.triangles > MAX_BROWSER_MESH_TRIANGLES
   )
-    invalid();
+    invalid(
+      "sweep-size",
+      `${rings} rings, ${formatMeshCount(counts.vertices)} vertices and ${formatMeshCount(counts.triangles)} triangles exceed ${MAX_BROWSER_SWEEP_PATH_POINTS} rings, ${formatMeshCount(MAX_BROWSER_MESH_VERTICES)} vertices or ${formatMeshCount(MAX_BROWSER_MESH_TRIANGLES)} triangles`,
+    );
 
-  const knots = pathInput.map((source): Vec3 => {
-    if (!Array.isArray(source) || source.length !== 3) invalid();
+  const knots = pathInput.map((source, index): Vec3 => {
+    if (!Array.isArray(source) || source.length !== 3)
+      invalid("path-point", `path point ${index} is not [x,y,z]`);
     return [
       Math.fround(source[0]),
       Math.fround(source[1]),
@@ -433,7 +450,7 @@ export function validateBrowserSweep(
     ];
   });
   validatePathPoints(knots);
-  const knotProfiles = profilesInput.map((profile): Profile => {
+  const knotProfiles = profilesInput.map((profile, index): Profile => {
     if (
       !Array.isArray(profile) ||
       profile.length !== 2 ||
@@ -444,7 +461,10 @@ export function validateBrowserSweep(
           value > 100,
       )
     )
-      invalid();
+      invalid(
+        "sweep-profile",
+        `profile ${index} needs a positive [width,depth] up to 100 m`,
+      );
     return [Math.fround(profile[0]), Math.fround(profile[1])];
   });
 
@@ -480,7 +500,7 @@ export function validateBrowserSweep(
     const sin = length(axis);
     const cos = Math.max(-1, Math.min(1, dot(previousTangent, tangent)));
     if (sin <= BROWSER_MESH_EPSILON) {
-      if (cos < 0) invalid();
+      if (cos < 0) invalid("path-reversal", `path reverses at ring ${index}`);
       normals.push([...normals[index - 1]]);
     } else {
       const transported = rotateAroundAxis(
@@ -513,7 +533,7 @@ export function validateBrowserSweep(
           index + 1,
           index + 2,
         ]);
-  if (!cap) invalid();
+  if (!cap) invalid("sweep-section", "the section polygon cannot be capped");
   const ringIndex = (pathIndex: number, index: number) =>
     pathIndex * perimeter.length + index;
   for (let pathIndex = 0; pathIndex < path.length; pathIndex += 1) {
@@ -545,7 +565,7 @@ export function validateBrowserSweep(
       if (
         point.some((value) => !Number.isFinite(value) || Math.abs(value) > 100)
       )
-        invalid();
+        invalid("coordinate-range", `ring ${pathIndex} extends beyond ±100 m`);
       vertices.set(point.map(Math.fround), ringIndex(pathIndex, index) * 3);
     }
   }

@@ -1,6 +1,7 @@
 import {
   BROWSER_PROCEDURAL_WORKER_DEADLINE_MS,
   parseBrowserProceduralSource,
+  sanitizeProceduralText,
   type BrowserProceduralSource,
 } from "./browser-procedural";
 import type {
@@ -60,6 +61,7 @@ interface Job {
 }
 
 const DEFAULT_MAX_PENDING = 1;
+const MAX_WORKER_ERROR_LENGTH = 320;
 const DEFAULT_WORKER_URL = "/modeling/procedural-worker.js";
 
 function nextId(): string {
@@ -216,11 +218,18 @@ export class BrowserProceduralQueue {
           );
         }
       } else {
+        // The worker's diagnostic can quote guest text; bound it again here.
+        const message =
+          typeof response.error === "string"
+            ? sanitizeProceduralText(response.error, MAX_WORKER_ERROR_LENGTH)
+            : "";
         this.finish(
           job,
           new BrowserProceduralQueueError(
-            workerErrorCode(response.code),
-            "Procedural authoring failed.",
+            workerErrorCode(String(response.code)),
+            message.startsWith("Procedural authoring")
+              ? message
+              : "Procedural authoring failed.",
           ),
         );
       }

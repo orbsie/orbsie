@@ -590,6 +590,7 @@ async function bakeAuthoringGeometry(
     signal,
     color: color ?? "#6ead60",
     allowParallel,
+    newBuild: true,
   });
   return {
     ...geometry,

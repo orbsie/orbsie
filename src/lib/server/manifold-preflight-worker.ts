@@ -75,7 +75,10 @@ async function evaluateRequest(
 
   let evaluation;
   try {
-    evaluation = evaluateManifoldBrowserModelRecipe(recipe, manifold);
+    // Preflight only checks newly authored geometry.
+    evaluation = evaluateManifoldBrowserModelRecipe(recipe, manifold, {
+      newBuild: true,
+    });
   } catch (error) {
     if (
       error instanceof BrowserModelGeometryError &&

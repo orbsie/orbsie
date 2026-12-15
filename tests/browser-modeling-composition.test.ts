@@ -11,6 +11,8 @@ import {
   type BrowserModelKernelBounds,
   type BrowserModelKernelManifold,
 } from "../src/lib/browser-modeling-kernel";
+import { bakeBrowserModelGLB } from "../src/lib/browser-modeling-glb";
+import { validateGeneratedGLB } from "../src/lib/generated-glb";
 
 function manifoldKernel(wasm: Awaited<ReturnType<typeof Module>>) {
   return {
@@ -31,6 +33,8 @@ function manifoldKernel(wasm: Awaited<ReturnType<typeof Module>>) {
       wasm.Manifold.revolve(profile, segments, degrees),
     compose: (manifolds: ReturnType<typeof wasm.Manifold.cube>[]) =>
       wasm.Manifold.compose(manifolds),
+    union: (manifolds: ReturnType<typeof wasm.Manifold.cube>[]) =>
+      wasm.Manifold.union(manifolds),
     mesh: (vertices: Float32Array, triangles: Uint32Array) =>
       wasm.Manifold.ofMesh(
         new wasm.Mesh({
@@ -40,6 +44,47 @@ function manifoldKernel(wasm: Awaited<ReturnType<typeof Module>>) {
         }),
       ),
   } satisfies BrowserModelKernel;
+}
+
+function meshVolume(vertices: Float32Array, indices: Uint32Array) {
+  let volume = 0;
+  for (let index = 0; index < indices.length; index += 3) {
+    const [a, b, c] = [
+      indices[index],
+      indices[index + 1],
+      indices[index + 2],
+    ].map((vertex) => vertex * 3);
+    volume +=
+      (vertices[a] *
+        (vertices[b + 1] * vertices[c + 2] -
+          vertices[b + 2] * vertices[c + 1]) +
+        vertices[a + 1] *
+          (vertices[b + 2] * vertices[c] - vertices[b] * vertices[c + 2]) +
+        vertices[a + 2] *
+          (vertices[b] * vertices[c + 1] - vertices[b + 1] * vertices[c])) /
+      6;
+  }
+  return volume;
+}
+
+/** Count shells joined by shared vertex indices. */
+function connectedComponents(indices: Uint32Array) {
+  const parent = new Map<number, number>();
+  const find = (vertex: number): number => {
+    let root = vertex;
+    while (parent.has(root) && parent.get(root) !== root)
+      root = parent.get(root)!;
+    parent.set(vertex, root);
+    return root;
+  };
+  for (const vertex of indices)
+    if (!parent.has(vertex)) parent.set(vertex, vertex);
+  for (let index = 0; index < indices.length; index += 3) {
+    const root = find(indices[index]);
+    parent.set(find(indices[index + 1]), root);
+    parent.set(find(indices[index + 2]), root);
+  }
+  return new Set([...parent.keys()].map(find)).size;
 }
 
 function boxRecipe(output: string, nodes: Record<string, unknown>[]) {
@@ -256,7 +301,7 @@ describe("browser modeling radial arrays", () => {
     ).toThrow(/geometry leaves/);
   });
 
-  it("rejects unpositioned and on-axis sources, touching or overlapping copies, and out-of-bounds placements", async () => {
+  it("rejects unpositioned and on-axis sources and out-of-bounds placements, and heals touching or overlapping copies", async () => {
     const wasm = await Module();
     wasm.setup();
     const kernel = manifoldKernel(wasm);
@@ -269,16 +314,26 @@ describe("browser modeling radial arrays", () => {
     expect(() =>
       evaluateBrowserModelRecipe(build({}, { position: [1, 2, 12] }), kernel),
     ).toThrow(/off the pivot axis/);
-    for (const center of [
-      [6.5, 2, 3],
-      [6.75, 2, 3],
-    ])
-      expect(() =>
-        evaluateBrowserModelRecipe(
-          build({ center, sweepDegrees: 180, count: 2 }),
-          kernel,
+    // Touching (6.5) and overlapping (6.75) half-turn copies merge into one
+    // solid with a warning instead of failing the whole build.
+    for (const [center, volume] of [
+      [[6.5, 2, 3], 0.16],
+      [[6.75, 2, 3], 0.12],
+    ] as const) {
+      const healed = evaluateBrowserModelRecipe(
+        build({ center, sweepDegrees: 180, count: 2 }),
+        kernel,
+      );
+      expect(meshVolume(healed.vertices, healed.indices)).toBeCloseTo(
+        volume,
+        6,
+      );
+      expect(healed.warnings).toEqual([
+        expect.stringMatching(
+          /^node arc: merged touching or overlapping copy 1, copy 2 into one solid with union/,
         ),
-      ).toThrow(/touching or overlapping/);
+      ]);
+    }
     expect(() =>
       evaluateBrowserModelRecipe(
         build(
@@ -318,7 +373,7 @@ describe("browser modeling composition nodes", () => {
     expect(result.bounds.max).toEqual([2.5, 0.5, 0.5]);
   });
 
-  it("rejects touching, overlapping, and nested solids despite native compose NoError", async () => {
+  it("merges touching, overlapping, and nested solids that native compose would accept", async () => {
     const wasm = await Module();
     wasm.setup();
     const nativeLarge = wasm.Manifold.cube([4, 4, 4], true);
@@ -330,19 +385,11 @@ describe("browser modeling composition nodes", () => {
     nativeLarge.delete();
     nativeSmall.delete();
 
-    for (const [size, position] of [
-      [
-        [1, 1, 1],
-        [1, 0, 0],
-      ],
-      [
-        [1, 1, 1],
-        [0.25, 0, 0],
-      ],
-      [
-        [1, 1, 1],
-        [0, 0, 0],
-      ],
+    // A touching face, a protruding overlap, and a nested box all merge.
+    for (const [size, position, volume] of [
+      [[1, 1, 1], [2.5, 0, 0], 65],
+      [[1, 1, 1], [2.25, 0, 0], 64.75],
+      [[1, 1, 1], [0, 0, 0], 64],
     ] as const) {
       const recipe = boxRecipe("group", [
         { id: "a", kind: "box", size: [4, 4, 4] },
@@ -357,10 +404,85 @@ describe("browser modeling composition nodes", () => {
         },
         { id: "group", kind: "compose", inputs: ["a", "placed"] },
       ]);
-      expect(() =>
-        evaluateBrowserModelRecipe(recipe, manifoldKernel(wasm)),
-      ).toThrow(/touching or overlapping|separation/i);
+      const result = evaluateBrowserModelRecipe(recipe, manifoldKernel(wasm));
+      expect(meshVolume(result.vertices, result.indices)).toBeCloseTo(
+        volume,
+        6,
+      );
+      expect(result.warnings).toHaveLength(1);
+      expect(result.warnings?.[0]).toContain(
+        "merged touching or overlapping a, placed",
+      );
     }
+  });
+
+  it("merges two touching unit boxes into one solid and keeps both material runs", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const recipe = boxRecipe("pair", [
+      { id: "left-box", kind: "box", size: [1, 1, 1] },
+      { id: "left", kind: "material", input: "left-box", color: "#cc3311" },
+      { id: "right-box", kind: "box", size: [1, 1, 1] },
+      {
+        id: "right-paint",
+        kind: "material",
+        input: "right-box",
+        color: "#1133cc",
+      },
+      {
+        id: "right",
+        kind: "transform",
+        input: "right-paint",
+        position: [1, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+      },
+      { id: "pair", kind: "compose", inputs: ["left", "right"] },
+    ]);
+    const result = evaluateBrowserModelRecipe(recipe, manifoldKernel(wasm));
+    expect(meshVolume(result.vertices, result.indices)).toBeCloseTo(2, 6);
+    expect(connectedComponents(result.indices)).toBe(1);
+    expect(result.warnings).toEqual([
+      "node pair: merged touching or overlapping left, right into one solid with union; space parts apart to keep them separate.",
+    ]);
+    const painted = new Map<string, number>();
+    for (const span of result.materialSpans ?? [])
+      if (span.material)
+        painted.set(
+          span.material.id,
+          (painted.get(span.material.id) ?? 0) + span.indexCount,
+        );
+    expect([...painted.keys()].sort()).toEqual(["left", "right-paint"]);
+    expect(
+      [...painted.values()].reduce((total, count) => total + count, 0),
+    ).toBe(result.indices.length);
+  });
+
+  it("merges only the touching cluster and composes it with separated parts", async () => {
+    const wasm = await Module();
+    wasm.setup();
+    const place = (id: string, input: string, x: number) => ({
+      id,
+      kind: "transform",
+      input,
+      position: [x, 0, 0],
+      rotation: [0, 0, 0],
+      scale: [1, 1, 1],
+    });
+    const result = evaluateBrowserModelRecipe(
+      boxRecipe("row", [
+        { id: "unit", kind: "box", size: [1, 1, 1] },
+        place("a", "unit", 0),
+        place("b", "unit", 1),
+        place("c", "unit", 4),
+        { id: "row", kind: "compose", inputs: ["a", "b", "c"] },
+      ]),
+      manifoldKernel(wasm),
+    );
+    expect(connectedComponents(result.indices)).toBe(2);
+    expect(meshVolume(result.vertices, result.indices)).toBeCloseTo(3, 6);
+    expect(result.warnings).toHaveLength(1);
+    expect(result.warnings?.[0]).toContain("a, b");
   });
 
   it("mirrors through the origin plane with positive volume", async () => {
@@ -618,17 +740,20 @@ describe("browser modeling composition nodes", () => {
         { ...node, id: "outer", input: "route", count: 9 },
       ]),
     ).toThrow(/geometry leaves/);
-    expect(() =>
-      evaluateBrowserModelRecipe(
-        build({
-          path: [
-            [0, 0, 0],
-            [1, 0, 0],
-          ],
-        }),
-        kernel,
-      ),
-    ).toThrow(/touching or overlapping/);
+    const touching = evaluateBrowserModelRecipe(
+      build({
+        path: [
+          [0, 0, 0],
+          [1, 0, 0],
+        ],
+      }),
+      kernel,
+    );
+    expect(meshVolume(touching.vertices, touching.indices)).toBeCloseTo(2, 6);
+    expect(touching.warnings?.[0]).toMatch(/^node route: merged touching/);
+    expect(
+      new Set(touching.materialSpans?.map((span) => span.material?.id)),
+    ).toEqual(new Set(["paint"]));
   });
 
   it("rejects invalid normals, offsets, scales, overlaps, and expansion leaves", () => {
@@ -738,6 +863,7 @@ describe("browser modeling composition nodes", () => {
       private readonly gap = 1,
     ) {}
     add() {
+      this.log.push("add");
       return new TrackingManifold(this.log);
     }
     subtract() {
@@ -783,6 +909,7 @@ describe("browser modeling composition nodes", () => {
       );
     }
     minGap() {
+      this.log.push("minGap");
       return this.gap;
     }
     numVert() {
@@ -891,12 +1018,140 @@ describe("browser modeling composition nodes", () => {
         offset: [2, 0, 0],
       },
     ]);
-    expect(() =>
-      evaluateBrowserModelRecipe(overlap, trackingKernel(overlapLog, 8, 12, 0)),
-    ).toThrow(/touching or overlapping/);
+    // Without a batch union the kernel merges touching copies pairwise and
+    // still deletes every backend object it created.
+    const merged = evaluateBrowserModelRecipe(
+      overlap,
+      trackingKernel(overlapLog, 8, 12, 0),
+    );
+    expect(merged.warnings).toHaveLength(1);
     expect(overlapLog).toContain("translate");
-    expect(
-      overlapLog.filter((entry) => entry === "delete").length,
-    ).toBeGreaterThanOrEqual(2);
+    expect(overlapLog).toContain("add");
+    // The source box, its translated copy, and their merged result.
+    expect(overlapLog.filter((entry) => entry === "delete")).toHaveLength(3);
   });
+
+  it("checks each overlapping copy against its cluster once instead of every pair", () => {
+    const recipe = boxRecipe("array", [
+      { id: "box", kind: "box", size: [1, 1, 1] },
+      {
+        id: "array",
+        kind: "linear-array",
+        input: "box",
+        count: 8,
+        offset: [2, 0, 0],
+      },
+    ]);
+    const gapChecks = (gap: number) => {
+      const log: string[] = [];
+      const evaluation = evaluateBrowserModelRecipe(
+        recipe,
+        trackingKernel(log, 8, 12, gap),
+      );
+      return {
+        checks: log.filter((entry) => entry === "minGap").length,
+        warnings: evaluation.warnings ?? [],
+      };
+    };
+    // Seven checks join all eight mutually overlapping copies into one
+    // cluster; the 21 pairs already inside it are skipped.
+    expect(gapChecks(0)).toEqual({
+      checks: 7,
+      warnings: [expect.stringMatching(/^node array: merged touching/)],
+    });
+    // Separated copies still check every pair, exactly as before healing.
+    expect(gapChecks(1)).toEqual({ checks: 28, warnings: [] });
+  });
+});
+
+describe("recorded touching tree failures", () => {
+  // docs/evidence/provider-e2e/{gateway-input-game-approved,
+  // input-game-authorized-sep11,input-game-feedback-approved} each ended with
+  // "node tree contains touching or overlapping solids." The sanitized reports
+  // keep only that error, so these are the recorded shape of each failure: a
+  // `tree` compose whose trunk and canopy parts touch or overlap.
+  const place = (
+    id: string,
+    input: string,
+    position: number[],
+    scale = [1, 1, 1],
+  ) => ({ id, kind: "transform", input, position, rotation: [0, 0, 0], scale });
+  // Each case lists its recipe and the shells left after healing. A sphere
+  // resting on a flat top touches at one point, which stays two shells.
+  const trees = {
+    "canopy resting on the trunk top": [
+      2,
+      [
+        {
+          id: "trunk",
+          kind: "cylinder",
+          radius: 0.25,
+          depth: 2,
+          axis: "y",
+          segments: 16,
+        },
+        { id: "crown", kind: "sphere", radius: 1, segments: 24 },
+        place("canopy", "crown", [0, 2, 0]),
+        { id: "tree", kind: "compose", inputs: ["trunk", "canopy"] },
+      ],
+    ],
+    "canopy sunk into the trunk with bark and leaf materials": [
+      1,
+      [
+        {
+          id: "trunk-shape",
+          kind: "cylinder",
+          radius: 0.3,
+          depth: 2.4,
+          axis: "y",
+          segments: 20,
+        },
+        {
+          id: "trunk",
+          kind: "material",
+          input: "trunk-shape",
+          color: "#6b4a2b",
+        },
+        { id: "crown", kind: "sphere", radius: 1.1, segments: 24 },
+        { id: "leaves", kind: "material", input: "crown", color: "#3f8f3a" },
+        place("canopy", "leaves", [0, 1.6, 0], [1, 0.85, 1]),
+        { id: "tree", kind: "compose", inputs: ["trunk", "canopy"] },
+      ],
+    ],
+    "stacked canopy tiers overlapping each other and the trunk": [
+      1,
+      [
+        { id: "trunk", kind: "box", size: [0.4, 1.6, 0.4] },
+        {
+          id: "tier",
+          kind: "cylinder",
+          radius: 1,
+          depth: 0.8,
+          axis: "y",
+          segments: 12,
+        },
+        place("lower", "tier", [0, 1, 0]),
+        place("upper", "tier", [0, 1.6, 0], [0.7, 1, 0.7]),
+        { id: "tree", kind: "compose", inputs: ["trunk", "lower", "upper"] },
+      ],
+    ],
+  } as const;
+
+  it.each(Object.entries(trees))(
+    "bakes a %s",
+    async (_label, [shells, nodes]) => {
+      const wasm = await Module();
+      wasm.setup();
+      const evaluation = evaluateBrowserModelRecipe(
+        boxRecipe("tree", nodes as unknown as Record<string, unknown>[]),
+        manifoldKernel(wasm),
+      );
+      expect(connectedComponents(evaluation.indices)).toBe(shells);
+      expect(evaluation.warnings).toEqual([
+        expect.stringMatching(/^node tree: merged touching or overlapping /),
+      ]);
+      const glb = bakeBrowserModelGLB(evaluation, { color: "#6ead60" });
+      expect(() => validateGeneratedGLB(glb, evaluation.bounds)).not.toThrow();
+    },
+  );
 });

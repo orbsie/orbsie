@@ -9,6 +9,7 @@ const MAX_RECIPE_BYTES = 32 * 1024;
 
 const sceneObjectId = z.string().regex(/^[\w-]{1,80}$/);
 const nodeId = z.string().regex(/^[A-Za-z0-9_-]{1,64}$/);
+const reasonCode = z.string().regex(/^[a-z][a-z0-9-]{0,47}$/);
 
 /** A bounded, provider-safe report for a browser modeling build rejection. */
 export const modelingFeedbackSchema = z
@@ -18,6 +19,8 @@ export const modelingFeedbackSchema = z
     entityId: sceneObjectId,
     backend: z.enum(["browser-manifold", "browser-procedural"]),
     nodeId: nodeId.optional(),
+    /** Machine-readable failure reason, such as open-edge or execution. */
+    code: reasonCode.optional(),
     error: z.string().min(1).max(MAX_MODELING_ERROR_LENGTH),
     recipe: browserModelRecipeSchema.optional(),
   })
@@ -70,6 +73,29 @@ function boundedRecipe(recipe: BrowserModelRecipe | undefined) {
   }
 }
 
+function structuredField(error: unknown, key: string): unknown {
+  return error && typeof error === "object"
+    ? (error as Record<string, unknown>)[key]
+    : undefined;
+}
+
+/** Prefer the kernel's reason over a generic transport code. */
+function failureCode(error: unknown): string | undefined {
+  for (const key of ["reason", "code"]) {
+    const parsed = reasonCode.safeParse(structuredField(error, key));
+    if (parsed.success) return parsed.data;
+  }
+  return undefined;
+}
+
+function failureNodeId(error: unknown, message: string): string | undefined {
+  const structured = nodeId.safeParse(structuredField(error, "nodeId"));
+  if (structured.success) return structured.data;
+  // Only kernel messages name nodes; procedural guest text is untrusted.
+  if (!message.startsWith("[browser-modeling-kernel]")) return undefined;
+  return /\bnode ([A-Za-z0-9_-]{1,64})\b/.exec(message)?.[1];
+}
+
 /** Convert a local builder error into the bounded transport shape. */
 export function modelingFeedbackForFailure(input: {
   projectId: string;
@@ -79,13 +105,15 @@ export function modelingFeedbackForFailure(input: {
   error: unknown;
 }): ModelingFeedback {
   const message = boundedError(input.error);
-  const match = /\bnode ([A-Za-z0-9_-]{1,64})\b/.exec(message);
+  const node = failureNodeId(input.error, message);
+  const code = failureCode(input.error);
   return modelingFeedbackSchema.parse({
     version: 1,
     projectId: input.projectId,
     entityId: input.entityId,
     backend: input.backend,
-    ...(match ? { nodeId: match[1] } : {}),
+    ...(node ? { nodeId: node } : {}),
+    ...(code ? { code } : {}),
     error: message,
     ...(input.backend === "browser-manifold"
       ? { recipe: boundedRecipe(input.recipe) }

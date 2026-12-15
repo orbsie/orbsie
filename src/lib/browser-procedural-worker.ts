@@ -1,6 +1,8 @@
 import { evaluateBrowserProceduralSource } from "./browser-procedural-evaluator";
 import {
+  BrowserProceduralError,
   parseBrowserProceduralSource,
+  sanitizeProceduralText,
   type BrowserProceduralSource,
 } from "./browser-procedural";
 import type { BrowserModelRecipe } from "./browser-modeling";
@@ -32,15 +34,20 @@ const scope = globalThis as unknown as {
   postMessage: (value: BrowserProceduralWorkerResponse) => void;
 };
 
+const MAX_PROCEDURAL_WORKER_ERROR_LENGTH = 320;
+
 function failure(
   jobId: string,
   code = "execution",
+  message = "Procedural authoring failed.",
 ): BrowserProceduralWorkerFailure {
   return {
     type: "error",
     jobId,
     code,
-    error: "Procedural authoring failed.",
+    error:
+      sanitizeProceduralText(message, MAX_PROCEDURAL_WORKER_ERROR_LENGTH) ||
+      "Procedural authoring failed.",
   };
 }
 
@@ -68,6 +75,13 @@ scope.onmessage = async ({ data }) => {
       error && typeof error === "object" && "code" in error
         ? String((error as { code: unknown }).code)
         : "execution";
-    scope.postMessage(failure(jobId, code));
+    // Only evaluator errors carry a public, already-sanitized diagnostic.
+    scope.postMessage(
+      failure(
+        jobId,
+        code,
+        error instanceof BrowserProceduralError ? error.message : undefined,
+      ),
+    );
   }
 };

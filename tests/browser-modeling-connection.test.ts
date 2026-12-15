@@ -6,7 +6,10 @@ const mocks = vi.hoisted(() => ({
   save: vi.fn(),
 }));
 
-vi.mock("../src/lib/browser-modeling-queue", () => ({
+vi.mock("../src/lib/browser-modeling-queue", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../src/lib/browser-modeling-queue")
+  >()),
   evaluateBrowserModelRecipeInWorker: mocks.evaluate,
 }));
 vi.mock("../src/lib/browser-modeling-glb", async (importOriginal) => ({
@@ -88,6 +91,83 @@ describe("browser modeling connection", () => {
     expect(mocks.evaluate).toHaveBeenCalledWith(recipe, controller.signal, {
       allowParallel: true,
     });
+  });
+
+  it("forwards new builds to the worker alongside parallel opt-in", async () => {
+    const controller = new AbortController();
+    await buildBrowserModel(recipe, {
+      color: "#ffffff",
+      signal: controller.signal,
+      newBuild: true,
+    });
+    await buildBrowserModel(
+      { ...recipe, nodes: [{ ...recipe.nodes[0], size: [3, 2, 2] }] },
+      {
+        color: "#ffffff",
+        signal: controller.signal,
+        allowParallel: true,
+        newBuild: true,
+      },
+    );
+    expect(mocks.evaluate.mock.calls.map((call) => call.slice(1))).toEqual([
+      [controller.signal, { newBuild: true }],
+      [controller.signal, { allowParallel: true, newBuild: true }],
+    ]);
+  });
+
+  it("rejects a new build beyond model space even from a cached rebuild", async () => {
+    const { BrowserModelWorkerError } =
+      await import("../src/lib/browser-modeling-queue");
+    const farBounds = {
+      min: [-1, -1, -1] as [number, number, number],
+      max: [1, 150, 1] as [number, number, number],
+    };
+    mocks.evaluate.mockResolvedValue({ ...evaluation, bounds: farBounds });
+    mocks.save.mockResolvedValue({ ...metadata, bounds: farBounds });
+    const options = { color: "#d18e5a" };
+    // Rebuilding a saved recipe keeps working beyond ±100 m.
+    await buildBrowserModel(recipe, options);
+    expect(mocks.save).toHaveBeenCalledOnce();
+
+    // A new build of the same content hits both caches and is still checked.
+    const rejection = buildBrowserModel(recipe, { ...options, newBuild: true });
+    await expect(rejection).rejects.toBeInstanceOf(BrowserModelWorkerError);
+    await expect(rejection).rejects.toMatchObject({
+      code: "geometry",
+      reason: "model-extent",
+      nodeId: "box",
+      message: expect.stringMatching(
+        /^\[browser-modeling-kernel\] node box: output reaches beyond ±100 m model space/,
+      ),
+    });
+    expect(mocks.evaluate).toHaveBeenCalledOnce();
+    expect(mocks.bake).toHaveBeenCalledOnce();
+    expect(mocks.save).toHaveBeenCalledOnce();
+
+    // A worker that ignores newBuild, such as a stale cached script, is
+    // caught after the bake as well, and nothing is persisted.
+    const fresh = {
+      ...recipe,
+      nodes: [
+        { ...recipe.nodes[0], size: [3, 2, 2] as [number, number, number] },
+      ],
+    };
+    await expect(
+      buildBrowserModel(fresh, { ...options, newBuild: true }),
+    ).rejects.toMatchObject({ code: "geometry", reason: "model-extent" });
+    expect(mocks.evaluate).toHaveBeenCalledTimes(2);
+    expect(mocks.save).toHaveBeenCalledOnce();
+    // Exactly ±100 m is inside model space.
+    mocks.evaluate.mockResolvedValue({
+      ...evaluation,
+      bounds: { min: [-100, -100, -100], max: [100, 100, 100] },
+    });
+    await expect(
+      buildBrowserModel(
+        { ...recipe, nodes: [{ ...recipe.nodes[0], size: [4, 2, 2] }] },
+        { ...options, newBuild: true },
+      ),
+    ).resolves.toMatchObject({ sha256: metadata.sha256 });
   });
 
   it("rejects before queueing when already aborted and does not persist", async () => {

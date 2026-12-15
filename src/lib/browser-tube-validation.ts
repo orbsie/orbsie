@@ -1,9 +1,8 @@
 import {
   BROWSER_MESH_EPSILON,
-  BROWSER_MESH_INVALID_ERROR,
+  invalidBrowserMesh,
   validateBrowserMesh,
 } from "./browser-mesh-validation";
-import { BrowserModelGeometryError } from "./browser-modeling-errors";
 
 export const MIN_BROWSER_TUBE_RADIUS = 1e-4;
 export const MAX_BROWSER_TUBE_RADIUS = 50;
@@ -20,9 +19,7 @@ export interface BrowserTubeMesh {
   readonly triangles: Uint32Array;
 }
 
-function invalid(): never {
-  throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR);
-}
+const invalid: (reason: string, detail: string) => never = invalidBrowserMesh;
 
 function dot(a: Vec3, b: Vec3): number {
   return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
@@ -47,7 +44,7 @@ function length(value: Vec3): number {
 function normalize(value: Vec3): MutableVec3 {
   const magnitude = length(value);
   if (!Number.isFinite(magnitude) || magnitude <= BROWSER_MESH_EPSILON)
-    invalid();
+    invalid("degenerate-direction", "a tube direction has zero length");
   return [value[0] / magnitude, value[1] / magnitude, value[2] / magnitude];
 }
 
@@ -139,23 +136,31 @@ export function validateBrowserTube(
     segments < 3 ||
     segments > MAX_BROWSER_TUBE_SEGMENTS
   )
-    invalid();
+    invalid(
+      "tube-parameters",
+      `needs 2–${MAX_BROWSER_TUBE_PATH_POINTS} path points, radius in (${MIN_BROWSER_TUBE_RADIUS}, ${MAX_BROWSER_TUBE_RADIUS}] and 3–${MAX_BROWSER_TUBE_SEGMENTS} segments`,
+    );
 
-  const path = pathInput.map((source) => {
-    if (!Array.isArray(source) || source.length !== 3) invalid();
+  const path = pathInput.map((source, index) => {
+    if (!Array.isArray(source) || source.length !== 3)
+      invalid("path-point", `path point ${index} is not [x,y,z]`);
     const point: MutableVec3 = [
       Math.fround(source[0]),
       Math.fround(source[1]),
       Math.fround(source[2]),
     ];
     if (point.some((value) => !Number.isFinite(value) || Math.abs(value) > 100))
-      invalid();
+      invalid("coordinate-range", `path point ${index} lies outside ±100 m`);
     return point;
   });
   const pointKeys = new Set<string>();
-  for (const point of path) {
+  for (const [index, point] of path.entries()) {
     const key = point.join(",");
-    if (pointKeys.has(key)) invalid();
+    if (pointKeys.has(key))
+      invalid(
+        "duplicate-point",
+        `path point ${index} repeats an earlier point`,
+      );
     pointKeys.add(key);
   }
 
@@ -166,7 +171,7 @@ export function validateBrowserTube(
   }
   for (let index = 0; index < segmentTangents.length - 1; index += 1) {
     if (dot(segmentTangents[index], segmentTangents[index + 1]) <= -1 + 1e-5)
-      invalid();
+      invalid("path-reversal", `path reverses at point ${index + 1}`);
   }
 
   const tangents: MutableVec3[] = path.map((_, index) => {
@@ -185,7 +190,7 @@ export function validateBrowserTube(
     const sin = length(axis);
     const cos = Math.max(-1, Math.min(1, dot(previousTangent, tangent)));
     if (sin <= BROWSER_MESH_EPSILON) {
-      if (cos < 0) invalid();
+      if (cos < 0) invalid("path-reversal", `path reverses at point ${index}`);
       normals.push([...normals[index - 1]]);
     } else {
       const transported = rotateAroundAxis(
@@ -212,7 +217,7 @@ export function validateBrowserTube(
     pathIndex * segments + segmentIndex;
   const writeVertex = (index: number, point: Vec3) => {
     if (point.some((value) => !Number.isFinite(value) || Math.abs(value) > 100))
-      invalid();
+      invalid("coordinate-range", "the tube surface extends beyond ±100 m");
     vertices.set(point.map(Math.fround), index * 3);
   };
   for (let pathIndex = 0; pathIndex < path.length; pathIndex += 1) {
