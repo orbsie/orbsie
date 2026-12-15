@@ -1,12 +1,19 @@
+import { createHash } from "node:crypto";
 import { describe, expect, it } from "vitest";
 import {
   browserModelKernelLimits,
+  browserModelOutputLimits,
+  BrowserModelNodeError,
   evaluateBrowserModelRecipe,
+  isCleanBrowserModelGeometryError,
   type BrowserModelKernel,
   type BrowserModelKernelBounds,
   type BrowserModelKernelManifold,
 } from "../src/lib/browser-modeling-kernel";
 import { parseBrowserModelRecipe } from "../src/lib/browser-modeling";
+import { bakeBrowserModelGLB } from "../src/lib/browser-modeling-glb";
+import { evaluateManifoldBrowserModelRecipe } from "../src/lib/browser-modeling-manifold";
+import { BrowserModelGeometryError } from "../src/lib/browser-modeling-errors";
 
 const triangleMesh = {
   numProp: 3,
@@ -907,6 +914,298 @@ describe("browser modeling kernel adapter", () => {
     );
     expect(Buffer.from(reseeded.vertices.buffer).equals(Buffer.from(first.vertices.buffer))).toBe(
       false,
+    );
+  });
+});
+
+async function manifoldWasm() {
+  const { default: Module } = await import("manifold-3d");
+  const wasm = await Module();
+  wasm.setup();
+  return wasm;
+}
+
+function connectedShells(indices: Uint32Array) {
+  const parent = new Map<number, number>();
+  const find = (vertex: number): number => {
+    let root = vertex;
+    while (parent.has(root) && parent.get(root) !== root)
+      root = parent.get(root)!;
+    parent.set(vertex, root);
+    return root;
+  };
+  for (const vertex of indices) if (!parent.has(vertex)) parent.set(vertex, vertex);
+  for (let index = 0; index < indices.length; index += 3) {
+    const root = find(indices[index]);
+    parent.set(find(indices[index + 1]), root);
+    parent.set(find(indices[index + 2]), root);
+  }
+  return new Set([...parent.keys()].map(find)).size;
+}
+
+describe("browser modeling deformation fallback with Manifold", () => {
+  const box = { id: "box", kind: "box", size: [1, 4, 1] };
+
+  it("twists a box by a quarter turn through refinement and warp", async () => {
+    const wasm = await manifoldWasm();
+    const result = evaluateManifoldBrowserModelRecipe(
+      parseBrowserModelRecipe({
+        version: 1,
+        revision: 0,
+        output: "tower",
+        nodes: [box, { id: "tower", kind: "twist", input: "box", angle: Math.PI / 2 }],
+      }),
+      wasm,
+    );
+    expect(result.statistics.triangles).toBeGreaterThan(1_000);
+    expect(result.statistics.triangles).toBeLessThanOrEqual(
+      browserModelOutputLimits.maxTriangles,
+    );
+    expect(absoluteMeshVolume(result.vertices, result.indices)).toBeCloseTo(4, 2);
+    expect(Math.abs(absoluteMeshVolume(result.vertices, result.indices) - 4)).toBeLessThan(0.01);
+    expect(result.bounds.min[1]).toBeCloseTo(-2, 5);
+    expect(result.bounds.max[1]).toBeCloseTo(2, 5);
+    // Each end face turns 45° from the untwisted middle slice, so its corners
+    // move onto the X and Z axes at the half-diagonal.
+    const reachAlongX = (y: number) => {
+      let reach = 0;
+      for (let index = 0; index < result.vertices.length; index += 3)
+        if (Math.abs(result.vertices[index + 1] - y) < 1e-5)
+          reach = Math.max(reach, Math.abs(result.vertices[index]));
+      return reach;
+    };
+    expect(reachAlongX(-2)).toBeCloseTo(Math.SQRT1_2, 4);
+    expect(reachAlongX(2)).toBeCloseTo(Math.SQRT1_2, 4);
+    expect(result.warnings).toEqual([
+      expect.stringMatching(/^node tower: twist subdivided its input to [\d,]+ triangles/),
+    ]);
+  });
+
+  it("tapers a separated trunk and canopy compose", async () => {
+    const wasm = await manifoldWasm();
+    const result = evaluateManifoldBrowserModelRecipe(
+      parseBrowserModelRecipe({
+        version: 1,
+        revision: 0,
+        output: "tree",
+        nodes: [
+          { id: "trunk", kind: "cylinder", radius: 0.2, depth: 2, axis: "y", segments: 16 },
+          { id: "canopy-shape", kind: "sphere", radius: 1, segments: 24 },
+          {
+            id: "canopy",
+            kind: "transform",
+            input: "canopy-shape",
+            position: [0, 2.5, 0],
+            rotation: [0, 0, 0],
+            scale: [1, 1, 1],
+          },
+          { id: "parts", kind: "compose", inputs: ["trunk", "canopy"] },
+          { id: "tree", kind: "taper", input: "parts", bottomScale: 1, topScale: 0.6 },
+        ],
+      }),
+      wasm,
+    );
+    expect(connectedShells(result.indices)).toBe(2);
+    expect(result.bounds.min[1]).toBeCloseTo(-1, 5);
+    expect(result.bounds.max[1]).toBeCloseTo(3.5, 5);
+    // The canopy narrows with height: its widest slice is below its top.
+    expect(result.bounds.max[0]).toBeLessThan(1);
+    expect(result.warnings?.[0]).toMatch(/^node tree: taper subdivided/);
+  });
+
+  it("keeps deformations that already succeed byte-identical", async () => {
+    const wasm = await manifoldWasm();
+    // Hashes recorded from main (d942bdab) before the fallback existed.
+    const recorded = {
+      twist: {
+        nodes: [box, { id: "t", kind: "twist", input: "box", angle: 0.35 }],
+        sha256: "d2bbe82e86a7ae49e1abd5c783b72a16335b997f3946e6fc3bf87cef5bfe2af0",
+      },
+      taper: {
+        nodes: [
+          { id: "c", kind: "cylinder", radius: 0.5, depth: 3, axis: "y", segments: 24 },
+          { id: "t", kind: "taper", input: "c", bottomScale: 1.2, topScale: 0.4 },
+        ],
+        sha256: "5274f498f83dde00e8621055b86cf8aa8932d22a5fe4f980b2916dea93d4ea11",
+      },
+      vary: {
+        nodes: [
+          { id: "c", kind: "cylinder", radius: 1, depth: 3, axis: "y", segments: 48 },
+          { id: "t", kind: "vary", input: "c", seed: 11, amplitude: 0.25 },
+        ],
+        sha256: "fe58002bdb77510456681a529095924af8ad344a6e231d60a1b589795310ab4a",
+      },
+    };
+    for (const { nodes, sha256 } of Object.values(recorded)) {
+      const evaluation = evaluateManifoldBrowserModelRecipe(
+        parseBrowserModelRecipe({ version: 1, revision: 0, output: "t", nodes }),
+        wasm,
+      );
+      expect(evaluation.warnings).toBeUndefined();
+      const glb = bakeBrowserModelGLB(evaluation, { color: "#7a8b9c" });
+      expect(createHash("sha256").update(glb).digest("hex")).toBe(sha256);
+    }
+  });
+});
+
+describe("browser modeling node diagnostics", () => {
+  it("names the node, kind, reason, and offending edge of a broken mesh", async () => {
+    const wasm = await manifoldWasm();
+    const recipe = parseBrowserModelRecipe({
+      version: 1,
+      revision: 0,
+      output: "placed",
+      nodes: [
+        {
+          id: "shard",
+          kind: "mesh",
+          vertices: [
+            [0, 0, 0],
+            [1, 0, 0],
+            [0, 1, 0],
+            [0, 0, 1],
+          ],
+          // The last triangle repeats the 1→3 edge direction of the second.
+          triangles: [
+            [0, 2, 1],
+            [0, 1, 3],
+            [0, 3, 2],
+            [1, 3, 2],
+          ],
+        },
+        {
+          id: "placed",
+          kind: "transform",
+          input: "shard",
+          position: [0, 1, 0],
+          rotation: [0, 0, 0],
+          scale: [1, 1, 1],
+        },
+      ],
+    });
+    let error: unknown;
+    try {
+      evaluateManifoldBrowserModelRecipe(recipe, wasm);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(BrowserModelNodeError);
+    expect(error).toMatchObject({
+      nodeId: "shard",
+      nodeKind: "mesh",
+      reason: "flipped-triangle",
+    });
+    expect((error as Error).message).toBe(
+      "[browser-modeling-kernel] node shard (mesh): Browser mesh is invalid. flipped-triangle: triangles 1 and 3 wind edge 1-3 the same way.",
+    );
+    expect(isCleanBrowserModelGeometryError(error)).toBe(true);
+  });
+
+  it("reports validation budget exhaustion separately from an invalid mesh", () => {
+    const log: string[] = [];
+    // A valid cone whose 4,000 side triangles all meet at the apex: the
+    // intersection check runs out of work before it can finish.
+    const rim = 4_000;
+    const vertices: [number, number, number][] = Array.from(
+      { length: rim },
+      (_, index) => {
+        const angle = (2 * Math.PI * index) / rim;
+        return [Math.cos(angle), 0, Math.sin(angle)];
+      },
+    );
+    const apex = vertices.push([0, 1, 0]) - 1;
+    const center = vertices.push([0, 0, 0]) - 1;
+    const triangles: [number, number, number][] = [];
+    for (let index = 0; index < rim; index += 1) {
+      const next = (index + 1) % rim;
+      triangles.push([index, apex, next], [index, next, center]);
+    }
+    let error: unknown;
+    try {
+      evaluateBrowserModelRecipe(
+        parseBrowserModelRecipe({
+          version: 1,
+          revision: 0,
+          output: "cone",
+          nodes: [{ id: "cone", kind: "mesh", vertices, triangles }],
+        }),
+        fakeKernel(log),
+      );
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(BrowserModelNodeError);
+    expect(error).toMatchObject({ nodeId: "cone", reason: "validation-budget" });
+    expect((error as Error).message).toMatch(
+      /^\[browser-modeling-kernel\] node cone \(mesh\): Browser mesh validation budget exhausted \(more than [\d,]+ [a-z ]+\); use fewer vertices/,
+    );
+    expect((error as Error).message).not.toContain("Browser mesh is invalid");
+  });
+
+  it("leaves backend and WASM failures unattributed so they stay unavailable", () => {
+    const log: string[] = [];
+    const wasmAbort = new Error("RuntimeError: Aborted()");
+    const kernel = {
+      ...fakeKernel(log),
+      cube: () => {
+        throw wasmAbort;
+      },
+    };
+    expect(() =>
+      evaluateBrowserModelRecipe(
+        parseBrowserModelRecipe({
+          version: 1,
+          revision: 0,
+          output: "box",
+          nodes: [{ id: "box", kind: "box", size: [1, 1, 1] }],
+        }),
+        kernel,
+      ),
+    ).toThrow(wasmAbort);
+
+    const composeAbort = {
+      ...fakeKernel(log),
+      compose: () => {
+        throw wasmAbort;
+      },
+    };
+    let error: unknown;
+    try {
+      evaluateBrowserModelRecipe(
+        parseBrowserModelRecipe({
+          version: 1,
+          revision: 0,
+          output: "array",
+          nodes: [
+            { id: "box", kind: "box", size: [1, 1, 1] },
+            { id: "array", kind: "linear-array", input: "box", count: 2, offset: [3, 0, 0] },
+          ],
+        }),
+        composeAbort,
+      );
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(BrowserModelGeometryError);
+    expect(error).not.toBeInstanceOf(BrowserModelNodeError);
+    expect((error as Error).cause).toBe(wasmAbort);
+    expect(isCleanBrowserModelGeometryError(error)).toBe(false);
+  });
+
+  it("keeps kernel messages that already name their node", () => {
+    const log: string[] = [];
+    expect(() =>
+      evaluateBrowserModelRecipe(
+        parseBrowserModelRecipe({
+          version: 1,
+          revision: 0,
+          output: "box",
+          nodes: [{ id: "box", kind: "box", size: [1, 1, 1] }],
+        }),
+        fakeKernel(log, triangleMesh, "NotManifold"),
+      ),
+    ).toThrow(
+      "[browser-modeling-kernel] node box (box): backend rejected node box with status NotManifold.",
     );
   });
 });

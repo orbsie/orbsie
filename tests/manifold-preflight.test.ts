@@ -39,6 +39,29 @@ function tableRecipe(topHeight: number, join: "compose" | "union" = "compose") {
   });
 }
 
+/** A wall whose new build reaches 150 m, beyond the ±100 m model space. */
+function oversizedWallRecipe() {
+  return parseBrowserModelRecipe({
+    version: 1,
+    revision: 0,
+    output: "wall",
+    nodes: [
+      { id: "slab", kind: "box", size: [100, 1, 1] },
+      {
+        id: "wall",
+        kind: "transform",
+        input: "slab",
+        position: [0, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [3, 1, 1],
+      },
+    ],
+  });
+}
+
+const OVERSIZED_WALL_REJECTION =
+  "[browser-modeling-kernel] node wall: output reaches 150 m > ±100 m model space; lower its scale or move it closer to the origin.";
+
 describe("Node Manifold preflight", () => {
   beforeAll(() => {
     execFileSync(process.execPath, ["scripts/build-modeling-worker.mjs"]);
@@ -50,10 +73,13 @@ describe("Node Manifold preflight", () => {
       await expect(worker.validate(tableRecipe(0.7))).resolves.toEqual({
         status: "valid",
       });
+      // A touching compose now merges with a warning instead of failing.
       await expect(worker.validate(tableRecipe(0.6))).resolves.toEqual({
+        status: "valid",
+      });
+      await expect(worker.validate(oversizedWallRecipe())).resolves.toEqual({
         status: "rejected",
-        message:
-          "[browser-modeling-kernel] node assembly contains touching or overlapping solids.",
+        message: OVERSIZED_WALL_REJECTION,
       });
       await expect(
         worker.validate(tableRecipe(0.58, "union")),
@@ -89,7 +115,8 @@ describe("Node Manifold preflight", () => {
     try {
       await expect(worker.validate(recipe)).resolves.toEqual({
         status: "rejected",
-        message: "Bevel radius must be less than half the extrusion depth.",
+        message:
+          "[browser-modeling-kernel] node beveled (bevel): Bevel radius must be less than half the extrusion depth.",
       });
     } finally {
       await worker.close();
@@ -105,7 +132,7 @@ describe("Node Manifold preflight", () => {
       position: [0, 0, 0],
       scale: [1, 1, 1],
     };
-    const setGeometry = (recipe: ReturnType<typeof tableRecipe>) => ({
+    const setGeometry = (recipe: ReturnType<typeof parseBrowserModelRecipe>) => ({
       type: "set_geometry",
       id: entity.id,
       geometry: {
@@ -115,7 +142,7 @@ describe("Node Manifold preflight", () => {
         job: { backend: "browser-manifold", recipe },
       },
     });
-    const broken = setGeometry(tableRecipe(0.6));
+    const broken = setGeometry(oversizedWallRecipe());
     const fixed = setGeometry(tableRecipe(0.58, "union"));
     const commit = { type: "commit_revision", message: "Built the fixture." };
     const reply = (commands: unknown[]) =>
@@ -156,7 +183,7 @@ describe("Node Manifold preflight", () => {
       const body = JSON.parse(String(upstream.mock.calls[1][1]?.body));
       expect(body.max_tokens).toBe(4096);
       expect(JSON.parse(body.messages.at(-1).content)).toMatchObject({
-        modelBuildError: expect.stringContaining("touching or overlapping"),
+        modelBuildError: expect.stringContaining("model space"),
         rejectedCommand: broken,
         project: {
           entities: [expect.objectContaining({ id: entity.id, stage: "seed" })],
@@ -261,7 +288,7 @@ describe("Node Manifold preflight", () => {
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(reply({ backend: "browser-procedural", source }))
       .mockResolvedValueOnce(
-        reply({ backend: "browser-manifold", recipe: tableRecipe(0.6) }),
+        reply({ backend: "browser-manifold", recipe: oversizedWallRecipe() }),
       );
     const input = {
       project,
@@ -346,13 +373,12 @@ describe("Node Manifold preflight", () => {
         first.validate(tableRecipe(0.7)),
         second.validate(tableRecipe(0.7)),
       ];
-      const queued = waiting.validate(tableRecipe(0.6));
+      const queued = waiting.validate(oversizedWallRecipe());
       vi.advanceTimersByTime(100);
 
       await expect(queued).resolves.toEqual({
         status: "rejected",
-        message:
-          "[browser-modeling-kernel] node assembly contains touching or overlapping solids.",
+        message: OVERSIZED_WALL_REJECTION,
       });
       await expect(Promise.all(active)).resolves.toEqual([
         { status: "valid" },

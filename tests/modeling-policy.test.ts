@@ -171,7 +171,7 @@ describe("browser modeling policy", () => {
     });
   });
 
-  it("rejects the same touching or overlapping parts when modeled as compose", async () => {
+  it("merges the same overlapping parts with a warning when modeled as compose", async () => {
     const wasm = await Module();
     wasm.setup();
     const invalidRecipe = {
@@ -189,11 +189,30 @@ describe("browser modeling policy", () => {
     expect(browserModelRecipeSchema.safeParse(invalidRecipe).success).toBe(
       true,
     );
-    expect(() =>
-      evaluateBrowserModelRecipe(
-        parseBrowserModelRecipe(invalidRecipe),
-        manifoldKernel(wasm),
-      ),
-    ).toThrow(/touching or overlapping/);
+    const composed = evaluateBrowserModelRecipe(
+      parseBrowserModelRecipe(invalidRecipe),
+      manifoldKernel(wasm),
+    );
+    const united = evaluateBrowserModelRecipe(
+      parseBrowserModelRecipe(overlappingTrunkCanopyUnionRecipe),
+      manifoldKernel(wasm),
+    );
+    expect(composed.warnings).toEqual([
+      "node trunk-canopy: merged touching or overlapping trunk, placed-canopy into one solid with union; space parts apart to keep them separate.",
+    ]);
+    expect(composed.bounds).toEqual(united.bounds);
+    expect(composed.statistics.triangles).toBe(united.statistics.triangles);
+  });
+
+  it("states the healing rule instead of the old rejection rule", () => {
+    expect(browserModelingInstructions).toContain(
+      "merge touching or overlapping inputs with a union and report a warning",
+    );
+    expect(browserModelingInstructions).not.toContain(
+      "only accept separated solids",
+    );
+    expect(browserModelingInstructions).not.toContain(
+      "rejects touching or overlapping",
+    );
   });
 });

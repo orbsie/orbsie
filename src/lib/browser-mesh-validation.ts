@@ -14,13 +14,38 @@ const MAX_INTERSECTION_CANDIDATES = 250_000;
 const MAX_INTERSECTION_PAIR_VISITS = 500_000;
 export const BROWSER_MESH_INVALID_ERROR = "Browser mesh is invalid.";
 
+/**
+ * A deterministic mesh rejection. The message stays the stable public constant;
+ * `reason` is a short machine-readable code and `detail` names the offending
+ * vertex, triangle, edge, or limit so a repair can target it.
+ */
+export class BrowserMeshInvalidError extends BrowserModelGeometryError {
+  constructor(
+    readonly reason: string,
+    readonly detail: string,
+  ) {
+    super(BROWSER_MESH_INVALID_ERROR);
+    this.name = "BrowserMeshInvalidError";
+  }
+}
+
+export function invalidBrowserMesh(reason: string, detail: string): never {
+  throw new BrowserMeshInvalidError(reason, detail);
+}
+
 export class BrowserMeshValidationBudgetError extends BrowserModelGeometryError {
   readonly code = "BROWSER_MESH_VALIDATION_BUDGET";
+  readonly reason = "validation-budget";
 
-  constructor() {
+  constructor(readonly detail = "validation work limit reached") {
     super("Browser mesh validation budget exhausted.");
     this.name = "BrowserMeshValidationBudgetError";
   }
+}
+
+/** Format counts the same way in every limit message. */
+export function formatMeshCount(value: number): string {
+  return value.toLocaleString("en-US");
 }
 
 type Vec3 = readonly [number, number, number];
@@ -45,12 +70,11 @@ export interface ValidatedBrowserMesh {
   readonly triangles: Uint32Array;
 }
 
-function invalid(): never {
-  throw new BrowserModelGeometryError(BROWSER_MESH_INVALID_ERROR);
-}
+const invalid: (reason: string, detail: string) => never =
+  invalidBrowserMesh;
 
-function failWork(): never {
-  throw new BrowserMeshValidationBudgetError();
+function failWork(detail: string): never {
+  throw new BrowserMeshValidationBudgetError(detail);
 }
 
 function subtract(a: Vec3, b: Vec3): [number, number, number] {
@@ -423,7 +447,8 @@ function validateIntersections(
     geometries.push({ indices, points, min: localMin, max: localMax });
   }
   const extent = Math.max(max[0] - min[0], max[1] - min[1], max[2] - min[2]);
-  if (!Number.isFinite(extent) || extent <= BROWSER_MESH_EPSILON) invalid();
+  if (!Number.isFinite(extent) || extent <= BROWSER_MESH_EPSILON)
+    invalid("flat", "mesh has no extent");
   const cellSize = extent / GRID_AXIS;
   const cells = new Map<string, number[]>();
   let assignments = 0;
@@ -444,7 +469,10 @@ function validateIntersections(
       for (let y = y0; y <= y1; y += 1)
         for (let z = z0; z <= z1; z += 1) {
           assignments += 1;
-          if (assignments > MAX_GRID_ASSIGNMENTS) failWork();
+          if (assignments > MAX_GRID_ASSIGNMENTS)
+            failWork(
+              `more than ${formatMeshCount(MAX_GRID_ASSIGNMENTS)} grid assignments`,
+            );
           const key = `${x},${y},${z}`;
           const bucket = cells.get(key);
           if (bucket) bucket.push(index);
@@ -458,14 +486,20 @@ function validateIntersections(
     for (let first = 0; first < bucket.length; first += 1)
       for (let second = first + 1; second < bucket.length; second += 1) {
         pairVisits += 1;
-        if (pairVisits > MAX_INTERSECTION_PAIR_VISITS) failWork();
+        if (pairVisits > MAX_INTERSECTION_PAIR_VISITS)
+          failWork(
+            `more than ${formatMeshCount(MAX_INTERSECTION_PAIR_VISITS)} triangle pair visits`,
+          );
         const a = Math.min(bucket[first], bucket[second]);
         const b = Math.max(bucket[first], bucket[second]);
         const pair = `${a}:${b}`;
         if (seenPairs.has(pair)) continue;
         seenPairs.add(pair);
         candidates += 1;
-        if (candidates > MAX_INTERSECTION_CANDIDATES) failWork();
+        if (candidates > MAX_INTERSECTION_CANDIDATES)
+          failWork(
+            `more than ${formatMeshCount(MAX_INTERSECTION_CANDIDATES)} intersection candidates`,
+          );
         const firstGeometry = geometries[a];
         const secondGeometry = geometries[b];
         if (
@@ -480,7 +514,10 @@ function validateIntersections(
         if (
           trianglesIntersectBeyondSharedFeature(firstGeometry, secondGeometry)
         )
-          invalid();
+          invalid(
+            "self-intersection",
+            `triangles ${a} and ${b} intersect`,
+          );
       }
   }
 }
@@ -493,29 +530,42 @@ export function validateBrowserMesh(
     verticesInput.length < 4 ||
     verticesInput.length > MAX_BROWSER_MESH_VERTICES
   )
-    invalid();
+    invalid(
+      "vertex-count",
+      `${formatMeshCount(verticesInput.length)} vertices outside 4–${formatMeshCount(MAX_BROWSER_MESH_VERTICES)}`,
+    );
   if (
     trianglesInput.length < 4 ||
     trianglesInput.length > MAX_BROWSER_MESH_TRIANGLES
   )
-    invalid();
+    invalid(
+      "triangle-count",
+      `${formatMeshCount(trianglesInput.length)} triangles outside 4–${formatMeshCount(MAX_BROWSER_MESH_TRIANGLES)}`,
+    );
   const vertices = new Float32Array(verticesInput.length * 3);
   const used = new Uint32Array(verticesInput.length);
-  const vertexKeys = new Set<string>();
+  const vertexKeys = new Map<string, number>();
   for (let index = 0; index < verticesInput.length; index += 1) {
     const source = verticesInput[index];
-    if (!Array.isArray(source) || source.length !== 3) invalid();
+    if (!Array.isArray(source) || source.length !== 3)
+      invalid("vertex-shape", `vertex ${index} is not [x,y,z]`);
     for (let axis = 0; axis < 3; axis += 1) {
       const value = source[axis];
-      if (!Number.isFinite(value) || Math.abs(value) > 100) invalid();
+      if (!Number.isFinite(value) || Math.abs(value) > 100)
+        invalid("coordinate-range", `vertex ${index} lies outside ±100 m`);
       vertices[index * 3 + axis] = Math.fround(value);
     }
     const key = `${vertices[index * 3]},${vertices[index * 3 + 1]},${vertices[index * 3 + 2]}`;
-    if (vertexKeys.has(key)) invalid();
-    vertexKeys.add(key);
+    const duplicate = vertexKeys.get(key);
+    if (duplicate !== undefined)
+      invalid(
+        "duplicate-vertex",
+        `vertices ${duplicate} and ${index} share a position`,
+      );
+    vertexKeys.set(key, index);
   }
   const triangles = new Uint32Array(trianglesInput.length * 3);
-  const triangleKeys = new Set<string>();
+  const triangleKeys = new Map<string, number>();
   const edges = new Map<string, EdgeUse>();
   const edgeCounts = new Map<string, number>();
   const adjacent: number[][] = Array.from(
@@ -525,7 +575,8 @@ export function validateBrowserMesh(
   let signedVolume = 0;
   for (let triangle = 0; triangle < trianglesInput.length; triangle += 1) {
     const source = trianglesInput[triangle];
-    if (!Array.isArray(source) || source.length !== 3) invalid();
+    if (!Array.isArray(source) || source.length !== 3)
+      invalid("triangle-shape", `triangle ${triangle} is not [a,b,c]`);
     const [a, b, c] = source;
     if (
       ![a, b, c].every(
@@ -535,11 +586,20 @@ export function validateBrowserMesh(
           index < verticesInput.length,
       )
     )
-      invalid();
-    if (a === b || b === c || c === a) invalid();
+      invalid(
+        "index-range",
+        `triangle ${triangle} references a missing vertex`,
+      );
+    if (a === b || b === c || c === a)
+      invalid("repeated-index", `triangle ${triangle} repeats a vertex`);
     const sorted = [a, b, c].sort((left, right) => left - right).join(",");
-    if (triangleKeys.has(sorted)) invalid();
-    triangleKeys.add(sorted);
+    const duplicate = triangleKeys.get(sorted);
+    if (duplicate !== undefined)
+      invalid(
+        "duplicate-triangle",
+        `triangles ${duplicate} and ${triangle} use the same vertices`,
+      );
+    triangleKeys.set(sorted, triangle);
     triangles.set([a, b, c], triangle * 3);
     used[a] += 1;
     used[b] += 1;
@@ -566,7 +626,7 @@ export function validateBrowserMesh(
       Math.sqrt(lengthSquared(subtract(pointA, pointC))),
     );
     if (Math.sqrt(lengthSquared(normal)) <= BROWSER_MESH_EPSILON * longestEdge)
-      invalid();
+      invalid("degenerate-triangle", `triangle ${triangle} has no area`);
     signedVolume += dot(pointA, normal) / 6;
     for (const [from, to] of [
       [a, b],
@@ -575,18 +635,33 @@ export function validateBrowserMesh(
     ] as [number, number][]) {
       const key = `${Math.min(from, to)}:${Math.max(from, to)}`;
       const count = edgeCounts.get(key) ?? 0;
-      if (count >= 2) invalid();
+      if (count >= 2)
+        invalid(
+          "non-manifold-edge",
+          `edge ${from}-${to} is used by more than 2 triangles`,
+        );
       edgeCounts.set(key, count + 1);
       const existing = edges.get(key);
       if (existing) {
-        if (existing.from === from && existing.to === to) invalid();
+        if (existing.from === from && existing.to === to)
+          invalid(
+            "flipped-triangle",
+            `triangles ${existing.triangle} and ${triangle} wind edge ${from}-${to} the same way`,
+          );
         adjacent[triangle].push(existing.triangle);
         adjacent[existing.triangle].push(triangle);
       } else edges.set(key, { from, to, triangle });
     }
   }
-  if (Array.from(used).some((count) => count === 0)) invalid();
-  if (Array.from(edgeCounts.values()).some((count) => count !== 2)) invalid();
+  const unused = used.indexOf(0);
+  if (unused >= 0)
+    invalid("unused-vertex", `vertex ${unused} is not used by any triangle`);
+  for (const [key, count] of edgeCounts)
+    if (count !== 2)
+      invalid(
+        "open-edge",
+        `edge ${key.replace(":", "-")} is used by ${count} triangle; close the shell`,
+      );
   const visited = new Set<number>([0]);
   const queue = [0];
   while (queue.length) {
@@ -597,11 +672,16 @@ export function validateBrowserMesh(
         queue.push(neighbor);
       }
   }
-  if (
-    visited.size !== trianglesInput.length ||
-    signedVolume <= MIN_SIGNED_VOLUME
-  )
-    invalid();
+  if (visited.size !== trianglesInput.length)
+    invalid(
+      "disconnected",
+      `only ${visited.size} of ${trianglesInput.length} triangles form one connected shell`,
+    );
+  if (signedVolume <= MIN_SIGNED_VOLUME)
+    invalid(
+      "inverted",
+      "shell encloses no positive volume; wind triangles counterclockwise from outside",
+    );
   validateIntersections(vertices, triangles);
   return { vertices, triangles };
 }
