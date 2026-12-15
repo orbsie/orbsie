@@ -1,6 +1,6 @@
 import type { Entity, Project } from "./protocol";
 import { requirePlaybackAsset } from "./asset-playback-catalog";
-import { entityGeometry } from "./geometry";
+import { proceduralRecipeBounds } from "./geometry";
 import { resolveRuntimeScene } from "./scene-runtime";
 import {
   transformBounds,
@@ -32,33 +32,48 @@ function normalizedBounds(
   };
 }
 
-function localEntityBounds(entity: Entity): LocalBounds | undefined {
-  if (entity.geometry?.kind === "asset") {
-    const asset = requirePlaybackAsset(entity.geometry.assetId);
+// Local bounds depend only on the geometry recipe. The project reducer keeps
+// unchanged entity geometry by reference, so a scene update recomputes bounds
+// only for entities whose recipe actually changed.
+const localBoundsByRecipe = new WeakMap<
+  NonNullable<Entity["geometry"]>,
+  { bounds: LocalBounds | undefined }
+>();
+let placeholderBounds: { bounds: LocalBounds | undefined } | undefined;
+
+function uncachedLocalEntityBounds(
+  recipe: Entity["geometry"],
+): LocalBounds | undefined {
+  if (recipe?.kind === "asset") {
+    const asset = requirePlaybackAsset(recipe.assetId);
     return normalizedBounds(asset.bounds.min, asset.bounds.max);
   }
-  if (entity.geometry?.kind === "generated" && entity.geometry.model) {
-    return normalizedBounds(
-      entity.geometry.model.bounds.min,
-      entity.geometry.model.bounds.max,
-    );
+  if (recipe?.kind === "generated" && recipe.model) {
+    return normalizedBounds(recipe.model.bounds.min, recipe.model.bounds.max);
   }
 
   // This is also the geometry used for procedural objects and for an asset
-  // placeholder while its model is unavailable.
-  const geometry = entityGeometry(
-    entity.geometry?.kind === "generated"
-      ? { ...entity, geometry: undefined }
-      : entity,
+  // placeholder while its model is unavailable. Bounds are measured from the
+  // recipe's primitives; no mesh is built, so objects that are never drawn
+  // (outside residency, or on the server) cost no geometry at all.
+  const bounds = proceduralRecipeBounds(
+    recipe?.kind === "generated" ? undefined : recipe,
   );
-  try {
-    geometry.computeBoundingBox();
-    const box = geometry.boundingBox;
-    if (!box) return undefined;
-    return normalizedBounds(box.min.toArray(), box.max.toArray());
-  } finally {
-    geometry.dispose();
+  return bounds && normalizedBounds(bounds.min, bounds.max);
+}
+
+function localEntityBounds(entity: Entity): LocalBounds | undefined {
+  const recipe = entity.geometry;
+  if (!recipe) {
+    placeholderBounds ??= { bounds: uncachedLocalEntityBounds(undefined) };
+    return placeholderBounds.bounds;
   }
+  let cached = localBoundsByRecipe.get(recipe);
+  if (!cached) {
+    cached = { bounds: uncachedLocalEntityBounds(recipe) };
+    localBoundsByRecipe.set(recipe, cached);
+  }
+  return cached.bounds;
 }
 
 function movingWorldBounds(

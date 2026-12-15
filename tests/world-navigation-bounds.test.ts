@@ -1,5 +1,17 @@
-import { describe, expect, it } from "vitest";
-import { entitySchema, groupSchema, type Project } from "../src/lib/protocol";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import * as geometryModule from "../src/lib/geometry";
+import {
+  clearProceduralGeometryCache,
+  proceduralGeometryCacheStats,
+} from "../src/lib/procedural-geometry-cache";
+import {
+  applyOperation,
+  blankProject,
+  entitySchema,
+  groupSchema,
+  type Cursor,
+  type Project,
+} from "../src/lib/protocol";
 import {
   committedWorldNavigationBounds,
   selectedWorldNavigationBounds,
@@ -178,5 +190,126 @@ describe("selected world navigation bounds", () => {
         "invalid",
       ),
     ).toBeUndefined();
+  });
+});
+
+describe("incremental navigation bounds", () => {
+  afterEach(() => vi.restoreAllMocks());
+
+  const kinds = [
+    "tree",
+    "mushroom",
+    "platform",
+    "arch",
+    "crystal",
+    "pond",
+    "flower",
+    "rock",
+  ] as const;
+
+  function streamedProject() {
+    clearProceduralGeometryCache();
+    let project = blankProject();
+    let cursor: Cursor = { runId: "bounds-run", sequence: 0, seen: new Set() };
+    const apply = (command: Record<string, unknown>) => {
+      ({ project, cursor } = applyOperation(
+        project,
+        {
+          version: 1,
+          projectId: project.id,
+          runId: "bounds-run",
+          operationId: `op-${cursor.sequence + 1}`,
+          sequence: cursor.sequence + 1,
+          baseRevision: project.revision,
+          command,
+        },
+        cursor,
+      ));
+      return project;
+    };
+    for (let index = 0; index < 15; index++)
+      apply({
+        type: "reserve_entity",
+        entity: {
+          id: `object-${index}`,
+          label: `Object ${index}`,
+          position: [index * 3, 0, -index],
+          color: "#88aa66",
+          stage: "ready",
+          geometry: {
+            kind: kinds[index % kinds.length],
+            detail: index < kinds.length ? "refined" : "coarse",
+          },
+        },
+      });
+    return { apply, project: () => project };
+  }
+
+  it("measures only changed recipes and never builds a mesh", () => {
+    const stream = streamedProject();
+    const build = vi.spyOn(geometryModule, "entityGeometry");
+    const measure = vi.spyOn(geometryModule, "proceduralRecipeBounds");
+    const initial = worldNavigationBoundsByEntity(stream.project());
+    expect(initial.size).toBe(15);
+    expect([...initial.values()].every(Boolean)).toBe(true);
+    expect(measure).toHaveBeenCalledTimes(15);
+    measure.mockClear();
+
+    // Twenty single-entity commands, recomputing bounds after each one the
+    // way the Scene memo does on every project change.
+    const commands: Record<string, unknown>[] = [];
+    for (let index = 0; index < 20; index++) {
+      const id = `object-${index % 15}`;
+      if (index % 4 === 0)
+        commands.push({
+          type: "set_transform",
+          id,
+          position: [index, 1, index],
+          scale: [2, 1, 2],
+        });
+      else if (index % 4 === 1)
+        commands.push({ type: "set_material", id, color: "#ed99b5" });
+      else
+        commands.push({
+          type: "set_geometry",
+          id,
+          geometry: {
+            kind: "custom",
+            detail: "refined",
+            parts: [
+              {
+                shape: "sphere",
+                position: [0, index * 0.1, 0],
+                scale: [0.5, 0.5, 0.5],
+                color: "#ffffff",
+              },
+            ],
+          },
+        });
+    }
+    // set_geometry replaces the recipe; set_material writes its tint into a
+    // new recipe object. set_transform keeps the recipe by reference.
+    const recipeChanges = commands.filter(({ type }) =>
+      ["set_geometry", "set_material"].includes(type as string),
+    ).length;
+    let latest = initial;
+    for (const command of commands)
+      latest = worldNavigationBoundsByEntity(stream.apply(command));
+    // About 300 builds (15 entities x 20 commands) before per-recipe caching.
+    // Bounds now come from the recipe's primitives, so no mesh is built.
+    expect(build).not.toHaveBeenCalled();
+    expect(measure.mock.calls.length).toBeLessThanOrEqual(20);
+    expect(measure).toHaveBeenCalledTimes(recipeChanges);
+    // Navigation bounds leave the shared Formation build cache untouched.
+    expect(proceduralGeometryCacheStats().entries).toBe(0);
+
+    // Cached results match a cold computation over fresh recipe objects.
+    build.mockRestore();
+    measure.mockRestore();
+    clearProceduralGeometryCache();
+    const cold = worldNavigationBoundsByEntity(
+      structuredClone(stream.project()),
+    );
+    expect([...latest.entries()]).toEqual([...cold.entries()]);
   });
 });

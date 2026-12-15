@@ -4,7 +4,10 @@ import {
   addFormationSource,
   captureFormationSnapshot,
   entityGeometry,
+  proceduralRecipeBounds,
+  proceduralSphereSegments,
   type FormationSnapshot,
+  type ProceduralColorSlot,
 } from "../src/lib/geometry";
 import { entitySchema, partSchema, type Entity } from "../src/lib/protocol";
 
@@ -587,5 +590,418 @@ describe("formation snapshots", () => {
     // Refined lathes now use 28 radial segments instead of 14.
     expect(counts[0]).toBeGreaterThanOrEqual(28 * 3 * 3);
     geometry.dispose();
+  });
+});
+
+describe("adaptive procedural tessellation", () => {
+  // Triangle counts and bounds recorded before adaptive tessellation, when
+  // every refined sphere used 28 x 28 segments.
+  const before: [
+    kind: string,
+    detail: "refined" | "coarse",
+    triangles: number,
+    min: [number, number, number],
+    max: [number, number, number],
+  ][] = [
+    ["tree", "refined", 4648, [-1.15, 0, -0.9], [1.1, 3.05, 0.9]],
+    ["mushroom", "refined", 12208, [-1.15, 0, -1.15], [1.15, 2.15, 1.15]],
+    ["platform", "refined", 60, [-0.5, -0.025, -0.5], [0.5, 0.52, 0.5]],
+    ["ramp", "refined", 8, [-0.5, 0, -0.5], [0.5, 1, 0.5]],
+    ["arch", "refined", 2544, [-1.125, 0, -0.325], [1.125, 2.91, 0.325]],
+    [
+      "crystal",
+      "refined",
+      8,
+      [-0.4225, -0.3125, -0.4225],
+      [0.4225, 1.3125, 0.4225],
+    ],
+    ["pond", "refined", 224, [-1.3, -0.0075, -1], [1.3, 0.0925, 1]],
+    [
+      "flower",
+      "refined",
+      13720,
+      [-0.53029, 0, -0.55248],
+      [0.56, 1.25, 0.55248],
+    ],
+    ["rock", "refined", 3024, [-0.7, -0.2, -0.6], [0.9, 0.9, 0.6]],
+    ["custom", "refined", 1512, [-0.5, 0, -0.5], [0.5, 1, 0.5]],
+    ["none", "refined", 1512, [-0.5, 0.15, -0.5], [0.5, 1.15, 0.5]],
+    ["tree", "coarse", 84, [-0.95, 0, -0.77942], [0.95, 3.05, 0.77942]],
+    ["mushroom", "coarse", 84, [-1.15, 0, -0.99593], [1.15, 2.15, 0.99593]],
+    ["platform", "coarse", 60, [-0.5, -0.025, -0.5], [0.5, 0.52, 0.5]],
+    ["ramp", "coarse", 8, [-0.5, 0, -0.5], [0.5, 1, 0.5]],
+    ["arch", "coarse", 408, [-1.125, 0, -0.325], [1.125, 2.88, 0.325]],
+    [
+      "crystal",
+      "coarse",
+      8,
+      [-0.4225, -0.3125, -0.4225],
+      [0.4225, 1.3125, 0.4225],
+    ],
+    ["pond", "coarse", 48, [-1.12583, -0.0075, -1], [1.12583, 0.0925, 1]],
+    ["flower", "coarse", 384, [-0.56, 0, -0.52517], [0.56, 1.25, 0.52517]],
+    ["rock", "coarse", 120, [-0.7, -0.2, -0.51962], [0.9, 0.9, 0.51962]],
+    ["custom", "coarse", 60, [-0.5, 0, -0.43301], [0.5, 1, 0.43301]],
+  ];
+
+  function recipe(kind: string, detail: "refined" | "coarse") {
+    return entitySchema.parse({
+      id: `${kind}-${detail}`,
+      label: kind,
+      position: [0, 0, 0],
+      color: "#88aa66",
+      stage: "ready",
+      geometry: kind === "none" ? undefined : { kind, detail },
+    });
+  }
+
+  it("cuts small-part spheres and keeps every recipe's bounds within 2%", () => {
+    const triangles = new Map<string, number>();
+    for (const [kind, detail, previous, min, max] of before) {
+      const geometry = entityGeometry(recipe(kind, detail));
+      const count = geometry.getAttribute("position").count / 3;
+      triangles.set(`${kind}:${detail}`, count);
+      expect(count, `${kind}:${detail}`).toBeLessThanOrEqual(previous);
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox!;
+      const extent = Math.max(...max.map((value, axis) => value - min[axis]));
+      for (let axis = 0; axis < 3; axis++) {
+        expect(
+          Math.abs(box.min.getComponent(axis) - min[axis]) / extent,
+          `${kind}:${detail} min ${axis}`,
+        ).toBeLessThanOrEqual(0.02);
+        expect(
+          Math.abs(box.max.getComponent(axis) - max[axis]) / extent,
+          `${kind}:${detail} max ${axis}`,
+        ).toBeLessThanOrEqual(0.02);
+      }
+      geometry.dispose();
+    }
+    expect(triangles.get("mushroom:refined")).toBeLessThanOrEqual(5000);
+    expect(triangles.get("flower:refined")).toBeLessThanOrEqual(6000);
+    // Coarse previews keep their fixed low tessellation.
+    for (const [kind, detail, previous] of before)
+      if (detail === "coarse" && kind !== "none")
+        expect(triangles.get(`${kind}:coarse`)).toBe(previous);
+  });
+
+  it("chooses longitude segments from part radius in multiples of four", () => {
+    expect(proceduralSphereSegments(0)).toBe(8);
+    expect(proceduralSphereSegments(0.045)).toBe(12);
+    expect(proceduralSphereSegments(0.13)).toBe(16);
+    expect(proceduralSphereSegments(0.26)).toBe(20);
+    expect(proceduralSphereSegments(0.5)).toBe(24);
+    expect(proceduralSphereSegments(1)).toBe(28);
+    expect(proceduralSphereSegments(80)).toBe(28);
+    expect(proceduralSphereSegments(Number.NaN)).toBe(28);
+    for (let radius = 0; radius <= 2; radius += 0.01)
+      expect(proceduralSphereSegments(radius) % 4).toBe(0);
+  });
+
+  it("keeps an axis-aligned custom sphere's exact authored extent", () => {
+    for (const scale of [0.02, 0.13, 0.4, 3]) {
+      const geometry = entityGeometry(
+        entitySchema.parse({
+          id: "orb",
+          label: "Orb",
+          position: [0, 0, 0],
+          stage: "ready",
+          geometry: {
+            kind: "custom",
+            parts: [
+              {
+                shape: "sphere",
+                position: [0, 0, 0],
+                scale: [scale, scale * 0.5, scale],
+                color: "#ffffff",
+              },
+            ],
+          },
+        }),
+      );
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox!;
+      expect(box.max.x).toBeCloseTo(scale, 6);
+      expect(box.min.z).toBeCloseTo(-scale, 6);
+      expect(box.max.y).toBeCloseTo(scale * 0.5, 6);
+      geometry.dispose();
+    }
+  });
+
+  it("reports which merged vertex runs follow the entity color", () => {
+    const slots: ProceduralColorSlot[] = [];
+    const tree = entitySchema.parse({
+      id: "slotted-tree",
+      label: "Tree",
+      position: [0, 0, 0],
+      color: "#43864c",
+      stage: "ready",
+      geometry: {
+        kind: "tree",
+        parts: [
+          {
+            shape: "sphere",
+            position: [1, 2, 0],
+            scale: [0.3, 0.3, 0.3],
+            color: "#2468bd",
+          },
+        ],
+      },
+    });
+    const geometry = entityGeometry(tree, undefined, slots);
+    expect(slots.map(({ color }) => color)).toEqual([
+      "#98775a",
+      undefined,
+      undefined,
+      undefined,
+      "#2468bd",
+    ]);
+    let start = 0;
+    for (const slot of slots) {
+      expect(slot.start).toBe(start);
+      start += slot.count;
+    }
+    expect(start).toBe(geometry.getAttribute("position").count);
+    geometry.dispose();
+
+    const tintedSlots: ProceduralColorSlot[] = [];
+    entityGeometry(
+      { ...tree, geometry: { ...tree.geometry!, tint: "#ed99b5" } } as Entity,
+      undefined,
+      tintedSlots,
+    ).dispose();
+    expect(new Set(tintedSlots.map(({ color }) => color))).toEqual(
+      new Set(["#ed99b5"]),
+    );
+  });
+
+  it("keeps a custom sphere part's vertex count when an edit resizes it", () => {
+    // Formation morphs vertex for vertex only while the count is unchanged;
+    // otherwise "make the head bigger" dissolves into particles and re-forms.
+    const counts = new Set<number>();
+    for (const head of [0.1, 0.2, 0.3, 0.4, 0.5, 0.7, 1, 2.5]) {
+      for (const kind of ["custom", "tree"] as const) {
+        const geometry = entityGeometry(
+          entitySchema.parse({
+            id: "figure",
+            label: "Figure",
+            position: [0, 0, 0],
+            stage: "ready",
+            geometry: {
+              kind,
+              detail: "refined",
+              parts: [
+                {
+                  shape: "cylinder",
+                  position: [0, 0.5, 0],
+                  scale: [0.3, 1, 0.3],
+                  color: "#4466aa",
+                },
+                {
+                  shape: "sphere",
+                  position: [0, 1.2, 0],
+                  scale: [head, head * 0.8, head],
+                  color: "#f0c8a0",
+                },
+              ],
+            },
+          }),
+        );
+        counts.add(
+          kind === "custom" ? geometry.getAttribute("position").count : -1,
+        );
+        if (kind === "tree") {
+          const reference = entityGeometry(
+            entitySchema.parse({
+              id: "tree",
+              label: "Tree",
+              position: [0, 0, 0],
+              stage: "ready",
+              geometry: {
+                kind: "tree",
+                detail: "refined",
+                parts: [
+                  {
+                    shape: "cylinder",
+                    position: [0, 0.5, 0],
+                    scale: [0.3, 1, 0.3],
+                    color: "#4466aa",
+                  },
+                  {
+                    shape: "sphere",
+                    position: [0, 1.2, 0],
+                    scale: [0.5, 0.5, 0.5],
+                    color: "#f0c8a0",
+                  },
+                ],
+              },
+            }),
+          );
+          // Custom parts on a built-in kind keep a fixed count as well.
+          expect(geometry.getAttribute("position").count).toBe(
+            reference.getAttribute("position").count,
+          );
+          reference.dispose();
+        }
+        geometry.dispose();
+      }
+    }
+    counts.delete(-1);
+    expect(counts.size).toBe(1);
+  });
+});
+
+describe("procedural recipe bounds", () => {
+  const rotatedParts = {
+    kind: "custom",
+    detail: "refined",
+    parts: [
+      {
+        shape: "sphere",
+        position: [0.2, 1.1, -0.3],
+        scale: [0.4, 0.25, 0.6],
+        rotation: [0.3, -1.1, 0.7],
+        color: "#ffffff",
+      },
+      {
+        shape: "torus",
+        position: [0, 0.4, 0],
+        scale: [0.8, 0.8, 0.5],
+        rotation: [1.2, 0.1, 0],
+        color: "#aa5522",
+      },
+      {
+        shape: "cone",
+        position: [-0.5, 0.2, 0.1],
+        scale: [0.3, 0.9, 0.3],
+        rotation: [0, 0, 0.4],
+        color: "#22aa55",
+      },
+      {
+        shape: "lathe",
+        position: [0.6, 0, 0],
+        scale: [0.5, 0.5, 0.5],
+        rotation: [0.2, 0.2, 0.2],
+        profile: [
+          [0, 0],
+          [0.4, 0.3],
+          [0.2, 0.9],
+          [0, 1],
+        ],
+        color: "#5522aa",
+      },
+      {
+        shape: "segment",
+        from: [-0.4, 0, -0.4],
+        to: [0.3, 1.4, 0.5],
+        radius: 0.07,
+        color: "#222222",
+      },
+      {
+        shape: "box",
+        position: [0, -0.1, 0.4],
+        scale: [0.5, 0.2, 0.3],
+        rotation: [0, 0.6, 0],
+        color: "#999999",
+      },
+    ],
+  };
+  const recipes: Record<string, unknown>[] = [
+    ...[
+      "tree",
+      "mushroom",
+      "platform",
+      "ramp",
+      "arch",
+      "crystal",
+      "pond",
+      "flower",
+      "rock",
+      "custom",
+    ].flatMap((kind) => [
+      { kind, detail: "refined" },
+      { kind, detail: "coarse" },
+    ]),
+    { kind: "decal", shape: "rectangle", width: 2, height: 0.5 },
+    { kind: "decal", shape: "ellipse", width: 1.2, height: 0.8 },
+    { kind: "decal", shape: "ring", width: 1, height: 1 },
+    rotatedParts,
+    { ...rotatedParts, detail: "coarse" },
+    { ...rotatedParts, kind: "mushroom", tint: "#123456" },
+  ];
+
+  it("equals the bounding box of the mesh entityGeometry builds", () => {
+    for (const recipe of [...recipes, undefined]) {
+      const fields = {
+        id: "bounded",
+        label: "Bounded",
+        position: [0, 0, 0],
+        color: "#88aa66",
+        stage: "ready",
+        geometry: recipe,
+      };
+      // A decal is only valid on a placed surface; its shape needs no target.
+      const entity =
+        recipe?.kind === "decal"
+          ? (fields as unknown as Entity)
+          : entitySchema.parse(fields);
+      const geometry = entityGeometry(entity);
+      geometry.computeBoundingBox();
+      const box = geometry.boundingBox!;
+      const bounds = proceduralRecipeBounds(entity.geometry)!;
+      const label = JSON.stringify(recipe ?? "placeholder").slice(0, 60);
+      expect(bounds.min, label).toEqual(box.min.toArray());
+      expect(bounds.max, label).toEqual(box.max.toArray());
+      geometry.dispose();
+    }
+  });
+
+  it("measures an unavailable catalog model as the placeholder orb", () => {
+    const placeholder = proceduralRecipeBounds(undefined);
+    expect(
+      proceduralRecipeBounds({
+        kind: "asset",
+        assetId: "kenney.nature.tree-default",
+        detail: "refined",
+      } as Entity["geometry"]),
+    ).toEqual(placeholder);
+    expect(placeholder!.min[1]).toBeCloseTo(0.15, 6);
+    expect(placeholder!.max[1]).toBeCloseTo(1.15, 6);
+  });
+
+  it("costs a small fraction of building the mesh", () => {
+    const flowers = Array.from({ length: 30 }, (_, index) =>
+      entitySchema.parse({
+        id: `flower-${index}`,
+        label: "Flower",
+        position: [0, 0, 0],
+        stage: "ready",
+        geometry: {
+          kind: "flower",
+          detail: "refined",
+          parts: [
+            {
+              shape: "sphere",
+              position: [0, 1.3, 0],
+              scale: [0.1 + index * 0.01, 0.1, 0.1],
+              color: "#ffffff",
+            },
+          ],
+        },
+      }),
+    );
+    const time = (run: () => void) => {
+      run(); // warm up
+      const start = performance.now();
+      for (let round = 0; round < 3; round++) run();
+      return performance.now() - start;
+    };
+    const measured = time(() => {
+      for (const flower of flowers) proceduralRecipeBounds(flower.geometry);
+    });
+    const built = time(() => {
+      for (const flower of flowers) entityGeometry(flower).dispose();
+    });
+    expect(measured).toBeLessThan(built / 10);
   });
 });

@@ -17,6 +17,7 @@ import {
   landingOrbLighting,
   LandingOrbMotion,
   landingOrbOpacity,
+  landingOrbRoll,
   landingOrbOpeningFrame,
   landingOrbPortraitExtent,
   landingOrbRingPoint,
@@ -25,7 +26,13 @@ import {
   ORB_RING_ROTATION,
   projectLandingOrb,
 } from "../src/lib/landing-orb-presentation";
+import {
+  landingLandmarkGeometry,
+  landingPlanetGeometry,
+  retainLandingGeometry,
+} from "../src/lib/landing-orb-resource-cache";
 import { LANDING_ORB_THEMES } from "../src/lib/landing-orb-themes";
+import { parcelFrame } from "../src/lib/parcel-transition";
 import {
   LandingOrbQuality,
   maximumLandingRenderDpr,
@@ -370,8 +377,155 @@ describe("landing orb motion", () => {
     expect(motion.time).toBe(0);
     motion.step(0.05, true, false, true);
     expect(motion.time).toBe(0.05);
+    // Any project change outside the landing-to-descending handoff restarts.
     expect(motion.setProject("parcel-b")).toBe(false);
     expect(motion.time).toBe(0);
+  });
+
+  it("keeps the landing pose when a submit starts a new project, then freezes it", () => {
+    const motion = new LandingOrbMotion();
+    expect(motion.setProject("landing-a", "landing")).toBe(false);
+    for (let frame = 0; frame < 30 * 60 + 30; frame++)
+      motion.step(1 / 60, true, false, true);
+    const landingTime = motion.time;
+    expect(landingTime).toBeGreaterThan(29.5);
+    const roll = landingOrbRoll(landingTime);
+
+    // Submitting creates a new project id and starts descending in one commit.
+    // A changed project still reports false for the transition carry-over.
+    expect(motion.setProject("submitted-b", "descending")).toBe(false);
+    expect(motion.time).toBe(landingTime);
+    expect(landingOrbRoll(motion.time)).toBe(roll);
+    motion.step(1 / 60, true, false, false);
+    expect(motion.time).toBe(landingTime);
+    expect(motion.setProject("submitted-b", "editing")).toBe(true);
+    expect(motion.time).toBe(landingTime);
+
+    // Leaving the workspace for a fresh landing project starts a fresh loop.
+    expect(motion.setProject("landing-c", "landing")).toBe(false);
+    expect(motion.time).toBe(0);
+    // Opening another project directly from landing is not a descent handoff.
+    motion.step(0.2, true, false, true);
+    motion.step(0.2, true, false, true);
+    expect(motion.setProject("saved-d", "editing")).toBe(false);
+    expect(motion.time).toBe(0);
+  });
+});
+
+describe("landing planet resources", () => {
+  it("reuses one globe mesh per theme and tier, whatever the project", () => {
+    const theme = LANDING_ORB_THEMES[0];
+    const art = landingOrbArt(theme);
+    const projects = ["landing-a", "submitted-b", "saved-c"];
+    const meshes = projects.map(() =>
+      landingPlanetGeometry(theme, art, true, "compact"),
+    );
+    expect(new Set(meshes).size).toBe(1);
+    expect(landingPlanetGeometry(theme, art, true, "high")).not.toBe(meshes[0]);
+    expect(landingPlanetGeometry(theme, art, true, "compact")).toBe(meshes[0]);
+    const landmark = art!.landmarks[0];
+    expect(landingLandmarkGeometry(landmark.shape, true, false)).toBe(
+      landingLandmarkGeometry(landmark.shape, true, false),
+    );
+  });
+
+  it("shows the same world-space globe as the per-project portrait pose", () => {
+    const theme = LANDING_ORB_THEMES[0];
+    const art = landingOrbArt(theme);
+    const canonical = landingPlanetGeometry(theme, art, true, "compact");
+    const canonicalPosition = canonical.getAttribute("position");
+    const roll = 0.07;
+    const rollPose = new THREE.Quaternion().setFromAxisAngle(
+      new THREE.Vector3(0, 0, 1),
+      roll,
+    );
+    for (const projectId of ["landing-a", "submitted-b", "saved-c"]) {
+      // The previous Planet: geometry turned into the parcel portrait, group
+      // posed by the parcel alignment and spin phase plus the roll.
+      const frame = parcelFrame(projectId);
+      const normal = new THREE.Vector3(...frame.normal);
+      const alignment = new THREE.Quaternion().setFromUnitVectors(
+        normal,
+        new THREE.Vector3(0, 0, 1),
+      );
+      const portrait = alignment
+        .clone()
+        .multiply(
+          new THREE.Quaternion().setFromAxisAngle(normal, frame.spinPhase),
+        );
+      const posed = landingOrbGeometry(theme, art, true, portrait, "compact");
+      const group = alignment
+        .clone()
+        .multiply(
+          new THREE.Quaternion().setFromAxisAngle(
+            normal,
+            frame.spinPhase + roll,
+          ),
+        );
+      const position = posed.getAttribute("position");
+      const previous = new THREE.Vector3();
+      const current = new THREE.Vector3();
+      for (let index = 0; index < position.count; index += 97) {
+        previous.fromBufferAttribute(position, index).applyQuaternion(group);
+        current
+          .fromBufferAttribute(canonicalPosition, index)
+          .applyQuaternion(rollPose);
+        expect(previous.distanceTo(current)).toBeLessThan(1e-4);
+      }
+      posed.dispose();
+    }
+  });
+
+  it("frees a shared landmark mesh only after its last batch releases it", async () => {
+    const art = landingOrbArt(LANDING_ORB_THEMES[0])!;
+    const geometry = landingLandmarkGeometry(
+      art.landmarks[0].shape,
+      true,
+      true,
+    );
+    let disposed = 0;
+    const count = () => disposed++;
+    geometry.addEventListener("dispose", count);
+    const lit = retainLandingGeometry(geometry);
+    const shadowed = retainLandingGeometry(geometry);
+    lit();
+    lit(); // A repeated cleanup releases only once.
+    await Promise.resolve();
+    expect(disposed).toBe(0);
+    // Unmount and remount in one commit keeps the buffers.
+    shadowed();
+    const remounted = retainLandingGeometry(geometry);
+    await Promise.resolve();
+    expect(disposed).toBe(0);
+    remounted();
+    await Promise.resolve();
+    expect(disposed).toBe(1);
+    // The CPU mesh stays cached for reuse.
+    expect(landingLandmarkGeometry(art.landmarks[0].shape, true, true)).toBe(
+      geometry,
+    );
+    geometry.removeEventListener("dispose", count);
+  });
+
+  it("keeps an evicted globe drawable until its mesh releases it", async () => {
+    const [first, ...others] = LANDING_ORB_THEMES;
+    const held = landingPlanetGeometry(first, undefined, false, "compact");
+    let disposed = 0;
+    const count = () => disposed++;
+    held.addEventListener("dispose", count);
+    const release = retainLandingGeometry(held);
+    // Four newer globes push the held one out of the cache.
+    for (const theme of others.slice(0, 4))
+      landingPlanetGeometry(theme, undefined, false, "compact");
+    expect(landingPlanetGeometry(first, undefined, false, "compact")).not.toBe(
+      held,
+    );
+    await Promise.resolve();
+    expect(disposed).toBe(0);
+    release();
+    await Promise.resolve();
+    expect(disposed).toBe(1);
+    held.removeEventListener("dispose", count);
   });
 });
 

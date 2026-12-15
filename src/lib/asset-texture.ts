@@ -80,6 +80,15 @@ export function catalogAssetMaterialSide(
     : THREE.FrontSide;
 }
 
+// Three.js keeps one GPU texture per Source and reference-counts it across
+// the texture objects that use it. Give every texture made from the same
+// decoded payload the same Source: N instances of a catalog asset then upload
+// once, and each owner still disposes only its own texture object.
+const sharedSources = new WeakMap<
+  AssetTextureTransfer,
+  THREE.DataTexture["source"]
+>();
+
 /** Create one rendering-owned texture while sharing immutable decoded pixels. */
 export function createAssetDataTexture(
   texture: AssetTextureTransfer,
@@ -100,6 +109,31 @@ export function createAssetDataTexture(
   output.channel = texture.channel;
   output.flipY = false;
   output.unpackAlignment = 1;
-  output.needsUpdate = true;
+  const shared = sharedSources.get(texture);
+  if (shared) {
+    output.source = shared;
+    // Mark only this texture object for binding; the shared pixels did not
+    // change, so the existing upload stays valid.
+    output.version += 1;
+  } else {
+    sharedSources.set(texture, output.source);
+    output.needsUpdate = true;
+  }
+  return output;
+}
+
+/**
+ * Another owned texture object for the same Source and sampler state. Unlike
+ * `Texture.clone()`, this does not mark the shared pixels dirty, so the GPU
+ * copy is reused instead of uploaded again.
+ */
+export function shareAssetDataTexture(
+  texture: THREE.DataTexture,
+): THREE.DataTexture {
+  const source = texture.source;
+  const sourceVersion = source.version;
+  const output = texture.clone();
+  source.version = sourceVersion;
+  if (output.version === 0) output.version = 1;
   return output;
 }

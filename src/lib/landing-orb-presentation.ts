@@ -307,12 +307,26 @@ export class LandingOrbMotion {
   time = 0;
   private warmup = 0;
   private projectId: string | undefined;
+  private phase: "landing" | "descending" | "editing" | undefined;
 
-  setProject(projectId: string) {
+  /**
+   * Returns whether the motion already belonged to this project. Submitting
+   * from landing starts a new project on the same globe, so the descent keeps
+   * the landing pose and only freezes it; any other project change restarts.
+   */
+  setProject(projectId: string, phase?: "landing" | "descending" | "editing") {
+    const previousPhase = this.phase;
+    this.phase = phase;
     if (this.projectId === projectId) return true;
+    const descendingFromLanding =
+      this.projectId !== undefined &&
+      previousPhase === "landing" &&
+      phase === "descending";
     this.projectId = projectId;
-    this.time = 0;
-    this.warmup = 0;
+    if (!descendingFromLanding) {
+      this.time = 0;
+      this.warmup = 0;
+    }
     return false;
   }
   step(delta: number, visible: boolean, reduced: boolean, landing: boolean) {

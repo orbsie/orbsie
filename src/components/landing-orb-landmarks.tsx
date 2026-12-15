@@ -3,10 +3,13 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import * as THREE from "three";
 import {
   landingOrbLandmarkBatches,
-  orbLandmarkGeometry,
   orbLandmarkMaterial,
   orbLandmarkMatrix,
 } from "@/lib/landing-orb-geometry";
+import {
+  landingLandmarkGeometry,
+  retainLandingGeometry,
+} from "@/lib/landing-orb-resource-cache";
 import type { OrbArt, OrbLandmark } from "@/lib/landing-orb-art-types";
 import type { LandingOrbTheme } from "@/lib/landing-orb-themes";
 import { landingOrbMotion } from "@/lib/landing-orb-presentation";
@@ -16,7 +19,6 @@ function LandmarkBatch({
   landmarks,
   theme,
   art,
-  inverse,
   opacity,
   compact,
   castShadow,
@@ -28,7 +30,6 @@ function LandmarkBatch({
   landmarks: OrbLandmark[];
   theme: LandingOrbTheme;
   art: OrbArt;
-  inverse: THREE.Quaternion;
   opacity: React.RefObject<number>;
   envMap?: THREE.Texture;
   envIntensity: number;
@@ -36,8 +37,9 @@ function LandmarkBatch({
   const batch = useRef<THREE.InstancedMesh>(null);
   const first = landmarks[0];
   const showcase = first.showcase;
+  // Shared per shape and detail, so returning to the planet reuses it.
   const geometry = useMemo(
-    () => orbLandmarkGeometry(first.shape, compact, showcase),
+    () => landingLandmarkGeometry(first.shape, compact, showcase),
     [first.shape, compact, showcase],
   );
   const material = useMemo(
@@ -48,13 +50,14 @@ function LandmarkBatch({
     () => (Array.isArray(material) ? material : [material]),
     [material],
   );
+  // Landmarks sit in the art's own frame; the globe group applies the roll.
   const transforms = useMemo(
     () =>
       landmarks.map((landmark) => ({
-        matrix: orbLandmarkMatrix(landmark, theme, art, inverse),
+        matrix: orbLandmarkMatrix(landmark, theme, art),
         color: new THREE.Color(landmark.color),
       })),
-    [art, inverse, landmarks, theme],
+    [art, landmarks, theme],
   );
   useLayoutEffect(() => {
     const mesh = batch.current;
@@ -76,7 +79,9 @@ function LandmarkBatch({
       }
     }
   }, [envMap, envIntensity, materials]);
-  useLayoutEffect(() => () => geometry.dispose(), [geometry]);
+  // Batches can share one cached mesh; the last one to unmount frees its GPU
+  // buffers, and the cached CPU mesh uploads again on reuse.
+  useLayoutEffect(() => retainLandingGeometry(geometry), [geometry]);
   useLayoutEffect(
     () => () => {
       for (const entry of materials) entry.dispose();
@@ -120,7 +125,6 @@ function LandmarkBatch({
 export function LandingOrbLandmarks({
   art,
   theme,
-  inverse,
   opacity,
   tier,
   envMap,
@@ -128,7 +132,6 @@ export function LandingOrbLandmarks({
 }: {
   art: OrbArt;
   theme: LandingOrbTheme;
-  inverse: THREE.Quaternion;
   opacity: React.RefObject<number>;
   tier: LandingOrbTier;
   envMap?: THREE.Texture;
@@ -151,7 +154,6 @@ export function LandingOrbLandmarks({
       key={key}
       art={art}
       theme={theme}
-      inverse={inverse}
       opacity={opacity}
       compact={compact}
       castShadow={castShadow}
