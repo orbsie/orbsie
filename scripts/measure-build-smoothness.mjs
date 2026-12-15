@@ -43,10 +43,15 @@
  *                                    "Saved on this device" and the one
  *                                    that shows the finished build. Also
  *                                    reports in which frame after the
- *                                    submit the prompt first shows in the
- *                                    chat panel (1 is the very next frame)
+ *                                    submit the prompt is first legible in
+ *                                    the chat panel, with at least half its
+ *                                    bubble inside the panel's visible box
+ *                                    (1 is the very next frame), in which
+ *                                    it is first in the panel's DOM at all,
  *                                    and in which the workspace, with the
- *                                    descent, first shows.
+ *                                    descent, first shows. The legibility
+ *                                    check reads layout in each frame for
+ *                                    at most 1.5 s after the submit.
  * - BUILD_TRACE=path-prefix          as BUILD_TASKS, adding sampled JS
  *                                    stacks, and save each build's trace
  *                                    there for a closer look.
@@ -85,6 +90,8 @@ const tracePrefix = process.env.BUILD_TRACE;
 const taskTiming = process.env.BUILD_TASKS === "1" || Boolean(tracePrefix);
 /** Tasks after the submit task are listed for this long. */
 const AFTER_SUBMIT_MS = 1000;
+/** The pending prompt's legibility is checked for this long. */
+const PENDING_WATCH_MS = 1500;
 /** How long each history step is watched after its click or submit. */
 const HISTORY_WINDOW_MS = 4000;
 const HISTORY_ADD = "History fixture: add objects";
@@ -239,22 +246,63 @@ function taskMarks() {
         return request;
       };
     }
+    // The share of an element's box inside every one of the clipping boxes.
+    const visibleShare = (element, clips) => {
+      const box = element.getBoundingClientRect();
+      if (box.width <= 0 || box.height <= 0) return 0;
+      let left = Math.max(box.left, 0);
+      let top = Math.max(box.top, 0);
+      let right = Math.min(box.right, innerWidth);
+      let bottom = Math.min(box.bottom, innerHeight);
+      for (const clip of clips) {
+        const area = clip.getBoundingClientRect();
+        left = Math.max(left, area.left);
+        top = Math.max(top, area.top);
+        right = Math.min(right, area.right);
+        bottom = Math.min(bottom, area.bottom);
+      }
+      return (
+        (Math.max(0, right - left) * Math.max(0, bottom - top)) /
+        (box.width * box.height)
+      );
+    };
     // Runs before the frame's paint: what is in the DOM now shows in it.
+    // The composer's motion for this frame is applied after this callback,
+    // and it only grows the panel, so the legibility check is conservative.
     const pendingCheck = () => {
       if (
         probe.submitAt === null ||
         !probe.submitText ||
-        (probe.pendingFrame !== null && probe.workspaceFrame !== null)
+        (probe.pendingFrame !== null &&
+          probe.pendingInDomFrame !== null &&
+          probe.workspaceFrame !== null)
       )
         return;
       probe.framesAfterSubmit += 1;
+      const prompt = probe.submitText.slice(0, 80);
       const chat = document.querySelector(".composer-shell.chat-panel .chat-messages");
+      const inDom = Boolean(chat?.textContent.includes(prompt));
+      if (probe.pendingInDomFrame === null && inDom) {
+        probe.pendingInDomFrame = probe.framesAfterSubmit;
+        probe.pendingInDomAt = performance.now();
+      }
+      // Legible: at least half the prompt's bubble is inside the message
+      // list's and the panel's visible boxes, not clipped to a sliver.
       if (
         probe.pendingFrame === null &&
-        chat?.textContent.includes(probe.submitText.slice(0, 80))
+        inDom &&
+        performance.now() - probe.submitAt <= ${PENDING_WATCH_MS}
       ) {
-        probe.pendingFrame = probe.framesAfterSubmit;
-        probe.pendingAt = performance.now();
+        const bubble = [...chat.querySelectorAll(".message.user")].find(
+          (message) => message.textContent.includes(prompt),
+        );
+        if (
+          bubble &&
+          visibleShare(bubble, [chat, chat.closest(".composer-shell")]) >= 0.5
+        ) {
+          probe.pendingFrame = probe.framesAfterSubmit;
+          probe.pendingAt = performance.now();
+        }
       }
       // The workspace layout and the descent start together.
       if (probe.workspaceFrame === null && document.querySelector("main.app.is-workspace")) {
@@ -294,6 +342,8 @@ function probeScript({ morph, tasks }) {
       framesAfterSubmit: 0,
       pendingFrame: null,
       pendingAt: null,
+      pendingInDomFrame: null,
+      pendingInDomAt: null,
       workspaceFrame: null,
       workspaceAt: null,
       savedAt: null,
@@ -459,6 +509,8 @@ function probeScript({ morph, tasks }) {
         probe.framesAfterSubmit = 0;
         probe.pendingFrame = null;
         probe.pendingAt = null;
+        probe.pendingInDomFrame = null;
+        probe.pendingInDomAt = null;
         probe.workspaceFrame = null;
         probe.workspaceAt = null;
         probe.savedAt = null;
@@ -622,7 +674,15 @@ const TRACE_CATEGORIES = [
  */
 function taskSummary(
   trace,
-  { submitAt, pendingFrame, pendingAt, workspaceFrame, workspaceAt },
+  {
+    submitAt,
+    pendingFrame,
+    pendingAt,
+    pendingInDomFrame,
+    pendingInDomAt,
+    workspaceFrame,
+    workspaceAt,
+  },
 ) {
   const events = Array.isArray(trace) ? trace : trace.traceEvents;
   const marks = events.filter(
@@ -698,6 +758,9 @@ function taskSummary(
     pendingFrame,
     pendingShownMs:
       pendingAt === null ? null : Math.round(pendingAt - submitAt),
+    pendingInDomFrame,
+    pendingInDomMs:
+      pendingInDomAt === null ? null : Math.round(pendingInDomAt - submitAt),
     workspaceFrame,
     workspaceShownMs:
       workspaceAt === null ? null : Math.round(workspaceAt - submitAt),
@@ -982,6 +1045,8 @@ async function measureRun(browser, label, run, body) {
         submitAt: probe.submitAt,
         pendingFrame: probe.pendingFrame,
         pendingAt: probe.pendingAt,
+        pendingInDomFrame: probe.pendingInDomFrame,
+        pendingInDomAt: probe.pendingInDomAt,
         workspaceFrame: probe.workspaceFrame,
         workspaceAt: probe.workspaceAt,
         firstVisibleAt: probe.firstVisibleAt,
@@ -1145,7 +1210,7 @@ try {
       console.error(
         `${stream} ${label} run ${run}: after-seed tasks >50ms ${b.longTasks.afterFirstSeedOver50ms} (max ${b.longTasks.afterFirstSeedMax} ms), building max task ${b.longTasks.whileBuildingMax} ms, frame max ${b.frames?.max} ms` +
           (b.tasks
-            ? `, submit task ${b.tasks.submitTaskMs} ms (prompt shown in frame ${b.tasks.pendingFrame} at ${b.tasks.pendingShownMs} ms, workspace in frame ${b.tasks.workspaceFrame} at ${b.tasks.workspaceShownMs} ms), next 1 s max task ${b.tasks.afterSubmitMaxMs} ms, saved task ${b.tasks.savedTaskMs} ms, completion task ${b.tasks.completionTaskMs} ms, save completion max ${b.tasks.saveCompletionMaxMs} ms, save read max ${b.tasks.saveReadMaxMs} ms`
+            ? `, submit task ${b.tasks.submitTaskMs} ms (prompt legible in frame ${b.tasks.pendingFrame} at ${b.tasks.pendingShownMs} ms, in the DOM in frame ${b.tasks.pendingInDomFrame} at ${b.tasks.pendingInDomMs} ms, workspace in frame ${b.tasks.workspaceFrame} at ${b.tasks.workspaceShownMs} ms), next 1 s max task ${b.tasks.afterSubmitMaxMs} ms, saved task ${b.tasks.savedTaskMs} ms, completion task ${b.tasks.completionTaskMs} ms, save completion max ${b.tasks.saveCompletionMaxMs} ms, save read max ${b.tasks.saveReadMaxMs} ms`
             : "") +
           (result.play
             ? `, play shell commits ${result.play.shellCommits} in ${result.play.seconds}s`
@@ -1184,6 +1249,10 @@ try {
             ).length,
             pendingFrame: builds.map((b) => b.tasks?.pendingFrame ?? null),
             pendingShownMs: builds.map((b) => b.tasks?.pendingShownMs ?? null),
+            pendingInDomFrame: builds.map(
+              (b) => b.tasks?.pendingInDomFrame ?? null,
+            ),
+            pendingInDomMs: builds.map((b) => b.tasks?.pendingInDomMs ?? null),
             workspaceShownMs: builds.map(
               (b) => b.tasks?.workspaceShownMs ?? null,
             ),
