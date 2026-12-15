@@ -214,6 +214,14 @@ import {
 } from "@/lib/procedural-geometry-cache";
 import { cloneOwnedGeometry } from "@/lib/owned-geometry";
 import {
+  contactShadeReach,
+  contactShadeStrength,
+  emphasisBodyTint,
+  emphasisGlowColor,
+  worldEmphasis,
+  type WorldEmphasis,
+} from "@/lib/world-emphasis";
+import {
   DEFAULT_LANDING_ORB_THEME,
   selectRandomLandingOrbTheme,
   type LandingOrbTheme,
@@ -1450,6 +1458,8 @@ function formationSlotMaterials(
 const SEED_GLOW_COLOR = "#78f5d4";
 const SEED_EMISSIVE = new THREE.Color("#5fe8c6");
 const SEED_RIM = new THREE.Color("#9af8e0");
+/** A formation body's untinted colour multiplier. */
+const UNTINTED_BODY = new THREE.Color(1, 1, 1);
 const ignoreRaycast = () => {};
 /** Linear-light vec3 components of an sRGB hex colour, for shader literals. */
 function glslColor(hex: string) {
@@ -1656,6 +1666,67 @@ void main() {
   return selectionHaloResources;
 }
 
+let groundMarkQuad: THREE.PlaneGeometry | undefined;
+/** The unit quad every ground mark scales to its own footprint. */
+function groundMarkGeometry() {
+  groundMarkQuad ??= new THREE.PlaneGeometry(2, 2);
+  return groundMarkQuad;
+}
+
+/**
+ * A shape's mark on the ground: a soft contact shadow (ambient occlusion
+ * under upright shapes, a deeper pool under seeds so they read on pale
+ * planets) and, for collectibles and goals, a glowing ring in their own hue.
+ * Written straight to the output like the selection halo: rgb adds the
+ * ring's light and alpha darkens the ground, while the canvas alpha is kept,
+ * so a mark never shows through a terrain that is still fading in.
+ */
+function createGroundMarkMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uShade: { value: 0 },
+      uRing: { value: 0.5 },
+      uGlow: { value: 0 },
+      uGlowColor: { value: new THREE.Color() },
+    },
+    vertexShader: `varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: `uniform float uShade;
+uniform float uRing;
+uniform float uGlow;
+uniform vec3 uGlowColor;
+varying vec2 vUv;
+void main() {
+  float r = length(vUv * 2.0 - 1.0);
+  if (r > 1.0) discard;
+  // Flat under the shape, gone at the quad's edge.
+  float falloff = 1.0 - smoothstep(0.2, 1.0, r);
+  float shade = uShade * falloff * falloff;
+  // A ring just outside the footprint, with a faint fill inside it.
+  float ring = smoothstep(uRing - 0.18, uRing, r) * (1.0 - smoothstep(uRing, uRing + 0.14, r));
+  float glow = uGlow * (ring + 0.16 * (1.0 - smoothstep(0.0, uRing, r)));
+  gl_FragColor = vec4(uGlowColor * glow, shade);
+}`,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
+}
+
+/** Ground marks rest on the terrain this far up, like the selection halo. */
+const GROUND_MARK_LIFT = 0.02;
+/** World margin around a footprint before the mark's reach is applied. */
+const GROUND_MARK_MARGIN = 0.12;
+
 interface FormationResource {
   readonly appearance: FormationAppearance;
   readonly particleGeometry: THREE.BufferGeometry;
@@ -1818,6 +1889,7 @@ export const SHADER_WARMUP_MATERIALS: ShaderWarmupMaterials = {
     createFormationGlowMaterial({ value: 0 }, { value: 0 }, { value: 0 }),
   selectionOutline: () => createSelectionOutlineMaterial({ value: 0 }),
   selectionHalo: () => selectionHalo().material.clone(),
+  groundMark: createGroundMarkMaterial,
 };
 
 function Formation({
@@ -1837,6 +1909,7 @@ function Formation({
   revision,
   onReviewState,
   consumeNavigationClick,
+  emphasis,
 }: {
   entity: Entity;
   paletteColor?: string;
@@ -1854,6 +1927,8 @@ function Formation({
   revision: number;
   onReviewState?: (id: string, state: FormationReviewState | undefined) => void;
   consumeNavigationClick: (pointerId?: number) => boolean;
+  /** A collectible or goal: it glints and has a glow ring (renderer only). */
+  emphasis?: WorldEmphasis;
 }) {
   const mesh = useRef<THREE.Mesh>(null);
   const particles = useRef<THREE.Points>(null);
@@ -2461,10 +2536,42 @@ function Formation({
   useEffect(() => () => outlineMaterial.dispose(), [outlineMaterial]);
   const outline = useRef<THREE.Mesh>(null);
   const halo = useRef<THREE.Mesh>(null);
+  // Collectibles glint in a vivid version of their own hue, and collectibles
+  // and goals ring the ground in it (renderer only).
+  const glowHex = emphasisGlowColor(paletteColor ?? entity.color);
   const collectibleEmissive = useMemo(
-    () => new THREE.Color(entity.color),
-    [entity.color],
+    () => new THREE.Color(glowHex),
+    [glowHex],
   );
+  const bodyHex = paletteColor ?? entity.color;
+  const collectibleBody = useMemo(
+    () => new THREE.Color(...emphasisBodyTint(bodyHex)),
+    [bodyHex],
+  );
+  const groundMark = useRef<THREE.Mesh>(null);
+  const groundMarkMaterial = useMemo(() => createGroundMarkMaterial(), []);
+  useEffect(() => () => groundMarkMaterial.dispose(), [groundMarkMaterial]);
+  useLayoutEffect(() => {
+    groundMarkMaterial.uniforms.uGlowColor.value.setStyle(
+      glowHex,
+      THREE.LinearSRGBColorSpace,
+    );
+  }, [glowHex, groundMarkMaterial]);
+  // Local footprint of the shape, for its contact shadow and glow ring.
+  const footprint = useMemo(() => {
+    if (geometry === EMPTY_FORMATION_GEOMETRY) return undefined;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    if (!box || box.isEmpty()) return undefined;
+    return {
+      centreX: (box.min.x + box.max.x) / 2,
+      centreZ: (box.min.z + box.max.z) / 2,
+      halfX: (box.max.x - box.min.x) / 2,
+      halfZ: (box.max.z - box.min.z) / 2,
+      base: box.min.y,
+      height: box.max.y - box.min.y,
+    };
+  }, [geometry]);
   const haloPlacement = useMemo(() => {
     if (!selected || geometry === EMPTY_FORMATION_GEOMETRY) return undefined;
     if (!geometry.boundingBox) geometry.computeBoundingBox();
@@ -2734,26 +2841,41 @@ function Formation({
     const pulse = reduced()
       ? 0
       : Math.sin(clock.elapsedTime * 2.6 + entity.position[0]);
-    // Collectibles keep a soft inner light once formed. A selected shape
-    // keeps its true colour: the outline and ground halo carry the selection,
-    // and a tint or sheen would misreport the colour the user may be editing.
+    // Collectibles glint once formed: an inner light and a fresnel edge in a
+    // vivid version of their own hue, easing in as the seed glow fades. A
+    // selected shape keeps its true colour: the outline and ground halo carry
+    // the selection, and a tint would misreport the colour being edited.
     const collectible =
-      entity.behavior?.type === "collect" && entity.stage === "ready";
+      (entity.behavior?.type === "collect" || emphasis === "collectible") &&
+      entity.stage === "ready";
+    // ...and their body takes a richer version of the same hue.
+    if (collectible && !selected)
+      material.color.lerpColors(collectibleBody, UNTINTED_BODY, glow);
+    else material.color.copy(UNTINTED_BODY);
     if (!surface?.emissive) {
-      if (glow > 0) {
+      if (collectible) {
+        material.emissive.lerpColors(collectibleEmissive, SEED_EMISSIVE, glow);
+        material.emissiveIntensity = THREE.MathUtils.lerp(
+          0.3 + pulse * 0.08,
+          0.72 + pulse * 0.1,
+          glow,
+        );
+      } else if (glow > 0) {
         material.emissive.copy(SEED_EMISSIVE);
         material.emissiveIntensity = glow * (0.72 + pulse * 0.1);
-      } else if (collectible) {
-        material.emissive.copy(collectibleEmissive);
-        material.emissiveIntensity = 0.32 + pulse * 0.08;
       } else {
         material.emissive.setRGB(0, 0, 0);
         material.emissiveIntensity = 0;
       }
     }
-    if (glow > 0) {
-      rim.value.set(SEED_RIM.r, SEED_RIM.g, SEED_RIM.b, 0);
-      rim.value.multiplyScalar(glow * 1.1).setW(2.6);
+    if (glow > 0 || collectible) {
+      const glint = collectible ? (1 - glow) * (0.85 + pulse * 0.15) : 0;
+      rim.value.set(
+        SEED_RIM.r * glow * 1.1 + collectibleEmissive.r * glint,
+        SEED_RIM.g * glow * 1.1 + collectibleEmissive.g * glint,
+        SEED_RIM.b * glow * 1.1 + collectibleEmissive.b * glint,
+        THREE.MathUtils.lerp(2.1, 2.6, glow),
+      );
     } else rim.value.set(0, 0, 0, 2.6);
     glowStrength.value = glow * (0.9 + pulse * 0.1);
     particleGlow.value = glow * (1.3 + pulse * 0.1);
@@ -2817,6 +2939,79 @@ function Formation({
         lift > 0.01 && lift < SELECTION_HALO_GROUND_REACH
           ? haloPlacement.position[1] - lift / scaleY
           : haloPlacement.position[1];
+    }
+    if (groundMark.current) {
+      const mark = groundMark.current;
+      let shown = false;
+      if (
+        footprint &&
+        !entity.attachment &&
+        entity.geometry?.kind !== "decal"
+      ) {
+        // Like the selection halo: a hovering shape marks the ground under
+        // it, a shape standing higher up marks its own base.
+        const pose = group.current.matrix.elements;
+        const hierarchicalPose = !group.current.matrixAutoUpdate;
+        const scaleOf = (axis: "x" | "y" | "z", column: number) =>
+          Math.max(
+            hierarchicalPose
+              ? Math.hypot(pose[column], pose[column + 1], pose[column + 2])
+              : Math.abs(group.current!.scale[axis]),
+            1e-3,
+          );
+        const sx = scaleOf("x", 0);
+        const sy = scaleOf("y", 4);
+        const sz = scaleOf("z", 8);
+        // A tilted pose has no flat footprint on the ground: the local up
+        // axis must stay within about 18 degrees of world up.
+        const { x: qx, z: qz } = group.current.quaternion;
+        const upright =
+          (hierarchicalPose
+            ? Math.abs(pose[5]) / sy
+            : 1 - 2 * (qx * qx + qz * qz)) > 0.95;
+        const groupY = hierarchicalPose ? pose[13] : group.current.position.y;
+        const gap = groupY + footprint.base * sy;
+        const halfX = footprint.halfX * sx;
+        const halfZ = footprint.halfZ * sz;
+        // Fade in with the terrain during the descent.
+        const terrain = smoothTransition(
+          parcelTransitionController.snapshot.progress,
+          0.5,
+          0.94,
+        );
+        const shade =
+          contactShadeStrength({
+            height: footprint.height * sy,
+            width: 2 * Math.max(halfX, halfZ),
+            gap,
+            glow,
+          }) * terrain;
+        const emphasized = emphasis !== undefined && entity.stage === "ready";
+        const ring = emphasized
+          ? (0.8 + 0.2 * pulse) * (1 - glow) * terrain
+          : 0;
+        shown = upright && (shade > 0.004 || ring > 0.004);
+        if (shown) {
+          const reach = contactShadeReach(glow, emphasized);
+          mark.scale.set(
+            ((halfX + GROUND_MARK_MARGIN) * reach) / sx,
+            ((halfZ + GROUND_MARK_MARGIN) * reach) / sz,
+            1,
+          );
+          mark.position.set(
+            footprint.centreX,
+            gap < SELECTION_HALO_GROUND_REACH
+              ? (GROUND_MARK_LIFT - groupY) / sy
+              : footprint.base + GROUND_MARK_LIFT / sy,
+            footprint.centreZ,
+          );
+          const uniforms = groundMarkMaterial.uniforms;
+          uniforms.uShade.value = shade;
+          uniforms.uGlow.value = ring;
+          uniforms.uRing.value = Math.min(0.86, 1.18 / reach);
+        }
+      }
+      mark.visible = shown;
     }
     for (const slotMaterial of slotMaterials ?? []) {
       slotMaterial.emissive.copy(material.emissive);
@@ -2969,6 +3164,15 @@ function Formation({
         visible={false}
         raycast={ignoreRaycast}
         renderOrder={1}
+      />
+      <mesh
+        ref={groundMark}
+        name="formation-ground-mark"
+        geometry={groundMarkGeometry()}
+        material={groundMarkMaterial}
+        rotation={[-Math.PI / 2, 0, 0]}
+        visible={false}
+        raycast={ignoreRaycast}
       />
       {selected && !playing && (
         <mesh
@@ -4969,6 +5173,10 @@ const Scene = memo(function Scene({
     () => new Map(entities.map((entity) => [entity.id, entity])),
     [entities],
   );
+  const emphasisById = useMemo(
+    () => worldEmphasis(entities, project.game),
+    [entities, project.game],
+  );
   const catalogInstances = useMemo<CatalogInstanceRegistry>(
     () => new Map(),
     [projectId],
@@ -6092,6 +6300,7 @@ const Scene = memo(function Scene({
                 revision={revision}
                 onReviewState={setFormationReviewState}
                 consumeNavigationClick={consumeNavigationClick}
+                emphasis={emphasisById.get(e.id)}
               />
             );
           })}
