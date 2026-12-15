@@ -108,8 +108,26 @@ const STORED_ZIP_ENTRY = /\.(glb|pbr|png|jpe?g|webp|avif|ktx2|gz|br|zip)$/i;
 const WORKER_DEFLATE_BYTES = 160_000;
 const ZIP_SLICE_MS = 12;
 
-const nextTask = () =>
-  new Promise<void>((resolve) => setTimeout(resolve, 0));
+/**
+ * Yield to the event loop. Hidden tabs throttle timers to a second or more,
+ * so prefer scheduler.yield() or a message, which are not throttled.
+ */
+function nextTask(): Promise<void> {
+  const scheduler = (
+    globalThis as { scheduler?: { yield?: () => Promise<void> } }
+  ).scheduler;
+  if (typeof scheduler?.yield === "function") return scheduler.yield();
+  if (typeof MessageChannel === "function")
+    return new Promise((resolve) => {
+      const channel = new MessageChannel();
+      channel.port1.onmessage = () => {
+        channel.port1.close();
+        resolve();
+      };
+      channel.port2.postMessage(null);
+    });
+  return new Promise((resolve) => setTimeout(resolve, 0));
+}
 
 /**
  * Build a ZIP without long main-thread tasks: big entries deflate in fflate
@@ -126,14 +144,22 @@ export async function zipWorldFiles(
     fail = reject;
   });
   done.catch(() => undefined);
+  let failed = false;
   const zip = new Zip((error, chunk, final) => {
-    if (error) return fail(error);
+    if (error) {
+      if (failed) return;
+      failed = true;
+      // Stop the remaining deflate workers too.
+      zip.terminate();
+      return fail(error);
+    }
     parts.push(chunk as Uint8Array<ArrayBuffer>);
     if (final) finish();
   });
   try {
     let sliceStart = performance.now();
     for (const [path, bytes] of Object.entries(files)) {
+      if (failed) break;
       if (STORED_ZIP_ENTRY.test(path)) {
         const entry = new ZipPassThrough(path);
         zip.add(entry);
