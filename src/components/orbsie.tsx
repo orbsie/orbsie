@@ -4405,7 +4405,10 @@ export default function Orbsie() {
                 : allowance.capacity
                   ? "free-capacity"
                   : "free-exhausted",
-              { signedIn: Boolean(user) },
+              {
+                signedIn: Boolean(user),
+                hasWorld: useOrb.getState().project.entities.length > 0,
+              },
             ),
           );
           // Signing in grants no free prompts; connecting a provider does.

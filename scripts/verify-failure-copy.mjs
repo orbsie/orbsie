@@ -330,6 +330,25 @@ const cases = {
     await expect(page.locator("#prompt")).toHaveValue(opening);
     return { errorToasts: observed.toasts.length, dialog: true };
   },
+  async "free-allowance-empty"(page, state) {
+    // Known before sending: the dialog opens without a request or a toast,
+    // and on the planet it does not mention a draft or a chat.
+    state.trial = { enabled: true, remaining: 0, limit: 3 };
+    await page.reload();
+    await expect(
+      page.locator("main[data-renderer-availability=ready]"),
+    ).toBeVisible({ timeout: 60_000 });
+    await send(page, opening, "Create");
+    const dialog = page.locator("dialog[open]");
+    await expect(dialog).toBeVisible();
+    const text = await dialog.innerText();
+    assert.match(text, /No free prompts are available right now/);
+    assert.doesNotMatch(text, /draft is saved|back in the chat/i);
+    assert.equal(state.requests.length, 0);
+    assert.deepEqual((await seen(page)).toasts, []);
+    await expect(page.locator("#prompt")).toHaveValue(opening);
+    return { dialog: true, requests: 0 };
+  },
   async "retry-after"(page, state) {
     state.generate = fulfill(
       429,
