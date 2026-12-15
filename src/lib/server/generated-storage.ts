@@ -12,6 +12,13 @@ const STS_URL = "https://sts.googleapis.com/v1/token";
 const STORAGE_API = "https://storage.googleapis.com";
 const STS_TIMEOUT_MS = 6_000;
 const STORAGE_TIMEOUT_MS = 8_000;
+const TOKEN_SAFETY_MARGIN_MS = 60_000;
+const MAX_TOKEN_CACHE_MS = 60 * 60 * 1000;
+
+// Federated GCS tokens are reused until shortly before they expire, as in
+// catalog-object-storage.ts, instead of one STS exchange per request.
+const cachedTokens = new Map<string, { token: string; expiresAt: number }>();
+const tokenRequests = new Map<string, Promise<string>>();
 
 export function cloudGeneratedModelsEnabled(): boolean {
   return Boolean(
@@ -68,7 +75,9 @@ function uploadUrl(bucket: string, object: string): string {
   return `${STORAGE_API}/upload/storage/v1/b/${encodeURIComponent(bucket)}/o?${query}`;
 }
 
-async function accessToken(config: CloudConfig): Promise<string> {
+async function exchangeAccessToken(
+  audience: string,
+): Promise<{ token: string; expiresInSeconds?: number }> {
   let response: Response;
   try {
     response = await fetch(STS_URL, {
@@ -76,7 +85,7 @@ async function accessToken(config: CloudConfig): Promise<string> {
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({
         grantType: "urn:ietf:params:oauth:grant-type:token-exchange",
-        audience: config.audience,
+        audience,
         scope: "https://www.googleapis.com/auth/devstorage.read_write",
         requestedTokenType: "urn:ietf:params:oauth:token-type:access_token",
         subjectTokenType: "urn:ietf:params:oauth:token-type:jwt",
@@ -117,7 +126,49 @@ async function accessToken(config: CloudConfig): Promise<string> {
       502,
       "Cloud generated model authentication failed.",
     );
-  return token;
+  const expiresIn =
+    payload && typeof payload === "object" && "expires_in" in payload
+      ? payload.expires_in
+      : undefined;
+  return {
+    token,
+    expiresInSeconds:
+      typeof expiresIn === "number" && Number.isSafeInteger(expiresIn)
+        ? expiresIn
+        : undefined,
+  };
+}
+
+/** A read/write GCS access token for the configured workload identity. */
+export function storageAccessToken(audience: string): Promise<string> {
+  const cached = cachedTokens.get(audience);
+  if (cached && cached.expiresAt - Date.now() > TOKEN_SAFETY_MARGIN_MS)
+    return Promise.resolve(cached.token);
+  const pending = tokenRequests.get(audience);
+  if (pending) return pending;
+  const request: Promise<string> = exchangeAccessToken(audience)
+    .then(({ token, expiresInSeconds }) => {
+      if (
+        expiresInSeconds !== undefined &&
+        expiresInSeconds * 1000 > TOKEN_SAFETY_MARGIN_MS
+      )
+        cachedTokens.set(audience, {
+          token,
+          expiresAt:
+            Date.now() + Math.min(expiresInSeconds * 1000, MAX_TOKEN_CACHE_MS),
+        });
+      return token;
+    })
+    .finally(() => {
+      if (tokenRequests.get(audience) === request)
+        tokenRequests.delete(audience);
+    });
+  tokenRequests.set(audience, request);
+  return request;
+}
+
+function accessToken(config: CloudConfig): Promise<string> {
+  return storageAccessToken(config.audience);
 }
 
 function validatedMetadata(value: unknown): GeneratedModelMetadata {

@@ -1,3 +1,4 @@
+import { after } from "next/server";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireCloudGeneratedModels } from "@/lib/server/generated-registry";
 import { z } from "zod";
@@ -36,7 +37,7 @@ export async function GET(request: Request) {
     );
     return Response.json({ projects: result.rows.map(withSnapshotToken) });
   } catch (e) {
-    return apiError(e);
+    return apiError(e, "GET /api/projects");
   }
 }
 export async function PUT(request: Request) {
@@ -134,18 +135,25 @@ export async function PUT(request: Request) {
     } finally {
       client.release(releaseError);
     }
-    let archivePending = false;
-    try {
-      await archiveProjectSnapshot(user.id, committedSnapshot);
-    } catch {
-      archivePending = true;
-    }
+    // The database row is the durable save. The content-addressed archive is
+    // a best-effort backup, so it never delays the response or fails the save.
+    after(async () => {
+      try {
+        await archiveProjectSnapshot(user.id, committedSnapshot);
+      } catch (error) {
+        console.warn(
+          JSON.stringify({
+            event: "project-archive-failed",
+            name: error instanceof Error ? error.name : typeof error,
+          }),
+        );
+      }
+    });
     return Response.json({
       revision: project.revision,
       snapshotToken: projectSnapshotToken(committedSnapshot),
-      archivePending,
     });
   } catch (e) {
-    return apiError(e);
+    return apiError(e, "PUT /api/projects");
   }
 }
