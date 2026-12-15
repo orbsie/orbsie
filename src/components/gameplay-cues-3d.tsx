@@ -366,9 +366,9 @@ export class GameplayCuePool {
   }
 
   /**
-   * Celebrate a collection at `origin`. `scale` enlarges the whole burst
-   * (size, spread and fall together) so it still reads when the camera is
-   * far away, as on a phone.
+   * Celebrate a collection at `origin`, with a rising "+1" when `plusOne`.
+   * `scale` enlarges the whole burst (size, spread and fall together) so it
+   * still reads when the camera is far away, as on a phone.
    */
   pickup(
     origin: THREE.Vector3,
@@ -376,6 +376,7 @@ export class GameplayCuePool {
     color: string,
     reduced: boolean,
     scale = 1,
+    plusOne = true,
   ) {
     if (reduced) {
       this.glint(origin, up, 0.55 * scale, PICKUP_GLINT_SECONDS);
@@ -395,6 +396,7 @@ export class GameplayCuePool {
         scale,
       );
     }
+    if (!plusOne) return;
     const label = nextSprite(this.labels);
     label.origin.copy(origin);
     label.up.copy(up);
@@ -696,6 +698,7 @@ export function GameplayCues3D({
     reset: -1,
     generation: -1,
     collected: [] as readonly string[],
+    gameScore: 0,
     won: false,
     origin: new THREE.Vector3(),
     up: new THREE.Vector3(0, 1, 0),
@@ -777,6 +780,7 @@ export function GameplayCues3D({
       round.reset = state.reset;
       round.generation = generation;
       round.collected = state.score;
+      round.gameScore = state.gameScore;
       round.won = state.won;
       return;
     }
@@ -799,6 +803,11 @@ export function GameplayCues3D({
     if (state.score !== round.collected) {
       const previous = round.collected;
       round.collected = state.score;
+      // "+1" only when it is true: each pickup counts one in a world without
+      // a program; with one, only if this frame's pickups scored one each.
+      const fresh = state.score.filter((id) => !previous.includes(id)).length;
+      const plusOne =
+        !project.game || state.gameScore - round.gameScore === fresh;
       for (const id of state.score) {
         if (previous.includes(id)) continue;
         const entity = project.entities.find(
@@ -825,7 +834,7 @@ export function GameplayCues3D({
         round.origin.addScaledVector(up, 0.15);
         const perUnit = pixelsPerUnit(round.origin);
         const scale = scaleFor(perUnit);
-        pool.pickup(round.origin, up, entity.color, reduced, scale);
+        pool.pickup(round.origin, up, entity.color, reduced, scale, plusOne);
         probe("pickup", reduced, perUnit, scale, entity.id);
       }
     }
@@ -839,6 +848,7 @@ export function GameplayCues3D({
       probe("win", reduced, perUnit, scale);
     }
     round.won = state.won;
+    round.gameScore = state.gameScore;
     if (pool.busy) pool.update(delta);
   };
   useFrame(({ clock }, delta) => {
