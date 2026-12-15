@@ -2308,7 +2308,8 @@ button.entity-chip:hover {
   .workspace-heading {
     left: 16px;
     top: 52px;
-    right: calc(max(16px, env(safe-area-inset-right)) + 330px);
+    /* The toolbar beside it is up to 331px wide with its camera controls. */
+    right: calc(max(16px, env(safe-area-inset-right)) + 339px);
     min-width: 0;
   }
   .workspace-heading h2 {
@@ -3300,6 +3301,14 @@ button.entity-chip:hover {
 }
 
 @media (orientation: landscape) and (max-height: 350px) and (pointer: coarse) {
+  /* The camera controls lead the right-anchored toolbar, so Edit and Play
+     keep their place when the controls leave it for Play. */
+  .play-toolbar > .editor-camera-slot {
+    order: -1;
+  }
+  .play-toolbar > .editor-camera-slot::before {
+    order: 1;
+  }
   .is-workspace:not(.is-public) .graphics-error.is-advisory,
   .is-workspace:not(.is-public) .toast {
     right: auto;
@@ -3436,9 +3445,21 @@ button.entity-chip:hover {
         left: calc(var(--play-left) + 40px);
         right: calc(var(--play-right) + 220px);
       }
+      /* The camera controls lead the toolbar here and leave it while
+         playing (they are inactive then), so Edit and Play stay put and
+         recovery keeps its width beside the 192px toolbar. */
+      > .play-toolbar > .editor-camera-slot {
+        display: none;
+      }
       > .toast {
         top: 56px;
-        width: min(300px, calc(100% - var(--play-left) - 236px));
+        width: min(
+          300px,
+          calc(
+            100% - var(--play-left) -
+              max(16px, env(safe-area-inset-right, 0px)) - 200px
+          )
+        );
         max-height: calc(
           100dvh - var(--play-bottom) - var(--play-chat-height) - 64px
         );
