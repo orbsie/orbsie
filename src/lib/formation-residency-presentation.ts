@@ -165,6 +165,14 @@ export type FormationResidencyPresentationCandidate = Readonly<{
   stage: Entity["stage"];
   recipeIdentity: string;
   completedRecipeIdentity?: string;
+  /**
+   * The recipe's shape (formationRecipeShape), and the shape its last
+   * completed recipe had. A proxy box draws the entity's current colour, so
+   * an entity whose shape has completed needs no full formation for a new
+   * colour alone.
+   */
+  shapeIdentity?: string;
+  completedShapeIdentity?: string;
   /** A resolved, finite world-space center is required to place a proxy. */
   worldCenter?: WorldNavigationVec3;
 }>;
@@ -200,8 +208,9 @@ const EMPTY_SELECTION = selectFormationResidents({
 });
 
 /**
- * Applies the residency budget only to ready, completed recipes with a usable
- * proxy center. Every other entity stays on the full Formation path.
+ * Applies the residency budget only to ready, completed recipes (or recolors
+ * of completed shapes) with a usable proxy center. Every other entity stays
+ * on the full Formation path.
  */
 export function selectFormationResidencyPresentation(
   options: FormationResidencyPresentationOptions,
@@ -218,7 +227,9 @@ export function selectFormationResidencyPresentation(
       !options.enabled ||
       options.requiredFullIds?.has(candidate.id) ||
       candidate.stage !== "ready" ||
-      candidate.completedRecipeIdentity !== candidate.recipeIdentity ||
+      (candidate.completedRecipeIdentity !== candidate.recipeIdentity &&
+        (candidate.shapeIdentity === undefined ||
+          candidate.completedShapeIdentity !== candidate.shapeIdentity)) ||
       !hasFiniteCenter
     ) {
       fullFormationIds.add(candidate.id);

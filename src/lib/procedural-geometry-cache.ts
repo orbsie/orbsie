@@ -221,14 +221,12 @@ function slotPalette(
   });
 }
 
-/** An owned, mutable copy of the shared build colored for one entity. */
-export function instantiateProceduralGeometry(
+/** Colors a copy of the template's vertex colors for one appearance. */
+function colorVertices(
+  target: Float32Array,
   source: ProceduralGeometrySource,
   appearance: ProceduralAppearance,
-): THREE.BufferGeometry {
-  const geometry = cloneOwnedGeometry(source.geometry);
-  const target = (geometry.getAttribute("color") as THREE.BufferAttribute)
-    .array as Float32Array;
+) {
   const palette = slotPalette(source, appearance);
   source.slots.forEach(({ start, count, color: fixed }, slot) => {
     // The template already holds fixed part colors unless a tint covers them.
@@ -240,6 +238,20 @@ export function instantiateProceduralGeometry(
       target[vertex * 3 + 2] = value.b;
     }
   });
+}
+
+/** An owned, mutable copy of the shared build colored for one entity. */
+export function instantiateProceduralGeometry(
+  source: ProceduralGeometrySource,
+  appearance: ProceduralAppearance,
+): THREE.BufferGeometry {
+  const geometry = cloneOwnedGeometry(source.geometry);
+  colorVertices(
+    (geometry.getAttribute("color") as THREE.BufferAttribute)
+      .array as Float32Array,
+    source,
+    appearance,
+  );
   return geometry;
 }
 
@@ -312,16 +324,83 @@ export function instantiateProceduralParticles(
   for (const name of ["color", "aFromColor"]) {
     const attribute = particles.getAttribute(name);
     if (!attribute) continue;
-    const values = attribute.array as Float32Array;
-    for (let point = 0; point < sample.slots.length; point++) {
-      const value = palette[sample.slots[point]] ?? palette[0];
-      if (!value) break;
-      values[point * 3] = value.r;
-      values[point * 3 + 1] = value.g;
-      values[point * 3 + 2] = value.b;
-    }
+    colorParticles(attribute.array as Float32Array, sample, palette);
   }
   return particles;
+}
+
+function colorParticles(
+  values: Float32Array,
+  sample: ParticleSample,
+  palette: readonly THREE.Color[],
+) {
+  for (let point = 0; point < sample.slots.length; point++) {
+    const value = palette[sample.slots[point]] ?? palette[0];
+    if (!value) break;
+    values[point * 3] = value.r;
+    values[point * 3 + 1] = value.g;
+    values[point * 3 + 2] = value.b;
+  }
+}
+
+/** An owned float color attribute holding `length` values, if it is one. */
+function ownedColors(
+  geometry: THREE.BufferGeometry,
+  shared: THREE.BufferGeometry,
+  length: number,
+): THREE.BufferAttribute | undefined {
+  const color = geometry.getAttribute("color");
+  return color instanceof THREE.BufferAttribute &&
+    color.array instanceof Float32Array &&
+    color.array !== shared.getAttribute("color")?.array &&
+    color.array.length === length
+    ? color
+    : undefined;
+}
+
+/**
+ * Recolors an entity's instance of `source` (its geometry from
+ * instantiateProceduralGeometry and its particles from
+ * instantiateProceduralParticles at `maxPoints`) for a new appearance, in
+ * place: the vertex and particle colors become those fresh copies would
+ * have, with nothing rebuilt or sampled. `beforeWrite` runs just before the
+ * colors change, so the caller can restart the morph from what is shown.
+ * Returns false, without calling it or changing anything, when the
+ * instance does not match the build.
+ */
+export function recolorProceduralInstance(
+  instance: {
+    readonly geometry: THREE.BufferGeometry;
+    readonly particles: THREE.BufferGeometry;
+  },
+  source: ProceduralGeometrySource,
+  appearance: ProceduralAppearance,
+  maxPoints: number | undefined,
+  beforeWrite: () => void,
+): boolean {
+  const template = source.geometry.getAttribute("color");
+  const sample = particleSample(source, maxPoints);
+  const vertices =
+    template &&
+    ownedColors(instance.geometry, source.geometry, template.array.length);
+  const points = ownedColors(
+    instance.particles,
+    sample.particles,
+    sample.slots.length * 3,
+  );
+  if (!template || !vertices || !points) return false;
+  beforeWrite();
+  const vertexColors = vertices.array as Float32Array;
+  vertexColors.set(template.array);
+  colorVertices(vertexColors, source, appearance);
+  vertices.needsUpdate = true;
+  colorParticles(
+    points.array as Float32Array,
+    sample,
+    slotPalette(source, appearance),
+  );
+  points.needsUpdate = true;
+  return true;
 }
 
 export function proceduralGeometryCacheStats() {

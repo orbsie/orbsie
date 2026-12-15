@@ -13,6 +13,7 @@ import {
   useLayoutEffect,
   useCallback,
   useMemo,
+  useReducer,
   useRef,
   useState,
   useSyncExternalStore,
@@ -195,6 +196,7 @@ import {
 import {
   formationCanHydrateComplete,
   formationRecipeIdentity,
+  formationRecipeShape,
   formationResourceMatchesRecipe,
   formationShapeSettled,
   markFormationComplete,
@@ -217,7 +219,11 @@ import {
   prepareSeedPlaceholder,
   proceduralAppearance,
   proceduralGeometrySource,
+  proceduralRecipeKey,
+  recolorProceduralInstance,
+  type ProceduralGeometrySource,
 } from "@/lib/procedural-geometry-cache";
+import { restartFormationInPlace } from "@/lib/formation-morph";
 import { cloneOwnedGeometry } from "@/lib/owned-geometry";
 import { createTerrainNoiseTexture } from "@/lib/terrain-noise";
 import {
@@ -1776,6 +1782,15 @@ interface FormationResource {
   readonly appearance: FormationAppearance;
   readonly particleGeometry: THREE.BufferGeometry;
   readonly recipeIdentity: string | undefined;
+  /**
+   * The shared procedural build and particle budget an unmapped procedural
+   * shape was instantiated from, so a recolor can rewrite it in place.
+   */
+  readonly procedural?: {
+    readonly source: ProceduralGeometrySource;
+    readonly maxPoints: number;
+  };
+  /** Set once disposed, or once a recolored successor took its buffers. */
   disposed: boolean;
 }
 
@@ -1951,7 +1966,7 @@ function Formation({
   onFormationComplete,
   catalogInstances,
   session,
-  revision,
+  currentRevision,
   onReviewState,
   consumeNavigationClick,
   emphasis,
@@ -1969,7 +1984,11 @@ function Formation({
   onFormationComplete: () => void;
   catalogInstances?: CatalogInstanceRegistry;
   session: GameSession;
-  revision: number;
+  /**
+   * The scene's committed revision. A formation re-renders only when its own
+   * inputs change, and what it shows is then current at every revision.
+   */
+  currentRevision: () => number;
   onReviewState?: (id: string, state: FormationReviewState | undefined) => void;
   consumeNavigationClick: (pointerId?: number) => boolean;
   /** A collectible or goal: it glints and has a glow ring (renderer only). */
@@ -1986,7 +2005,8 @@ function Formation({
     THREE.DataTexture | THREE.MeshStandardMaterial[] | undefined
   >(undefined);
   const progress = useRef({ value: 0 });
-  const renderedRevision = useRef(-1);
+  // The latest scene revision at which review saw this shape on screen.
+  const shownRevision = useRef(-1);
   const reviewComplete = useRef(false);
   const navigationHitData = useMemo(
     () => ({ orbsieNavigationHit: true, orbsieEntityId: entity.id }),
@@ -2029,6 +2049,9 @@ function Formation({
   const collected = useOrb((s) => s.score.includes(entity.id));
   const playing = useOrb((s) => s.playing);
   const [bloom, setBloom] = useState(false);
+  // Re-renders this formation when it finishes a shape, so it sees that
+  // completion (Scene's own re-render skips unchanged formations).
+  const [, refreshCompletion] = useReducer((count: number) => count + 1, 0);
   const assetRecipe =
     entity.geometry?.kind === "asset" || entity.geometry?.kind === "generated"
       ? entity.geometry
@@ -2114,6 +2137,13 @@ function Formation({
   useLayoutEffect(() => {
     latestScale.current = entity.scale;
   }, [entity.scale]);
+  // Shape preparation follows the recipe identity, not object identity: a
+  // reloaded, re-validated or restored world hands over equal recipes in new
+  // objects, and those must not rebuild what is on screen.
+  const latestEntity = useRef(entity);
+  useLayoutEffect(() => {
+    latestEntity.current = entity;
+  }, [entity]);
   const allocations = useRef<
     Set<{
       resource: FormationResource;
@@ -2127,6 +2157,12 @@ function Formation({
     restoresComplete.current = hydrateComplete;
   }, [hydrateComplete]);
   useLayoutEffect(() => {
+    // The rendered entity's recipe, which recipeIdentity identifies.
+    const entity = latestEntity.current;
+    const assetRecipe =
+      entity.geometry?.kind === "asset" || entity.geometry?.kind === "generated"
+        ? entity.geometry
+        : undefined;
     if (assetRecipe && !asset?.geometry) return;
     if (pendingSurface && activeResource.current !== EMPTY_FORMATION_RESOURCE)
       return;
@@ -2149,6 +2185,7 @@ function Formation({
       let bodyTint: string | undefined;
       let bodySlots:
         readonly { readonly color: string | undefined }[] | undefined;
+      let procedural: FormationResource["procedural"];
       if (assetRecipe && asset?.geometry) {
         source = cloneOwnedGeometry(asset.geometry);
         if (!assetRecipe.tint && assetTexture)
@@ -2164,14 +2201,17 @@ function Formation({
         source.userData.formationArea = shared.area;
         bodyTint = appearance.tint;
         bodySlots = shared.slots;
-        if (!(wholeMaps && wholeSurface))
+        if (!(wholeMaps && wholeSurface)) {
+          const maxPoints = formationPointBudget(
+            formationWorldArea(shared.area, latestScale.current),
+          );
           proceduralParticles = instantiateProceduralParticles(
             shared,
             appearance,
-            formationPointBudget(
-              formationWorldArea(shared.area, latestScale.current),
-            ),
+            maxPoints,
           );
+          procedural = { source: shared, maxPoints };
+        }
       }
       if (wholeMaps && wholeSurface) {
         source = prepareAssignedSurfaceMaterialGeometry(source, wholeSurface);
@@ -2250,6 +2290,11 @@ function Formation({
         appearance: nextAppearance,
         particleGeometry: nextParticles,
         recipeIdentity: pendingSurface ? undefined : recipeIdentity,
+        ...(procedural &&
+          !pendingSurface &&
+          !slotMaterials &&
+          !sourceTexture &&
+          !sourceSurface && { procedural }),
         disposed: false,
       };
       const allocation = {
@@ -2260,6 +2305,70 @@ function Formation({
       prepared = allocation;
       allocations.current.add(allocation);
       setResource((current) => (allocation.cancelled ? current : nextResource));
+    };
+    // A new colour for the procedural shape on screen is written into that
+    // shape in place, and its morph restarts from what is drawn, exactly as
+    // a rebuilt copy would morph from it: nothing is built or sampled, so
+    // recoloring or undoing a recolor of every object stays one cheap commit.
+    const recolorInPlace = () => {
+      const displayed = activeResource.current;
+      const build = displayed.procedural;
+      if (
+        !build ||
+        displayed.disposed ||
+        assetRecipe ||
+        wholeSurface ||
+        slotSpans ||
+        pendingSurface ||
+        proceduralRecipeKey(entity.geometry) !== build.source.key ||
+        formationPointBudget(
+          formationWorldArea(build.source.area, latestScale.current),
+        ) !== build.maxPoints
+      )
+        return false;
+      const appearance = proceduralAppearance(entity.geometry, entity.color);
+      const shape = displayed.appearance.geometry;
+      const points = displayed.particleGeometry;
+      if (
+        !recolorProceduralInstance(
+          { geometry: shape, particles: points },
+          build.source,
+          appearance,
+          build.maxPoints,
+          () => {
+            // What the displayed-shape restart below does for a successor.
+            const drawn = progress.current.value;
+            restartFormationInPlace(points, drawn);
+            restartFormationInPlace(shape, drawn);
+            const bridge = Boolean(shape.userData.particleBridge) && drawn < 1;
+            shape.userData.particleBridge = bridge;
+            points.userData.particleBridge = bridge;
+            progress.current.value = 0;
+            if (mesh.current) mesh.current.visible = !bridge;
+            if (particles.current) particles.current.visible = bridge;
+          },
+        )
+      )
+        return false;
+      // The successor owns these buffers now; releasing the predecessor
+      // must not dispose them.
+      displayed.disposed = true;
+      setResource({
+        appearance: {
+          ...displayed.appearance,
+          bodyColor: emphasisBodyColor({
+            color: entity.color,
+            tint: appearance.tint,
+            slots: build.source.slots,
+            mapped: false,
+          }),
+        },
+        particleGeometry: points,
+        recipeIdentity,
+        procedural: build,
+        disposed: false,
+      });
+      return true;
     };
     // The first shape and a restored finished one are prepared now, so they
     // draw in their first frame (proxy handoffs rely on that). A shape that
@@ -2276,7 +2385,7 @@ function Formation({
       restoresComplete.current
     )
       prepare();
-    else {
+    else if (!recolorInPlace()) {
       const finish: FormationPreparationStep = () => {
         try {
           prepare();
@@ -2327,10 +2436,7 @@ function Formation({
       if (!prepared.committed) disposeFormationResource(prepared.resource);
     };
   }, [
-    entity.geometry,
-    entity.color,
     recipeIdentity,
-    assetRecipe,
     asset?.geometry,
     assetTexture,
     assetSurface,
@@ -2478,7 +2584,7 @@ function Formation({
         break;
       }
     }
-    if (commitsAppearance && resourceMatchesRecipe)
+    if (commitsAppearance && resourceMatchesRecipe) {
       recordDisplayedGameplayRecipe(
         displayedGameplayRecipes,
         {
@@ -2488,6 +2594,26 @@ function Formation({
         },
         recipeIdentity,
       );
+      // Gameplay keys contact bounds by recipe object; an equal recipe in a
+      // new object (a recolor in place, a re-validated world) reuses the
+      // shape on screen instead of being prepared again.
+      const recipe = entity.geometry;
+      const shape = resource.appearance.geometry;
+      if (
+        recipe &&
+        recipe.kind !== "asset" &&
+        recipe.kind !== "generated" &&
+        shape !== EMPTY_FORMATION_GEOMETRY
+      ) {
+        if (!shape.boundingBox) shape.computeBoundingBox();
+        const box = shape.boundingBox;
+        if (box)
+          registerContactBounds(recipe, {
+            min: box.min.toArray(),
+            max: box.max.toArray(),
+          });
+      }
+    }
   }, [
     commitsAppearance,
     displayedGameplayRecipes,
@@ -2519,31 +2645,26 @@ function Formation({
     surface,
     retainAssetAppearance,
   ]);
+  // The shape for the current recipe is on screen. It stays current at every
+  // later revision until the entity's own inputs change, which re-renders
+  // this formation.
+  const shown =
+    resource !== EMPTY_FORMATION_RESOURCE &&
+    commitsAppearance &&
+    resourceMatchesRecipe;
   useLayoutEffect(() => {
-    if (
-      resource === EMPTY_FORMATION_RESOURCE ||
-      !commitsAppearance ||
-      !resourceMatchesRecipe
-    )
-      return;
-    renderedRevision.current = revision;
-    notifySceneReviewCaptureChanged();
-  }, [commitsAppearance, resource, resourceMatchesRecipe, revision]);
+    if (shown) notifySceneReviewCaptureChanged();
+  }, [resource, shown]);
   useLayoutEffect(() => {
     const state: FormationReviewState = () => {
       const failed = Boolean(appearanceError);
-      const pending =
-        !failed &&
-        (resource === EMPTY_FORMATION_RESOURCE ||
-          !commitsAppearance ||
-          !resourceMatchesRecipe ||
-          renderedRevision.current !== revision ||
-          progress.current.value < 1);
+      if (shown) shownRevision.current = currentRevision();
+      const pending = !failed && (!shown || progress.current.value < 1);
       return {
         ready: !failed && !pending,
         pending,
         failed,
-        renderedRevision: renderedRevision.current,
+        renderedRevision: shownRevision.current,
         error: appearanceError,
       };
     };
@@ -2555,14 +2676,12 @@ function Formation({
     };
   }, [
     appearanceError,
-    commitsAppearance,
+    currentRevision,
     entity.id,
     entity.geometry,
     onReviewState,
-    resource,
-    resourceMatchesRecipe,
     recipeIdentity,
-    revision,
+    shown,
   ]);
   useLayoutEffect(() => {
     if (
@@ -2570,6 +2689,31 @@ function Formation({
       particleGeometry === EMPTY_FORMATION_PARTICLES
     )
       return;
+    if (
+      previous.current === geometry &&
+      previousParticles.current === particleGeometry &&
+      displayedSurface.current === (slotMaterials ?? texture)
+    ) {
+      // Only whether the shape on screen is a finished one changed: restart
+      // (or settle) its morph from what is drawn, in place. A shape already
+      // at full progress that stays there draws its target whatever its
+      // morph source holds, and every later restart rewrites that source.
+      const drawn = progress.current.value;
+      if (!(hydrateComplete && drawn >= 1)) {
+        restartFormationInPlace(particleGeometry, drawn);
+        restartFormationInPlace(geometry, drawn);
+      }
+      const bridge =
+        !hydrateComplete &&
+        Boolean(geometry.userData.particleBridge) &&
+        drawn < 1;
+      geometry.userData.particleBridge = bridge;
+      particleGeometry.userData.particleBridge = bridge;
+      progress.current.value = hydrateComplete ? 1 : 0;
+      if (mesh.current) mesh.current.visible = !bridge;
+      if (particles.current) particles.current.visible = bridge;
+      return;
+    }
     const particleSnapshot = previousParticles.current
       ? captureFormationSnapshot(
           previousParticles.current,
@@ -2843,7 +2987,10 @@ function Formation({
         failedAsset,
         progress.current.value,
       );
-      if (marked && !wasCompleted) onFormationComplete();
+      if (marked && !wasCompleted) {
+        onFormationComplete();
+        refreshCompletion();
+      }
     }
     if (complete !== reviewComplete.current) {
       reviewComplete.current = complete;
@@ -3383,6 +3530,13 @@ function Formation({
     </group>
   );
 }
+
+/**
+ * A streamed record or a history step changes a few entities of a world that
+ * can hold a hundred; Scene re-renders for each, and the formations whose
+ * entity and other inputs did not change skip that render and its effects.
+ */
+const MemoizedFormation = memo(Formation);
 
 function FormationProxy({
   entity,
@@ -5168,6 +5322,12 @@ const Scene = memo(function Scene({
   const formationCompletionRecords = useRef<FormationCompletionRecords>(
     sceneResume?.completionRecords ?? new Map(),
   );
+  // Each entity's completed shape while only its colour has changed since
+  // (formationRecipeShape): completion records keep only current recipes.
+  const formationCompletedShapes = useRef({
+    projectId,
+    shapes: new Map<string, string>(),
+  });
   const recipeByEntity = useMemo(
     () =>
       new Map(
@@ -5289,13 +5449,25 @@ const Scene = memo(function Scene({
   }, [boundsByEntity, entities, resolvedScene]);
   const residencyCandidates = useMemo(() => {
     const completed = formationCompletionRecords.current.get(projectId);
-    return entities.map((entity) => ({
-      id: entity.id,
-      stage: entity.stage,
-      recipeIdentity: recipeByEntity.get(entity.id) ?? "",
-      completedRecipeIdentity: completed?.get(entity.id),
-      worldCenter: proxyBoundsByEntity.get(entity.id)?.center,
-    }));
+    const completedShapes =
+      formationCompletedShapes.current.projectId === projectId
+        ? formationCompletedShapes.current.shapes
+        : undefined;
+    return entities.map((entity) => {
+      const recipeIdentity = recipeByEntity.get(entity.id) ?? "";
+      const completedRecipeIdentity = completed?.get(entity.id);
+      return {
+        id: entity.id,
+        stage: entity.stage,
+        recipeIdentity,
+        completedRecipeIdentity,
+        shapeIdentity: formationRecipeShape(recipeIdentity),
+        completedShapeIdentity:
+          formationRecipeShape(completedRecipeIdentity) ??
+          completedShapes?.get(entity.id),
+        worldCenter: proxyBoundsByEntity.get(entity.id)?.center,
+      };
+    });
   }, [
     completionEpoch,
     entities,
@@ -5576,12 +5748,58 @@ const Scene = memo(function Scene({
     navigationEnabled && phase === "editing" && !playing;
   const reviewEntitiesRef = useRef(entities);
   useLayoutEffect(() => {
+    // A completed shape is remembered across colour changes, and forgotten
+    // when the shape itself changes.
+    const completed = formationCompletionRecords.current.get(projectId);
+    const previous = formationCompletedShapes.current;
+    const shapes = new Map<string, string>();
+    for (const [id, recipe] of recipeByEntity) {
+      const shape =
+        formationRecipeShape(completed?.get(id)) ??
+        (previous.projectId === projectId
+          ? previous.shapes.get(id)
+          : undefined);
+      if (shape !== undefined && shape === formationRecipeShape(recipe))
+        shapes.set(id, shape);
+    }
+    formationCompletedShapes.current = { projectId, shapes };
     reconcileFormationCompletionRecords(
       formationCompletionRecords.current,
       projectId,
       recipeByEntity,
     );
   }, [projectId, recipeByEntity]);
+  useLayoutEffect(() => {
+    // A proxy box draws its entity's current colour: a recolored entity it
+    // stands for has finished, and shows at once when it is promoted.
+    const { shapes } = formationCompletedShapes.current;
+    if (formationCompletedShapes.current.projectId !== projectId) return;
+    let marked = false;
+    for (const id of residencyPresentation.proxyIds) {
+      const recipe = recipeByEntity.get(id);
+      const shape = shapes.get(id);
+      if (
+        recipe === undefined ||
+        shape === undefined ||
+        shape !== formationRecipeShape(recipe)
+      )
+        continue;
+      let records = formationCompletionRecords.current.get(projectId);
+      if (records?.get(id) === recipe) continue;
+      if (!records) {
+        records = new Map();
+        formationCompletionRecords.current.set(projectId, records);
+      }
+      records.set(id, recipe);
+      marked = true;
+    }
+    if (marked) notifyFormationComplete();
+  }, [
+    notifyFormationComplete,
+    projectId,
+    recipeByEntity,
+    residencyPresentation,
+  ]);
   useLayoutEffect(() => {
     const currentIds = new Set(entities.map((entity) => entity.id));
     for (const id of displayedGameplayRecipes.keys())
@@ -5600,6 +5818,7 @@ const Scene = memo(function Scene({
     | undefined
   >(undefined);
   const reviewMetaRef = useRef({ projectId, revision, phase });
+  const currentRevision = useCallback(() => reviewMetaRef.current.revision, []);
   useLayoutEffect(() => {
     reviewEntitiesRef.current = entities;
     reviewBoundsByEntityRef.current = boundsByEntity;
@@ -6629,7 +6848,7 @@ const Scene = memo(function Scene({
               );
             if (!residencyPresentation.fullFormationIds.has(e.id)) return null;
             return (
-              <Formation
+              <MemoizedFormation
                 key={`${projectId}/${e.id}`}
                 entity={e}
                 paletteColor={paletteColor}
@@ -6650,7 +6869,7 @@ const Scene = memo(function Scene({
                   catalogInstanceIds.has(e.id) ? catalogInstances : undefined
                 }
                 session={session}
-                revision={revision}
+                currentRevision={currentRevision}
                 onReviewState={setFormationReviewState}
                 consumeNavigationClick={consumeNavigationClick}
                 emphasis={emphasisById.get(e.id)}

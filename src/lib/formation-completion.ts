@@ -18,10 +18,73 @@ function canonicalRecipeValue(value: unknown): string {
   return JSON.stringify(value) ?? "undefined";
 }
 
+type RecipeInputs = Pick<
+  Entity,
+  "geometry" | "color" | "surface" | "surfaceSlots"
+>;
+
+// Scene derives every entity's identity whenever any entity changes; an
+// entity whose recipe inputs are the same objects reuses its identity.
+const recipeIdentities = new WeakMap<
+  RecipeInputs,
+  RecipeInputs & { readonly identity: string }
+>();
+
 /** Stable across project revisions and object key order; covers rendered inputs. */
-export function formationRecipeIdentity(
-  entity: Pick<Entity, "geometry" | "color" | "surface" | "surfaceSlots">,
-): string {
+export function formationRecipeIdentity(entity: RecipeInputs): string {
+  const known = recipeIdentities.get(entity);
+  if (
+    known &&
+    known.geometry === entity.geometry &&
+    known.color === entity.color &&
+    known.surface === entity.surface &&
+    known.surfaceSlots === entity.surfaceSlots
+  )
+    return known.identity;
+  const identity = canonicalRecipeIdentity(entity);
+  recipeIdentities.set(entity, {
+    geometry: entity.geometry,
+    color: entity.color,
+    surface: entity.surface,
+    surfaceSlots: entity.surfaceSlots,
+    identity,
+  });
+  if (!recipeShapes.has(identity)) {
+    if (recipeShapes.size >= RECIPE_SHAPE_LIMIT)
+      recipeShapes.delete(recipeShapes.keys().next().value!);
+    recipeShapes.set(identity, canonicalShapeIdentity(entity));
+  }
+  return identity;
+}
+
+// The shape of each recipe identity seen, oldest first: a recipe's identity
+// without its colours, so a recolor keeps the shape.
+const RECIPE_SHAPE_LIMIT = 4096;
+const recipeShapes = new Map<string, string>();
+
+function canonicalShapeIdentity(entity: RecipeInputs): string {
+  const geometry = entity.geometry && { ...entity.geometry, tint: undefined };
+  return canonicalRecipeValue([
+    geometry ?? null,
+    entity.surface ?? null,
+    entity.surfaceSlots ?? null,
+  ]);
+}
+
+/**
+ * The shape of a recipe identity from formationRecipeIdentity: what it draws
+ * apart from its colour (the entity colour and the geometry tint). Undefined
+ * for an identity not computed recently.
+ */
+export function formationRecipeShape(
+  recipeIdentity: string | undefined,
+): string | undefined {
+  return recipeIdentity === undefined
+    ? undefined
+    : recipeShapes.get(recipeIdentity);
+}
+
+function canonicalRecipeIdentity(entity: RecipeInputs): string {
   return canonicalRecipeValue(
     entity.surfaceSlots
       ? [
