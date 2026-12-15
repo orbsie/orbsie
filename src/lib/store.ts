@@ -6221,7 +6221,9 @@ export const useOrb = create<State>((setState, getState) => ({
               ? `Game saved. The playtest reached the expected ${playtest.expected === "won" ? "win" : "loss"} and verified restart.`
               : "Game scene saved. The playtest could not verify the objective and restart.";
           }
-          appendAuthoringMessage(candidate.revision, gameplayMessage);
+          // A skipped set_game is reported once, with the other skipped add-ons.
+          if (candidate.game || !skippedAddOns.has("set_game"))
+            appendAuthoringMessage(candidate.revision, gameplayMessage);
         }
         const gameplayRequirements =
           plan?.requirements.filter(({ kind }) => kind === "gameplay") ?? [];

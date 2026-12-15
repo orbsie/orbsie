@@ -132,6 +132,29 @@ describe("skipped add-on records", () => {
     expect(state.authoringActivity.at(-1)?.kind).not.toBe("failed");
   });
 
+  it("reports skipped game rules once for a game request", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response([update, skippedRules, commit])),
+    );
+
+    await useOrb
+      .getState()
+      .run("Make a game where I collect the trees", connection);
+
+    const state = useOrb.getState();
+    expect(state.error).toBeFalsy();
+    expect(state.project.entities[0].color).toBe(update.color);
+    const replies = state.project.messages
+      .filter(({ role }) => role === "assistant")
+      .map(({ text }) => text);
+    expect(replies.filter((text) => text.includes("Not applied"))).toEqual([
+      "Scene saved. Not applied: the game rules. Everything else is saved; ask Orbsie again to add what’s missing.",
+    ]);
+    expect(replies.join("\n")).not.toContain("still needs gameplay rules");
+    expect(state.authoringActivity.at(-1)?.kind).toBe("failed");
+  });
+
   it("treats a malformed skipped record as a failed stream", async () => {
     vi.stubGlobal(
       "fetch",
