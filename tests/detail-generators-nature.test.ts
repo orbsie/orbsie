@@ -55,6 +55,7 @@ describe("nature generators", () => {
       const budget = TRIANGLE_BUDGETS[generator.id];
       const timings: number[] = [];
       const failures: string[] = [];
+      const peak = { nodes: 0, leaves: 0, slots: 0, triangles: 0, bytes: 0 };
       for (const spec of fuzzSpecs(generator)) {
         const label = JSON.stringify(spec);
         let build;
@@ -81,6 +82,11 @@ describe("nature generators", () => {
           continue;
         }
         timings.push(baked.milliseconds);
+        peak.nodes = Math.max(peak.nodes, stats.nodes);
+        peak.leaves = Math.max(peak.leaves, stats.leaves);
+        peak.slots = Math.max(peak.slots, stats.slots);
+        peak.triangles = Math.max(peak.triangles, baked.triangles);
+        peak.bytes = Math.max(peak.bytes, baked.glb.byteLength);
         if (baked.triangles > Math.min(budget, MAX_TRIANGLES))
           failures.push(`${label}: ${baked.triangles} triangles`);
         if (baked.glb.byteLength > GLB_BUDGET_BYTES)
@@ -106,7 +112,7 @@ describe("nature generators", () => {
       const p50 = percentile(timings, 0.5);
       const p95 = percentile(timings, 0.95);
       console.info(
-        `${generator.id} bake p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms over ${timings.length} specs`,
+        `${generator.id} bake p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms over ${timings.length} specs; peak ${peak.nodes} nodes, ${peak.leaves} leaves, ${peak.slots} slots, ${peak.triangles} triangles, ${(peak.bytes / 1024).toFixed(0)} KB`,
       );
       expect(p95).toBeLessThanOrEqual(250);
     }, 180_000);
@@ -138,6 +144,7 @@ describe("nature generators", () => {
 
   it("keeps rocks and crystals faceted", async () => {
     const manifold = await loadManifold();
+    const lowest: Record<string, number> = {};
     for (const id of ["rock", "crystal-cluster"]) {
       const generator = natureGenerators.find((entry) => entry.id === id)!;
       for (const style of generator.styles)
@@ -167,8 +174,12 @@ describe("nature generators", () => {
               ),
             );
           expect(pairs, `${id}/${style}/${seed}`).toBeGreaterThanOrEqual(0.9);
+          lowest[id] = Math.min(lowest[id] ?? 1, pairs);
         }
     }
+    console.info(
+      `faceted adjacent pairs, lowest: ${JSON.stringify(lowest, (_, value) => (typeof value === "number" ? Number(value.toFixed(3)) : value))}`,
+    );
   }, 60_000);
 
   it("matches the golden silhouettes", async () => {
