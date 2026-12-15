@@ -1,0 +1,306 @@
+{
+  "schemaVersion": "orbsie.catalog-live-quality-rtx5080/v1",
+  "origin": "https://orbsie.com",
+  "catalogVersion": "2026-12-14.catalog-quality-c3",
+  "catalogSha256": "0d2369982117ba5239b986cebb3cdac7e40cee8fc33f457b7c49c921d71677f5",
+  "gpuRenderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+  "config": {
+    "generationMaxTokens": 65536,
+    "catalogLookupRounds": 3,
+    "generationContinuations": true,
+    "freeGenerationProvider": "openai",
+    "freeGenerationModel": "gpt-6-astra",
+    "freeGenerationReasoningEffort": "low",
+    "accounts": true,
+    "publishing": true,
+    "google": false,
+    "authoringReview": true,
+    "isAdmin": false,
+    "extendedAuthoring": true,
+    "durableBackgroundReview": true,
+    "authoringPlan": true,
+    "authoringCheckpoints": true,
+    "groundedAuthoringProgress": true,
+    "chatgptHosted": false,
+    "chatgptGeneration": false
+  },
+  "trialAllowanceAfterRound8": {
+    "enabled": true,
+    "remaining": 64,
+    "limit": 100
+  },
+  "cases": [
+    {
+      "id": "prince",
+      "journey": "prince",
+      "round": "round7",
+      "appCommit": "cf267f9b",
+      "pageErrors": [],
+      "create": {
+        "requestId": "a4ef3da9-bd7d-4ed0-a8de-c4f832d4c4a2",
+        "status": 200,
+        "elapsedMs": 49317,
+        "terminal": {
+          "reason": "completed"
+        },
+        "entityCount": 7,
+        "catalogAssets": [
+          "kaykit.halloween.post-lantern",
+          "kenney.mini-forest.character-archer",
+          "kenney.nature.flower-red-b"
+        ],
+        "generatedCount": 2,
+        "primitiveCount": 2,
+        "prefabsCount": 1,
+        "reload": true,
+        "export": {
+          "passed": true,
+          "bytes": 2033697,
+          "exactAssetsCount": 3,
+          "generatedModelHashesCount": 2,
+          "sha256": "93916276b0769c52"
+        },
+        "editorFps": {
+          "avgFps": 55.7,
+          "p95FrameMs": 16.7
+        },
+        "offlineFps": {
+          "avgFps": 60.1,
+          "p95FrameMs": 16.7
+        },
+        "editorPlay": {
+          "passed": true,
+          "lightGain": 13.187074829931975,
+          "orbit": {
+            "passedAntipode": true,
+            "returned": true,
+            "radialError": 1.7208456881689926e-15,
+            "radians": 6.211291512923907
+          }
+        },
+        "offlinePlay": {
+          "passed": true,
+          "lightGain": 13.187074829931975,
+          "orbit": {
+            "passedAntipode": true,
+            "returned": true,
+            "radialError": 9.43689570931383e-16,
+            "radians": 6.1989667896634835
+          }
+        }
+      },
+      "followUpDiff": {
+        "createEntities": 7,
+        "editEntities": 7,
+        "preservedCount": 5,
+        "changedIds": [
+          "postlamp",
+          "scarf"
+        ]
+      }
+    },
+    {
+      "id": "heldout-world-02-tuff-forest",
+      "journey": "world",
+      "round": "round7",
+      "appCommit": "cf267f9b",
+      "pageErrors": [],
+      "create": {
+        "requestId": "a2bb215d-ebe2-49a9-b2df-89674764de0b",
+        "status": 200,
+        "elapsedMs": 66703,
+        "terminal": {
+          "reason": "completed"
+        },
+        "entityCount": 61,
+        "catalogAssets": [
+          "gobkit.animal006.fox",
+          "kenney.nature.tree-pine-ground-a",
+          "polyhaven.realistic.fern-02-cutout",
+          "kenney.mini-forest.fence"
+        ],
+        "generatedCount": 6,
+        "primitiveCount": 32,
+        "prefabsCount": 0,
+        "reload": true,
+        "export": {
+          "passed": true,
+          "bytes": 2506187,
+          "exactAssetsCount": 4,
+          "generatedModelHashesCount": 1,
+          "sha256": "3dc53124864d8db6"
+        },
+        "editorFps": {
+          "avgFps": 60.2,
+          "p95FrameMs": 16.8
+        },
+        "offlineFps": {
+          "avgFps": 60.2,
+          "p95FrameMs": 16.7
+        },
+        "editorPlay": {
+          "playing": true,
+          "renderer": "webgl",
+          "entitiesCount": 61
+        },
+        "offlinePlay": {
+          "playing": true,
+          "renderer": "webgl"
+        }
+      },
+      "followUpDiff": {
+        "createEntities": 61,
+        "editEntities": 61,
+        "preservedCount": 61,
+        "changedIds": []
+      }
+    },
+    {
+      "id": "heldout-game-02-kite-recovery",
+      "journey": "game",
+      "round": "round7",
+      "appCommit": "cf267f9b",
+      "pageErrors": [],
+      "create": {
+        "requestId": "8c24abea-5b50-4d76-b225-8cf6e3a730f9",
+        "status": 200,
+        "elapsedMs": 74469,
+        "terminal": {
+          "reason": "completed"
+        },
+        "entityCount": 14,
+        "catalogAssets": [
+          "polyhaven.realistic.wooden-ladder",
+          "kenney.nature.tree-default"
+        ],
+        "generatedCount": 3,
+        "primitiveCount": 7,
+        "prefabsCount": 0,
+        "reload": true,
+        "export": {
+          "passed": true,
+          "bytes": 2679549,
+          "exactAssetsCount": 2,
+          "generatedModelHashesCount": 3,
+          "sha256": "b06f7f027fd54846"
+        },
+        "editorFps": {
+          "avgFps": 60.1,
+          "p95FrameMs": 16.8
+        },
+        "offlineFps": {
+          "avgFps": 60.1,
+          "p95FrameMs": 16.7
+        },
+        "editorPlay": {
+          "playing": true,
+          "renderer": "webgl",
+          "entitiesCount": 14
+        },
+        "offlinePlay": {
+          "playing": true,
+          "renderer": "webgl"
+        }
+      },
+      "followUpDiff": {
+        "createEntities": 14,
+        "editEntities": 14,
+        "preservedCount": 13,
+        "changedIds": [
+          "kite-blue"
+        ]
+      }
+    },
+    {
+      "id": "heldout-hero-01-ratchet-press",
+      "journey": "hero-model",
+      "round": "round8",
+      "appCommit": "e5a35b42",
+      "pageErrors": [],
+      "create": {
+        "requestId": "ebed9d9e-346f-4366-a186-e1149bc8bf7f",
+        "status": 200,
+        "elapsedMs": 63841,
+        "terminal": {
+          "reason": "completed"
+        },
+        "entityCount": 6,
+        "catalogAssets": [],
+        "generatedCount": 5,
+        "primitiveCount": 1,
+        "prefabsCount": 0,
+        "reload": true,
+        "export": {
+          "passed": true,
+          "bytes": 2253392,
+          "exactAssetsCount": 0,
+          "generatedModelHashesCount": 5,
+          "sha256": "8dabf9ebd6fbfcd0"
+        },
+        "editorFps": {
+          "avgFps": 60,
+          "p95FrameMs": 16.7
+        },
+        "offlineFps": {
+          "avgFps": 60,
+          "p95FrameMs": 16.7
+        },
+        "editorPlay": {
+          "playing": true,
+          "renderer": "webgl",
+          "entitiesCount": 6
+        },
+        "offlinePlay": {
+          "playing": true,
+          "renderer": "webgl"
+        }
+      },
+      "edit": {
+        "requestId": "61195aac-2203-43d4-a081-159c8c961c85",
+        "status": 200,
+        "elapsedMs": 18719,
+        "terminal": {
+          "reason": "completed"
+        },
+        "entityCount": 6,
+        "catalogAssets": [],
+        "generatedCount": 5,
+        "primitiveCount": 1,
+        "prefabsCount": 0,
+        "reload": true,
+        "export": {
+          "passed": true,
+          "bytes": 2265717,
+          "exactAssetsCount": 0,
+          "generatedModelHashesCount": 5,
+          "sha256": "30e0f500181838ee"
+        },
+        "editorFps": {
+          "avgFps": 60,
+          "p95FrameMs": 16.8
+        },
+        "offlineFps": {
+          "avgFps": 60,
+          "p95FrameMs": 16.8
+        },
+        "editorPlay": {
+          "playing": true,
+          "renderer": "webgl",
+          "entitiesCount": 6
+        },
+        "offlinePlay": {
+          "playing": true,
+          "renderer": "webgl"
+        }
+      },
+      "followUpDiff": {
+        "createEntities": 6,
+        "editEntities": 6,
+        "preservedCount": 5,
+        "changedIds": [
+          "lever"
+        ]
+      }
+    }
+  ]
+}

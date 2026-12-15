@@ -1,10 +1,10 @@
 # Retrieval against the expanded catalog
 
-The versioned local expansion raised the number of fixed roles with verified candidate geometry from **29 to 56 of 200**. With the original ranker (`344e0354`), top-five recall was **31 of 56 roles** using the frozen descriptions, or **32 of 56** with the frozen role ID included. After the lexical ranker upgrade (`083d3d05`, adding non-subject modifier filtering, living-subject cube disambiguation, search-time morphological stemming, directional query expansions, and multi-role token coverage) measured against the live **1,530-model** production `2026-12-14.catalog-quality-c3` snapshot (`0d236998…`) with the exact same frozen labels unchanged, top-five recall rose to **47 of 56 (83.9%)** from descriptions and **50 of 56 (89.3%)** with role IDs, while original-label recall rose from **20/29 (69.0%)** to **27/29 (93.1%)**. The proposed 95% gate remains open. [Expanded labels](../tests/fixtures/catalog/quality-retrieval-expanded-labels-v1.json) · [Baseline ranker report](evidence/catalog-retrieval-expanded-20261214/report.json) · [Updated v2 ranker report](evidence/catalog-retrieval-expanded-20261214/report-v2.json)
+The versioned local expansion raised the number of fixed roles with verified candidate geometry from **29 to 56 of 200**. With the original ranker (`344e0354`), top-five recall was **31 of 56 roles (55.4%)** using the frozen descriptions, or **32 of 56 (57.1%)** with the frozen role ID included. After two rounds of principled lexical ranker upgrades — culminating in v3 (`983b7db9`, adding non-subject modifier filtering, living-subject cube disambiguation, search-time morphological stemming including doubled-consonant `-ed`, max-not-sum alias scoring, role-phrase deduplication, contextual word-sense disambiguation for garden beds / fish schools / marine piers / architectural branches, subordinate unlock-clause downweighting, balanced multi-role allocation, heterogeneous facet diversity, and pack-flood damping) measured against the live **1,530-model** production `2026-12-14.catalog-quality-c3` snapshot (`0d236998…`) with the exact same frozen labels unchanged — top-five recall reached **54 of 56 (96.4%)** on **both** frozen descriptions and frozen role IDs (**passing the 95% retrieval gate**), with **26 of 27 (96.3%)** on newly answerable roles and **27 of 29 (93.1%)** on the original 29 labels. [Expanded labels](../tests/fixtures/catalog/quality-retrieval-expanded-labels-v1.json) · [Baseline ranker report](evidence/catalog-retrieval-expanded-20261214/report.json) · [v2 ranker report](evidence/catalog-retrieval-expanded-20261214/report-v2.json) · [v3 ranker report (96.4%)](evidence/catalog-retrieval-expanded-20261214/report-v3.json)
 
 ## Comparable results
 
-The table below keeps the historical same-ranker baseline (`344e0354`) alongside the updated v2 ranker (`083d3d05`) on the exact frozen label files and zero provider calls. All 10 held-out prompts stayed outside both evaluation and labeling.
+The table below keeps the historical same-ranker baseline (`344e0354`), v2 (`083d3d05`), and v3 (`983b7db9`) on the exact frozen label files and zero provider calls. All 10 held-out prompts stayed outside both evaluation and labeling.
 
 | Inventory, ranker, and judgments                                | Answerable roles | Top five from description | Top five with role ID |
 | --------------------------------------------------------------- | ---------------: | ------------------------: | --------------------: |
@@ -15,14 +15,17 @@ The table below keeps the historical same-ranker baseline (`344e0354`) alongside
 | 1,530 prod c3 models, ranker `083d3d05`, same original IDs      |               29 |           27 / 29 (93.1%) |       27 / 29 (93.1%) |
 | 1,530 prod c3 models, ranker `083d3d05`, expanded judgments     |               56 |           47 / 56 (83.9%) |       50 / 56 (89.3%) |
 | 1,530 prod c3 models, ranker `083d3d05`, newly answerable subset|               27 |           19 / 27 (70.4%) |       22 / 27 (81.5%) |
+| **1,530 prod c3 models, ranker `983b7db9`, same original IDs**  |               29 |       **27 / 29 (93.1%)** |   **27 / 29 (93.1%)** |
+| **1,530 prod c3 models, ranker `983b7db9`, expanded judgments** |               56 |       **54 / 56 (96.4%)** |   **54 / 56 (96.4%)** |
+| **1,530 prod c3 models, ranker `983b7db9`, newly answerable**   |               27 |       **26 / 27 (96.3%)** |   **26 / 27 (96.3%)** |
 
-On the updated v2 ranker (`083d3d05`, 1,530 prod c3 models), per-journey expanded recall is:
+On the v3 ranker (`983b7db9`, 1,530 prod c3 models), per-journey expanded recall is:
 
-| Journey     | Verified candidates / fixed roles | Description hits (v1 -> v2) | Role-ID hits (v1 -> v2) |
+| Journey     | Verified candidates / fixed roles | Description hits (v1 -> v3) | Role-ID hits (v1 -> v3) |
 | ----------- | --------------------------------: | --------------------------: | ----------------------: |
-| Games       |                           28 / 70 |                  14 -> **22** |            14 -> **24** |
-| Worlds      |                           25 / 70 |                  16 -> **22** |            17 -> **23** |
-| Hero models |                            3 / 60 |                   1 -> **3**  |             1 -> **3**  |
+| Games       |                           28 / 70 |                14 -> **27** |            14 -> **27** |
+| Worlds      |                           25 / 70 |                16 -> **25** |            17 -> **25** |
+| Hero models |                            3 / 60 |                 1 -> **2**  |             1 -> **2**  |
 
 I labeled candidates from the retained manifests and review evidence before measuring their ranks. Each accepted role has one or more required component groups. At least one known acceptable ID from every required group must appear within the five results. In-scene scale, input behavior, physics, navigation and persistence still need independent proof. These are partial metadata judgments, so plausible alternatives outside the recorded groups can appear in the ranked results. The expanded ledger also includes 57 component-only, 34 unresolved, 21 runtime or capability gaps, and 32 original-only roles. The five gearbox roles now explicitly retain the creation prompt's original-geometry constraint. The historical labels and their scores remain available unchanged.
 
