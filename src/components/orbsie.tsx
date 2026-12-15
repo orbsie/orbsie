@@ -72,6 +72,7 @@ import {
   assertCloudJournalBaseline,
   authoringReviewEligibleForConnection,
   isRunRejection,
+  matchingKeptCloudBase,
   useOrb,
 } from "@/lib/store";
 import {
@@ -129,6 +130,15 @@ import {
   type CloudBuildResume,
   type PendingAccountBuildSave,
 } from "@/lib/local-build-checkpoint";
+import {
+  assertKeptDraftCloudBase,
+  compactProjectMessages,
+} from "@/lib/kept-draft";
+import {
+  preflightRequestSignal,
+  preflightTimedOut,
+  SUBMIT_PREFLIGHT_TIMEOUT_MS,
+} from "@/lib/submit-preflight";
 import {
   computeProjectSnapshotToken,
   createCloudSaveAcknowledgement,
@@ -580,9 +590,6 @@ function sameSnapshot(left: unknown, right: unknown) {
 function serializedProjectToken(project: Project) {
   return computeProjectSnapshotToken(JSON.parse(JSON.stringify(project)));
 }
-
-/** Network checks before a build starts never hold the prompt longer. */
-const SUBMIT_PREFLIGHT_TIMEOUT_MS = 4_000;
 
 /** Settle with the signal's reason when it aborts before the promise settles. */
 function untilAborted<T>(promise: Promise<T>, signal: AbortSignal) {
@@ -1675,6 +1682,19 @@ export default function Orbsie() {
       await assertCurrentScene(localBinding.digest);
       return null;
     }
+    // Before a build, each request gets its own time budget and Cancel stops
+    // any step, so a slow chain of quick checks never fails as a whole.
+    const requestSignal = () =>
+      options.signal ? preflightRequestSignal(options.signal) : undefined;
+    const tooSlow = (signal: AbortSignal | undefined) =>
+      preflightTimedOut(signal, options.signal)
+        ? Error(
+            "Checking your cloud save took too long. Your prompt is still here, so try again.",
+          )
+        : undefined;
+    const cancellable = <T,>(promise: Promise<T>) =>
+      options.signal ? untilAborted(promise, options.signal) : promise;
+    const projectSignal = requestSignal();
     let response: Response;
     try {
       response = await fetch(
@@ -1684,11 +1704,14 @@ export default function Orbsie() {
           redirect: "error",
           cache: "no-store",
           headers: { [ORBSIE_ACCOUNT_HEADER]: accountId },
-          signal: options.signal,
+          signal: projectSignal,
         },
       );
     } catch {
-      throw Error("Cloud recovery could not verify the saved world.");
+      throw (
+        tooSlow(projectSignal) ??
+        Error("Cloud recovery could not verify the saved world.")
+      );
     }
     if (!stillCurrent())
       throw Error("The account or saved scene changed during cloud recovery.");
@@ -1713,10 +1736,17 @@ export default function Orbsie() {
         snapshot?: unknown;
       };
     } | null;
+    const slowSnapshot = data === null ? tooSlow(projectSignal) : undefined;
+    if (slowSnapshot) throw slowSnapshot;
     if (!stillCurrent())
       throw Error("The account or saved scene changed during cloud recovery.");
     const remote = data?.project;
-    await resolveEditorCatalogForProjects([remote?.snapshot]);
+    const catalogSignal = requestSignal();
+    try {
+      await resolveEditorCatalogForProjects([remote?.snapshot], catalogSignal);
+    } catch (error) {
+      throw tooSlow(catalogSignal) ?? error;
+    }
     if (!stillCurrent())
       throw Error("The account or saved scene changed during cloud recovery.");
     const parsedSnapshot = projectSchema.safeParse(remote?.snapshot);
@@ -1748,10 +1778,14 @@ export default function Orbsie() {
     }
 
     let run: Awaited<ReturnType<typeof latestCloudGenerationRun>>;
+    const runSignal = requestSignal();
     try {
-      run = await latestCloudGenerationRun(project.id);
+      run = await latestCloudGenerationRun(project.id, runSignal);
     } catch {
-      throw Error("The cloud recovery checkpoint could not be verified.");
+      throw (
+        tooSlow(runSignal) ??
+        Error("The cloud recovery checkpoint could not be verified.")
+      );
     }
     await assertCurrentScene(localBinding.digest);
     if (options.pendingAccountSave) {
@@ -1766,18 +1800,43 @@ export default function Orbsie() {
     if (options.buildResume) {
       const resume = options.buildResume;
       assertCloudBuildResume(resume, project, accountId, baseline, run);
-      await cloudBuildRecoveryProject(
-        resume,
-        savedProject,
-        run,
-        readCloudGenerationCheckpoint,
+      // Resuming a build can read several checkpoints; only Cancel stops it.
+      await cancellable(
+        cloudBuildRecoveryProject(
+          resume,
+          savedProject,
+          run,
+          readCloudGenerationCheckpoint,
+        ),
       );
       if (!stillCurrent())
         throw Error(
           "The account or saved scene changed during cloud recovery.",
         );
-      const settled = await settleCloudGenerationRecovery(run);
+      const settled = await cancellable(settleCloudGenerationRecovery(run));
       assertCloudBuildResume(resume, project, accountId, baseline, settled);
+      await assertCurrentScene(localBinding.digest);
+      return baseline;
+    }
+    const keptBase = matchingKeptCloudBase(
+      useOrb.getState().draftHistory[project.id],
+      savedProject,
+    );
+    if (keptBase) {
+      // Objects kept from an interrupted run are acknowledged operations on
+      // top of the save that run started from, so they continue from it. Only
+      // that run (which this tab already stopped) is ever settled here.
+      const settled =
+        run.state === "running" && run.id === keptBase.runId
+          ? await cancellable(settleCloudGenerationRecovery(run))
+          : run;
+      assertKeptDraftCloudBase(
+        keptBase,
+        savedProject,
+        accountId,
+        baseline,
+        settled,
+      );
       await assertCurrentScene(localBinding.digest);
       return baseline;
     }
@@ -2915,11 +2974,28 @@ export default function Orbsie() {
   };
   const readOnlyHint =
     "This world is open in another tab. Choose Edit here instead to make changes.";
+  const [takingOver, setTakingOver] = useState(false);
+  const takeoverInFlight = useRef(false);
   const takeOverWorld = async () => {
-    if (!(await useOrb.getState().takeOverWorld()))
-      useOrb.getState().set({
-        notice: "This world could not be opened for editing here. Try again.",
-      });
+    if (takeoverInFlight.current) return;
+    takeoverInFlight.current = true;
+    setTakingOver(true);
+    try {
+      // A world that is already editable here needs no second take-over.
+      if (
+        !(await useOrb
+          .getState()
+          .takeOverWorld()
+          .catch(() => false)) &&
+        useOrb.getState().readOnly
+      )
+        useOrb.getState().set({
+          notice: "This world could not be opened for editing here. Try again.",
+        });
+    } finally {
+      takeoverInFlight.current = false;
+      setTakingOver(false);
+    }
   };
   const returnToPlanet = (resetReadOnly = false) => {
     parcelTransitionController.refreshUi();
@@ -3850,7 +3926,8 @@ export default function Orbsie() {
           localCloudResume ||
           pendingAccountSave)
       ) {
-        const signal = preflightSignal();
+        // Cancel stops the check at once; each request in it has its own
+        // time budget.
         try {
           baselineOverride = await untilAborted(
             resolveCloudJournalBaseline(
@@ -3861,19 +3938,18 @@ export default function Orbsie() {
                 allowMissing: true,
                 buildResume: localCloudResume,
                 pendingAccountSave,
-                signal,
+                signal: preflight.signal,
               },
             ),
-            signal,
+            preflight.signal,
           );
         } catch (error) {
           if (preflight.signal.aborted) return;
           if (originalWorld() && sequence === submission.current.sequence) {
             setCloudBaseline(null);
             useOrb.getState().set({
-              error: signal.aborted
-                ? "Checking your cloud save took too long. Your prompt is still here, so try again."
-                : error instanceof Error
+              error:
+                error instanceof Error
                   ? error.message
                   : "Cloud recovery could not verify the saved world.",
             });
@@ -3957,7 +4033,9 @@ export default function Orbsie() {
           ...sending,
           attempt: {
             revision: requestProject.revision,
-            messageIndex: requestProject.messages.length,
+            // run() folds an old transcript before appending this request.
+            messageIndex:
+              compactProjectMessages(requestProject).messages.length,
           },
         };
         setFollowUp(sending);
@@ -4361,6 +4439,9 @@ export default function Orbsie() {
       recovery.checkpoint !== current.project
     )
       return;
+    const request = recovery.checkpoint.messages.findLast(
+      ({ role }) => role === "user",
+    )?.text;
     current.undo();
     useOrb.getState().set({
       error: "",
@@ -4368,6 +4449,9 @@ export default function Orbsie() {
       generationErrorCode: undefined,
       generationRecovery: undefined,
     });
+    // Without the kept objects, a refilled continuation asks for the request.
+    if (request && textarea.current?.value.trim() === recovery.prompt)
+      setPrompt(request);
   };
   const retryFailedGeneration = () => {
     const current = useOrb.getState();
@@ -5638,7 +5722,7 @@ export default function Orbsie() {
                 <span>This world is open in another tab.</span>
                 <button
                   type="button"
-                  disabled={s.building}
+                  disabled={s.building || takingOver}
                   onClick={() => void takeOverWorld()}
                 >
                   Edit here instead
