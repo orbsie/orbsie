@@ -225,17 +225,17 @@ export function terrainHazeRange(
 }
 
 /**
- * Ground distances from the content's centre over which the meadow beyond
- * the content darkens: clear under the content and a little past it, fully
- * darkened about a content's width further out.
+ * Ground distances outside the content's footprint rectangle over which the
+ * meadow beyond the content darkens: clear under every object and a step
+ * past the footprint, fully darkened most of a content's width further out.
  */
 export function terrainStageRange(
   contentRadius: number,
 ): [inner: number, outer: number] {
   const radius =
     Number.isFinite(contentRadius) && contentRadius > 0 ? contentRadius : 0;
-  const inner = radius * 0.6 + 1.5;
-  return [inner, inner + Math.max(radius * 0.8, 7)];
+  const inner = 0.5;
+  return [inner, inner + Math.max(radius * 0.6, 6)];
 }
 
 /**
@@ -259,6 +259,8 @@ export function contentGroundReach(
 export type ContentFootprint = Readonly<{
   center: readonly [number, number, number];
   radius: number;
+  /** Half the footprint's width along x and z. */
+  halfExtent: readonly [number, number];
 }>;
 
 /**
@@ -289,6 +291,7 @@ export function contentFootprint(
   return {
     center: [(minX + maxX) / 2, 0, (minZ + maxZ) / 2],
     radius: Math.hypot(maxX - minX, maxZ - minZ) / 2,
+    halfExtent: [(maxX - minX) / 2, (maxZ - minZ) / 2],
   };
 }
 

@@ -1687,6 +1687,7 @@ function createGroundMarkMaterial() {
   return new THREE.ShaderMaterial({
     uniforms: {
       uShade: { value: 0 },
+      uCore: { value: 0.2 },
       uRing: { value: 0.5 },
       uGlow: { value: 0 },
       uGlowColor: { value: new THREE.Color() },
@@ -1697,6 +1698,7 @@ void main() {
   gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
 }`,
     fragmentShader: `uniform float uShade;
+uniform float uCore;
 uniform float uRing;
 uniform float uGlow;
 uniform vec3 uGlowColor;
@@ -1705,7 +1707,7 @@ void main() {
   float r = length(vUv * 2.0 - 1.0);
   if (r > 1.0) discard;
   // Flat under the shape, gone at the quad's edge.
-  float falloff = 1.0 - smoothstep(0.2, 1.0, r);
+  float falloff = 1.0 - smoothstep(uCore, 1.0, r);
   float shade = uShade * falloff * falloff;
   // A ring just outside the footprint, with a faint fill inside it.
   float ring = smoothstep(uRing - 0.18, uRing, r) * (1.0 - smoothstep(uRing, uRing + 0.14, r));
@@ -3020,6 +3022,9 @@ function Formation({
           );
           const uniforms = groundMarkMaterial.uniforms;
           uniforms.uShade.value = shade;
+          // A tight contact shadow under solid shapes; a seed's pool is a
+          // broad, flat disc around it.
+          uniforms.uCore.value = THREE.MathUtils.lerp(0.2, 0.5, glow);
           uniforms.uGlow.value = ring;
           uniforms.uRing.value = Math.min(0.86, 1.18 / reach);
         }
@@ -4202,11 +4207,12 @@ function WorkspaceTerrain({
     const distance = { value: new THREE.Vector3(40, 180, 0) };
     const patches = { value: 0 };
     const horizonUniform = { value: new THREE.Color() };
-    // The content stands in a pool of sunlit meadow; the ground beyond it
-    // darkens softly before the horizon haze (centre x and z, then the inner
-    // and outer radii of the falloff, in world metres; and its strength).
-    const stage = { value: new THREE.Vector4(0, 0, 1, 2) };
-    const stageStrength = { value: 0 };
+    // The content stands in a pool of sunlit meadow; the ground beyond its
+    // footprint darkens softly before the horizon haze. The footprint is a
+    // world rectangle (centre x and z, half widths); the falloff runs from
+    // x to y metres outside it, z is its strength.
+    const stage = { value: new THREE.Vector4(0, 0, 0, 0) };
+    const stageFalloff = { value: new THREE.Vector3(1, 2, 0) };
     const noise = { value: createTerrainNoiseTexture() };
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTerrainHaze = haze;
@@ -4214,7 +4220,7 @@ function WorkspaceTerrain({
       shader.uniforms.uTerrainPatches = patches;
       shader.uniforms.uTerrainHorizon = horizonUniform;
       shader.uniforms.uTerrainStage = stage;
-      shader.uniforms.uTerrainStageStrength = stageStrength;
+      shader.uniforms.uTerrainStageFalloff = stageFalloff;
       shader.uniforms.uTerrainNoise = noise;
       shader.vertexShader = shader.vertexShader
         .replace(
@@ -4234,7 +4240,7 @@ uniform float uTerrainPatches;
 uniform vec3 uTerrainDistance;
 uniform vec3 uTerrainHorizon;
 uniform vec4 uTerrainStage;
-uniform float uTerrainStageStrength;
+uniform vec3 uTerrainStageFalloff;
 uniform sampler2D uTerrainNoise;
 varying vec2 vTerrainPlane;
 // Meadow patches. Every frequency is a whole number of cycles per 1024 m
@@ -4253,7 +4259,7 @@ float orbsieTerrainPatch(vec2 p, float detail) {
 float orbsieTerrainTufts(vec2 p) {
   float near = texture2D(uTerrainNoise, p * (1.0 / 16.0)).r;
   float broad = texture2D(uTerrainNoise, p * (1.0 / 40.96) + 0.37).r;
-  return (near * 0.55 + broad * 0.45) * 2.0 - 1.0;
+  return (near * 0.75 + broad * 0.25) * 2.0 - 1.0;
 }`,
         )
         .replace(
@@ -4270,8 +4276,8 @@ float orbsieTerrainTufts(vec2 p) {
   // Light and dark grass clumps.
   diffuseColor.rgb *= 1.0 + 0.2 * orbsieTerrainTufts(vTerrainPlane) * uTerrainPatches;
   // The ground around what the camera looks at stays brightest.
-  float fromStage = length(vTerrainPlane - uTerrainStage.xy);
-  diffuseColor.rgb *= 1.0 - uTerrainStageStrength * smoothstep(uTerrainStage.z, uTerrainStage.w, fromStage);
+  vec2 outside = max(abs(vTerrainPlane - uTerrainStage.xy) - uTerrainStage.zw, 0.0);
+  diffuseColor.rgb *= 1.0 - uTerrainStageFalloff.z * smoothstep(uTerrainStageFalloff.x, uTerrainStageFalloff.y, length(outside));
 }`,
         )
         .replace(
@@ -4301,7 +4307,7 @@ float orbsieTerrainTufts(vec2 p) {
       distance,
       patches,
       horizonUniform,
-      stage: { centre: stage.value, strength: stageStrength },
+      stage: { footprint: stage.value, falloff: stageFalloff.value },
     };
   }, []);
   const ground = useMemo(() => new EnvironmentColorTween(), []);
@@ -4364,14 +4370,19 @@ float orbsieTerrainTufts(vec2 p) {
       landed,
     );
     patches.value = landed;
-    if (stageRange)
-      stage.centre.set(
+    if (content && stageRange) {
+      stage.footprint.set(
         contentPoint.x,
         contentPoint.z,
+        content.halfExtent[0],
+        content.halfExtent[1],
+      );
+      stage.falloff.set(
         stageRange[0],
         stageRange[1],
+        TERRAIN_STAGE_STRENGTH * landed,
       );
-    stage.strength.value = stageRange ? TERRAIN_STAGE_STRENGTH * landed : 0;
+    } else stage.falloff.z = 0;
     const opacity = smoothTransition(p, 0.5, 0.94);
     group.current.visible = opacity > 0;
     if (!group.current.visible) return;

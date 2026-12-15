@@ -142,7 +142,7 @@ const smoothstep = (edge0: number, edge1: number, value: number) => {
 /** Ready shapes' contact shadow at its centre. */
 export const CONTACT_SHADE_READY = 0.36;
 /** Seeds' and forming shapes' deeper pool. */
-export const CONTACT_SHADE_SEED = 0.5;
+export const CONTACT_SHADE_SEED = 0.46;
 
 /**
  * Darkness at the centre of a shape's soft contact shadow on the ground, in
@@ -174,12 +174,16 @@ export function contactShadeStrength(
   return Math.max(occlusion, seed);
 }
 
+/** A seed's pool radius as a multiple of its footprint's. */
+const CONTACT_SHADE_SEED_REACH = 3;
+
 /**
- * Radius of the contact shadow quad as a multiple of the footprint's: seeds
- * spread a wider pool than a solid shape's tight contact shadow.
+ * Radius of the ground mark quad as a multiple of the footprint's: seeds
+ * spread a wide pool, a glow ring needs room outside the footprint, and a
+ * solid shape's contact shadow stays tight.
  */
 export function contactShadeReach(glow: number, emphasized: boolean): number {
   const t = Math.min(1, Math.max(0, glow));
   const base = emphasized ? 2.1 : 1.35;
-  return base + (2.1 - base) * t;
+  return base + (CONTACT_SHADE_SEED_REACH - base) * t;
 }

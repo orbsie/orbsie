@@ -73,15 +73,12 @@ describe("shared world lighting", () => {
   it("keeps the ground under the content in its sunlit pool", () => {
     for (const radius of [2, 8, 45]) {
       const [inner, outer] = terrainStageRange(radius);
-      // Clear under most of the content, fully darkened past its edge.
-      expect(inner).toBeGreaterThanOrEqual(radius * 0.6);
-      expect(outer).toBeGreaterThan(radius);
-      expect(outer - inner).toBeGreaterThan(6.99);
+      // Distances outside the footprint: clear under every object and a
+      // step past it, then a falloff at least a few metres wide.
+      expect(inner).toBeGreaterThan(0);
+      expect(outer - inner).toBeGreaterThanOrEqual(6);
     }
-    const [smallInner, smallOuter] = terrainStageRange(2);
-    const [largeInner, largeOuter] = terrainStageRange(45);
-    expect(largeInner).toBeGreaterThan(smallInner);
-    expect(largeOuter).toBeGreaterThan(smallOuter);
+    expect(terrainStageRange(45)[1]).toBeGreaterThan(terrainStageRange(8)[1]);
     for (const malformed of [Number.NaN, -3, Number.POSITIVE_INFINITY]) {
       const [inner, outer] = terrainStageRange(malformed);
       expect(Number.isFinite(inner) && Number.isFinite(outer)).toBe(true);
@@ -240,6 +237,7 @@ describe("rendered environment transitions", () => {
       { min: [Number.NaN, 0, 0], max: [1, 1, 1] },
     ]);
     expect(footprint?.center).toEqual([-3, 0, 0]);
+    expect(footprint?.halfExtent).toEqual([47, 10]);
     // Every corner of every bound lies inside the circle.
     for (const [x, z] of [
       [-50, -10],
