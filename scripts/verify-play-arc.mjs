@@ -122,6 +122,13 @@ const observe = (target) =>
 const gates = (target) =>
   target.evaluate(() => window.__ORBSIE_PORTAL_GATES__ ?? {});
 const distance = (a, b) => Math.hypot(a[0] - b[0], a[2] - b[2]);
+/** Wait for a card's entrance animations so screenshots show it settled. */
+const settled = (card) =>
+  card.evaluate((element) =>
+    Promise.all(
+      element.getAnimations({ subtree: true }).map(({ finished }) => finished),
+    ),
+  );
 
 async function buildWorld(page, prompt) {
   await page.goto(origin, { waitUntil: "domcontentloaded" });
@@ -614,6 +621,9 @@ async function standalone() {
         document.activeElement?.getAttribute("data-play-card-action"),
       ),
     };
+    // Evidence only: let the card settle and the world form behind it.
+    await settled(startCard);
+    await page.waitForTimeout(2000);
     await page.screenshot({ path: `${OUT}/standalone-01-start-card.png` });
     check(
       "standalone start card shows title and objective, not playing",
@@ -652,6 +662,7 @@ async function standalone() {
     await page.keyboard.press("Escape");
     const paused = page.locator("[data-play-card=paused]");
     await expect(paused).toBeVisible();
+    await settled(paused);
     await page.screenshot({ path: `${OUT}/standalone-02-paused.png` });
     const pausedAt = (await observe(page)).player.position;
     await page.keyboard.down("w");
@@ -708,6 +719,7 @@ async function playLink() {
   await page.goto(`${origin}/#orb=${hash}`);
   const startCard = page.locator("[data-play-card=start]");
   await expect(startCard).toBeVisible({ timeout: 90_000 });
+  await settled(startCard);
   await page.waitForTimeout(600);
   const card = {
     text: await startCard.textContent(),
@@ -741,6 +753,7 @@ async function playLink() {
   await page.keyboard.press("Escape");
   const paused = page.locator("[data-play-card=paused]");
   await expect(paused).toBeVisible();
+  await settled(paused);
   await page.screenshot({ path: `${OUT}/playlink-02-paused.png` });
   await paused.getByRole("button", { name: "Resume" }).click();
   await expect(paused).toHaveCount(0);
