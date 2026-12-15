@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z, ZodError } from "zod";
 import {
   parseBrowserModelRecipe,
   type BrowserModelRecipe,
@@ -102,10 +102,51 @@ export interface BrowserProceduralEvaluationResult {
   readonly recipe: BrowserModelRecipe;
 }
 
+export const MAX_BROWSER_PROCEDURAL_DETAIL_LENGTH = 200;
+
+/**
+ * Bound text that guest code can influence before it reaches the editor or a
+ * model: printable ASCII only, collapsed whitespace, and a hard length cap.
+ */
+export function sanitizeProceduralText(text: string, maxLength: number): string {
+  return text
+    .replace(/[^\x20-\x7e]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .slice(0, maxLength);
+}
+
+/** A public failure message with a bounded, sanitized detail. */
+export function proceduralFailureMessage(
+  code: BrowserProceduralError["code"],
+  detail?: string,
+): string {
+  const bounded = detail
+    ? sanitizeProceduralText(detail, MAX_BROWSER_PROCEDURAL_DETAIL_LENGTH)
+    : "";
+  return bounded
+    ? `Procedural authoring failed (${code}): ${bounded}`
+    : "Procedural authoring failed.";
+}
+
+function recipeIssues(error: unknown): string | undefined {
+  if (!(error instanceof ZodError)) return undefined;
+  const issues = error.issues
+    .slice(0, 3)
+    .map(
+      (issue) =>
+        `${sanitizeProceduralText(issue.path.map(String).join("."), 48) || "recipe"}: ${sanitizeProceduralText(issue.message, 80)}`,
+    );
+  return issues.length ? `${issues.join("; ")}.` : undefined;
+}
+
 export function validateProceduralRecipe(value: unknown): BrowserModelRecipe {
   try {
     return parseBrowserModelRecipe(value);
-  } catch {
-    throw new BrowserProceduralError("invalid-recipe");
+  } catch (error) {
+    throw new BrowserProceduralError(
+      "invalid-recipe",
+      proceduralFailureMessage("invalid-recipe", recipeIssues(error)),
+    );
   }
 }

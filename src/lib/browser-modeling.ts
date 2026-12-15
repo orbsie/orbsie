@@ -699,7 +699,13 @@ export const browserModelRecipeSchema =
       ) {
         const issue = polygonProfileIssue(
           node.profile,
-          node.kind === "extrude" ? "Extrude profile" : "Revolve profile",
+          node.kind === "extrude"
+            ? "Extrude profile"
+            : node.kind === "revolve"
+              ? "Revolve profile"
+              : node.kind === "shell"
+                ? "Shell profile"
+                : "Bevel profile",
         );
         if (issue)
           context.addIssue(graphIssue(issue, ["nodes", index, "profile"]));

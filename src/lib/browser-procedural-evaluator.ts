@@ -2,6 +2,7 @@ import variant from "@jitl/quickjs-wasmfile-release-sync";
 import {
   newQuickJSWASMModuleFromVariant,
   type QuickJSContext,
+  type QuickJSHandle,
   type QuickJSRuntime,
 } from "quickjs-emscripten-core";
 import {
@@ -11,6 +12,8 @@ import {
   BROWSER_PROCEDURAL_STACK_LIMIT_BYTES,
   BrowserProceduralError,
   parseBrowserProceduralSource,
+  proceduralFailureMessage,
+  sanitizeProceduralText,
   validateProceduralRecipe,
   type BrowserProceduralEvaluationOptions,
   type BrowserProceduralSource,
@@ -119,11 +122,76 @@ function serializerProgram(): string {
   })()`;
 }
 
+const GUEST_FILE = "orbsie-procedural.js";
+// guestProgram puts the source on its third line after "    return (".
+const GUEST_LINE_OFFSET = 2;
+const GUEST_FIRST_LINE_COLUMN_OFFSET = "    return (".length;
+
 function guestProgram(source: BrowserProceduralSource): string {
   return `(function () {
     "use strict";
     return (${source.code});
   })()`;
+}
+
+function readGuestString(
+  context: QuickJSContext,
+  handle: QuickJSHandle,
+  key: string,
+): string | undefined {
+  const value = context.getProp(handle, key);
+  try {
+    return context.typeof(value) === "string"
+      ? context.getString(value)
+      : undefined;
+  } finally {
+    value.dispose();
+  }
+}
+
+/** Map the innermost guest stack frame to a line and column in the source. */
+function guestPosition(stack: string, code: string) {
+  const match = /orbsie-procedural\.js:(\d+)(?::(\d+))?/.exec(stack);
+  if (!match) return undefined;
+  const line = Number(match[1]) - GUEST_LINE_OFFSET;
+  if (line < 1 || line > code.split("\n").length) return undefined;
+  const rawColumn = match[2] === undefined ? undefined : Number(match[2]);
+  const column =
+    rawColumn === undefined
+      ? undefined
+      : line === 1
+        ? rawColumn - GUEST_FIRST_LINE_COLUMN_OFFSET
+        : rawColumn;
+  return { line, column: column !== undefined && column >= 1 ? column : undefined };
+}
+
+/**
+ * Describe a guest exception by its error name, source position, and a short
+ * quoted message. Everything here is guest-controlled, so it is sanitized and
+ * bounded and must be treated as data, never as instructions.
+ */
+function guestErrorDetail(
+  context: QuickJSContext,
+  handle: QuickJSHandle,
+  source: BrowserProceduralSource,
+): string | undefined {
+  try {
+    if (context.typeof(handle) !== "object")
+      return "the code threw a value that is not an Error";
+    const name = readGuestString(context, handle, "name");
+    const message = readGuestString(context, handle, "message");
+    const stack = readGuestString(context, handle, "stack");
+    const position = stack ? guestPosition(stack, source.code) : undefined;
+    const safeName =
+      name && /^[A-Za-z][A-Za-z0-9]{0,31}$/.test(name) ? name : "Error";
+    const where = position
+      ? ` at line ${position.line}${position.column ? `, column ${position.column}` : ""}`
+      : "";
+    const text = message ? sanitizeProceduralText(message, 120) : "";
+    return `${safeName}${where}${text ? `: ${JSON.stringify(text)}` : ""}`;
+  } catch {
+    return undefined;
+  }
 }
 
 function disposeResult(result: {
@@ -135,17 +203,23 @@ function disposeResult(result: {
 }
 
 function executionError(
-  result: { error?: { dispose(): void } },
+  result: { error?: QuickJSHandle },
   interrupted: boolean,
   signal?: AbortSignal,
+  guest?: { context: QuickJSContext; source: BrowserProceduralSource },
 ): never {
+  const detail =
+    guest && result.error && !interrupted && !signal?.aborted
+      ? guestErrorDetail(guest.context, result.error, guest.source)
+      : undefined;
   disposeResult(result);
-  throw publicExecutionError(interrupted, signal);
+  throw publicExecutionError(interrupted, signal, detail);
 }
 
 function publicExecutionError(
   interrupted: boolean,
   signal?: AbortSignal,
+  detail?: string,
 ): BrowserProceduralError {
   if (signal?.aborted)
     return new BrowserProceduralError(
@@ -157,7 +231,10 @@ function publicExecutionError(
       "timeout",
       "Procedural authoring timed out.",
     );
-  return new BrowserProceduralError("execution");
+  return new BrowserProceduralError(
+    "execution",
+    proceduralFailureMessage("execution", detail),
+  );
 }
 
 export async function evaluateBrowserProceduralSource(
@@ -220,12 +297,12 @@ export async function evaluateBrowserProceduralSource(
       if (context.typeof(validator) !== "function")
         throw new BrowserProceduralError("execution");
 
-      const guestResult = context.evalCode(
-        guestProgram(source),
-        "orbsie-procedural.js",
-      );
+      const guestResult = context.evalCode(guestProgram(source), GUEST_FILE);
       if ("error" in guestResult && guestResult.error)
-        executionError(guestResult, interrupted, options.signal);
+        executionError(guestResult, interrupted, options.signal, {
+          context,
+          source,
+        });
       const guest = guestResult.value;
       try {
         const serializedResult = context.callFunction(
@@ -234,21 +311,38 @@ export async function evaluateBrowserProceduralSource(
           guest,
         );
         if ("error" in serializedResult && serializedResult.error)
-          executionError(serializedResult, interrupted, options.signal);
+          executionError(serializedResult, interrupted, options.signal, {
+            context,
+            source,
+          });
         const serializedHandle = serializedResult.value;
         try {
           if (context.typeof(serializedHandle) !== "string")
             throw new BrowserProceduralError("execution");
           const serialized = context.getString(serializedHandle);
+          const outputLimit = () =>
+            new BrowserProceduralError(
+              "output-limit",
+              proceduralFailureMessage(
+                "output-limit",
+                `the returned recipe exceeds ${BROWSER_PROCEDURAL_OUTPUT_MAX_BYTES / 1024} KiB as JSON.`,
+              ),
+            );
           if (serialized === "__ORBSIE_PROCEDURAL_OUTPUT_LIMIT__")
-            throw new BrowserProceduralError("output-limit");
+            throw outputLimit();
           if (serialized === "__ORBSIE_PROCEDURAL_INVALID__")
-            throw new BrowserProceduralError("invalid-recipe");
+            throw new BrowserProceduralError(
+              "invalid-recipe",
+              proceduralFailureMessage(
+                "invalid-recipe",
+                "the code must return one JSON-serializable recipe object.",
+              ),
+            );
           if (
             new TextEncoder().encode(serialized).byteLength >
             BROWSER_PROCEDURAL_OUTPUT_MAX_BYTES
           )
-            throw new BrowserProceduralError("output-limit");
+            throw outputLimit();
           let value: unknown;
           try {
             value = JSON.parse(serialized);
