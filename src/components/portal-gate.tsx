@@ -3,8 +3,7 @@ import { useEffect, useMemo, useRef } from "react";
 import * as THREE from "three";
 import { renderedProject } from "@/lib/campaign-world";
 import {
-  deriveGameProgress,
-  lockedPortalHint,
+  portalGateHint,
   portalGateOpen,
   portalGates,
   portalHintStore,
@@ -31,8 +30,10 @@ import { useOrb } from "@/lib/store";
  * The portal's own disc is drawn by its Formation; this adds a ring in the
  * same plane: dim with a lock while the win conditions fail, then bright,
  * slowly turning and lit by a few motes once they pass, over a 400 ms
- * ease. Walking into a locked portal publishes a short hint for the HUD.
- * Display only: nothing here changes what the game does.
+ * ease. Walking into a locked portal publishes a short hint for the HUD,
+ * naming what that portal's own rule still needs.
+ * Display only: nothing here changes what the game does. The software
+ * renderer (no WebGL) draws neither the ring nor the hint.
  */
 
 /** Local frame of the portal disc that Formation draws (world.tsx). */
@@ -283,7 +284,7 @@ function GateRing({
     if (inside && !touching.current && !open && state.playing)
       portalHintStore.setState({
         hint: {
-          message: lockedPortalHint(deriveGameProgress(project, snapshot)),
+          message: portalGateHint(gate, project, snapshot),
           id: (portalHintStore.getState().hint?.id ?? 0) + 1,
         },
       });

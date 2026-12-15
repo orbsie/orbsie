@@ -158,68 +158,72 @@ function programGoal(
   program: NonNullable<Project["game"]>,
   entities: readonly ProgressEntity[],
 ): GameProgressGoal | undefined {
-  const rules: readonly GameProgramRule[] = program.rules ?? [];
-  for (const rule of rules) {
+  for (const rule of program.rules ?? []) {
     if (!rule.actions.some(({ type }) => type === "win")) continue;
     for (const condition of rule.conditions ?? []) {
-      const target = conditionTarget(condition);
-      if (!target) continue;
-      const operand = condition.operand;
-      if (operand.type === "variable") {
-        const variable = (program.variables ?? []).find(
-          ({ name }) => name === operand.name,
-        );
-        if (!variable || variable.initial >= target.target) continue;
-        const gains = rules.filter((candidate) =>
-          candidate.actions.some(
-            (action) =>
-              action.type === "add_variable" &&
-              action.name === operand.name &&
-              action.amount > 0,
-          ),
-        );
-        if (!gains.length) continue;
-        const collects = gains.every(
-          ({ trigger }) => trigger.type === "collect",
-        );
-        const named = humanizeVariableName(operand.name);
-        const generic = GENERIC_COUNTER.test(named.toLocaleLowerCase());
-        return {
-          operand: {
-            type: "variable",
-            name: operand.name,
-            initial: variable.initial,
-          },
-          ...target,
-          noun:
-            generic && collects
-              ? capitalize(collectibleNoun(entities).many)
-              : generic && /point|score/i.test(operand.name)
-                ? "Points"
-                : named,
-          collects,
-        };
-      }
-      if (operand.type === "score") {
-        const gains = rules.filter((candidate) =>
-          candidate.actions.some(
-            (action) => action.type === "add_score" && action.amount > 0,
-          ),
-        );
-        if (!gains.length) continue;
-        const collects = gains.every(
-          ({ trigger }) => trigger.type === "collect",
-        );
-        return {
-          operand: { type: "score" },
-          ...target,
-          noun: collects
-            ? capitalize(collectibleNoun(entities).many)
-            : "Points",
-          collects,
-        };
-      }
+      const goal = conditionGoal(program, entities, condition);
+      if (goal) return goal;
     }
+  }
+}
+
+/** The count one condition asks for, if the program can raise it there. */
+function conditionGoal(
+  program: NonNullable<Project["game"]>,
+  entities: readonly ProgressEntity[],
+  condition: GameProgramCondition,
+): GameProgressGoal | undefined {
+  const rules: readonly GameProgramRule[] = program.rules ?? [];
+  const target = conditionTarget(condition);
+  if (!target) return;
+  const operand = condition.operand;
+  if (operand.type === "variable") {
+    const variable = (program.variables ?? []).find(
+      ({ name }) => name === operand.name,
+    );
+    if (!variable || variable.initial >= target.target) return;
+    const gains = rules.filter((candidate) =>
+      candidate.actions.some(
+        (action) =>
+          action.type === "add_variable" &&
+          action.name === operand.name &&
+          action.amount > 0,
+      ),
+    );
+    if (!gains.length) return;
+    const collects = gains.every(({ trigger }) => trigger.type === "collect");
+    const named = humanizeVariableName(operand.name);
+    const generic = GENERIC_COUNTER.test(named.toLocaleLowerCase());
+    return {
+      operand: {
+        type: "variable",
+        name: operand.name,
+        initial: variable.initial,
+      },
+      ...target,
+      noun:
+        generic && collects
+          ? capitalize(collectibleNoun(entities).many)
+          : generic && /point|score/i.test(operand.name)
+            ? "Points"
+            : named,
+      collects,
+    };
+  }
+  if (operand.type === "score") {
+    const gains = rules.filter((candidate) =>
+      candidate.actions.some(
+        (action) => action.type === "add_score" && action.amount > 0,
+      ),
+    );
+    if (!gains.length) return;
+    const collects = gains.every(({ trigger }) => trigger.type === "collect");
+    return {
+      operand: { type: "score" },
+      ...target,
+      noun: collects ? capitalize(collectibleNoun(entities).many) : "Points",
+      collects,
+    };
   }
 }
 
@@ -302,10 +306,14 @@ export function progressResultDetail(progress: GameProgress, won: boolean) {
   return `${capitalize(noun)}: ${count} / ${progress.target}`;
 }
 
+const LOCKED_PORTAL_HINT =
+  "The portal is still locked. Finish the goal to open it.";
+
 /** "Collect 3 more crystals to open the portal." */
 export function lockedPortalHint(progress: GameProgress | undefined) {
-  if (!progress || progress.complete)
-    return "The portal is still locked. Finish the goal to open it.";
+  // Past an exact target, collecting more cannot open it.
+  if (!progress || progress.complete || progress.remaining <= 0)
+    return LOCKED_PORTAL_HINT;
   const remaining = progress.remaining;
   return progress.collects
     ? `Collect ${remaining} more ${progressNoun(progress, remaining)} to open the portal.`
@@ -372,40 +380,71 @@ export function portalGates(project: ProgressProject): readonly PortalGate[] {
   return found;
 }
 
+type PortalGateState = Readonly<{
+  variables?: Readonly<Record<string, number>>;
+  score?: number;
+  modules?: Readonly<Record<string, GameModuleState>>;
+  collected?: readonly string[];
+}>;
+
+function gateConditionPasses(
+  condition: GameProgramCondition,
+  state: PortalGateState,
+) {
+  if ("moduleId" in condition.operand)
+    return gameModuleConditionPasses(
+      condition as GameModuleCondition,
+      state.modules,
+    );
+  const variables = state.variables;
+  const left =
+    condition.operand.type === "score"
+      ? (state.score ?? 0)
+      : variables && Object.hasOwn(variables, condition.operand.name)
+        ? variables[condition.operand.name]
+        : undefined;
+  return compareGameValues(
+    left,
+    condition.comparison,
+    condition.value as number,
+  );
+}
+
 /** Whether walking into the portal now would pass its win conditions. */
 export function portalGateOpen(
   gate: PortalGate,
   project: ProgressProject,
-  state: Readonly<{
-    variables?: Readonly<Record<string, number>>;
-    score?: number;
-    modules?: Readonly<Record<string, GameModuleState>>;
-    collected?: readonly string[];
-  }>,
+  state: PortalGateState,
 ) {
   if (!gate.rule) {
     const goal = collectGoal(project.entities);
     return !goal || evaluateGameProgress(goal, state).complete;
   }
-  return (gate.rule.conditions ?? []).every((condition) => {
-    if ("moduleId" in condition.operand)
-      return gameModuleConditionPasses(
-        condition as GameModuleCondition,
-        state.modules,
-      );
-    const variables = state.variables;
-    const left =
-      condition.operand.type === "score"
-        ? (state.score ?? 0)
-        : variables && Object.hasOwn(variables, condition.operand.name)
-          ? variables[condition.operand.name]
-          : undefined;
-    return compareGameValues(
-      left,
-      condition.comparison,
-      condition.value as number,
-    );
-  });
+  return (gate.rule.conditions ?? []).every((condition) =>
+    gateConditionPasses(condition, state),
+  );
+}
+
+/**
+ * What a locked portal still needs, from its own first failing condition:
+ * "Collect 1 more key to open the portal." A condition with no count to
+ * reach (or one already overshot) gets the general locked hint.
+ */
+export function portalGateHint(
+  gate: PortalGate,
+  project: ProgressProject,
+  state: PortalGateState,
+) {
+  if (!gate.rule || !project.game) {
+    const goal = collectGoal(project.entities);
+    return lockedPortalHint(goal && evaluateGameProgress(goal, state));
+  }
+  const failing = (gate.rule.conditions ?? []).find(
+    (condition) => !gateConditionPasses(condition, state),
+  );
+  const goal =
+    failing && conditionGoal(project.game, project.entities, failing);
+  return lockedPortalHint(goal && evaluateGameProgress(goal, state));
 }
 
 /**

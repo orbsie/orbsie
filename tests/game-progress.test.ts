@@ -6,6 +6,7 @@ import {
   gameProgressGoal,
   humanizeVariableName,
   lockedPortalHint,
+  portalGateHint,
   portalGateOpen,
   portalGates,
   progressAnnouncement,
@@ -277,6 +278,87 @@ describe("game progress", () => {
     expect(portalGateOpen(gate, project, { variables: { crystals: 5 } })).toBe(
       true,
     );
+  });
+
+  it("hints at what the gate itself still needs", () => {
+    const project = island();
+    const [gate] = portalGates(project);
+    expect(portalGateHint(gate, project, { variables: { crystals: 2 } })).toBe(
+      "Collect 3 more crystals to open the portal.",
+    );
+    // Locked on a key the goal does not count: the hint names the key.
+    const keyed = (() => {
+      const { entities, game } = island();
+      return {
+        entities,
+        game: gameProgramSchema.parse({
+          ...game,
+          variables: [
+            { name: "crystals", initial: 0 },
+            { name: "keys", initial: 0 },
+          ],
+          rules: [
+            ...game.rules.map((rule) =>
+              rule.id === "portal-win"
+                ? {
+                    ...rule,
+                    conditions: [
+                      ...(rule.conditions ?? []),
+                      {
+                        operand: { type: "variable", name: "keys" },
+                        comparison: "gte",
+                        value: 1,
+                      },
+                    ],
+                  }
+                : rule,
+            ),
+            {
+              id: "key",
+              trigger: { type: "collect", entityId: "crystal-0" },
+              conditions: [],
+              actions: [{ type: "add_variable", name: "keys", amount: 1 }],
+            },
+          ],
+        }),
+      };
+    })();
+    const [keyGate] = portalGates(keyed);
+    expect(gameProgressGoal(keyed)).toMatchObject({ noun: "Crystals" });
+    expect(
+      portalGateHint(keyGate, keyed, { variables: { crystals: 5, keys: 0 } }),
+    ).toBe("Collect 1 more key to open the portal.");
+    // An exact target already passed cannot be reached by collecting more.
+    const eq = islandWith({
+      operand: { type: "variable", name: "crystals" },
+      comparison: "eq",
+      value: 3,
+    });
+    const [eqGate] = portalGates(eq);
+    expect(portalGateHint(eqGate, eq, { variables: { crystals: 4 } })).toBe(
+      "The portal is still locked. Finish the goal to open it.",
+    );
+    expect(
+      lockedPortalHint(deriveGameProgress(eq, { variables: { crystals: 4 } })),
+    ).toBe("The portal is still locked. Finish the goal to open it.");
+    // A condition with no count to reach gets the general hint.
+    const fewer = islandWith({
+      operand: { type: "variable", name: "crystals" },
+      comparison: "lt",
+      value: 2,
+    });
+    const [fewerGate] = portalGates(fewer);
+    expect(
+      portalGateHint(fewerGate, fewer, { variables: { crystals: 3 } }),
+    ).toBe("The portal is still locked. Finish the goal to open it.");
+    // Legacy portals wait for every collectible.
+    const legacy = { entities: fixtureEntities() as Entity[] };
+    const [legacyGate] = portalGates(legacy);
+    expect(
+      portalGateHint(legacyGate, legacy, {
+        collected: ["crystal-0", "crystal-1"],
+      }),
+    ).toBe("Collect 3 more crystals to open the portal.");
   });
 
   it("names variables in sentence case", () => {
