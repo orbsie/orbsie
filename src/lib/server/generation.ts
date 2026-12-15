@@ -1268,7 +1268,9 @@ export async function generateCommands({
         ...(directOpenAI ? { cache: "no-store", redirect: "error" } : {}),
       });
     } catch (error) {
-      if (directOpenAI && !requestSignal.aborted) throw providerFailure(502);
+      // An unreachable provider is a provider failure for every connection;
+      // an aborted request keeps its abort reason.
+      if (!requestSignal.aborted) throw providerFailure(502);
       throw error;
     }
   }

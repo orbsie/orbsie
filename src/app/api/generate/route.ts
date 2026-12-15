@@ -622,9 +622,8 @@ export async function POST(request: Request) {
     // 401/403) or an unreachable provider produced nothing; a client abort or
     // the request deadline never qualifies. Keep the provider's response if
     // reconciliation fails, and omit a stale remaining-count header.
-    // fetch() reports an unreachable provider as a TypeError ("fetch failed").
-    const freeProviderFailed =
-      e instanceof GenerationProviderError || e instanceof TypeError;
+    // generateCommands reports an unreachable provider as a provider error.
+    const freeProviderFailed = e instanceof GenerationProviderError;
     if (freeProviderFailed && !generationSignal.aborted)
       await refundLegacyPrompt();
     if (authoringAdmission) await authoringAdmission.fail(e);

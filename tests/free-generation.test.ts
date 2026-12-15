@@ -63,6 +63,10 @@ import { POST } from "../src/app/api/generate/route";
 import { requireGenerationModel } from "../src/lib/server/model-preflight";
 import { GET as getTrial } from "../src/app/api/trial/route";
 import { TrialExhausted } from "../src/lib/server/trial";
+import {
+  generateCommands,
+  GenerationProviderError,
+} from "../src/lib/server/generation";
 import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-config";
 beforeEach(() => {
   // Continuation and provider-specific fixtures explicitly use Flash.
@@ -1521,6 +1525,35 @@ it.each([429, 500, 401])(
     expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("3");
   },
 );
+
+it("reports an unreachable OpenRouter provider as a provider error and refunds once", async () => {
+  useSponsoredFlash();
+  quota.refund.mockResolvedValueOnce(3);
+  const upstream = vi.fn(async () => {
+    throw new TypeError("fetch failed");
+  });
+  vi.stubGlobal("fetch", upstream);
+  await expect(
+    generateCommands({
+      provider: "openrouter",
+      model: DEEPSEEK_FLASH_1017_MODEL,
+      key: "private-synthetic-openrouter-key",
+      prompt: "A tiny orb",
+      project: blankProject(),
+      signal: new AbortController().signal,
+      keepaliveIntervalMs: 0,
+    }),
+  ).rejects.toBeInstanceOf(GenerationProviderError);
+
+  const response = await POST(request());
+
+  expect(response.status).toBe(503);
+  expect(quota.refund).toHaveBeenCalledOnce();
+  expect(await response.json()).toMatchObject({
+    code: "FREE_PROVIDER_UNAVAILABLE",
+    error: expect.stringMatching(/wasn't counted/),
+  });
+});
 
 it("refunds a sponsored stream that fails before any command", async () => {
   useSponsoredFlash();
