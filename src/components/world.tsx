@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
   Component,
+  memo,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -165,6 +166,7 @@ import {
   formationProxyVisualBounds,
   reconcileFormationProxyHandoffs,
   releaseFormationProxyHandoffs,
+  playbackResidencyNeedsCommit,
   selectFormationResidencyPresentation,
   type FormationProxyHandoffs,
   type FormationProxyVisualBounds,
@@ -2541,6 +2543,12 @@ function FormationProxy({
   );
 }
 
+/**
+ * The Scene re-renders on each residency change; a dense world has about a
+ * hundred proxies whose props did not change, so they skip that render.
+ */
+const MemoizedFormationProxy = memo(FormationProxy);
+
 function Player({
   session,
   resume,
@@ -3274,6 +3282,39 @@ function updateGameplayRenderVisibility(
   }
 }
 
+type FormationResidencyView = Readonly<{
+  visibleIds: ReadonlySet<string>;
+  /** Visible objects tall enough on screen that a proxy box would show. */
+  prominentIds: ReadonlySet<string>;
+}>;
+
+function prominentFormationIds(
+  visibleIds: ReadonlySet<string>,
+  proxyBoundsByEntity: ReadonlyMap<
+    string,
+    FormationProxyVisualBounds | undefined
+  >,
+  navigation: WorldNavigationProjectState["navigation"],
+  viewportHeight: number,
+): ReadonlySet<string> {
+  const prominent = new Set<string>();
+  const viewer = worldNavigationCameraPose(navigation).position;
+  for (const id of visibleIds) {
+    const bounds = proxyBoundsByEntity.get(id);
+    if (
+      bounds &&
+      formationProjectedSizePx(
+        bounds,
+        viewer,
+        ORB_LANDING_FOV,
+        viewportHeight,
+      ) >= FORMATION_PROMINENT_PROJECTED_PX
+    )
+      prominent.add(id);
+  }
+  return prominent;
+}
+
 /** Use the same settled navigation pose and projection as the WebGL camera. */
 export function visibleWebGLNavigationEntityIds(
   project: Project,
@@ -3658,67 +3699,66 @@ function Scene({
     residentIds: new Set<string>(),
   });
   const residencyFocus = playing ? playbackResidencyFocus : navigation.target;
-  const residencyNavigation = useMemo(
-    () =>
-      worldNavigationFollowState(navigation, residencyFocus, {
-        width: size.width,
-        height: size.height,
-      }),
-    [navigation, residencyFocus, size.height, size.width],
-  );
   const allEntityIds = useMemo(
     () => new Set(entities.map((entity) => entity.id)),
     [entities],
   );
-  const residencyVisibleIds = useMemo(() => {
-    if (playing)
-      return visibleWebGLNavigationEntityIds(
+  // What play residency sees from the follow camera at a focus.
+  const playbackResidencyView = useCallback(
+    (focus: WorldNavigationVec3): FormationResidencyView => {
+      const follow = worldNavigationFollowState(navigation, focus, {
+        width: size.width,
+        height: size.height,
+      });
+      const visibleIds = visibleWebGLNavigationEntityIds(
         project,
         boundsByEntity,
-        residencyNavigation,
+        follow,
         size.width,
         size.height,
       );
-    return visibleEntityIds ?? allEntityIds;
-  }, [
-    boundsByEntity,
-    entities,
-    allEntityIds,
-    playing,
-    project,
-    residencyNavigation,
-    size.height,
-    size.width,
-    visibleEntityIds,
-  ]);
-  // Visible objects tall enough on screen that a proxy box would show.
-  const residencyProminentIds = useMemo(() => {
-    const prominent = new Set<string>();
-    const viewer = worldNavigationCameraPose(
-      playing ? residencyNavigation : navigation,
-    ).position;
-    for (const id of residencyVisibleIds) {
-      const bounds = proxyBoundsByEntity.get(id);
-      if (
-        bounds &&
-        formationProjectedSizePx(
-          bounds,
-          viewer,
-          ORB_LANDING_FOV,
+      return {
+        visibleIds,
+        prominentIds: prominentFormationIds(
+          visibleIds,
+          proxyBoundsByEntity,
+          follow,
           size.height,
-        ) >= FORMATION_PROMINENT_PROJECTED_PX
-      )
-        prominent.add(id);
-    }
-    return prominent;
+        ),
+      };
+    },
+    [
+      boundsByEntity,
+      navigation,
+      project,
+      proxyBoundsByEntity,
+      size.height,
+      size.width,
+    ],
+  );
+  const residencyView = useMemo<FormationResidencyView>(() => {
+    if (playing) return playbackResidencyView(playbackResidencyFocus);
+    const visibleIds = visibleEntityIds ?? allEntityIds;
+    return {
+      visibleIds,
+      prominentIds: prominentFormationIds(
+        visibleIds,
+        proxyBoundsByEntity,
+        navigation,
+        size.height,
+      ),
+    };
   }, [
+    allEntityIds,
     navigation,
+    playbackResidencyFocus,
+    playbackResidencyView,
     playing,
     proxyBoundsByEntity,
-    residencyNavigation,
-    residencyVisibleIds,
     size.height,
+    visibleEntityIds,
   ]);
+  const residencyVisibleIds = residencyView.visibleIds;
   const [residentCeiling] = useState(() =>
     formationResidentCeiling({
       coarsePointer: matchMedia("(pointer: coarse)").matches,
@@ -3726,36 +3766,70 @@ function Scene({
         .deviceMemory,
     }),
   );
-  const residencyPresentation = useMemo(
-    () =>
+  const selectResidency = useCallback(
+    (
+      focus: WorldNavigationVec3,
+      view: FormationResidencyView,
+      previousResidentIds: ReadonlySet<string> | undefined,
+    ) =>
       selectFormationResidencyPresentation({
         candidates: residencyCandidates,
-        focus: residencyFocus,
-        visibleIds: residencyVisibleIds,
-        prominentIds: residencyProminentIds,
+        focus,
+        visibleIds: view.visibleIds,
+        prominentIds: view.prominentIds,
         hardMaxResidents: residentCeiling,
         requiredFullIds: resolvedScene?.attachmentFormationIds,
         selectedId,
-        previousResidentIds:
-          previousResidentScope.current.projectId === projectId
-            ? previousResidentScope.current.residentIds
-            : undefined,
+        previousResidentIds,
         enabled: phase === "editing" && (playing || navigationEnabled),
       }),
     [
       navigationEnabled,
       phase,
       playing,
-      projectId,
       residencyCandidates,
-      residencyFocus,
-      residencyProminentIds,
-      residencyVisibleIds,
       residentCeiling,
       resolvedScene,
       selectedId,
     ],
   );
+  const residencyPresentation = useMemo(
+    () =>
+      selectResidency(
+        residencyFocus,
+        residencyView,
+        previousResidentScope.current.projectId === projectId
+          ? previousResidentScope.current.residentIds
+          : undefined,
+      ),
+    [projectId, residencyFocus, residencyView, selectResidency],
+  );
+  // Play probes each new follow focus off the React path and re-renders the
+  // Scene only when that would turn an on-screen proxy box into its model,
+  // or after a long move.
+  const playbackResidencyNeedsRender = useRef<
+    (focus: WorldNavigationVec3) => boolean
+  >(() => true);
+  useLayoutEffect(() => {
+    playbackResidencyNeedsRender.current = (focus) => {
+      const view = playbackResidencyView(focus);
+      return playbackResidencyNeedsCommit(
+        selectResidency(focus, view, residencyPresentation.residentIds),
+        residencyPresentation,
+        view.prominentIds,
+        Math.hypot(
+          focus[0] - residencyFocus[0],
+          focus[1] - residencyFocus[1],
+          focus[2] - residencyFocus[2],
+        ),
+      );
+    };
+  }, [
+    playbackResidencyView,
+    residencyFocus,
+    residencyPresentation,
+    selectResidency,
+  ]);
   // Mounted with the first lit entity and kept: the fixed light count then
   // never changes a program key as lamps form, hide, go proxy or are taken.
   const hasEntityLights = entities.some(({ light }) => light);
@@ -3769,6 +3843,18 @@ function Scene({
   // while an asset lease loads (the software renderer's displayed-lease rule).
   const [proxyHandoffs, setProxyHandoffs] = useState<FormationProxyHandoffs>(
     () => ({ projectId, startedAt: new Map() }),
+  );
+  const asyncFormationIds = useMemo(
+    () =>
+      new Set(
+        entities
+          .filter(
+            ({ geometry }) =>
+              geometry?.kind === "asset" || geometry?.kind === "generated",
+          )
+          .map(({ id }) => id),
+      ),
+    [entities],
   );
   const [handoffPresentation, setHandoffPresentation] = useState({
     projectId,
@@ -3786,6 +3872,7 @@ function Scene({
             : undefined,
         residentIds: residencyPresentation.residentIds,
         nowMs: performance.now(),
+        asyncIds: asyncFormationIds,
       }),
     );
   }
@@ -4379,7 +4466,8 @@ function Scene({
       );
       if (nextFocus !== playbackResidencyFocusRef.current) {
         playbackResidencyFocusRef.current = nextFocus;
-        setPlaybackResidencyFocus(nextFocus);
+        if (playbackResidencyNeedsRender.current(nextFocus))
+          setPlaybackResidencyFocus(nextFocus);
       }
     }
     gameplayVisibility.ready = false;
@@ -4697,7 +4785,7 @@ function Scene({
               resolvedScene
             )
               return (
-                <FormationProxy
+                <MemoizedFormationProxy
                   key={`${projectId}/${e.id}`}
                   entity={e}
                   paletteColor={paletteColor}
@@ -4748,7 +4836,7 @@ function Scene({
             const visualBounds = proxyBoundsByEntity.get(id);
             if (!e || !visualBounds || !resolvedScene) return null;
             return (
-              <FormationProxy
+              <MemoizedFormationProxy
                 key={`${projectId}/${id}/handoff`}
                 entity={e}
                 paletteColor={paletteColorForEntity(

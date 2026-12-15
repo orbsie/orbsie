@@ -12,6 +12,8 @@ import {
   reconcileFormationProxyHandoffs,
   releaseFormationProxyHandoffs,
   playbackFormationResidencyFocusCell,
+  PLAYBACK_RESIDENCY_COMMIT_DISTANCE,
+  playbackResidencyNeedsCommit,
   selectFormationResidencyPresentation,
   type FormationResidencyPresentationCandidate,
 } from "../src/lib/formation-residency-presentation";
@@ -340,6 +342,61 @@ describe("formation residency presentation", () => {
     );
   });
 
+  it("re-renders play only to replace an on-screen box or after a long move", () => {
+    // 120 objects along a 240 m road; the player walks along it.
+    const candidates = Array.from({ length: 120 }, (_, index) =>
+      completedCandidate(`stone-${String(index).padStart(3, "0")}`, index * 2),
+    );
+    const select = (
+      focusX: number,
+      prominentIds: ReadonlySet<string> = new Set(),
+      previousResidentIds?: ReadonlySet<string>,
+    ) =>
+      selectFormationResidencyPresentation({
+        candidates,
+        focus: [focusX, 0, 0],
+        visibleIds: prominentIds,
+        prominentIds,
+        previousResidentIds,
+        enabled: true,
+      });
+    const shown = select(0);
+    expect(shown.proxyIds.has("stone-100")).toBe(true);
+    const none = new Set<string>();
+    // A short step that only reshuffles off-screen residents waits.
+    const step = select(
+      PLAYBACK_RESIDENCY_REFRESH_DISTANCE,
+      none,
+      shown.residentIds,
+    );
+    expect(playbackResidencyNeedsCommit(step, shown, none, 4)).toBe(false);
+    // A proxy that is now large on screen is promoted at once.
+    const onScreen = new Set(["stone-100"]);
+    const ahead = select(4, onScreen, shown.residentIds);
+    expect(ahead.residentIds.has("stone-100")).toBe(true);
+    expect(playbackResidencyNeedsCommit(ahead, shown, onScreen, 4)).toBe(true);
+    // Far travel changes the residents: refreshed after a long move only.
+    const far = select(160, none, shown.residentIds);
+    expect(playbackResidencyNeedsCommit(far, shown, none, 24)).toBe(false);
+    expect(
+      playbackResidencyNeedsCommit(
+        far,
+        shown,
+        none,
+        PLAYBACK_RESIDENCY_COMMIT_DISTANCE,
+      ),
+    ).toBe(true);
+    // Nothing changed: a long move alone renders nothing.
+    expect(
+      playbackResidencyNeedsCommit(
+        select(0, none, shown.residentIds),
+        shown,
+        none,
+        PLAYBACK_RESIDENCY_COMMIT_DISTANCE * 2,
+      ),
+    ).toBe(false);
+  });
+
   it("passes prominence and the hard ceiling through to residency", () => {
     const candidates = Array.from({ length: 60 }, (_, index) =>
       completedCandidate(`tree-${String(index).padStart(2, "0")}`, index),
@@ -367,6 +424,26 @@ describe("formation residency presentation", () => {
     });
     // Only the proxy that was on screen and is now a resident hands off.
     expect([...promoted.startedAt]).toEqual([["tree", 100]]);
+    // A procedural formation draws in its first frame: no handoff, so no
+    // second Scene render to release it.
+    expect(
+      reconcileFormationProxyHandoffs(empty, {
+        projectId: "world",
+        shownProxyIds: new Set(["tree", "rock"]),
+        residentIds: new Set(["tree", "rock"]),
+        nowMs: 100,
+        asyncIds: new Set(["rock"]),
+      }).startedAt,
+    ).toEqual(new Map([["rock", 100]]));
+    expect(
+      reconcileFormationProxyHandoffs(empty, {
+        projectId: "world",
+        shownProxyIds: new Set(["tree"]),
+        residentIds: new Set(["tree"]),
+        nowMs: 100,
+        asyncIds: new Set(),
+      }),
+    ).toBe(empty);
     // Unchanged inputs keep the same object, so no render loop starts.
     expect(
       reconcileFormationProxyHandoffs(promoted, {

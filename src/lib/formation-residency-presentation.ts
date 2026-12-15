@@ -258,6 +258,41 @@ export function selectFormationResidencyPresentation(
   };
 }
 
+function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>) {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const id of a) if (!b.has(id)) return false;
+  return true;
+}
+
+/** Play refreshes residency for housekeeping after this much travel. */
+export const PLAYBACK_RESIDENCY_COMMIT_DISTANCE = 32;
+
+/**
+ * Whether play must re-render the Scene for a new follow focus. Scene
+ * renders are costly, so only an on-screen improvement is urgent: a proxy
+ * box that is prominent from the new view becoming its model. Every other
+ * difference (off-screen promotions, demotions that free memory) waits
+ * until the focus is PLAYBACK_RESIDENCY_COMMIT_DISTANCE from the one shown.
+ * The shown presentation already respects the hard ceiling, so waiting
+ * never exceeds it.
+ */
+export function playbackResidencyNeedsCommit(
+  next: FormationResidencyPresentation,
+  shown: FormationResidencyPresentation,
+  nextProminentIds: ReadonlySet<string>,
+  travelled: number,
+): boolean {
+  for (const id of next.residentIds)
+    if (shown.proxyIds.has(id) && nextProminentIds.has(id)) return true;
+  if (travelled < PLAYBACK_RESIDENCY_COMMIT_DISTANCE) return false;
+  return !(
+    sameIds(next.fullFormationIds, shown.fullFormationIds) &&
+    sameIds(next.residentIds, shown.residentIds) &&
+    sameIds(next.proxyIds, shown.proxyIds)
+  );
+}
+
 /** A promoted proxy is released after this long even if nothing reports. */
 export const FORMATION_PROXY_HANDOFF_TIMEOUT_MS = 10_000;
 
@@ -282,6 +317,12 @@ export function reconcileFormationProxyHandoffs(
     shownProxyIds: ReadonlySet<string> | undefined;
     residentIds: ReadonlySet<string>;
     nowMs: number;
+    /**
+     * Entities whose formation loads its geometry after mounting (asset
+     * leases). Others draw in their first frame and need no handoff, which
+     * would only cost a second Scene render. Omitted: every entity.
+     */
+    asyncIds?: ReadonlySet<string>;
   }>,
 ): FormationProxyHandoffs {
   if (current.projectId !== options.projectId)
@@ -293,7 +334,11 @@ export function reconcileFormationProxyHandoffs(
       next.delete(id);
     }
   for (const id of options.shownProxyIds ?? [])
-    if (options.residentIds.has(id) && !current.startedAt.has(id)) {
+    if (
+      options.residentIds.has(id) &&
+      !current.startedAt.has(id) &&
+      (options.asyncIds?.has(id) ?? true)
+    ) {
       next ??= new Map(current.startedAt);
       next.set(id, options.nowMs);
     }
