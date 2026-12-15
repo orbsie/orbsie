@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from "react";
 import { createRoot } from "react-dom/client";
+import { useStore } from "zustand";
 import { z } from "zod";
 import { MAX_BROWSER_MODEL_MATERIAL_SLOTS } from "../lib/browser-modeling-materials";
 import World from "../components/world";
@@ -8,14 +9,18 @@ import { projectSchema } from "../lib/protocol";
 import "./player.css";
 import { configureGeneratedGeometryResolver } from "../lib/use-generated-geometry";
 import {
-  beginPlayerPointerInput,
-  endPlayerPointerInput,
-} from "../lib/player-input";
+  TouchControls,
+  type TouchMovementLabels,
+} from "../components/touch-controls";
 import {
   generatedModelPath,
   MAX_GENERATED_MODEL_BYTES,
 } from "../lib/generated-models";
-import { playerControlsHelp, playerSpaceControl } from "../lib/player-controls";
+import {
+  collectibleNoun,
+  playerControlsHelp,
+  playerSpaceControl,
+} from "../lib/player-controls";
 import { activeCampaignGuidance, renderedProject } from "../lib/campaign-world";
 import { CampaignObjectives } from "../components/campaign-objectives";
 import { useCampaignPlayback } from "../lib/use-campaign-playback";
@@ -65,7 +70,32 @@ const projectReferencesSchema = z.object({
     .optional(),
   surfaceMaterialIndex: z.unknown().optional(),
 });
+/** A key still held from gameplay must not activate a newly focused button. */
+function ignoreHeldKey(event: React.KeyboardEvent) {
+  if (event.repeat) event.preventDefault();
+}
+const PLAYER_TOUCH_LABELS: TouchMovementLabels = {
+  up: "Forward",
+  left: "Left",
+  down: "Back",
+  right: "Right",
+};
 const MAX_PROJECT_BYTES = 4 * 1024 * 1024;
+const FILE_PROTOCOL_MESSAGE =
+  "This game must be served over http. Open a terminal in this folder, run npx serve, and open the address it prints.";
+
+/** Bytes of world files read so far, for the loading status. */
+let loadedWorldBytes = 0;
+const loadedBytesListeners = new Set<(bytes: number) => void>();
+function addLoadedWorldBytes(bytes: number) {
+  loadedWorldBytes += bytes;
+  for (const listener of loadedBytesListeners) listener(loadedWorldBytes);
+}
+function formatBytes(bytes: number) {
+  return bytes < 1024 * 1024
+    ? `${Math.max(1, Math.round(bytes / 1024))} KB`
+    : `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
 const MAX_CATALOG_BYTES = 2 * 1024 * 1024;
 
 async function readWorldFile(
@@ -91,6 +121,7 @@ async function readWorldFile(
       if (size > maxBytes)
         throw Error("A file in this world exceeds its size limit.");
       chunks.push(value);
+      addLoadedWorldBytes(value.byteLength);
     }
   } catch (error) {
     await reader.cancel().catch(() => undefined);
@@ -177,6 +208,26 @@ function PlayerApp() {
   const campaignComplete = campaignProgress?.status === "completed";
   const nextLevel = campaignProgress?.nextLevel;
   const spaceControl = playerSpaceControl(playProject);
+  const collectible = collectibleNoun(playProject.entities);
+  const lossCountdownName = useStore(
+    countdownHud,
+    (state) => state.lossCountdownName,
+  );
+  // Standalone players cannot build missing levels; a partial campaign ends.
+  const campaignEndsEarly = Boolean(
+    intermission && nextLevel && !nextLevel.ready,
+  );
+  const resultOpen =
+    intermission || campaignComplete || s.lost || (s.won && !campaignProgress);
+  const resultAction = useRef<HTMLButtonElement>(null);
+  const [framed] = useState(() => {
+    try {
+      return window.self !== window.top;
+    } catch {
+      return true;
+    }
+  });
+  const [loadedBytes, setLoadedBytes] = useState(loadedWorldBytes);
   const [error, setError] = useState("");
   const [graphicsError, setGraphicsError] = useState("");
   const [graphicsHelpVisible, setGraphicsHelpVisible] = useState(false);
@@ -228,7 +279,24 @@ function PlayerApp() {
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   );
   useEffect(() => {
+    loadedBytesListeners.add(setLoadedBytes);
+    return () => {
+      loadedBytesListeners.delete(setLoadedBytes);
+    };
+  }, []);
+  useEffect(() => {
+    if (!resultOpen) return;
+    resultAction.current?.focus({ preventScroll: true });
+  }, [resultOpen, intermission, nextLevel?.ready]);
+  useEffect(() => {
+    if (s.project.title) document.title = `${s.project.title} — Orbsie`;
+  }, [s.project.title]);
+  useEffect(() => {
     const controller = new AbortController();
+    if (location.protocol === "file:") {
+      setError(FILE_PROTOCOL_MESSAGE);
+      return;
+    }
     loadStandaloneProject(controller.signal)
       .then(async (project) => {
         const opened = await s.load(
@@ -268,6 +336,7 @@ function PlayerApp() {
         className="canvas gameplay-region"
         role="region"
         aria-label={objectInspection ? "Model view" : "Gameplay area"}
+        data-playing={s.playing && !objectInspection ? "" : undefined}
         tabIndex={-1}
       >
         {loaded && (
@@ -303,8 +372,13 @@ function PlayerApp() {
         )}
       </div>
       <header>
-        <a href="https://orbsie.com">◉ orbsie</a>
-        <span>{s.project.title}</span>
+        {/* A share page frames the game with its own title and brand. */}
+        {!framed && (
+          <>
+            <a href="https://orbsie.com">◉ orbsie</a>
+            <span>{s.project.title}</span>
+          </>
+        )}
         {!objectInspection && <button onClick={resetGame}>↻ Restart</button>}
       </header>
       {graphicsError && graphicsHelpVisible ? (
@@ -321,7 +395,19 @@ function PlayerApp() {
         </div>
       ) : (
         (!ready || error) && (
-          <div className="message">{error || "Opening your little world…"}</div>
+          <div className="message" role={error ? "alert" : "status"}>
+            {error || (
+              <>
+                Opening your little world…
+                {loadedBytes > 0 && (
+                  // Visual progress only, so screen readers are not flooded.
+                  <span className="message-progress" aria-hidden="true">
+                    {formatBytes(loadedBytes)} loaded
+                  </span>
+                )}
+              </>
+            )}
+          </div>
         )
       )}
       {showHud && (
@@ -346,11 +432,13 @@ function PlayerApp() {
             <div className="score">
               {playProject.game ? (
                 `Score: ${s.gameScore}`
-              ) : (
+              ) : collectibles.length ? (
                 <>
                   ◆ {collectibles.filter((e) => s.score.includes(e.id)).length}{" "}
                   / {collectibles.length}
                 </>
+              ) : (
+                "Explore freely"
               )}
             </div>
             <GameCountdownHud store={countdownHud} />
@@ -368,46 +456,40 @@ function PlayerApp() {
       {!objectInspection && (
         <>
           <footer>{playerControlsHelp(playProject, touchDevice)}</footer>
-          <div className="controls">
-            {["w", "a", "s", "d", " "]
-              .filter((key) => key !== " " || spaceControl)
-              .map((key, i) => (
-                <button
-                  key={key}
-                  aria-label={
-                    key === " "
-                      ? spaceControl
-                      : ["Forward", "Left", "Back", "Right"][i]
-                  }
-                  data-player-action={key === " " ? "" : undefined}
-                  onPointerDown={(e) => beginPlayerPointerInput(e, key)}
-                  onPointerUp={(e) => endPlayerPointerInput(e, key)}
-                  onPointerCancel={(e) => endPlayerPointerInput(e, key)}
-                  onLostPointerCapture={(e) => endPlayerPointerInput(e, key)}
-                >
-                  {
-                    ["↑", "←", "↓", "→", spaceControl === "Action" ? "✦" : "↗"][
-                      i
-                    ]
-                  }
-                </button>
-              ))}
-          </div>
+          {touchDevice && (
+            <TouchControls
+              className="controls"
+              controller={
+                playProject.game?.controller?.type === "grid"
+                  ? "dpad"
+                  : "stick"
+              }
+              action={spaceControl}
+              labels={PLAYER_TOUCH_LABELS}
+            />
+          )}
         </>
       )}
-      {(intermission ||
-        campaignComplete ||
-        s.lost ||
-        (s.won && !campaignProgress)) && (
-        <div className="win">
-          <h1>
-            {intermission
-              ? `${campaignProgress.label} complete`
-              : campaignComplete
-                ? "Campaign complete"
-                : s.lost
-                  ? "Try another adventure"
-                  : "Adventure complete"}
+      {resultOpen && (
+        <div
+          className="win"
+          role="alertdialog"
+          aria-modal="true"
+          aria-labelledby="player-result-title"
+          aria-describedby="player-result-detail"
+        >
+          <h1 id="player-result-title">
+            {campaignEndsEarly
+              ? "Campaign complete — more levels coming"
+              : intermission
+                ? `${campaignProgress.label} complete`
+                : campaignComplete
+                  ? "Campaign complete"
+                  : s.lost
+                    ? lossCountdownName
+                      ? "Out of time — try again?"
+                      : "Try another adventure"
+                    : "Adventure complete"}
           </h1>
           {s.lost && (
             <GameCountdownLossReason
@@ -415,22 +497,26 @@ function PlayerApp() {
               program={playProject.game}
             />
           )}
-          <p>
+          <p id="player-result-detail">
             {playProject.game
               ? `Final score: ${s.gameScore}`
-              : "You found every crystal and made it home."}
+              : `You found every ${collectible.one} and made it home.`}
           </p>
-          {intermission &&
-            nextLevel &&
-            (nextLevel.ready ? (
-              <button onClick={continueCampaign}>
-                Continue to {nextLevel.label}
-              </button>
-            ) : (
-              <p role="status">{nextLevel.label} is pending.</p>
-            ))}
+          {intermission && nextLevel?.ready && (
+            <button
+              ref={resultAction}
+              onKeyDown={ignoreHeldKey}
+              onClick={continueCampaign}
+            >
+              Continue to {nextLevel.label}
+            </button>
+          )}
           {(!intermission || !nextLevel?.ready) && (
-            <button onClick={resetGame}>
+            <button
+              ref={resultAction}
+              onKeyDown={ignoreHeldKey}
+              onClick={resetGame}
+            >
               {intermission
                 ? `Replay ${campaignProgress.label}`
                 : campaignComplete

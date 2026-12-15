@@ -172,9 +172,35 @@ async function layoutSnapshot(page) {
             top: box.top,
             right: box.right,
             bottom: box.bottom,
+            width: box.width,
+            height: box.height,
           };
         },
       ),
+      smallTargets: [
+        ...document.querySelectorAll("button, a[href], [role=button]"),
+      ]
+        .map((element) => {
+          const box = element.getBoundingClientRect();
+          return {
+            label:
+              element.getAttribute("aria-label") ||
+              element.textContent.trim().slice(0, 30),
+            width: box.width,
+            height: box.height,
+          };
+        })
+        .filter(
+          ({ width, height }) =>
+            width > 0 && height > 0 && (width < 43.5 || height < 43.5),
+        ),
+      gestures: {
+        canvas: getComputedStyle(
+          document.querySelector(".canvas canvas") ?? document.body,
+        ).touchAction,
+        html: getComputedStyle(document.documentElement).overscrollBehavior,
+        body: getComputedStyle(document.body).overscrollBehavior,
+      },
       help: document.querySelector("footer")?.textContent ?? "",
       safeArea: Object.fromEntries(
         ["top", "right", "bottom", "left"].map((side) => [
@@ -222,6 +248,16 @@ function assertTouchLayout(layout, label, safeInsets = null) {
     assert(button.left >= 0 && button.right <= layout.viewport.width);
     assert(button.top >= 0 && button.bottom <= layout.viewport.height);
   }
+  assert.deepEqual(
+    layout.smallTargets,
+    [],
+    `${label}: touch targets smaller than 44x44 CSS pixels.`,
+  );
+  assert.deepEqual(
+    layout.gestures,
+    { canvas: "none", html: "none", body: "none" },
+    `${label}: browser gestures can still scroll or zoom the game.`,
+  );
   assert.match(layout.help, /Use the controls below to move and jump/);
   assert(!/W A S D|Arrow keys|Space to jump/.test(layout.help));
   assert(!/Click flowers to bloom/.test(layout.help));
@@ -358,11 +394,27 @@ async function verifyCountdownTouch(
     assert.deepEqual(await finalLine(), { lines: 2, clipped: true });
   }
   const box = await list.boundingBox();
-  const controls = await page.locator(".controls").boundingBox();
-  assert(box && controls && box.height > 0, "Countdowns lack a touch area.");
+  const controls = await page
+    .locator(".controls > *")
+    .evaluateAll((elements) =>
+      elements.map((element) => {
+        const { left, top, right, bottom } = element.getBoundingClientRect();
+        return { left, top, right, bottom };
+      }),
+    );
   assert(
-    box.y + box.height <= controls.y,
-    "The countdown list overlaps the touch controls.",
+    box && controls.length && box.height > 0,
+    `Countdowns lack a touch area: ${JSON.stringify({ box, controls })}`,
+  );
+  const listRect = {
+    left: box.x,
+    top: box.y,
+    right: box.x + box.width,
+    bottom: box.y + box.height,
+  };
+  assert(
+    controls.every((control) => !overlaps(listRect, control)),
+    `The countdown list overlaps the touch controls: ${JSON.stringify({ listRect, controls })}`,
   );
   await list.evaluate((element) => {
     element.addEventListener(
@@ -533,11 +585,19 @@ async function runMode(browser, origin, mode, report, projectSha256) {
       await page.getByRole("button", { name: /Restart/ }).click();
       await expect(page.locator(".score")).toHaveText("Score: 0");
       await touchButton(page, cdp, "Forward");
-      await expect(page.locator(".win")).toContainText("Final score: 0");
+      const result = page.getByRole("alertdialog");
+      await expect(result).toContainText("Adventure complete");
+      await expect(result).toContainText("Final score: 0");
+      await expect(
+        result.getByRole("button", { name: "Play again" }),
+      ).toBeFocused();
       await page.getByRole("button", { name: /Restart/ }).click();
       await expect(page.locator(".score")).toHaveText("Score: 0");
       await touchButton(page, cdp, "Left");
-      await expect(page.locator(".win")).toContainText("Try another adventure");
+      await expect(result).toContainText("Try another adventure");
+      await expect(
+        result.getByRole("button", { name: "Play again" }),
+      ).toBeFocused();
       const finalLayout = await layoutSnapshot(page);
       assertTouchLayout(finalLayout, `${label} final`, scenario.insets);
       await page.screenshot({
