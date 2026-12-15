@@ -995,6 +995,14 @@ describe("requests about how the selected object moves", () => {
     "make it bounce",
     "Make the moving platform faster",
     "make it stop moving",
+    // A word that names the object does not hide the request.
+    "Make the red platform slower",
+    "Make the slow platform faster",
+    "make the platform slow down",
+    "Give it a fast spin",
+    "Paint it red, make it spin",
+    "Keep it pink, make it spin",
+    "Make it pink and fast",
   ])("lets “%s” change the selection’s behavior", (prompt) => {
     const scope = deriveAuthoringEditScope(prompt, "platform-1", island());
     expect(scope).toMatchObject({
@@ -1019,9 +1027,24 @@ describe("requests about how the selected object moves", () => {
     "make it turn pink",
     "make it solid blue",
     "Keep it moving and make it taller",
+    // Look-only requests that mention motion to name the object or the pace.
+    "Make the slow platform pink",
+    "Make the fast platform pink",
+    "Make the bouncy platform pink",
+    "Make the static platform blue",
+    "Make the solid platform blue",
+    "Give it a fast red stripe",
+    "Make it pink, fast",
+    "Make it pink fast",
+    "Make it pink, keep it moving",
+    "Make it pink while keeping it moving",
+    "Make the slow platform bigger",
+    "Move it left, slowly",
   ])("keeps “%s” from changing behavior", (prompt) => {
     const scope = deriveAuthoringEditScope(prompt, "platform-1", island());
     expect(scope).toMatchObject({ kind: "selected", allowBehavior: false });
+    // Nor may it change the object's motion in the game program.
+    expect(scope.kind === "selected" && [...scope.gameActions]).toEqual([]);
     const baseline = island();
     const run = transaction(baseline, prompt, "platform-1");
     expect(() => run.apply(slower)).toThrow(UnrequestedBehaviorError);

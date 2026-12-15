@@ -170,6 +170,18 @@ const pairedMotion =
 // A motion word naming the object ("the moving platform") is not a request.
 const motionModifier =
   /\b((?:the|this|that|these|those|a|an|my|each|every|all|both|other)\s+(?:[a-z]+\s+)?)(?:moving|spinning|rotating|turning|floating|hovering|bobbing|swaying|wobbling|orbiting|patrolling|drifting|pulsing|bouncing|rolling|swinging|flying|jumping|dancing)\s+(?=[a-z])/gi;
+// Nor is a pace, play or look word before a noun: "the slow platform",
+// "a fast red stripe", "the red platform". A word after the noun still asks
+// ("make the platform slow down", "make the platform fast again").
+const describingWord =
+  /\b((?:the|this|that|these|those|a|an|my|each|every|all|both|other)\s+(?:[a-z]+\s+)?)(?:slow|fast|quick|speedy|bouncy|static|stationary|solid|collect[ia]ble|red|orange|yellow|green|teal|blue|pink|purple|white|black|gr[ae]y|beige|gold(?:en)?|silver|glossy|matte|shiny|metallic|wooden|brass|bronze|copper|ceramic|chrome|marble)\s+(?=[a-z])(?!(?:and|or|but|as|than|to|too|so|for|with|while|when|until|like|by|in|on|at|from|of|again|enough|instead|now|please|down|up|around|round|away|off|out|over)\b|[a-z]+ly\b)/gi;
+// A motion verb right after the object: "make it spin", "have the platform
+// float". In a request about the object's look only this asks for motion.
+const motionVerbFirst =
+  /^(?:please\s+)?(?:(?:make|have|let|get)\s+(?:it|this|that|them|these|those|(?:the|this|that|these|those|my|each|every|all|both)(?:\s+[a-z]+){1,3})\s+(?:also\s+)?)?(?:mov(?:e|es|ing)|spin(?:s|ning)?|rotat(?:e|es|ing)|float(?:s|ing)?|hover(?:s|ing)?|bob(?:s|bing)?|sway(?:s|ing)?|wobbl(?:e|es|ing)|orbit(?:s|ing)?|patrol(?:s|ling)?|drift(?:s|ing)?|puls(?:e|es|ing)|jump(?:s|ing)?|fly|flies|flying|roll(?:s|ing)?|swing(?:s|ing)?|shak(?:e|es|ing)|wiggl(?:e|es|ing)|danc(?:e|es|ing)|bounc(?:e|es|ing)|animat(?:e|es|ing))\b/i;
+// ", fast" or ", slowly" after a request says how to do it, not a new request.
+const mannerOnly =
+  /^(?:(?:very|really|so|real|nice and)\s+)?(?:slowly|quickly|fast|quick|gently|smoothly|asap|now|please|right away|right now|immediately|thanks|thank you)$/i;
 // "Move it left 2 meters", "move it next to the pond", "rotate it 90
 // degrees": a one-time change of place, not a way of moving.
 const placementMove =
@@ -183,18 +195,55 @@ const clauseBoundary = /[.!?;\n]|\b(?:and then|then|and|but)\b/i;
 const preservingClause =
   /^(?:keep|preserve|retain|without|do not|don't|never|avoid)\b/i;
 
+function withoutDescribingWords(text: string) {
+  let request = text;
+  for (let previous = ""; previous !== request; ) {
+    previous = request;
+    request = request
+      .replace(motionModifier, "$1")
+      .replace(describingWord, "$1");
+  }
+  return request;
+}
+
 /**
- * Whether a clause asks to change how an object moves or plays, not where it
- * is or how it looks: "make it spin", "make the middle platform slower",
+ * Whether a request asks to change how an object moves or plays, not where
+ * it is or how it looks: "make it spin", "make the middle platform slower",
  * "make it float up and down". "Move it left 2 meters", "rotate this", "move
- * it next to the pond" and "paint the moving platform red" are not.
+ * it next to the pond", "paint the moving platform red" and "make the slow
+ * platform pink" are not.
  */
-function requestsBehavior(clause: string) {
-  if (directMaterialAction.test(clause)) return false;
-  const request = clause.replace(motionModifier, "$1");
-  if (oscillation.test(request)) return true;
-  if (!behaviorWord.test(request) || placementMove.test(request)) return false;
-  return !imperativePlacement.test(request) || motionManner.test(request);
+function requestsBehavior(instruction: string) {
+  return instruction
+    .replace(pairedMotion, "$1 & $2")
+    .split(clauseBoundary)
+    .some((clause) => {
+      // A one-time move anywhere in the clause keeps the whole clause a
+      // placement: "rotate it slowly, 90 degrees".
+      const placement = placementMove.test(withoutDescribingWords(clause));
+      return clause.split(",").some((text, index) => {
+        const part = text.trim();
+        if (
+          !part ||
+          preservingClause.test(part) ||
+          directMaterialAction.test(part) ||
+          (index > 0 && mannerOnly.test(part))
+        )
+          return false;
+        const request = withoutDescribingWords(part);
+        if (oscillation.test(request)) return true;
+        if (!behaviorWord.test(request) || placement) return false;
+        // "Make it pink fast": a look request asks for motion only with a
+        // motion verb, as in "make it pulse pink".
+        if (
+          materialAction.test(request) &&
+          materialRequest.test(request) &&
+          !motionVerbFirst.test(request)
+        )
+          return false;
+        return !imperativePlacement.test(request) || motionManner.test(request);
+      });
+    });
 }
 const duplicateRequest = /^(?:please\s+)?(?:duplicate|copy|clone)\b/i;
 const removeTarget = /^(?:please\s+)?(?:remove|delete|erase)\s+(?:the\s+)?/i;
@@ -702,13 +751,7 @@ export function deriveAuthoringEditScope(
   }
   // A request about how the object moves may change its behavior and its
   // own motion in the game program, whatever else the request changes.
-  const allowBehavior = instruction
-    .replace(pairedMotion, "$1 & $2")
-    .split(clauseBoundary)
-    .map((clause) => clause.trim())
-    .some(
-      (clause) => !preservingClause.test(clause) && requestsBehavior(clause),
-    );
+  const allowBehavior = requestsBehavior(instruction);
   if (allowBehavior) for (const type of motionActions) gameActions.add(type);
   if (intent !== "material") {
     if (
