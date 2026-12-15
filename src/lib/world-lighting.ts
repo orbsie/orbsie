@@ -17,6 +17,11 @@ export type WorldLightingProfile = {
   catalogReflectionIntensity: number;
   shadowRadius: number;
   softwareExposure: number;
+  /**
+   * How much the WebGL meadow beyond the content's footprint darkens, so
+   * the content stands in a sunlit pool (0 leaves it as is).
+   */
+  terrainStage: number;
   softwareKeyTint?: Rgb;
   fogColor?: string;
   softwareFogColor?: Rgb;
@@ -25,6 +30,12 @@ export type WorldLightingProfile = {
 const DEFAULT_SKY = "#dceee9";
 const DEFAULT_GROUND = "#91b977";
 const NIGHT_LUMINANCE_THRESHOLD = 0.046;
+/**
+ * The meadow beyond the content darkens this much in daylight on a
+ * mid-tone or lighter ground. A night sky or a dark ground (lava, basalt)
+ * takes less, so the outskirts never crush to black.
+ */
+const TERRAIN_STAGE_STRENGTH = 0.6;
 /**
  * Unauthored worlds get a warm sun over a modest fill so lit and shadowed
  * faces read apart. Worlds whose art direction sets light intensities were
@@ -36,8 +47,8 @@ const NIGHT_LUMINANCE_THRESHOLD = 0.046;
 const BALANCE = {
   sunlit: {
     dayKey: "#ffe1b5",
-    ambient: [0.22, 0.24],
-    hemisphere: [0.34, 0.36],
+    ambient: [0.15, 0.17],
+    hemisphere: [0.24, 0.26],
     key: [1.3, 1.75],
     environment: [0.36, 0.4],
     shadowRadius: [2.2, 1.6],
@@ -184,6 +195,10 @@ export function getWorldLighting(
     softwareExposure:
       lerp(0.78, 0.94, daylight) *
       Math.max(0.54, Math.min(1.3, aggregateExposure / defaultExposure)),
+    terrainStage:
+      TERRAIN_STAGE_STRENGTH *
+      daylight *
+      smoothStep(0.02, 0.12, relativeLuminance(groundColor)),
     ...(softwareKeyTint && { softwareKeyTint }),
     ...(authored?.horizon && {
       fogColor: authored.horizon,
@@ -225,6 +240,20 @@ export function terrainHazeRange(
 }
 
 /**
+ * Ground distances outside the content's footprint rectangle over which the
+ * meadow beyond the content darkens: clear under every object and a step
+ * past the footprint, fully darkened most of a content's width further out.
+ */
+export function terrainStageRange(
+  contentRadius: number,
+): [inner: number, outer: number] {
+  const radius =
+    Number.isFinite(contentRadius) && contentRadius > 0 ? contentRadius : 0;
+  const inner = 0.5;
+  return [inner, inner + Math.max(radius * 0.6, 6)];
+}
+
+/**
  * Farthest distance from the camera to any ground point inside a footprint
  * circle (centre on the ground plane), plus `margin`.
  */
@@ -245,6 +274,8 @@ export function contentGroundReach(
 export type ContentFootprint = Readonly<{
   center: readonly [number, number, number];
   radius: number;
+  /** Half the footprint's width along x and z. */
+  halfExtent: readonly [number, number];
 }>;
 
 /**
@@ -275,6 +306,7 @@ export function contentFootprint(
   return {
     center: [(minX + maxX) / 2, 0, (minZ + maxZ) / 2],
     radius: Math.hypot(maxX - minX, maxZ - minZ) / 2,
+    halfExtent: [(maxX - minX) / 2, (maxZ - minZ) / 2],
   };
 }
 

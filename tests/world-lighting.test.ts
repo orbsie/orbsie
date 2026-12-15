@@ -12,6 +12,7 @@ import {
   keyShadowExtent,
   landingGroundBlend,
   terrainHazeRange,
+  terrainStageRange,
 } from "../src/lib/world-lighting";
 import { artDirectionSchema } from "../src/lib/art-direction";
 
@@ -31,6 +32,25 @@ describe("shared world lighting", () => {
     expect(lighting.softwareExposure).toBeLessThanOrEqual(1);
     expect(lighting.softwareExposure).toBeGreaterThan(0.9);
     expect(lighting.catalogReflectionIntensity).toBeGreaterThan(1);
+  });
+
+  it("darkens the meadow beyond the content most in daylight on a mid-tone ground", () => {
+    const day = getWorldLighting("#dceee9", "#91b977").terrainStage;
+    expect(day).toBeCloseTo(0.6, 5);
+    // A night sky and a dark ground (lava, basalt) keep their outskirts out
+    // of black, and dusk takes part of it.
+    expect(getWorldLighting("#111927", "#91b977").terrainStage).toBeLessThan(
+      0.02,
+    );
+    expect(getWorldLighting("#dceee9", "#3a2a2a").terrainStage).toBeLessThan(
+      0.05,
+    );
+    const dusk = getWorldLighting("#4a5a8a", "#91b977").terrainStage;
+    expect(dusk).toBeGreaterThan(0.1);
+    expect(dusk).toBeLessThan(day);
+    const brown = getWorldLighting("#dceee9", "#5b4a3a").terrainStage;
+    expect(brown).toBeGreaterThan(0.1);
+    expect(brown).toBeLessThan(day);
   });
 
   it("preserves intentionally dark authored skies", () => {
@@ -67,6 +87,22 @@ describe("shared world lighting", () => {
     // The software renderer keeps its daylight exposure: the WebGL rebalance
     // does not leak into it.
     expect(getWorldLighting("#dceee9", "#91b977").softwareExposure).toBe(0.94);
+  });
+
+  it("keeps the ground under the content in its sunlit pool", () => {
+    for (const radius of [2, 8, 45]) {
+      const [inner, outer] = terrainStageRange(radius);
+      // Distances outside the footprint: clear under every object and a
+      // step past it, then a falloff at least a few metres wide.
+      expect(inner).toBeGreaterThan(0);
+      expect(outer - inner).toBeGreaterThanOrEqual(6);
+    }
+    expect(terrainStageRange(45)[1]).toBeGreaterThan(terrainStageRange(8)[1]);
+    for (const malformed of [Number.NaN, -3, Number.POSITIVE_INFINITY]) {
+      const [inner, outer] = terrainStageRange(malformed);
+      expect(Number.isFinite(inner) && Number.isFinite(outer)).toBe(true);
+      expect(outer).toBeGreaterThan(inner);
+    }
   });
 
   it("falls back safely for malformed colors", () => {
@@ -220,6 +256,7 @@ describe("rendered environment transitions", () => {
       { min: [Number.NaN, 0, 0], max: [1, 1, 1] },
     ]);
     expect(footprint?.center).toEqual([-3, 0, 0]);
+    expect(footprint?.halfExtent).toEqual([47, 10]);
     // Every corner of every bound lies inside the circle.
     for (const [x, z] of [
       [-50, -10],

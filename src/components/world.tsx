@@ -215,6 +215,18 @@ import {
   proceduralAppearance,
   proceduralGeometrySource,
 } from "@/lib/procedural-geometry-cache";
+import { cloneOwnedGeometry } from "@/lib/owned-geometry";
+import { createTerrainNoiseTexture } from "@/lib/terrain-noise";
+import {
+  contactShadeStrength,
+  emphasisBodyColor,
+  emphasisBodyTint,
+  emphasisGlowColor,
+  groundMarkHeightFade,
+  groundMarkRadius,
+  worldEmphasis,
+  type WorldEmphasis,
+} from "@/lib/world-emphasis";
 import {
   DEFAULT_LANDING_ORB_THEME,
   selectRandomLandingOrbTheme,
@@ -233,6 +245,7 @@ import {
   keyLightFollow,
   landingGroundBlend,
   terrainHazeRange,
+  terrainStageRange,
   worldFogRange,
 } from "@/lib/world-lighting";
 import {
@@ -1331,6 +1344,8 @@ interface FormationAppearance {
   readonly surface?: CatalogSurfaceTextures;
   readonly slotMaterials?: THREE.MeshStandardMaterial[];
   readonly release?: () => void;
+  /** The one flat colour the whole body shows, if any (emphasisBodyColor). */
+  readonly bodyColor?: string;
 }
 
 // Render can be restarted before a layout effect commits. Keep the initial
@@ -1462,6 +1477,8 @@ function formationSlotMaterials(
 const SEED_GLOW_COLOR = "#78f5d4";
 const SEED_EMISSIVE = new THREE.Color("#5fe8c6");
 const SEED_RIM = new THREE.Color("#9af8e0");
+/** A formation body's untinted colour multiplier. */
+const UNTINTED_BODY = new THREE.Color(1, 1, 1);
 const ignoreRaycast = () => {};
 /** Linear-light vec3 components of an sRGB hex colour, for shader literals. */
 function glslColor(hex: string) {
@@ -1668,6 +1685,86 @@ void main() {
   return selectionHaloResources;
 }
 
+let groundMarkQuad: THREE.PlaneGeometry | undefined;
+/** The unit quad every ground mark scales to its own footprint. */
+function groundMarkGeometry() {
+  groundMarkQuad ??= new THREE.PlaneGeometry(2, 2);
+  return groundMarkQuad;
+}
+
+/**
+ * A shape's mark on the ground: a soft contact shadow (ambient occlusion
+ * under upright shapes, a deeper pool under seeds so they read on pale
+ * planets) and, for collectibles and goals, a glowing ring in their own hue.
+ * Written straight to the output like the selection halo: rgb adds the
+ * ring's light and alpha darkens the ground, while the canvas alpha is kept,
+ * so a mark never shows through a terrain that is still fading in.
+ */
+function createGroundMarkMaterial() {
+  return new THREE.ShaderMaterial({
+    uniforms: {
+      uShade: { value: 0 },
+      uCore: { value: 0.2 },
+      uRing: { value: 0.5 },
+      uGlow: { value: 0 },
+      uGlowColor: { value: new THREE.Color() },
+    },
+    vertexShader: `varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}`,
+    fragmentShader: `uniform float uShade;
+uniform float uCore;
+uniform float uRing;
+uniform float uGlow;
+uniform vec3 uGlowColor;
+varying vec2 vUv;
+void main() {
+  float r = length(vUv * 2.0 - 1.0);
+  if (r > 1.0) discard;
+  // Flat under the shape, gone at the quad's edge.
+  float falloff = 1.0 - smoothstep(uCore, 1.0, r);
+  float shade = uShade * falloff * falloff;
+  // A ring just outside the footprint, with a faint fill inside it.
+  float ring = smoothstep(uRing - 0.18, uRing, r) * (1.0 - smoothstep(uRing, uRing + 0.14, r));
+  float glow = uGlow * (ring + 0.16 * (1.0 - smoothstep(0.0, uRing, r)));
+  gl_FragColor = vec4(uGlowColor * glow, shade);
+}`,
+    transparent: true,
+    depthWrite: false,
+    toneMapped: false,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneMinusSrcAlphaFactor,
+    blendSrcAlpha: THREE.ZeroFactor,
+    blendDstAlpha: THREE.OneFactor,
+  });
+}
+
+/** Ground marks rest on the terrain this far up, like the selection halo. */
+const GROUND_MARK_LIFT = 0.02;
+/**
+ * A pose's world scale along one local axis: the length of the matrix
+ * column for hierarchical poses, else the object's own scale.
+ */
+function poseAxisScale(
+  hierarchical: boolean,
+  pose: readonly number[],
+  column: number,
+  scale: number,
+) {
+  return Math.max(
+    hierarchical
+      ? Math.hypot(pose[column], pose[column + 1], pose[column + 2])
+      : Math.abs(scale),
+    1e-3,
+  );
+}
+/** World margin around a footprint before the mark's reach is applied. */
+const GROUND_MARK_MARGIN = 0.12;
+
 interface FormationResource {
   readonly appearance: FormationAppearance;
   readonly particleGeometry: THREE.BufferGeometry;
@@ -1830,6 +1927,7 @@ export const SHADER_WARMUP_MATERIALS: ShaderWarmupMaterials = {
     createFormationGlowMaterial({ value: 0 }, { value: 0 }, { value: 0 }),
   selectionOutline: () => createSelectionOutlineMaterial({ value: 0 }),
   selectionHalo: () => selectionHalo().material.clone(),
+  groundMark: createGroundMarkMaterial,
 };
 
 function Formation({
@@ -1849,6 +1947,7 @@ function Formation({
   revision,
   onReviewState,
   consumeNavigationClick,
+  emphasis,
 }: {
   entity: Entity;
   paletteColor?: string;
@@ -1866,6 +1965,8 @@ function Formation({
   revision: number;
   onReviewState?: (id: string, state: FormationReviewState | undefined) => void;
   consumeNavigationClick: (pointerId?: number) => boolean;
+  /** A collectible or goal: it glints and has a glow ring (renderer only). */
+  emphasis?: WorldEmphasis;
 }) {
   const mesh = useRef<THREE.Mesh>(null);
   const particles = useRef<THREE.Points>(null);
@@ -2020,8 +2121,13 @@ function Formation({
     let sourceTexture: THREE.DataTexture | undefined;
     let sourceSurface: CatalogSurfaceTextures | undefined;
     let proceduralParticles: THREE.BufferGeometry | undefined;
+    // What the body's vertex colours are: a tint over every vertex, or the
+    // procedural parts' own colours (a model's are its own).
+    let bodyTint: string | undefined;
+    let bodySlots:
+      readonly { readonly color: string | undefined }[] | undefined;
     if (assetRecipe && asset?.geometry) {
-      source = asset.geometry.clone();
+      source = cloneOwnedGeometry(asset.geometry);
       if (!assetRecipe.tint && assetTexture)
         sourceTexture = shareAssetDataTexture(assetTexture);
       if (assetSurface) sourceSurface = createCatalogSurface(assetSurface);
@@ -2033,6 +2139,8 @@ function Formation({
       const appearance = proceduralAppearance(recipe, entity.color);
       source = instantiateProceduralGeometry(shared, appearance);
       source.userData.formationArea = shared.area;
+      bodyTint = appearance.tint;
+      bodySlots = shared.slots;
       if (!(wholeMaps && wholeSurface))
         proceduralParticles = instantiateProceduralParticles(
           shared,
@@ -2055,6 +2163,7 @@ function Formation({
         for (let i = 0; i < colors.count; i++)
           colors.setXYZ(i, tint.r, tint.g, tint.b);
         colors.needsUpdate = true;
+        bodyTint = assetRecipe.tint;
       }
       const sampledColors = source.getAttribute("formationColor");
       if (sampledColors) {
@@ -2076,19 +2185,21 @@ function Formation({
           max: box.max.toArray(),
         });
     }
+    const slotMaterials =
+      slotSpans && loadedSurfaceMaps
+        ? formationSlotMaterials(source, slotSpans, loadedSurfaceMaps, material)
+        : undefined;
     const nextAppearance = {
       geometry: source,
       texture: sourceTexture,
       surface: sourceSurface,
-      slotMaterials:
-        slotSpans && loadedSurfaceMaps
-          ? formationSlotMaterials(
-              source,
-              slotSpans,
-              loadedSurfaceMaps,
-              material,
-            )
-          : undefined,
+      slotMaterials,
+      bodyColor: emphasisBodyColor({
+        color: entity.color,
+        tint: bodyTint,
+        slots: bodySlots,
+        mapped: Boolean(sourceTexture || sourceSurface || slotMaterials),
+      }),
     } satisfies FormationAppearance;
     let nextParticles: THREE.BufferGeometry;
     try {
@@ -2473,10 +2584,55 @@ function Formation({
   useEffect(() => () => outlineMaterial.dispose(), [outlineMaterial]);
   const outline = useRef<THREE.Mesh>(null);
   const halo = useRef<THREE.Mesh>(null);
-  const collectibleEmissive = useMemo(
-    () => new THREE.Color(entity.color),
-    [entity.color],
+  // Collectibles glint in a vivid version of their own hue, and collectibles
+  // and goals ring the ground in it (renderer only).
+  const glowHex = emphasisGlowColor(
+    paletteColor ?? appearance.bodyColor ?? entity.color,
   );
+  const collectibleEmissive = useMemo(
+    () => new THREE.Color(glowHex),
+    [glowHex],
+  );
+  // The body takes a richer version of its hue only when it shows that one
+  // colour: the tint multiplies every part, so part colours, a texture or a
+  // palette colour mixed over the body would be discoloured.
+  const bodyHex = paletteColor ? undefined : appearance.bodyColor;
+  const collectibleBody = useMemo(
+    () =>
+      bodyHex === undefined
+        ? UNTINTED_BODY
+        : new THREE.Color(...emphasisBodyTint(bodyHex)),
+    [bodyHex],
+  );
+  const groundMark = useRef<THREE.Mesh>(null);
+  const groundMarkMaterial = useMemo(() => createGroundMarkMaterial(), []);
+  // Phones (coarse pointers, which also take the smaller shadow map) skip
+  // plain contact shadows: each is one more blended draw.
+  const [plainGroundMarksSkipped] = useState(
+    () => matchMedia("(pointer: coarse)").matches,
+  );
+  useEffect(() => () => groundMarkMaterial.dispose(), [groundMarkMaterial]);
+  useLayoutEffect(() => {
+    groundMarkMaterial.uniforms.uGlowColor.value.setStyle(
+      glowHex,
+      THREE.LinearSRGBColorSpace,
+    );
+  }, [glowHex, groundMarkMaterial]);
+  // Local footprint of the shape, for its contact shadow and glow ring.
+  const footprint = useMemo(() => {
+    if (geometry === EMPTY_FORMATION_GEOMETRY) return undefined;
+    if (!geometry.boundingBox) geometry.computeBoundingBox();
+    const box = geometry.boundingBox;
+    if (!box || box.isEmpty()) return undefined;
+    return {
+      centreX: (box.min.x + box.max.x) / 2,
+      centreZ: (box.min.z + box.max.z) / 2,
+      halfX: (box.max.x - box.min.x) / 2,
+      halfZ: (box.max.z - box.min.z) / 2,
+      base: box.min.y,
+      height: box.max.y - box.min.y,
+    };
+  }, [geometry]);
   const haloPlacement = useMemo(() => {
     if (!selected || geometry === EMPTY_FORMATION_GEOMETRY) return undefined;
     if (!geometry.boundingBox) geometry.computeBoundingBox();
@@ -2530,7 +2686,7 @@ function Formation({
     }
   }, -0.5);
   // Static batches sample the completed Formation pose at frame priority zero.
-  useFrame(({ clock, camera, size, gl }, dt) => {
+  useFrame(({ clock, camera, size, gl, scene }, dt) => {
     progress.current.value = Math.min(
       1,
       progress.current.value + dt / (reduced() ? 0.02 : 0.9),
@@ -2746,26 +2902,41 @@ function Formation({
     const pulse = reduced()
       ? 0
       : Math.sin(clock.elapsedTime * 2.6 + entity.position[0]);
-    // Collectibles keep a soft inner light once formed. A selected shape
-    // keeps its true colour: the outline and ground halo carry the selection,
-    // and a tint or sheen would misreport the colour the user may be editing.
+    // Collectibles glint once formed: an inner light and a fresnel edge in a
+    // vivid version of their own hue, easing in as the seed glow fades. A
+    // selected shape keeps its true colour: the outline and ground halo carry
+    // the selection, and a tint would misreport the colour being edited.
     const collectible =
-      entity.behavior?.type === "collect" && entity.stage === "ready";
+      (entity.behavior?.type === "collect" || emphasis === "collectible") &&
+      entity.stage === "ready";
+    // ...and their body takes a richer version of the same hue.
+    if (collectible && !selected)
+      material.color.lerpColors(collectibleBody, UNTINTED_BODY, glow);
+    else material.color.copy(UNTINTED_BODY);
     if (!surface?.emissive) {
-      if (glow > 0) {
+      if (collectible) {
+        material.emissive.lerpColors(collectibleEmissive, SEED_EMISSIVE, glow);
+        material.emissiveIntensity = THREE.MathUtils.lerp(
+          0.3 + pulse * 0.08,
+          0.72 + pulse * 0.1,
+          glow,
+        );
+      } else if (glow > 0) {
         material.emissive.copy(SEED_EMISSIVE);
         material.emissiveIntensity = glow * (0.72 + pulse * 0.1);
-      } else if (collectible) {
-        material.emissive.copy(collectibleEmissive);
-        material.emissiveIntensity = 0.32 + pulse * 0.08;
       } else {
         material.emissive.setRGB(0, 0, 0);
         material.emissiveIntensity = 0;
       }
     }
-    if (glow > 0) {
-      rim.value.set(SEED_RIM.r, SEED_RIM.g, SEED_RIM.b, 0);
-      rim.value.multiplyScalar(glow * 1.1).setW(2.6);
+    if (glow > 0 || collectible) {
+      const glint = collectible ? (1 - glow) * (0.85 + pulse * 0.15) : 0;
+      rim.value.set(
+        SEED_RIM.r * glow * 1.1 + collectibleEmissive.r * glint,
+        SEED_RIM.g * glow * 1.1 + collectibleEmissive.g * glint,
+        SEED_RIM.b * glow * 1.1 + collectibleEmissive.b * glint,
+        THREE.MathUtils.lerp(2.1, 2.6, glow),
+      );
     } else rim.value.set(0, 0, 0, 2.6);
     glowStrength.value = glow * (0.9 + pulse * 0.1);
     particleGlow.value = glow * (1.3 + pulse * 0.1);
@@ -2829,6 +3000,100 @@ function Formation({
         lift > 0.01 && lift < SELECTION_HALO_GROUND_REACH
           ? haloPlacement.position[1] - lift / scaleY
           : haloPlacement.position[1];
+    }
+    if (groundMark.current) {
+      const mark = groundMark.current;
+      let shown = false;
+      if (
+        footprint &&
+        !entity.attachment &&
+        entity.geometry?.kind !== "decal"
+      ) {
+        // The mark lies on the ground under the shape and fades out as the
+        // shape's base rises from 1.6 to 3 m: a cloud or a lamp on a tower
+        // leaves no disc or ring floating in the air.
+        const pose = group.current.matrix.elements;
+        const hierarchicalPose = !group.current.matrixAutoUpdate;
+        const { scale } = group.current;
+        const sx = poseAxisScale(hierarchicalPose, pose, 0, scale.x);
+        const sy = poseAxisScale(hierarchicalPose, pose, 4, scale.y);
+        const sz = poseAxisScale(hierarchicalPose, pose, 8, scale.z);
+        // A tilted or upside-down pose has no flat footprint on the ground:
+        // the local up axis must stay within about 18 degrees of world up.
+        const { x: qx, z: qz } = group.current.quaternion;
+        const upright =
+          (hierarchicalPose ? pose[5] / sy : 1 - 2 * (qx * qx + qz * qz)) >
+          0.95;
+        const groupY = hierarchicalPose ? pose[13] : group.current.position.y;
+        const gap = groupY + footprint.base * sy;
+        const halfX = footprint.halfX * sx;
+        const halfZ = footprint.halfZ * sz;
+        // Fade in with the terrain during the descent, and into authored
+        // horizon fog with the shape (the mark's own shader takes no fog).
+        let fade = smoothTransition(
+          parcelTransitionController.snapshot.progress,
+          0.5,
+          0.94,
+        );
+        if (scene.fog instanceof THREE.Fog) {
+          const world = group.current.matrixWorld.elements;
+          const view = camera.matrixWorldInverse.elements;
+          const depth = -(
+            view[2] * world[12] +
+            view[6] * world[13] +
+            view[10] * world[14] +
+            view[14]
+          );
+          fade *=
+            1 -
+            THREE.MathUtils.smoothstep(depth, scene.fog.near, scene.fog.far);
+        }
+        const emphasized = emphasis !== undefined && entity.stage === "ready";
+        // Phones, and catalog copies drawn in one instanced batch, skip the
+        // plain contact shadow under a solid shape: it costs a blended draw
+        // per shape. Seeds keep their pool and collectibles and goals their
+        // ring (and the shadow under it, which then costs nothing more).
+        const occlusion =
+          emphasized ||
+          (!plainGroundMarksSkipped && !catalogInstances?.has(entity.id));
+        const shade =
+          contactShadeStrength(
+            footprint.height * sy,
+            2 * Math.max(halfX, halfZ),
+            gap,
+            glow,
+            occlusion,
+          ) * fade;
+        const ring = emphasized
+          ? (0.8 + 0.2 * pulse) * (1 - glow) * groundMarkHeightFade(gap) * fade
+          : 0;
+        shown = upright && (shade > 0.004 || ring > 0.004);
+        if (shown) {
+          const markHalfX = halfX + GROUND_MARK_MARGIN;
+          const markHalfZ = halfZ + GROUND_MARK_MARGIN;
+          const radiusX = groundMarkRadius(markHalfX, glow, emphasized);
+          const radiusZ = groundMarkRadius(markHalfZ, glow, emphasized);
+          mark.scale.set(radiusX / sx, radiusZ / sz, 1);
+          mark.position.set(
+            footprint.centreX,
+            (GROUND_MARK_LIFT - groupY) / sy,
+            footprint.centreZ,
+          );
+          const uniforms = groundMarkMaterial.uniforms;
+          uniforms.uShade.value = shade;
+          // A tight contact shadow under solid shapes; a seed's pool is a
+          // broad, flat disc around it.
+          uniforms.uCore.value = THREE.MathUtils.lerp(0.2, 0.5, glow);
+          uniforms.uGlow.value = ring;
+          // The ring sits just outside the footprint.
+          uniforms.uRing.value = Math.min(
+            0.86,
+            (1.18 * Math.max(markHalfX, markHalfZ)) /
+              Math.max(radiusX, radiusZ, 1e-3),
+          );
+        }
+      }
+      mark.visible = shown;
     }
     for (const slotMaterial of slotMaterials ?? []) {
       slotMaterial.emissive.copy(material.emissive);
@@ -2981,6 +3246,15 @@ function Formation({
         visible={false}
         raycast={ignoreRaycast}
         renderOrder={1}
+      />
+      <mesh
+        ref={groundMark}
+        name="formation-ground-mark"
+        geometry={groundMarkGeometry()}
+        material={groundMarkMaterial}
+        rotation={[-Math.PI / 2, 0, 0]}
+        visible={false}
+        raycast={ignoreRaycast}
       />
       {selected && !playing && (
         <mesh
@@ -4015,6 +4289,7 @@ function WorkspaceTerrain({
   progress,
   focus,
   content,
+  stageStrength,
 }: {
   chunks: readonly WorldTerrainChunkKey[];
   color: string;
@@ -4027,9 +4302,19 @@ function WorkspaceTerrain({
   focus: React.RefObject<CameraFocus | undefined>;
   /** World content footprint; the ground under it never takes haze. */
   content: ContentFootprint | undefined;
+  /** How much the meadow beyond the content darkens (lighting profile). */
+  stageStrength: number;
 }) {
   const group = useRef<THREE.Group>(null);
-  const { material, haze, distance, patches, horizonUniform } = useMemo(() => {
+  const {
+    material,
+    noiseTexture,
+    haze,
+    distance,
+    patches,
+    horizonUniform,
+    stage,
+  } = useMemo(() => {
     const material = new THREE.MeshStandardMaterial({
       vertexColors: true,
       roughness: 1,
@@ -4046,11 +4331,21 @@ function WorkspaceTerrain({
     const distance = { value: new THREE.Vector3(40, 180, 0) };
     const patches = { value: 0 };
     const horizonUniform = { value: new THREE.Color() };
+    // The content stands in a pool of sunlit meadow; the ground beyond its
+    // footprint darkens softly before the horizon haze. The footprint is a
+    // world rectangle (centre x and z, half widths); the falloff runs from
+    // x to y metres outside it, z is its strength.
+    const stage = { value: new THREE.Vector4(0, 0, 0, 0) };
+    const stageFalloff = { value: new THREE.Vector3(1, 2, 0) };
+    const noise = { value: createTerrainNoiseTexture() };
     material.onBeforeCompile = (shader) => {
       shader.uniforms.uTerrainHaze = haze;
       shader.uniforms.uTerrainDistance = distance;
       shader.uniforms.uTerrainPatches = patches;
       shader.uniforms.uTerrainHorizon = horizonUniform;
+      shader.uniforms.uTerrainStage = stage;
+      shader.uniforms.uTerrainStageFalloff = stageFalloff;
+      shader.uniforms.uTerrainNoise = noise;
       shader.vertexShader = shader.vertexShader
         .replace(
           "#include <common>",
@@ -4068,6 +4363,9 @@ uniform float uTerrainHaze;
 uniform float uTerrainPatches;
 uniform vec3 uTerrainDistance;
 uniform vec3 uTerrainHorizon;
+uniform vec4 uTerrainStage;
+uniform vec3 uTerrainStageFalloff;
+uniform sampler2D uTerrainNoise;
 varying vec2 vTerrainPlane;
 // Meadow patches. Every frequency is a whole number of cycles per 1024 m
 // render-origin cell, so rebasing never shifts the pattern.
@@ -4078,6 +4376,14 @@ float orbsieTerrainPatch(vec2 p, float detail) {
   float mid = sin(p.x * cycle * 71.0 + p.y * cycle * 29.0 + sin(p.y * cycle * 53.0) * 1.3);
   float fine = sin((p.x + p.y) * cycle * 131.0) * sin((p.x - p.y) * cycle * 113.0);
   return smoothstep(-0.95, 0.95, broad * 0.42 + across * 0.28 + (mid * 0.3 + fine * 0.14) * detail);
+}
+// Grass clumps a few metres and a metre across, -1 to 1: a mipmapped noise
+// tile sampled at two scales (16 m and 40.96 m tiles, whole numbers per
+// 1024 m), so detail fades to neutral far away instead of shimmering.
+float orbsieTerrainTufts(vec2 p) {
+  float near = texture2D(uTerrainNoise, p * (1.0 / 16.0)).r;
+  float broad = texture2D(uTerrainNoise, p * (1.0 / 40.96) + 0.37).r;
+  return (near * 0.75 + broad * 0.25) * 2.0 - 1.0;
 }`,
         )
         .replace(
@@ -4088,9 +4394,14 @@ float orbsieTerrainPatch(vec2 p, float detail) {
   float patchFade = 1.0 - smoothstep(80.0, 220.0, viewDistance);
   float detail = 1.0 - smoothstep(35.0, 100.0, viewDistance);
   float meadow = mix(0.5, orbsieTerrainPatch(vTerrainPlane, detail), patchFade * uTerrainPatches);
-  // Cooler, deeper hollows and warm sunny tufts around a neutral mean, so the
-  // ground's own colour is unchanged on average.
-  diffuseColor.rgb *= mix(vec3(0.8, 0.9, 0.98), vec3(1.16, 1.08, 0.98), meadow);
+  // Deeper hollows and sunny swells around a neutral mean, so the ground's
+  // own colour is unchanged on average.
+  diffuseColor.rgb *= mix(vec3(0.76, 0.84, 0.92), vec3(1.2, 1.13, 1.02), meadow);
+  // Light and dark grass clumps.
+  diffuseColor.rgb *= 1.0 + 0.2 * orbsieTerrainTufts(vTerrainPlane) * uTerrainPatches;
+  // The ground around what the camera looks at stays brightest.
+  vec2 outside = max(abs(vTerrainPlane - uTerrainStage.xy) - uTerrainStage.zw, 0.0);
+  diffuseColor.rgb *= 1.0 - uTerrainStageFalloff.z * smoothstep(uTerrainStageFalloff.x, uTerrainStageFalloff.y, length(outside));
 }`,
         )
         .replace(
@@ -4112,14 +4423,32 @@ float orbsieTerrainPatch(vec2 p, float detail) {
           gl_FragColor.rgb = mix(gl_FragColor.rgb, uTerrainHorizon, uTerrainDistance.z * smoothstep(uTerrainDistance.x, uTerrainDistance.y, length(vViewPosition)));`,
         );
     };
-    material.customProgramCacheKey = () => "orbsie-workspace-terrain-v3";
-    return { material, haze, distance, patches, horizonUniform };
+    material.customProgramCacheKey = () => "orbsie-workspace-terrain-v4";
+    return {
+      material,
+      noiseTexture: noise.value,
+      haze,
+      distance,
+      patches,
+      horizonUniform,
+      stage: { footprint: stage.value, falloff: stageFalloff.value },
+    };
   }, []);
   const ground = useMemo(() => new EnvironmentColorTween(), []);
   const sky = useMemo(() => new EnvironmentColorTween(), []);
-  useEffect(() => () => material.dispose(), [material]);
+  useEffect(
+    () => () => {
+      material.dispose();
+      noiseTexture.dispose();
+    },
+    [material, noiseTexture],
+  );
   const focusPoint = useMemo(() => new THREE.Vector3(), []);
   const contentPoint = useMemo(() => new THREE.Vector3(), []);
+  const stageRange = useMemo(
+    () => content && terrainStageRange(content.radius),
+    [content],
+  );
   const [cameraPoint, contentCentre] = useMemo(
     (): [number, number, number][] => [
       [0, 0, 0],
@@ -4165,6 +4494,19 @@ float orbsieTerrainPatch(vec2 p, float detail) {
       landed,
     );
     patches.value = landed;
+    if (content && stageRange) {
+      stage.footprint.set(
+        contentPoint.x,
+        contentPoint.z,
+        content.halfExtent[0],
+        content.halfExtent[1],
+      );
+      stage.falloff.set(
+        stageRange[0],
+        stageRange[1],
+        stageStrength * landed,
+      );
+    } else stage.falloff.z = 0;
     const opacity = smoothTransition(p, 0.5, 0.94);
     group.current.visible = opacity > 0;
     if (!group.current.visible) return;
@@ -5039,6 +5381,10 @@ const Scene = memo(function Scene({
   const entityById = useMemo(
     () => new Map(entities.map((entity) => [entity.id, entity])),
     [entities],
+  );
+  const emphasisById = useMemo(
+    () => worldEmphasis(entities, project.game),
+    [entities, project.game],
   );
   const catalogInstances = useMemo<CatalogInstanceRegistry>(
     () => new Map(),
@@ -6103,6 +6449,7 @@ const Scene = memo(function Scene({
               progress={progress}
               focus={cameraFocus}
               content={hazeContent}
+              stageStrength={lighting.terrainStage}
             />
           )}
           {entities.map((e) => {
@@ -6163,6 +6510,7 @@ const Scene = memo(function Scene({
                 revision={revision}
                 onReviewState={setFormationReviewState}
                 consumeNavigationClick={consumeNavigationClick}
+                emphasis={emphasisById.get(e.id)}
               />
             );
           })}

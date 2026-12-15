@@ -220,6 +220,7 @@ describe("shader warm-up variant inventory", () => {
       "formation-particles",
       "formation",
       "formation-glow",
+      "ground-mark",
       "shadow-depth",
       "catalog-formation",
       "catalog-shadow-depth",
@@ -268,6 +269,32 @@ describe("shader warm-up variant inventory", () => {
     expect(
       Object.keys(byId.get("formation")!.object.geometry.attributes).sort(),
     ).toEqual(["aFrom", "aFromColor", "color", "normal", "position"]);
+  });
+
+  it("warms the ground mark the first seeds draw during the descent", () => {
+    const mark = byId.get("ground-mark")!;
+    expect(mark.workspaceOnly).toBeFalsy();
+    expect(mark.shadowPass).toBeFalsy();
+    const shader = mark.object.material as THREE.ShaderMaterial;
+    // Formation builds each mark's material with the same factory, so a
+    // warmed program serves every mark.
+    const live = SHADER_WARMUP_MATERIALS.groundMark() as THREE.ShaderMaterial;
+    expect(shader).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(live).not.toBe(shader);
+    expect(shader.vertexShader).toBe(live.vertexShader);
+    expect(shader.fragmentShader).toBe(live.fragmentShader);
+    expect([
+      shader.transparent,
+      shader.depthWrite,
+      shader.toneMapped,
+      shader.blending,
+    ]).toEqual([true, false, false, THREE.CustomBlending]);
+    // A plane with uvs, like the quad each mark scales to its footprint.
+    expect(Object.keys(mark.object.geometry.attributes).sort()).toEqual([
+      "normal",
+      "position",
+      "uv",
+    ]);
   });
 
   it("draws shadow depth from back faces into a render target", () => {
@@ -405,14 +432,14 @@ describe("shader warm-up session", () => {
     expect(statuses[0]).toBe("waiting");
     expect(statuses.at(-1)).toBe("idle");
     // Every variant under every stage it is drawn in: the desktop workspace
-    // (15), its fog (11: depth is drawn without fog), the light pool (15)
-    // and the pool with fog (11).
-    expect(session.compiled.size).toBe(52);
+    // (16), its fog (12: depth is drawn without fog), the light pool (16)
+    // and the pool with fog (12).
+    expect(session.compiled.size).toBe(56);
     for (const stage of shaderWarmupStages(desktopRig, 8))
       expect(session.compiled).toContain(
         `formation@${shaderWarmupRigKey(stage.rig)}`,
       );
-    expect(programs.length).toBeGreaterThan(52);
+    expect(programs.length).toBeGreaterThan(56);
     // Every program got its first use in an idle step, exactly once.
     for (const program of programs)
       expect(program.getUniforms).toHaveBeenCalledTimes(1);

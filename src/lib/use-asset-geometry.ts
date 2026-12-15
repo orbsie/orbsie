@@ -9,6 +9,7 @@ import { createAssetDataTexture } from "./asset-texture";
 import type { AssetSurfaceTransfer } from "./asset-geometry-core";
 import type { GeneratedRenderLOD } from "./generated-render-lod";
 import type { CatalogPartEdit } from "./catalog-part-edits";
+import { cloneOwnedGeometry } from "./owned-geometry";
 
 // Retain a bounded shared cache across scene revisions. Consumers copy the
 // returned geometry before adding mutable formation attributes or tint; only
@@ -96,7 +97,7 @@ export function useAssetGeometry(
             partsApplied ? { partEdits, tint } : undefined,
           );
           if (partsApplied) {
-            owned = loaded.geometry.clone();
+            owned = cloneOwnedGeometry(loaded.geometry);
             articulation?.applyPartEdits(owned, loaded.baseColorTexture);
           }
           // Shares the decoded GPU upload with every other instance.

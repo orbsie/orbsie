@@ -7,14 +7,20 @@
  * non-loopback request is aborted, so no model inference can happen.
  *
  * Usage: TEST_URL=http://127.0.0.1:3621 node scripts/verify-look-metrics.mjs NEW_EVIDENCE_DIRECTORY
- *   LOOK_ONLY=default,selection,reduced,shadows,continuity,bridge,wide  (sections)
- *   LOOK_DEFAULT_THEME=fern-archipelago  (pin the landing theme for default)
+ *   LOOK_ONLY=default,garden,themes,selection,reduced,shadows,continuity,bridge,wide,marks  (sections)
+ *   LOOK_ONLY=outskirts  (opt-in: record night, dark-ground and single-object captures)
+ *   LOOK_DEFAULT_THEME=fern-archipelago  (pin the landing theme for default and garden)
+ *   LOOK_THEMES=ice-fractures,candy-strata  (themes for continuity and themes)
  *   LOOK_VIEWPORTS=desktop,mobile
  *   LOOK_RENDERER=gpu|swiftshader       (gpu uses the host GPU through ANGLE/Vulkan)
  *   LOOK_RECORD_ONLY=1                  (record a baseline without asserting)
  *
  * The page opts in to a renderer probe by defining window.__orbsieLookProbe
  * before the app boots; normal sessions never expose it.
+ *
+ * The marks section loads catalog models: start the server with
+ * BETTER_AUTH_URL set to TEST_URL's origin so catalog playback accepts the
+ * page.
  */
 import { chromium } from "@playwright/test";
 import { build } from "esbuild";
@@ -33,7 +39,7 @@ await mkdir(out, { recursive: true });
 const sections = new Set(
   (
     process.env.LOOK_ONLY ??
-    "default,selection,reduced,shadows,continuity,bridge,wide"
+    "default,garden,themes,selection,reduced,shadows,continuity,bridge,wide,marks"
   ).split(","),
 );
 const viewportNames = (process.env.LOOK_VIEWPORTS ?? "desktop,mobile").split(
@@ -53,6 +59,7 @@ const VIEWPORTS = {
 };
 const FLAGSHIP =
   "Make a sunny little island game where I collect five glowing crystals, bounce across three moving platforms, and reach a portal. Add friendly trees and a pond.";
+const GARDEN = "A garden whose flowers open when clicked";
 const THEMES = [
   "fern-archipelago",
   "deep-sea-currents",
@@ -68,6 +75,8 @@ const THEMES = [
 const THRESHOLDS = {
   luminanceStd: 0.1,
   seedContrast: 0.25,
+  /** Every landing theme, pale ones included (the themes section). */
+  themeSeedContrast: 0.3,
   selectionCoverage: 0.02,
   bridgeCoverage: 0.6,
   shadowParity: 0.1,
@@ -202,7 +211,136 @@ function scenario(prompt) {
       commit("The ground turned to warm sand."),
     ];
   }
+  if (prompt.startsWith("look:marks")) return marksScenario();
+  if (prompt.startsWith("look:outskirts")) return outskirtsScenario(prompt);
   return [...fixtures.fixtureCommands(prompt.toLowerCase().includes("garden"))];
+}
+
+/**
+ * Ground marks on a 113-entity world: a 40 m island base, a cloud and a lamp
+ * high above the ground (held as seeds at the "seeds" gate), three crystals
+ * and a multi-part flower to collect, six copies of one catalog tree (an
+ * instanced batch) and a 10 x 10 grid of trees. The collectibles and catalog
+ * copies form before the grid, so residency keeps them as full formations.
+ */
+function marksScenario() {
+  const collect = { type: "collect" };
+  const slab = procedural(
+    "slab",
+    "Island base",
+    "platform",
+    [0, 0, 30],
+    "#c8b27a",
+    [40, 1, 40],
+  );
+  const cloud = procedural(
+    "cloud",
+    "Cloud",
+    "rock",
+    [0, 10, -12],
+    "#ffffff",
+    [4, 1.5, 3],
+  );
+  const lamp = procedural(
+    "lamp",
+    "High lamp",
+    "crystal",
+    [8, 6, -12],
+    "#ffd27a",
+    [0.5, 0.8, 0.5],
+  );
+  const grid = Array.from({ length: 100 }, (_, i) =>
+    procedural(
+      `grid-${i}`,
+      `Grid tree ${i + 1}`,
+      "tree",
+      [((i % 10) - 4.5) * 4, 0, (Math.floor(i / 10) - 4.5) * 4 - 40],
+      "#5f8f4e",
+      [0.7, 0.8, 0.7],
+    ),
+  );
+  const batch = Array.from({ length: 6 }, (_, i) => ({
+    ...procedural(`batch-${i}`, `Batch tree ${i + 1}`, "tree", [
+      -15 + i * 6,
+      0,
+      -8,
+    ]),
+    color: "#ffffff",
+    // CatalogStaticBatch only draws copies without a behaviour.
+    behavior: undefined,
+    geometry: {
+      kind: "asset",
+      assetId: "kenney.nature.tree-default",
+      detail: "refined",
+    },
+  }));
+  const gems = [0, 1, 2].map((i) => ({
+    ...procedural(
+      `gem-${i}`,
+      `Gem ${i + 1}`,
+      "crystal",
+      [-6 + i * 6, 0.8, -2],
+      "#a1f0d7",
+      [0.6, 0.6, 0.6],
+    ),
+    behavior: collect,
+  }));
+  const bloom = {
+    ...procedural("bloom", "Pink flower", "flower", [6, 0, 2], "#f4c2c2"),
+    behavior: collect,
+  };
+  const build = (entity) => [
+    reserve(entity),
+    { type: "set_geometry", id: entity.id, geometry: entity.geometry },
+  ];
+  return [
+    reserve(slab),
+    reserve(cloud),
+    reserve(lamp),
+    { gate: "seeds" },
+    ...[slab, cloud, lamp].map((entity) => ({
+      type: "set_geometry",
+      id: entity.id,
+      geometry: entity.geometry,
+    })),
+    ...[...gems, bloom, ...batch, ...grid].flatMap(build),
+    commit("A field of marks."),
+  ];
+}
+
+/** Worlds where the sunlit pool around the content must stay gentle. */
+function outskirtsScenario(prompt) {
+  const environment = prompt.includes("night")
+    ? { sky: "#121a2c", ground: "#3d5a3a" }
+    : prompt.includes("basalt")
+      ? { sky: "#dceee9", ground: "#3a2f2c" }
+      : undefined;
+  const entities = prompt.includes("single")
+    ? [procedural("solo", "Lone tree", "tree", [0, 0, 0], "#6d9d58")]
+    : [
+        procedural("tree", "Tree", "tree", [-3, 0, 1], "#6d9d58"),
+        procedural("rock", "Rock", "rock", [2, 0, 2], "#9aa39a"),
+        procedural(
+          "pond",
+          "Pond",
+          "pond",
+          [0, 0.04, -3],
+          "#5aa7c0",
+          [1.6, 1, 1.2],
+        ),
+        {
+          ...procedural("gem", "Gem", "crystal", [3, 0.8, -1], "#a1f0d7"),
+          behavior: { type: "collect" },
+        },
+      ];
+  return [
+    ...(environment ? [{ type: "set_environment", ...environment }] : []),
+    ...entities.flatMap((entity) => [
+      reserve(entity),
+      { type: "set_geometry", id: entity.id, geometry: entity.geometry },
+    ]),
+    commit("The outskirts are ready."),
+  ];
 }
 
 const gates = new Map();
@@ -223,6 +361,8 @@ const transport = createServer(async (request, response) => {
   let body = "";
   for await (const chunk of request) body += chunk;
   const { prompt } = JSON.parse(body);
+  // The 117-entity marks world streams faster than a model would.
+  const pace = String(prompt).startsWith("look:marks") ? 0.1 : 1;
   response.writeHead(200, {
     "Content-Type": "application/x-ndjson",
     "Cache-Control": "no-store",
@@ -234,7 +374,10 @@ const transport = createServer(async (request, response) => {
       continue;
     }
     await new Promise((resolve) =>
-      setTimeout(resolve, command.type === "reserve_entity" ? 170 : 240),
+      setTimeout(
+        resolve,
+        (command.type === "reserve_entity" ? 170 : 240) * pace,
+      ),
     );
     response.write(JSON.stringify(command) + "\n");
   }
@@ -654,7 +797,13 @@ const entityRects = (page, ids) =>
         )
           return;
         if (child.type !== "Mesh" && child.type !== "Points") return;
-        if (child.name.startsWith("formation-selection")) return;
+        // Selection marks and ground decals (a seed's contact shadow, a
+        // collectible's glow ring) lie on the ground, not on the object.
+        if (
+          child.name.startsWith("formation-selection") ||
+          child.name.startsWith("formation-ground")
+        )
+          return;
         child.geometry.computeBoundingBox?.();
         const b = child.geometry.boundingBox;
         if (!b) return;
@@ -736,29 +885,18 @@ const programCount = (page) =>
   );
 
 // ---------------------------------------------------------------- sections --
-async function defaultWorld(viewportName) {
-  // The parcel lands in the planet's colour, so seed contrast depends on the
-  // landing theme; LOOK_DEFAULT_THEME pins one for comparable runs.
-  const { context, page, errors } = await open(viewportName, {
-    theme: process.env.LOOK_DEFAULT_THEME || undefined,
-  });
-  const scale = await scaleOf(page);
-  const result = {};
-  await page.waitForTimeout(2000);
-  const landingStart = await now(page);
-  await page.waitForTimeout(3000);
-  result.landingFrames = await frameStats(page, landingStart, await now(page));
-  await screenshot(page, `${viewportName}-landing`);
-  const submittedAt = await submit(page, FLAGSHIP, viewportName);
-
-  // Seed legibility 3-5 s after submit, sampled on frozen frames.
+/**
+ * Seed legibility 3-5 s after submit, sampled on frozen frames: mean
+ * luminance contrast between each seed's core and the ground around it.
+ */
+async function seedContrast(page, submittedAt, scale, name) {
   const seedSamples = [];
   for (const at of [3000, 3500, 4000, 4500, 5000]) {
     const wait = at - (Date.now() - submittedAt);
     if (wait > 0) await page.waitForTimeout(wait);
     await freeze(page);
     const rects = await entityRects(page);
-    const image = await screenshot(page, `${viewportName}-seeds-${at}`);
+    const image = await screenshot(page, `${name}-${at}`);
     await thaw(page);
     const seeds = Object.entries(rects).filter(([, r]) => r.seedLike);
     for (const [id, r] of seeds) {
@@ -808,10 +946,33 @@ async function defaultWorld(viewportName) {
       });
     }
   }
-  result.seeds = seedSamples;
   const meanContrast = seedSamples.length
     ? seedSamples.reduce((s, v) => s + v.contrast, 0) / seedSamples.length
     : 0;
+  return { seedSamples, meanContrast };
+}
+
+async function defaultWorld(viewportName) {
+  // The parcel lands in the planet's colour, so seed contrast depends on the
+  // landing theme; LOOK_DEFAULT_THEME pins one for comparable runs.
+  const { context, page, errors } = await open(viewportName, {
+    theme: process.env.LOOK_DEFAULT_THEME || undefined,
+  });
+  const scale = await scaleOf(page);
+  const result = {};
+  await page.waitForTimeout(2000);
+  const landingStart = await now(page);
+  await page.waitForTimeout(3000);
+  result.landingFrames = await frameStats(page, landingStart, await now(page));
+  await screenshot(page, `${viewportName}-landing`);
+  const submittedAt = await submit(page, FLAGSHIP, viewportName);
+  const { seedSamples, meanContrast } = await seedContrast(
+    page,
+    submittedAt,
+    scale,
+    `${viewportName}-seeds`,
+  );
+  result.seeds = seedSamples;
   check(
     `${viewportName}: seed contrast 3-5 s after submit`,
     recordOnly || meanContrast >= THRESHOLDS.seedContrast,
@@ -907,6 +1068,82 @@ async function defaultWorld(viewportName) {
   result.errors = errors;
   await context.close();
   return result;
+}
+
+/** The fixture garden: luminance spread of the completed world. */
+async function gardenWorld(viewportName) {
+  const { context, page, errors } = await open(viewportName, {
+    theme: process.env.LOOK_DEFAULT_THEME || undefined,
+  });
+  const scale = await scaleOf(page);
+  const result = {};
+  await submit(page, GARDEN, viewportName);
+  await waitComplete(page, "Your little garden is ready.");
+  await page.waitForTimeout(1500);
+  const region = await sceneRegion(page);
+  await freeze(page);
+  const complete = await screenshot(page, `${viewportName}-garden-complete`);
+  await thaw(page);
+  result.region = region;
+  result.luminance = lumaStats(complete, region, scale);
+  check(
+    `${viewportName}: completed garden world luminance std`,
+    recordOnly || result.luminance.std >= THRESHOLDS.luminanceStd,
+    {
+      ...result.luminance,
+      threshold: THRESHOLDS.luminanceStd,
+    },
+  );
+  result.errors = errors;
+  await context.close();
+  return result;
+}
+
+/**
+ * Seed contrast on every landing theme: the parcel lands in the planet's
+ * own colour, so pale planets (ice, candy, lunar, ringed) are the hard case.
+ */
+async function themeSeeds(viewportName) {
+  const themes = {};
+  for (const theme of process.env.LOOK_THEMES?.split(",") ?? THEMES) {
+    const { context, page } = await open(viewportName, { theme });
+    const scale = await scaleOf(page);
+    const actualTheme = await page.evaluate(
+      () => document.querySelector("canvas")?.dataset.landingOrbTheme,
+    );
+    const submittedAt = await submit(page, FLAGSHIP, viewportName);
+    const { seedSamples, meanContrast } = await seedContrast(
+      page,
+      submittedAt,
+      scale,
+      `${viewportName}-theme-${theme}-seeds`,
+    );
+    const contrasts = seedSamples.map((sample) => sample.contrast);
+    const mean = (values) =>
+      values.length ? values.reduce((s, v) => s + v, 0) / values.length : 0;
+    themes[theme] = {
+      actualTheme,
+      meanContrast: +meanContrast.toFixed(3),
+      minContrast: contrasts.length ? Math.min(...contrasts) : 0,
+      samples: seedSamples.length,
+      seedLuma: +mean(seedSamples.map((s) => s.seedLuma)).toFixed(3),
+      groundLuma: +mean(seedSamples.map((s) => s.groundLuma)).toFixed(3),
+    };
+    await context.close();
+  }
+  const worst = Math.min(
+    ...Object.values(themes).map((theme) => theme.meanContrast),
+  );
+  check(
+    `${viewportName}: seed contrast on every landing theme`,
+    recordOnly ||
+      (worst >= THRESHOLDS.themeSeedContrast &&
+        Object.entries(themes).every(
+          ([id, theme]) => theme.actualTheme === id && theme.samples > 0,
+        )),
+    { worst, threshold: THRESHOLDS.themeSeedContrast, themes },
+  );
+  return themes;
 }
 
 async function selection(page, viewportName, scale) {
@@ -1092,7 +1329,8 @@ const RENDER_ALONE = (entityId) => {
       if (
         (child.type === "Mesh" || child.type === "Points") &&
         child.name !== "formation-glow" &&
-        !child.name.startsWith("formation-selection")
+        !child.name.startsWith("formation-selection") &&
+        !child.name.startsWith("formation-ground")
       ) {
         child.layers.enable(layer);
         tagged.push(child);
@@ -1419,6 +1657,226 @@ async function wide() {
   );
   await context.close();
   return { edit, play: played };
+}
+
+/**
+ * Every Formation's ground mark (shown, world radii, centre shade and ring)
+ * and its body's material colour, plus the last frame's draw calls.
+ */
+const groundMarks = (page) =>
+  page.evaluate(() => {
+    const probe = window.__orbsieLookProbe.webgl;
+    const { scene, gl } = probe.three();
+    const stages = new Map(
+      probe.project().entities.map((entity) => [entity.id, entity.stage]),
+    );
+    const marks = {};
+    scene.traverse((object) => {
+      const id = object.userData?.orbsieEntityId;
+      if (!id) return;
+      let shown = object.visible;
+      for (let up = object.parent; up && shown; up = up.parent)
+        shown = up.visible;
+      const mark = object.children.find(
+        (child) => child.name === "formation-ground-mark",
+      );
+      const body = object.children.find(
+        (child) =>
+          child.isMesh &&
+          !child.name.startsWith("formation-") &&
+          child.material?.isMeshStandardMaterial,
+      );
+      if (!mark) return;
+      mark.updateWorldMatrix(true, false);
+      const e = mark.matrixWorld.elements;
+      marks[id] = {
+        stage: stages.get(id),
+        shown: shown && mark.visible,
+        radius: [Math.hypot(e[0], e[1], e[2]), Math.hypot(e[4], e[5], e[6])],
+        y: +e[13].toFixed(3),
+        shade: +mark.material.uniforms.uShade.value.toFixed(3),
+        ring: +mark.material.uniforms.uGlow.value.toFixed(3),
+        body: body?.material.color.getHexString(),
+        // CatalogStaticBatch hides the materials of the copies it draws.
+        instanced: body?.material.visible === false,
+      };
+    });
+    return { marks, calls: gl.info.render.calls };
+  });
+
+/**
+ * Ground marks stay on the ground, bounded and cheap: nothing high above the
+ * ground leaves a mark, a 40 m seed's pool stays near its footprint, phones
+ * and instanced catalog copies draw no plain contact shadow, and only a
+ * single-colour collectible body takes the emphasis tint.
+ */
+async function marks(viewportName) {
+  resetGates();
+  const { context, page, errors } = await open(viewportName, {
+    theme: process.env.LOOK_DEFAULT_THEME || undefined,
+  });
+  const result = {};
+  await submit(page, "look:marks field", viewportName);
+  // Seeds of the island base, the cloud and the lamp, held.
+  await page.waitForFunction(
+    () =>
+      ["slab", "cloud", "lamp"].every((id) =>
+        window.__orbsieLookProbe.webgl
+          .project()
+          .entities.some((entity) => entity.id === id),
+      ),
+    null,
+    { timeout: 60000 },
+  );
+  await waitSettled(page);
+  await page.waitForTimeout(1200);
+  const seeds = await groundMarks(page);
+  await screenshot(page, `${viewportName}-marks-seeds`);
+  release("seeds");
+  const slab = seeds.marks.slab;
+  // The placeholder seed spans the entity scale (40 m) plus a 0.12 m margin.
+  const slabLimit = 20 + 0.12 + 2 + 0.05;
+  result.seeds = { slab, cloud: seeds.marks.cloud, lamp: seeds.marks.lamp };
+  check(
+    `${viewportName}: marks: a 40 m seed's pool stays within 2 m of its footprint`,
+    recordOnly ||
+      (slab?.shown === true &&
+        slab.shade > 0.2 &&
+        Math.max(...slab.radius) <= slabLimit),
+    { slab, limit: slabLimit },
+  );
+  const airborne = [];
+  const sample = (state) => {
+    for (const id of ["cloud", "lamp"])
+      if (state.marks[id]?.shown) airborne.push({ id, ...state.marks[id] });
+  };
+  sample(seeds);
+  const done = page
+    .getByText("A field of marks.", { exact: false })
+    .first()
+    .waitFor({ timeout: 120000 });
+  let building = true;
+  done.then(
+    () => (building = false),
+    () => (building = false),
+  );
+  while (building) {
+    sample(await groundMarks(page));
+    await page.waitForTimeout(400);
+  }
+  await done.catch(async (error) => {
+    await screenshot(page, `${viewportName}-marks-timeout`);
+    console.error(
+      JSON.stringify(
+        await page.evaluate(() => {
+          const entities = window.__orbsieLookProbe.webgl.project().entities;
+          const stages = {};
+          for (const { stage } of entities)
+            stages[stage] = (stages[stage] ?? 0) + 1;
+          return {
+            entities: entities.length,
+            stages,
+            alerts: [...document.querySelectorAll("[role=alert], .toast")]
+              .map((element) => element.textContent)
+              .slice(0, 5),
+          };
+        }),
+      ),
+    );
+    throw error;
+  });
+  await page.waitForTimeout(3000);
+  const ready = await groundMarks(page);
+  sample(ready);
+  const frames = [];
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate(
+      () => new Promise((resolve) => requestAnimationFrame(resolve)),
+    );
+    frames.push((await groundMarks(page)).calls);
+  }
+  await screenshot(page, `${viewportName}-marks-ready`);
+  check(
+    `${viewportName}: marks: nothing high above the ground leaves a mark`,
+    recordOnly || airborne.length === 0,
+    { airborne: airborne.slice(0, 6) },
+  );
+  const entries = Object.entries(ready.marks);
+  const shownOf = (prefix) =>
+    entries.filter(([id, mark]) => id.startsWith(prefix) && mark.shown).length;
+  const counts = {
+    shown: entries.filter(([, mark]) => mark.shown).length,
+    gridTrees: shownOf("grid-"),
+    batchTrees: shownOf("batch-"),
+    gems: shownOf("gem-"),
+    flower: shownOf("bloom"),
+    formations: entries.length,
+    instancedCopies: entries.filter(
+      ([id, mark]) => id.startsWith("batch-") && mark.instanced,
+    ).length,
+  };
+  result.ready = { counts, drawCalls: frames };
+  const phone = viewportName === "mobile";
+  check(
+    phone
+      ? `${viewportName}: marks: phones draw no plain contact shadows, only rings`
+      : `${viewportName}: marks: solid shapes keep contact shadows except instanced catalog copies`,
+    recordOnly ||
+      (phone
+        ? counts.gridTrees === 0 &&
+          counts.batchTrees === 0 &&
+          counts.gems + counts.flower >= 1
+        : counts.gridTrees > 0 &&
+          counts.batchTrees === 0 &&
+          counts.instancedCopies >= 3),
+    result.ready,
+  );
+  // Residency may leave some collectibles as proxies; any formed gem counts.
+  const gem = entries.find(
+    ([id, mark]) =>
+      id.startsWith("gem-") && mark.stage === "ready" && mark.body,
+  )?.[1];
+  const bloom = ready.marks.bloom;
+  result.bodies = { gem: gem?.body, flower: bloom?.body };
+  check(
+    `${viewportName}: marks: only a single-colour collectible body takes the tint`,
+    recordOnly ||
+      (gem?.body !== undefined &&
+        gem.body !== "ffffff" &&
+        bloom?.body === "ffffff"),
+    result.bodies,
+  );
+  result.errors = errors;
+  await context.close();
+  return result;
+}
+
+/**
+ * Record-only captures of worlds where the sunlit pool must stay gentle: a
+ * night sky, a dark basalt ground and a single object in daylight.
+ */
+async function outskirts(viewportName) {
+  const result = {};
+  for (const world of ["night", "basalt", "single"]) {
+    const { context, page, errors } = await open(viewportName, {
+      theme: process.env.LOOK_DEFAULT_THEME || undefined,
+    });
+    const scale = await scaleOf(page);
+    await submit(page, `look:outskirts ${world}`, viewportName);
+    await waitComplete(page, "The outskirts are ready.");
+    await waitSettled(page);
+    await page.waitForTimeout(2500);
+    const region = await sceneRegion(page);
+    await freeze(page);
+    const image = await screenshot(page, `${viewportName}-outskirts-${world}`);
+    await thaw(page);
+    result[world] = { luminance: lumaStats(image, region, scale), errors };
+    console.log(
+      `RECORD ${viewportName}: outskirts ${world} ${JSON.stringify(result[world].luminance)}`,
+    );
+    await context.close();
+  }
+  return result;
 }
 
 async function shadows() {
@@ -1773,6 +2231,13 @@ try {
     for (const viewportName of viewportNames)
       report.results[`default-${viewportName}`] =
         await defaultWorld(viewportName);
+  if (sections.has("garden"))
+    for (const viewportName of viewportNames)
+      report.results[`garden-${viewportName}`] =
+        await gardenWorld(viewportName);
+  if (sections.has("themes"))
+    for (const viewportName of viewportNames)
+      report.results[`themes-${viewportName}`] = await themeSeeds(viewportName);
   if (sections.has("reduced")) report.results.reduced = await reducedMotion();
   if (sections.has("bridge"))
     for (const viewportName of viewportNames)
@@ -1781,6 +2246,13 @@ try {
   if (sections.has("continuity"))
     report.results.continuity = await continuity();
   if (sections.has("wide")) report.results.wide = await wide();
+  if (sections.has("marks"))
+    for (const viewportName of viewportNames)
+      report.results[`marks-${viewportName}`] = await marks(viewportName);
+  if (sections.has("outskirts"))
+    for (const viewportName of viewportNames)
+      report.results[`outskirts-${viewportName}`] =
+        await outskirts(viewportName);
   if (report.externalRequests.length) report.failures.push("external requests");
   report.passed = report.failures.length === 0;
 } catch (error) {

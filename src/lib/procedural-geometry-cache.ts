@@ -2,6 +2,7 @@ import * as THREE from "three";
 import { formationRecipeIdentity } from "./formation-completion";
 import { formationParticles } from "./formation-particles";
 import { entityGeometry, type ProceduralColorSlot } from "./geometry";
+import { cloneOwnedGeometry } from "./owned-geometry";
 import type { Entity } from "./protocol";
 
 /**
@@ -224,7 +225,7 @@ export function instantiateProceduralGeometry(
   source: ProceduralGeometrySource,
   appearance: ProceduralAppearance,
 ): THREE.BufferGeometry {
-  const geometry = source.geometry.clone();
+  const geometry = cloneOwnedGeometry(source.geometry);
   const target = (geometry.getAttribute("color") as THREE.BufferAttribute)
     .array as Float32Array;
   const palette = slotPalette(source, appearance);
@@ -272,7 +273,7 @@ export function instantiateProceduralParticles(
   maxPoints?: number,
 ): THREE.BufferGeometry {
   const sample = particleSample(source, maxPoints);
-  const particles = sample.particles.clone();
+  const particles = cloneOwnedGeometry(sample.particles);
   const palette = slotPalette(source, appearance);
   for (const name of ["color", "aFromColor"]) {
     const attribute = particles.getAttribute(name);

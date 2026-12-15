@@ -45,6 +45,8 @@ export type ShaderWarmupMaterials = Readonly<{
    * and it outlives a renderer lost with its context.
    */
   selectionHalo: () => THREE.Material;
+  /** A shape's contact shadow and glow ring on the ground (each has one). */
+  groundMark: () => THREE.Material;
 }>;
 
 /**
@@ -185,8 +187,9 @@ function attributeGeometry(
 
 /**
  * One tiny object per workspace material variant, in the order a first build
- * needs them: seed points first, then solids, their glow and shadow, catalog
- * models (a base-colour map, alone or in a static instanced batch), the
+ * needs them: seed points first, then solids, their glow, ground mark and
+ * shadow, catalog models (a base-colour map, alone or in a static instanced
+ * batch), the
  * portal disc, and finally the selection outline and ground halo and the
  * plain lit material of the Play avatar and loading proxies.
  */
@@ -226,6 +229,11 @@ export function createShaderWarmupVariants(
     {
       id: "formation-glow",
       object: new THREE.Mesh(formationGeometry, materials.formationGlow()),
+    },
+    {
+      // Seeds' contact pools appear with the first seeds, during the descent.
+      id: "ground-mark",
+      object: new THREE.Mesh(planeGeometry, materials.groundMark()),
     },
     {
       id: "shadow-depth",

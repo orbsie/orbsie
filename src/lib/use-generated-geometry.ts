@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import type { BufferGeometry } from "three";
 import type { GeneratedRenderLOD } from "./generated-render-lod";
+import { cloneOwnedGeometry } from "./owned-geometry";
 import {
   GeneratedGeometryLoader,
   type GeneratedBytesResolver,
@@ -55,12 +56,12 @@ export function useGeneratedGeometry(hash: string | undefined) {
       async (loaded) => {
         try {
           if (controller.signal.aborted) return;
-          owned = loaded.geometry.clone();
+          owned = cloneOwnedGeometry(loaded.geometry);
           readyGenerated.set(hash, (readyGenerated.get(hash) ?? 0) + 1);
           setResult({ id: hash, geometry: owned });
           const detail = await loaded.renderLOD;
           if (controller.signal.aborted || !detail) return;
-          ownedReduced = detail.geometry.clone();
+          ownedReduced = cloneOwnedGeometry(detail.geometry);
           ownedReduced.setAttribute(
             "aFrom",
             ownedReduced.getAttribute("position"),
