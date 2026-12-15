@@ -4,7 +4,11 @@ import {
   addFormationSource,
   captureFormationSnapshot,
 } from "../src/lib/geometry";
-import { restartFormationInPlace } from "../src/lib/formation-morph";
+import {
+  formationAttributeFinite,
+  noteFormationAttributeFinite,
+  restartFormationInPlace,
+} from "../src/lib/formation-morph";
 import {
   cachedProceduralGeometrySource,
   clearProceduralGeometryCache,
@@ -147,6 +151,39 @@ describe("restarting a formation's morph in place", () => {
     restartFormationInPlace(geometry, 1);
     restartFormationInPlace(geometry, 0);
     expect([from.version, fromColor.version]).toEqual(versions);
+  });
+
+  it("skips comparing a settled source with its unchanged target again", () => {
+    const geometry = morphing();
+    restartFormationInPlace(geometry, 1);
+    const from = geometry.getAttribute("aFrom") as THREE.BufferAttribute;
+    const position = geometry.getAttribute("position") as THREE.BufferAttribute;
+    // A value changed without an upload is not compared again...
+    (position.array as Float32Array)[0] += 1;
+    restartFormationInPlace(geometry, 1);
+    expect(values(geometry, "aFrom")[0]).not.toBe(
+      values(geometry, "position")[0],
+    );
+    // ...until the target is uploaded: then the source follows it.
+    position.needsUpdate = true;
+    restartFormationInPlace(geometry, 1);
+    expect(values(geometry, "aFrom")).toEqual(values(geometry, "position"));
+    expect(geometry.getAttribute("aFrom")).toBe(from);
+  });
+
+  it("scans an attribute for non-finite values once per version, or not after a note", () => {
+    const geometry = morphing();
+    const color = geometry.getAttribute("color") as THREE.BufferAttribute;
+    expect(formationAttributeFinite(color)).toBe(true);
+    (color.array as Float32Array)[1] = Number.NaN;
+    // Unchanged version: the earlier answer stands.
+    expect(formationAttributeFinite(color)).toBe(true);
+    color.needsUpdate = true;
+    expect(formationAttributeFinite(color)).toBe(false);
+    (color.array as Float32Array)[1] = 0.5;
+    color.needsUpdate = true;
+    noteFormationAttributeFinite(color);
+    expect(formationAttributeFinite(color)).toBe(true);
   });
 
   it("replaces non-finite morph sources as a snapshot would", () => {

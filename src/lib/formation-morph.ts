@@ -1,5 +1,9 @@
 import * as THREE from "three";
-import { addFormationSource, captureFormationSnapshot } from "./geometry";
+import {
+  addFormationSource,
+  captureFormationSnapshot,
+  formationEase,
+} from "./geometry";
 
 /** A plain, owned float attribute of three components per vertex. */
 function ownedTriplets(
@@ -43,10 +47,69 @@ function finite(attribute: THREE.BufferAttribute): boolean {
   return true;
 }
 
-function formationEase(progress: number) {
-  if (!Number.isFinite(progress)) return 1;
-  const clamped = Math.min(1, Math.max(0, progress));
-  return clamped * clamped * (3 - 2 * clamped);
+/**
+ * Whether every value of an attribute is finite. The answer is kept until
+ * the attribute's values change (a new array or version), so an unchanged
+ * attribute, such as a shared template, is scanned once.
+ */
+export function formationAttributeFinite(
+  attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+): boolean {
+  return attribute instanceof THREE.BufferAttribute && finite(attribute);
+}
+
+/**
+ * Notes that an attribute was just written with finite values only (copies
+ * of finite ones), so the next in-place restart need not scan it.
+ */
+export function noteFormationAttributeFinite(
+  attribute: THREE.BufferAttribute | THREE.InterleavedBufferAttribute,
+): void {
+  if (attribute instanceof THREE.BufferAttribute) markFinite(attribute);
+}
+
+/**
+ * A morph source last seen equal to its target: both arrays and versions
+ * then. While neither changes, the source still equals it; a recolor
+ * leaves positions alone, so restarting a settled shape again need not
+ * compare them.
+ */
+const equalTargets = new WeakMap<
+  THREE.BufferAttribute,
+  {
+    readonly target: THREE.BufferAttribute;
+    readonly from: unknown;
+    readonly to: unknown;
+    readonly fromVersion: number;
+    readonly toVersion: number;
+  }
+>();
+
+function markEqual(
+  source: THREE.BufferAttribute,
+  target: THREE.BufferAttribute,
+) {
+  equalTargets.set(source, {
+    target,
+    from: source.array,
+    to: target.array,
+    fromVersion: source.version,
+    toVersion: target.version,
+  });
+}
+
+function knownEqual(
+  source: THREE.BufferAttribute,
+  target: THREE.BufferAttribute,
+): boolean {
+  const seen = equalTargets.get(source);
+  return (
+    seen?.target === target &&
+    seen.from === source.array &&
+    seen.to === target.array &&
+    seen.fromVersion === source.version &&
+    seen.toVersion === target.version
+  );
 }
 
 /**
@@ -64,16 +127,19 @@ function collapse(
   const to = target.array as Float32Array;
   let changed = false;
   if (ease === 1) {
+    if (knownEqual(source, target)) return;
     for (let index = 0; index < from.length; index++)
       if (from[index] !== to[index]) {
         changed = true;
         break;
       }
-    if (!changed) return;
-    from.set(to);
-    source.needsUpdate = true;
-    // An exact copy of finite values.
-    markFinite(source);
+    if (changed) {
+      from.set(to);
+      source.needsUpdate = true;
+      // An exact copy of finite values.
+      markFinite(source);
+    }
+    markEqual(source, target);
     return;
   }
   for (let index = 0; index < from.length; index++) {

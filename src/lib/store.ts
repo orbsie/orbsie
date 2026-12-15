@@ -1837,6 +1837,14 @@ function withUnchangedEntities<T extends Project>(
   });
   return reused ? { ...next, entities } : next;
 }
+/**
+ * Saves the world an Undo or Redo restored, in the task after the click's:
+ * that task then only shows it, and the save, which checks the whole local
+ * history, follows at once with whatever is current then.
+ */
+function saveAfterHistoryStep(getState: () => Pick<State, "save">) {
+  setTimeout(() => void getState().save(), 0);
+}
 /** Keep the selection through Undo and Redo while its object exists. */
 function selectionAfterHistoryStep(state: State, project: Project) {
   const editView = activeCampaignEditView({ ...state, project });
@@ -2742,7 +2750,7 @@ export const useOrb = create<State>((setState, getState) => ({
       interruptedReviewContinuation: undefined,
       notice: "Previous change restored.",
     });
-    void getState().save();
+    saveAfterHistoryStep(getState);
   },
   redo() {
     const s = getState();
@@ -2771,7 +2779,7 @@ export const useOrb = create<State>((setState, getState) => ({
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
     });
-    void getState().save();
+    saveAfterHistoryStep(getState);
   },
   async resumeInterruptedReview(connection, journal) {
     const initialState = getState();

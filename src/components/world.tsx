@@ -223,7 +223,11 @@ import {
   proceduralGeometrySource,
   recolorProceduralInstance,
 } from "@/lib/procedural-geometry-cache";
-import { restartFormationInPlace } from "@/lib/formation-morph";
+import {
+  formationAttributeFinite,
+  noteFormationAttributeFinite,
+  restartFormationInPlace,
+} from "@/lib/formation-morph";
 import {
   formationRecolorSource,
   type FormationRecolorBuild,
@@ -2355,6 +2359,15 @@ function Formation({
         )
       )
         return false;
+      // Every new colour is the template's or a palette colour, which is
+      // always finite: when the template's are too, the next restart need
+      // not scan them.
+      if (
+        source.slots.length > 0 &&
+        formationAttributeFinite(source.geometry.getAttribute("color"))
+      )
+        for (const colored of [shape, points])
+          noteFormationAttributeFinite(colored.getAttribute("color"));
       // The successor draws the same buffers and holds them too, so either
       // can be released first (see FormationSharedBuffers). It is committed
       // and cleaned up like a prepared shape.

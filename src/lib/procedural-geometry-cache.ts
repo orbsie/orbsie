@@ -236,6 +236,36 @@ function slotPalette(
   });
 }
 
+/** Writes one color over `count` vertices from `start`. */
+function fillVertexColor(
+  target: Float32Array,
+  start: number,
+  count: number,
+  value: THREE.Color,
+) {
+  const begin = start * 3;
+  const length = count * 3;
+  if (count < 16) {
+    for (let index = begin; index < begin + length; index += 3) {
+      target[index] = value.r;
+      target[index + 1] = value.g;
+      target[index + 2] = value.b;
+    }
+    return;
+  }
+  // A large part: write one vertex, then double the written run with native
+  // copies of those same values.
+  target[begin] = value.r;
+  target[begin + 1] = value.g;
+  target[begin + 2] = value.b;
+  for (let filled = 3; filled < length; filled *= 2)
+    target.copyWithin(
+      begin + filled,
+      begin,
+      begin + Math.min(filled, length - filled),
+    );
+}
+
 /** Colors a copy of the template's vertex colors for one appearance. */
 function colorVertices(
   target: Float32Array,
@@ -246,12 +276,7 @@ function colorVertices(
   source.slots.forEach(({ start, count, color: fixed }, slot) => {
     // The template already holds fixed part colors unless a tint covers them.
     if (fixed !== undefined && appearance.tint === undefined) return;
-    const value = palette[slot];
-    for (let vertex = start; vertex < start + count; vertex++) {
-      target[vertex * 3] = value.r;
-      target[vertex * 3 + 1] = value.g;
-      target[vertex * 3 + 2] = value.b;
-    }
+    fillVertexColor(target, start, count, palette[slot]);
   });
 }
 
@@ -349,12 +374,17 @@ function colorParticles(
   sample: ParticleSample,
   palette: readonly THREE.Color[],
 ) {
-  for (let point = 0; point < sample.slots.length; point++) {
-    const value = palette[sample.slots[point]] ?? palette[0];
-    if (!value) break;
-    values[point * 3] = value.r;
-    values[point * 3 + 1] = value.g;
-    values[point * 3 + 2] = value.b;
+  if (!palette.length) return;
+  // The palette's components as the float32 values the points take.
+  const components = new Float32Array(palette.length * 3);
+  palette.forEach(({ r, g, b }, slot) => components.set([r, g, b], slot * 3));
+  const { slots } = sample;
+  for (let point = 0; point < slots.length; point++) {
+    // A point's slot is always in range; the first part covers any other.
+    const slot = slots[point] < palette.length ? slots[point] * 3 : 0;
+    values[point * 3] = components[slot];
+    values[point * 3 + 1] = components[slot + 1];
+    values[point * 3 + 2] = components[slot + 2];
   }
 }
 

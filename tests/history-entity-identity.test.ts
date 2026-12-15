@@ -87,3 +87,27 @@ it("restores a snapshot entity whose data differs in any field", async () => {
   for (const index of [1, 2, 3]) expect(undone[index]).not.toBe(shown[index]);
   expect(undone[0]).toBe(shown[0]);
 });
+
+it("saves what Undo and Redo restore in the task after the click", async () => {
+  const nextTask = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const { before, after } = worlds();
+  await useOrb.getState().load(after);
+  useOrb.setState({ history: [before] });
+  // Earlier tests' steps have saved by now.
+  await nextTask();
+  const save = vi.spyOn(useOrb.getState(), "save");
+  try {
+    useOrb.getState().undo();
+    // The click's own task only restores the world.
+    expect(save).not.toHaveBeenCalled();
+    await nextTask();
+    expect(save).toHaveBeenCalledTimes(1);
+
+    useOrb.getState().redo();
+    expect(save).toHaveBeenCalledTimes(1);
+    await nextTask();
+    expect(save).toHaveBeenCalledTimes(2);
+  } finally {
+    save.mockRestore();
+  }
+});
