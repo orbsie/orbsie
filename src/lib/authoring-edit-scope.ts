@@ -232,10 +232,10 @@ function singular(word: string) {
 /**
  * The words that name a node itself: its label ("Tree / default"), the name
  * of its catalog asset ("kenney.nature.fence-gate") or generated model, or
- * its primitive kind.
+ * its primitive kind. `labelOnly` keeps the label, the name people see.
  */
-function ownNouns(node: SceneNode) {
-  const geometry = "geometry" in node ? node.geometry : undefined;
+function ownNouns(node: SceneNode, labelOnly = false) {
+  const geometry = !labelOnly && "geometry" in node ? node.geometry : undefined;
   const names = [node.label];
   if (geometry?.kind === "asset")
     names.push(geometry.assetId.slice(geometry.assetId.lastIndexOf(".") + 1));
@@ -256,9 +256,10 @@ function ownNouns(node: SceneNode) {
 }
 
 // Words that begin the complement after a definite subject: "taller" in
-// "tree taller", "to" in "tree to the left", "glow" in "fence glow".
+// "tree taller", "to" in "tree to the left", "glow" in "fence glow", "next"
+// in "tree next to the canoe", "s" in "tree's leaves".
 const complementWord =
-  /^(?:to|into|onto|on|in|at|with|by|from|towards?|as|so|than|a|an|more|less|much|very|really|too|twice|half|slightly|bit|lot|up|down|over|under|around|along|again|back|left|right|forwards?|backwards?|away|out|off|\d\w*|glow(?:s|ing)?|shine|sparkl(?:e|y|ing)|spin(?:ning)?|bounc(?:e|y|ing)|float(?:ing)?|fly(?:ing)?|sway(?:ing)?|wobble|puls(?:e|ing)|jump|dance|look|appear|seem|visible|invisible|transparent|translucent|hidden|solid|static|animated|collectible|bright(?:er)?|dark(?:er)?|light(?:er)?|dim(?:mer)?|fast(?:er)?|slow(?:er)?|high(?:er)?|low(?:er)?|long(?:er)?|deep(?:er)?|big|small|tall|short|wide|narrow|thin|thick|huge|tiny|large|massive|gigantic|soft(?:er)?|hard(?:er)?|smooth(?:er)?|rough(?:er)?|pretty|prettier|cuter?|scar(?:y|ier)|spook(?:y|ier)|happ(?:y|ier)|fluff(?:y|ier))$/;
+  /^(?:s|to|into|onto|on|in|at|with|by|from|towards?|as|so|than|next|near|nearer|beside|behind|above|below|across|between|closer|farther|further|a|an|more|less|much|very|really|too|twice|half|slightly|bit|lot|up|down|over|under|around|along|again|back|left|right|forwards?|backwards?|away|out|off|\d\w*|glow(?:s|ing)?|shine|sparkl(?:e|y|ing)|spin(?:ning)?|bounc(?:e|y|ing)|float(?:ing)?|fly(?:ing)?|sway(?:ing)?|wobble|puls(?:e|ing)|jump|dance|look|appear|seem|visible|invisible|transparent|translucent|hidden|solid|static|animated|collectible|bright(?:er)?|dark(?:er)?|light(?:er)?|dim(?:mer)?|fast(?:er)?|slow(?:er)?|high(?:er)?|low(?:er)?|long(?:er)?|deep(?:er)?|big|small|tall|short|wide|narrow|thin|thick|huge|tiny|large|massive|gigantic|soft(?:er)?|hard(?:er)?|smooth(?:er)?|rough(?:er)?|pretty|prettier|cuter?|scar(?:y|ier)|spook(?:y|ier)|happ(?:y|ier)|fluff(?:y|ier))$/;
 // A noun after one of these words is not the subject's head: "tree" in
 // "sundial next to tree".
 const subjectBoundary =
@@ -267,11 +268,16 @@ const subjectBoundary =
 /**
  * How many words of a definite subject describe the node, when the
  * subject's head noun is one of the node's own words: one for "tree" in
- * "tree taller" with "Tree / default", two for "fence gate blue" with "Fence
- * / gate". Zero when the subject names something else, as "observatory
- * sundial red" does for a lantern.
+ * "tree taller" or "tree snowy" with "Tree / default", two for "fence gate
+ * blue" with "Fence / gate". Zero when the subject names something else, as
+ * "observatory sundial red" does for a lantern, or when the next word names
+ * another object, as "house" in "tree house" does in a world with a house.
  */
-function describedWords(subject: string, nouns: ReadonlySet<string>) {
+function describedWords(
+  subject: string,
+  nouns: ReadonlySet<string>,
+  namesOtherObject: (noun: string) => boolean,
+) {
   const tokens = subject.split(" ");
   for (let start = 0; start < Math.min(tokens.length, 4); start++) {
     if (subjectBoundary.test(tokens[start])) return 0;
@@ -279,13 +285,13 @@ function describedWords(subject: string, nouns: ReadonlySet<string>) {
     let end = start + 1;
     while (end < tokens.length && nouns.has(singular(tokens[end]))) end++;
     const next = tokens[end];
-    if (
-      next === undefined ||
+    return next === undefined ||
       complementWord.test(next) ||
       materialRequest.test(next) ||
-      shapeRequest.test(next)
-    )
-      return end - start;
+      shapeRequest.test(next) ||
+      !namesOtherObject(singular(next))
+      ? end - start
+      : 0;
   }
   return 0;
 }
@@ -299,29 +305,44 @@ const worldNoun =
 
 const objectOnlyAction =
   /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|resize|reshape|scale|move|rotate|remove|delete|erase|duplicate|copy|clone|round|flatten|stretch|widen|shorten|enlarge|shrink)\b/i;
+// A clause that adds something gives a later "it" its meaning: "Add a tower
+// and paint it blue".
+const createsObject =
+  /^(?:please\s+)?(?:add|build|create|generate|spawn|(?:make|place|put)\s+(?:a|an|another|new|one|two|three|some|\d+))\b/i;
+// Primitive kinds people call objects by, scene or not.
+const objectKind =
+  /^(?:tree|mushroom|platform|arch|crystal|pond|flower|rock|ramp)$/;
+// Words that end the noun phrase after "a" or "an": "a farm with animals".
+const phraseBoundary =
+  /^(?:with|that|which|who|where|for|in|on|at|of|full|made|like|and|or|to|from|so|instead|again|please)$/;
 
 /**
  * Whether a clause asks to change "this" or "it" as an object: "Make this a
  * giant pink mushroom", "paint it blue", "make this tree taller", "delete
- * this". "Make it night" and "make this more fun" are about the world.
+ * this". "Make it night", "make this more fun", "make it a jungle" and "make
+ * this a winter wonderland" are about the world. `namesObject` says whether
+ * a noun names a kind of object.
  */
 function needsSelectedObject(
   action: string,
   subject: string,
-  namesSceneObject: (noun: string) => boolean,
+  namesObject: (noun: string) => boolean,
 ) {
   const reference = subject.match(deicticSubject);
   if (!reference) return false;
   const rest = reference[1] ?? "";
   if (!rest) return objectOnlyAction.test(action);
   if (worldNoun.test(rest)) return false;
-  const first = rest.split(" ")[0];
-  if (first === "a" || first === "an" || materialRequest.test(first))
-    return true;
-  return (
-    !subject.startsWith("it") &&
-    (shapeRequest.test(first) || namesSceneObject(singular(first)))
-  );
+  const [first, ...phrase] = rest.split(" ");
+  const pointed = !subject.startsWith("it");
+  if (first === "a" || first === "an") {
+    // Only "this" or "that" turns an object into another kind of object.
+    const end = phrase.findIndex((word) => phraseBoundary.test(word));
+    const head = (end < 0 ? phrase : phrase.slice(0, end)).at(-1);
+    return pointed && head !== undefined && namesObject(singular(head));
+  }
+  if (materialRequest.test(first)) return true;
+  return pointed && (shapeRequest.test(first) || namesObject(singular(first)));
 }
 
 function treeIds(project: Project, id: string) {
@@ -399,8 +420,18 @@ export function deriveAuthoringEditScope(
       selectionTree?.entityIds.has(id) || selectionTree?.groupIds.has(id),
     );
   const selectionNouns = selection ? ownNouns(selection) : undefined;
+  const selectionNames = selection ? ownNouns(selection, true) : undefined;
+  const nodeNouns = new Map<SceneNode, ReadonlySet<string>>();
+  const namesSceneObject = (noun: string, outsideSelection = false) =>
+    nodes.some((node) => {
+      if (outsideSelection && inSelection(node.id)) return false;
+      let nouns = nodeNouns.get(node);
+      if (!nouns) nodeNouns.set(node, (nouns = ownNouns(node)));
+      return nouns.has(noun);
+    });
   let refersToSelection = false;
   let previousDirectEdit = false;
+  let createdEarlier = false;
   for (const clause of clauses) {
     const action = clause.match(directEditTarget);
     const continuedTarget = previousDirectEdit && /^the\s+/i.test(clause);
@@ -417,14 +448,19 @@ export function deriveAuthoringEditScope(
       requireSelectedObject &&
       !selection &&
       action &&
-      needsSelectedObject(action[0], subject, (noun) =>
-        nodes.some((node) => ownNouns(node).has(noun)),
+      !createdEarlier &&
+      needsSelectedObject(
+        action[0],
+        subject,
+        (noun) => objectKind.test(noun) || namesSceneObject(noun),
       )
     )
       throw new AuthoringEditScopeError(
         "needs-selection",
         "Tap the object you mean, then send again.",
       );
+    if (createsObject.test(clause) || createStandalone.test(clause))
+      createdEarlier = true;
     const nameMatches = nodes.map((node) => ({
       id: node.id,
       length: matchingNameLength(subject, node),
@@ -438,9 +474,16 @@ export function deriveAuthoringEditScope(
     const matchedWords = longest
       ? subject.slice(0, longest).split(" ").length
       : 0;
+    // Against another object's own name only the selection's label counts:
+    // "the rock" is the object called Rock, not a lantern shaped as a rock.
+    const otherMatch = matches.length === 1 && !inSelection(matches[0].id);
     const described =
-      selectionNouns && subject && !relative
-        ? describedWords(subject, selectionNouns)
+      selectionNouns && selectionNames && subject && !relative
+        ? describedWords(
+            subject,
+            otherMatch ? selectionNames : selectionNouns,
+            (noun) => namesSceneObject(noun, true),
+          )
         : 0;
     let target: string | undefined;
     if (

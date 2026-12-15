@@ -2645,7 +2645,15 @@ export default function Orbsie() {
     projectId: string;
     message: string;
     candidateIds: readonly string[];
+    needsSelection: boolean;
   } | null>(null);
+  // A "this" or "it" request the user chose to send as a whole-world change.
+  const worldScopeChoice = useRef<{ sceneId: string; text: string } | null>(
+    null,
+  );
+  const requiresSelectedObject = (text: string, sceneId: string) =>
+    worldScopeChoice.current?.sceneId !== sceneId ||
+    worldScopeChoice.current.text !== text;
   const objectListToggle = useRef<HTMLButtonElement>(null);
   const closeObjectList = () => {
     setObjectList(false);
@@ -3962,6 +3970,7 @@ export default function Orbsie() {
       projectId: scene.id,
       message: error.message,
       candidateIds: error.candidateIds,
+      needsSelection: error.code === "needs-selection",
     });
     return true;
   };
@@ -4373,7 +4382,12 @@ export default function Orbsie() {
             instruction,
             selectedId,
             committed(requestScene),
-            { requireSelectedObject: true },
+            {
+              requireSelectedObject: requiresSelectedObject(
+                instruction,
+                requestScene.id,
+              ),
+            },
           );
           setScopeHint(null);
         } catch (error) {
@@ -4658,7 +4672,7 @@ export default function Orbsie() {
     let target: (typeof scene.entities)[number] | undefined;
     try {
       const scope = deriveAuthoringEditScope(text, current.selected, scene, {
-        requireSelectedObject: true,
+        requireSelectedObject: requiresSelectedObject(text, scene.id),
       });
       if (scope.kind === "selected")
         target = scene.entities.find(({ id }) => id === scope.targetId);
@@ -6255,6 +6269,23 @@ export default function Orbsie() {
                       }}
                     >
                       <Box size={12} /> Find it in the list
+                    </button>
+                  )}
+                  {visibleScopeHint.needsSelection && (
+                    <button
+                      type="button"
+                      data-testid="scope-hint-whole-world"
+                      disabled={!prompt.trim()}
+                      onClick={() => {
+                        worldScopeChoice.current = {
+                          sceneId: visibleScopeHint.projectId,
+                          text: prompt.trim(),
+                        };
+                        setScopeHint(null);
+                        submitComposer();
+                      }}
+                    >
+                      <Globe2 size={12} /> Send as a whole-world change
                     </button>
                   )}
                   <button

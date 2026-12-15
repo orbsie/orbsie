@@ -648,6 +648,17 @@ describe("revision-bound selected follow-ups", () => {
       ["Make the big trees taller", "t1"],
       ["Make the fence gate wider", "fence-2"],
       ["Rotate the canoe 90 degrees", "canoe-2"],
+      // The selection's noun heads the subject, whatever follows it.
+      ["Move the tree next to the canoe", "t1"],
+      ["Move the tree behind the canoe", "t1"],
+      ["Move the tree closer to the fence", "t2"],
+      ["Move the tree near the mushroom", "t1"],
+      ["Make the tree's leaves orange", "t1"],
+      ["Make the tree snowy", "t2"],
+      ["Make the tree enormous", "t1"],
+      ["Make the tree disappear", "t1"],
+      ["Make the tree autumn colored", "t2"],
+      ["Make the tree have red leaves", "t1"],
     ];
     it.each(cases)("resolves “%s” to the selected %s", (prompt, selected) => {
       expect(
@@ -716,9 +727,21 @@ describe("revision-bound selected follow-ups", () => {
           baseline,
         ),
       ).toThrow("The named object could not be found.");
+      // "Tree house" names a house when the world has one.
+      const withHouse = projectSchema.parse({
+        ...baseline,
+        entities: [...baseline.entities, object("house", "House")],
+      });
       expect(() =>
-        deriveAuthoringEditScope("Make the tree house bigger", "t1", baseline),
+        deriveAuthoringEditScope("Make the tree house bigger", "t1", withHouse),
       ).toThrow("The named object could not be found.");
+      expect(
+        deriveAuthoringEditScope(
+          "Move the house next to the tree",
+          "t1",
+          withHouse,
+        ),
+      ).toMatchObject({ targetId: "house" });
       expect(() =>
         deriveAuthoringEditScope("Paint the canoe red", "t1", baseline),
       ).toThrow(
@@ -738,6 +761,34 @@ describe("revision-bound selected follow-ups", () => {
       expect(
         deriveAuthoringEditScope("Paint the Lantern red", "t1", baseline),
       ).toMatchObject({ targetId: "lantern" });
+    });
+
+    it("weighs another object's own name against the selection's label", () => {
+      const baseline = projectSchema.parse({
+        ...blankProject(),
+        revision: 3,
+        entities: [
+          // A lantern built from a rock primitive is still called Lantern.
+          object("lantern", "Lantern"),
+          object("rock", "Rock"),
+          object("red-crystal", "Red crystal"),
+          object("crystal", "Crystal"),
+        ],
+      });
+      expect(
+        deriveAuthoringEditScope("Make the rock bigger", "lantern", baseline),
+      ).toMatchObject({ targetId: "rock" });
+      // Words of the selection's own label keep pointing at the selection.
+      expect(
+        deriveAuthoringEditScope(
+          "Make the crystal blue",
+          "red-crystal",
+          baseline,
+        ),
+      ).toMatchObject({ targetId: "red-crystal" });
+      expect(
+        deriveAuthoringEditScope("Make the crystal blue", undefined, baseline),
+      ).toMatchObject({ targetId: "crystal" });
     });
 
     it("asks which object a name means when nothing is selected", () => {
@@ -764,6 +815,8 @@ describe("revision-bound selected follow-ups", () => {
       const require = { requireSelectedObject: true };
       for (const prompt of [
         "Make this a giant pink mushroom",
+        "Make that a crystal",
+        "Make this a canoe with a sail",
         "Paint it blue",
         "Make this bigger",
         "Make this tree taller",
@@ -778,6 +831,23 @@ describe("revision-bound selected follow-ups", () => {
         "Make this more fun",
         "Make it harder",
         "Add three more canoes",
+        // "It" is the object the same request creates.
+        "Add a tower and paint it blue",
+        "Create a castle and paint it gray",
+        "Place a boat on the water, then paint it red",
+        "Build a bridge over the pond and make it wooden",
+        "Add a red barn and make it a bakery",
+        "Add a dragon and make it fly",
+        "Add a big tree and rotate it 45 degrees",
+        // Restyling the whole world.
+        "Make it a jungle",
+        "Make it a maze",
+        "make it an obstacle course",
+        "Make it a spooky forest",
+        "Make this a winter wonderland",
+        "Make this an underwater kingdom",
+        "Make it a farm with animals",
+        "Make it snowy",
       ])
         expect(
           deriveAuthoringEditScope(prompt, undefined, baseline, require),
