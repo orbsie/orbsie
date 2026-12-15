@@ -26,6 +26,21 @@ import {
 } from "../scripts/lib/fresh-flagship-gameplay.mjs";
 import { publishGameplayObservation } from "../src/lib/gameplay-observation";
 import { stepGameplay } from "../src/lib/gameplay";
+import { runGameVerification } from "../src/lib/authoring-playtest";
+import {
+  fixtureCommands,
+  fixtureEntities,
+  fixtureVariantCommands,
+  type FixtureVariant,
+} from "../src/lib/fixtures";
+import { missingGameVerificationCoverage } from "../src/lib/game-verification-plan";
+import {
+  applyOperation,
+  blankProject,
+  type Command,
+  type Cursor,
+  type Project,
+} from "../src/lib/protocol";
 
 const project = {
   id: "fresh-project",
@@ -1056,5 +1071,88 @@ describe("authoritative bounce event", () => {
     );
     expect(result.platformContactId).toBe(higher.id);
     expect(result.bounceContactId).toBeUndefined();
+  });
+});
+
+function streamFixture(variant: FixtureVariant, garden = false) {
+  let project: Project = blankProject();
+  let cursor: Cursor = { runId: "fixture-run", sequence: 0, seen: new Set() };
+  const commands: Command[] = [];
+  for (const command of fixtureVariantCommands(variant, garden)) {
+    commands.push(command);
+    ({ project, cursor } = applyOperation(
+      project,
+      {
+        version: 1,
+        projectId: project.id,
+        runId: cursor.runId,
+        operationId: `fixture-${cursor.sequence + 1}`,
+        sequence: cursor.sequence + 1,
+        baseRevision: project.revision,
+        command,
+      },
+      cursor,
+    ));
+  }
+  return { project, commands };
+}
+
+describe("modern generation fixtures", () => {
+  it("keeps the legacy stream and entity list unchanged", () => {
+    expect([...fixtureVariantCommands("legacy")]).toEqual([
+      ...fixtureCommands(),
+    ]);
+    expect(fixtureEntities().map(({ id }) => id)).toEqual([
+      "tree-0",
+      "tree-1",
+      "pond",
+      "platform-0",
+      "platform-1",
+      "platform-2",
+      "crystal-0",
+      "crystal-1",
+      "crystal-2",
+      "crystal-3",
+      "crystal-4",
+      "portal",
+      "tree-2",
+      "rock",
+    ]);
+  });
+
+  it.each([false, true])(
+    "verifies the modern %s fixture headlessly with full coverage",
+    async (garden) => {
+      const { project, commands } = streamFixture("modern", garden);
+      const commit = commands.at(-1)!;
+      if (commit.type !== "commit_revision" || !commit.verification)
+        throw Error("The modern fixture must commit a verification suite.");
+      expect(project.game?.rules.length).toBeGreaterThan(0);
+      expect(
+        missingGameVerificationCoverage(
+          project.game!,
+          commit.verification,
+          garden ? "Make a little garden" : "Make a floating island game",
+        ),
+      ).toEqual([]);
+      const witness = await runGameVerification(
+        project,
+        commit.verification,
+        new AbortController().signal,
+      );
+      expect(witness?.status).toBe("passed");
+    },
+    30_000,
+  );
+
+  it("streams ten ready objects before a set_game the server rejects", () => {
+    const commands = [...fixtureVariantCommands("late-rejection")];
+    expect(commands).toHaveLength(22);
+    expect(
+      commands.filter(({ type }) => type === "reserve_entity"),
+    ).toHaveLength(10);
+    expect(commands.at(-2)?.type).toBe("set_game");
+    expect(commands.at(-1)?.type).toBe("commit_revision");
+    expect(() => streamFixture("late-rejection")).toThrow();
   });
 });

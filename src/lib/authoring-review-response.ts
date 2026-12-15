@@ -109,6 +109,8 @@ export const generationContinuationNoticeSchema = z.discriminatedUnion("type", [
     type: z.literal("generation_continuation_paused"),
     version: z.literal(1),
     attempts: z.union([z.literal(0), z.literal(1), z.literal(2)]),
+    // Sent only to editors that request the pause-reasons stream feature.
+    reason: z.literal("deadline").optional(),
   }),
 ]);
 

@@ -1651,7 +1651,15 @@ function buildConnector(
       absDeltaY <= maxRiser + 1e-4
         ? 1
         : Math.max(1, Math.ceil(absDeltaY / maxRiser) - 1);
-    const chosenSteps = connector.stepCount ?? minStepsNeeded;
+    // An explicit step count too low for the climb is a near miss: use the
+    // fewest steps that keep every riser climbable when they fit the limit.
+    // Elevation, step-limit and tread checks below still reject.
+    const chosenSteps =
+      connector.stepCount !== undefined &&
+      absDeltaY / (connector.stepCount + 1) > maxRiser + 1e-4 &&
+      minStepsNeeded <= LEVEL_LAYOUT_LIMITS.maxConnectorSteps
+        ? minStepsNeeded
+        : (connector.stepCount ?? minStepsNeeded);
 
     if (chosenSteps > LEVEL_LAYOUT_LIMITS.maxConnectorSteps) {
       issues.push({

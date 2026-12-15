@@ -1660,4 +1660,55 @@ describe("non-grid spatial level composer", () => {
     );
     expect(stairSteps.length).toBe(3);
   });
+
+  it("raises a too-low explicit stair step count to the fewest climbable steps", () => {
+    const stairs = (elevation: number, stepCount: number) =>
+      tryBuildLevelLayout({
+        id: "rise",
+        label: "Rise",
+        zones: [
+          { id: "a", label: "A", center: [0, 0], elevation: 0, size: [4, 4] },
+          {
+            id: "b",
+            label: "B",
+            center: [6, 0],
+            elevation,
+            size: [4, 4],
+            endpoints: [{ id: "top", role: "goal", offset: [0, 0] }],
+          },
+        ],
+        connectors: [
+          {
+            id: "st",
+            from: { zoneId: "a", edge: "east" },
+            to: { zoneId: "b", edge: "west" },
+            kind: "stairs",
+            traversal: "walk",
+            stepCount,
+          },
+        ],
+      });
+
+    // 0.6 m over 3 risers would be 0.2 m each; walking allows 0.075 m.
+    const corrected = stairs(0.6, 2);
+    expect(corrected.ok).toBe(true);
+    if (!corrected.ok) throw corrected.error;
+    const minSteps = Math.ceil(0.6 / LEVEL_PHYSICS.walkStepUpMax - 1e-9) - 1;
+    const steps = corrected.value.entities.filter((entity) =>
+      entity.id.startsWith("rise--c-st--step-"),
+    );
+    expect(steps).toHaveLength(minSteps);
+    expect(corrected.value.report.unreachableZones).toEqual([]);
+    expect(corrected.value.report.reachableZones).toEqual(["a", "b"]);
+
+    // A climb above the single-flight limit still needs a landing.
+    const overLimit = stairs(LEVEL_LAYOUT_LIMITS.maxElevationDelta + 1, 2);
+    expect(overLimit.ok).toBe(false);
+    if (!overLimit.ok) {
+      expect(overLimit.error.code).toBe("steep-connector");
+      expect(
+        overLimit.issues.some((issue) => /single-flight/.test(issue.message)),
+      ).toBe(true);
+    }
+  });
 });

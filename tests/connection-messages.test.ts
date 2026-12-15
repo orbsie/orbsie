@@ -5,17 +5,24 @@ import {
 } from "../src/lib/connection-messages";
 
 describe("connection message catalog", () => {
-  it("distinguishes signed-out and signed-in free-exhausted copy", () => {
-    expect(connectionNoticeCopy("free-exhausted", { signedIn: false })).toMatch(
-      /Sign in or connect a provider/,
-    );
+  it("never suggests signing in, which grants no free prompts", () => {
+    const signedOut = connectionNoticeCopy("free-exhausted", {
+      signedIn: false,
+    });
+    expect(signedOut).toMatch(/Connect a provider/);
+    expect(signedOut).toMatch(/draft is saved/);
+    expect(signedOut).not.toMatch(/sign in/i);
     expect(connectionNoticeCopy("free-exhausted", { signedIn: true })).toMatch(
       /Connect a provider/,
+    );
+    expect(connectionNoticeCopy("free-capacity")).toMatch(
+      /at capacity today.*00:00 UTC.*connect a provider/i,
     );
   });
 
   it("returns stable user-facing copy for every notice", () => {
     for (const notice of [
+      "free-capacity",
       "free-unavailable",
       "offline",
       "provider-key-rejected",
@@ -35,6 +42,9 @@ describe("connection message catalog", () => {
   it("maps generation error codes to notices", () => {
     expect(noticeForGenerationCode("FREE_LIMIT_REACHED")).toBe(
       "free-exhausted",
+    );
+    expect(noticeForGenerationCode("FREE_POOL_AT_CAPACITY")).toBe(
+      "free-capacity",
     );
     expect(noticeForGenerationCode("FREE_PROVIDER_UNAVAILABLE")).toBe(
       "free-unavailable",

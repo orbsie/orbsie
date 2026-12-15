@@ -10,7 +10,12 @@ import { generationRequest } from "../src/lib/generation-connection";
 import { blankProject, projectSchema } from "../src/lib/protocol";
 import { createSceneBinding } from "../src/lib/scene-binding";
 const quota = vi.hoisted(() => ({
-  claim: vi.fn(async () => 2),
+  claim: vi.fn(
+    async (
+      _identity?: unknown,
+      _options?: { onGlobalHeadroom?: (units: number) => void },
+    ) => 2,
+  ),
   claimContinuation: vi.fn(async () => true),
   refund: vi.fn(async () => 3),
   identity: vi.fn(() => ({ cookie: "synthetic-cookie", buckets: [] })),
@@ -58,6 +63,10 @@ import { POST } from "../src/app/api/generate/route";
 import { requireGenerationModel } from "../src/lib/server/model-preflight";
 import { GET as getTrial } from "../src/app/api/trial/route";
 import { TrialExhausted } from "../src/lib/server/trial";
+import {
+  generateCommands,
+  GenerationProviderError,
+} from "../src/lib/server/generation";
 import { DEEPSEEK_FLASH_1017_MODEL } from "../src/lib/server/free-provider-config";
 beforeEach(() => {
   // Continuation and provider-specific fixtures explicitly use Flash.
@@ -981,7 +990,8 @@ it("does not advertise free prompts when the shared provider has no credits", as
   expect(await response.json()).toEqual({
     enabled: false,
     remaining: 0,
-    limit: 100,
+    // The composer shows the per-visitor daily cap, not the lifetime cap.
+    limit: 10,
   });
   expect(quota.providerAvailable).toHaveBeenCalledOnce();
   expect(quota.remaining).not.toHaveBeenCalled();
@@ -1032,13 +1042,17 @@ it("refunds a claimed legacy prompt when the provider rejects with 402 before st
   expect(response.headers.get("Set-Cookie")).toBe("synthetic-cookie");
 });
 
-it("does not refund legacy prompts for other upstream failures", async () => {
-  const upstream = vi.fn(async () => new Response(null, { status: 429 }));
+it("does not refund legacy prompts for model output failures", async () => {
+  // A provider 429 is now refunded (see the WP07 refund tests below); a
+  // stream whose output is rejected is the model's failure and stays charged.
+  const upstream = vi.fn(async () =>
+    ndjsonRound([{ type: "set_label", id: "ghost", label: "Ghost" }]),
+  );
   vi.stubGlobal("fetch", upstream);
 
-  const response = await POST(request());
+  const records = await streamRecords(await POST(request()));
 
-  expect(response.status).toBe(429);
+  expect(records.at(-1)).toMatchObject({ failure: "parser-failure" });
   expect(quota.claim).toHaveBeenCalledOnce();
   expect(quota.refund).not.toHaveBeenCalled();
 });
@@ -1153,4 +1167,692 @@ it("rejects a stale catalog visual reference before claiming free usage", async 
   expect(response.status).toBe(400);
   expect(quota.claim).not.toHaveBeenCalled();
   expect(quota.admitAuthoring).not.toHaveBeenCalled();
+});
+
+// --- WP07: sponsored repairs, deadlines, add-on isolation and refunds ---
+
+const sponsoredCrate = (index: number) => ({
+  id: `crate-${index}`,
+  label: `Crate ${index + 1}`,
+  position: [index * 2 - 9, 0.5, 0],
+  scale: [1, 1, 1],
+  color: "#c9a26b",
+  stage: "seed",
+});
+const sponsoredGeometry = (index: number) => ({
+  type: "set_geometry",
+  id: `crate-${index}`,
+  geometry: { kind: "platform", detail: "refined" },
+});
+const sponsoredScene = Array.from({ length: 10 }, (_, index) => [
+  { type: "reserve_entity", entity: sponsoredCrate(index) },
+  sponsoredGeometry(index),
+]).flat();
+const winAtCrate = (entityId: string) => ({
+  type: "set_game",
+  game: {
+    variables: [],
+    rules: [
+      {
+        id: "reach-crate",
+        trigger: { type: "collision", entityId },
+        conditions: [],
+        actions: [{ type: "win" }],
+      },
+    ],
+  },
+});
+const verifiedCommit = {
+  type: "commit_revision",
+  message: "Your crate course is ready.",
+  verification: {
+    version: 1,
+    cases: [
+      {
+        id: "reach",
+        segments: [{ frames: 60, held: ["up"] }],
+        checks: [{ type: "outcome", outcome: "won" }],
+      },
+    ],
+  },
+};
+function ndjsonRound(commands: unknown[], finishReason = "stop") {
+  return new Response(
+    `data: ${JSON.stringify({
+      choices: [
+        {
+          delta: {
+            content:
+              commands.map((command) => JSON.stringify(command)).join("\n") +
+              "\n",
+          },
+          finish_reason: finishReason,
+        },
+      ],
+    })}\n\ndata: [DONE]\n\n`,
+  );
+}
+async function streamRecords(response: Response) {
+  return (await response.text())
+    .trim()
+    .split("\n")
+    .filter(Boolean)
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+}
+function useSponsoredAstra() {
+  vi.stubEnv("FREE_GENERATION_PROVIDER", "openai");
+  vi.stubEnv("ORBSIE_FREE_GENERATION_MODEL", "gpt-6-astra");
+  vi.stubEnv("OPENAI_API_KEY", "sk-synthetic-sponsored-key-0000");
+  vi.stubEnv(
+    "ORBSIE_GENERATION_FORMAT_OVERRIDES",
+    JSON.stringify({ "openai:gpt-6-astra": "ndjson" }),
+  );
+  vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "0");
+}
+function useSponsoredFlash() {
+  vi.stubEnv("FREE_GENERATION_PROVIDER", "openrouter");
+  vi.stubEnv(
+    "ORBSIE_GENERATION_FORMAT_OVERRIDES",
+    JSON.stringify({ [`openrouter:${DEEPSEEK_FLASH_1017_MODEL}`]: "ndjson" }),
+  );
+}
+function featureRequest(features: string | undefined, extra = {}) {
+  const base = request(extra);
+  if (features) base.headers.set("X-Orbsie-Stream-Features", features);
+  return base;
+}
+const ghostLabel = { type: "set_label", id: "ghost", label: "Ghost" };
+
+it("repairs a sponsored Astra rejected command with exactly one claimed round", async () => {
+  useSponsoredAstra();
+  const reserve = { type: "reserve_entity", entity: sponsoredCrate(0) };
+  const commit = { type: "commit_revision", message: "Ready." };
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([commit]))
+    .mockResolvedValueOnce(ndjsonRound([reserve, ghostLabel]))
+    .mockResolvedValueOnce(ndjsonRound([sponsoredGeometry(0), commit]));
+  vi.stubGlobal("fetch", upstream);
+
+  const response = await POST(request());
+  const records = await streamRecords(response);
+
+  expect(response.status).toBe(200);
+  expect(quota.claim).toHaveBeenCalledOnce();
+  expect(quota.claimContinuation).toHaveBeenCalledOnce();
+  expect(upstream).toHaveBeenCalledTimes(2);
+  expect(String(upstream.mock.calls[0][0])).toContain("api.openai.com");
+  expect(records).toEqual([reserve, sponsoredGeometry(0), commit]);
+  expect(quota.refund).not.toHaveBeenCalled();
+});
+
+it("stops a sponsored Astra repair the shared pool cannot pay for", async () => {
+  useSponsoredAstra();
+  quota.claimContinuation.mockResolvedValueOnce(false);
+  const reserve = { type: "reserve_entity", entity: sponsoredCrate(0) };
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([]))
+    .mockResolvedValueOnce(ndjsonRound([reserve, ghostLabel]));
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(await POST(request()));
+
+  expect(upstream).toHaveBeenCalledOnce();
+  expect(quota.claimContinuation).toHaveBeenCalledOnce();
+  expect(records[0]).toEqual(reserve);
+  expect(records.at(-1)).toMatchObject({
+    failure: "parser-failure",
+    diagnostic: { commandType: "set_label" },
+  });
+  expect(records.some(({ type }) => type === "commit_revision")).toBe(false);
+  // The visitor received a built object, so the prompt stays charged.
+  expect(quota.refund).not.toHaveBeenCalled();
+});
+
+function admitStandardReview() {
+  quota.authoringConfigured.mockReturnValue(true);
+  const reviewSlot = vi.fn(async () => ({ remainingReviewCalls: 2 }));
+  quota.admitAuthoring.mockResolvedValueOnce({
+    runId: "33333333-3333-4333-8333-333333333333",
+    trialRemaining: 1,
+    trialCookie: "synthetic-review-cookie",
+    lifecycle: {},
+    claimInitialContinuation: reviewSlot,
+    complete: async () => {},
+    fail: async () => {},
+  });
+  return reviewSlot;
+}
+
+it("commits a review-bound sponsored Astra run with a skipped add-on, without spending a review slot", async () => {
+  useSponsoredAstra();
+  vi.stubEnv("ORBSIE_AUTHORING_REVIEW", "1");
+  const reviewSlot = admitStandardReview();
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([]))
+    .mockResolvedValueOnce(
+      ndjsonRound([
+        ...sponsoredScene,
+        winAtCrate("missing-crate"),
+        verifiedCommit,
+      ]),
+    );
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(
+    await POST(
+      featureRequest("rejected-records,pause-reasons", {
+        authoringReview: true,
+      }),
+    ),
+  );
+
+  expect(quota.admitAuthoring).toHaveBeenCalledOnce();
+  expect(upstream).toHaveBeenCalledOnce();
+  expect(reviewSlot).not.toHaveBeenCalled();
+  expect(quota.claimContinuation).not.toHaveBeenCalled();
+  // The standard-run editor rejects a repair notice; none is sent.
+  expect(records.some(({ type }) => type === "authoring_repair")).toBe(false);
+  expect(
+    records.filter(({ type }) => type === "scene_command_rejected"),
+  ).toHaveLength(1);
+  expect(records.at(-1)).toEqual({
+    type: "commit_revision",
+    message: expect.any(String),
+  });
+});
+
+it("does not repair a review-bound sponsored Astra hard rejection with a review slot", async () => {
+  useSponsoredAstra();
+  vi.stubEnv("ORBSIE_AUTHORING_REVIEW", "1");
+  const reviewSlot = admitStandardReview();
+  const reserve = { type: "reserve_entity", entity: sponsoredCrate(0) };
+  const ghostGeometry = {
+    type: "set_geometry",
+    id: "ghost",
+    geometry: { kind: "platform", detail: "refined" },
+  };
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([]))
+    .mockResolvedValueOnce(ndjsonRound([reserve, ghostGeometry]));
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(
+    await POST(
+      featureRequest("rejected-records,pause-reasons", {
+        authoringReview: true,
+      }),
+    ),
+  );
+
+  expect(upstream).toHaveBeenCalledOnce();
+  expect(reviewSlot).not.toHaveBeenCalled();
+  expect(records.some(({ type }) => type === "authoring_repair")).toBe(false);
+  expect(records[0]).toEqual(reserve);
+  expect(records.at(-1)).toMatchObject({ failure: "parser-failure" });
+});
+
+it.each([
+  { features: "rejected-records,pause-reasons", reason: "deadline" },
+  { features: undefined, reason: undefined },
+])(
+  "does not start a repair with under 75 seconds left (features: $features)",
+  async ({ features, reason }) => {
+    useSponsoredAstra();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    onTestFinished(() => {
+      vi.useRealTimers();
+    });
+    const reserve = { type: "reserve_entity", entity: sponsoredCrate(0) };
+    const info = vi.spyOn(console, "info").mockImplementation(() => {});
+    // Core geometry for a missing object is never skipped as an add-on.
+    const ghostGeometry = {
+      type: "set_geometry",
+      id: "ghost",
+      geometry: { kind: "platform", detail: "refined" },
+    };
+    const upstream = vi.fn(async (_url: string, _init?: RequestInit) => {
+      // The first round used all but 60 seconds of the request deadline.
+      vi.setSystemTime(Date.now() + 235_000);
+      return ndjsonRound([reserve, ghostGeometry]);
+    });
+    vi.stubGlobal("fetch", upstream);
+
+    const records = await streamRecords(await POST(featureRequest(features)));
+
+    expect(upstream).toHaveBeenCalledOnce();
+    expect(quota.claimContinuation).not.toHaveBeenCalled();
+    expect(records[0]).toEqual(reserve);
+    const pause = records.find(
+      ({ type }) => type === "generation_continuation_paused",
+    );
+    if (reason)
+      expect(pause).toEqual({
+        type: "generation_continuation_paused",
+        version: 1,
+        attempts: 0,
+        reason,
+      });
+    else expect(pause).toBeUndefined();
+    expect(records.at(-1)).toMatchObject({ failure: "parser-failure" });
+    expect(quota.refund).not.toHaveBeenCalled();
+    const rounds = info.mock.calls
+      .map(([line]) => JSON.parse(String(line)))
+      .filter(({ event }) => event === "generation-round-start");
+    expect(rounds).toEqual([
+      expect.objectContaining({ round: 1, kind: "initial" }),
+    ]);
+    expect(rounds[0].remainingMs).toBeGreaterThan(290_000);
+  },
+);
+
+it("keeps ten finished objects when a late add-on is rejected (with stream features)", async () => {
+  useSponsoredFlash();
+  // No shared unit is left for an add-on repair in this run.
+  quota.claimContinuation.mockResolvedValueOnce(false);
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([]))
+    .mockResolvedValueOnce(
+      ndjsonRound([
+        ...sponsoredScene,
+        winAtCrate("missing-crate"),
+        verifiedCommit,
+      ]),
+    );
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(
+    await POST(featureRequest("rejected-records,pause-reasons")),
+  );
+
+  expect(upstream).toHaveBeenCalledOnce();
+  expect(records.slice(0, sponsoredScene.length)).toEqual(sponsoredScene);
+  const rejected = records.filter(
+    ({ type }) => type === "scene_command_rejected",
+  );
+  expect(rejected).toEqual([
+    expect.objectContaining({
+      type: "scene_command_rejected",
+      version: 1,
+      operation: sponsoredScene.length + 1,
+      commandType: "set_game",
+      failure: "rejected",
+      diagnostic: expect.objectContaining({
+        application: expect.objectContaining({ reason: "missing-game-entity" }),
+      }),
+    }),
+  ]);
+  // The proposed check and the model's "ready" message would describe rules
+  // that were never applied; the editor reports what is still missing.
+  expect(records.slice(-2)).toEqual([
+    {
+      type: "scene_command_skips",
+      version: 1,
+      unresolved: [{ commandType: "set_game" }],
+    },
+    { type: "commit_revision", message: "Here’s the world so far." },
+  ]);
+  expect(records.some((record) => "error" in record)).toBe(false);
+  expect(quota.refund).not.toHaveBeenCalled();
+});
+
+it("repairs a rejected add-on once while holding the clean commit", async () => {
+  useSponsoredFlash();
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([]))
+    .mockResolvedValueOnce(
+      ndjsonRound([
+        ...sponsoredScene,
+        winAtCrate("missing-crate"),
+        verifiedCommit,
+      ]),
+    )
+    .mockResolvedValueOnce(
+      ndjsonRound([winAtCrate("crate-9"), verifiedCommit]),
+    );
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(
+    await POST(featureRequest("rejected-records")),
+  );
+
+  expect(upstream).toHaveBeenCalledTimes(2);
+  expect(quota.claimContinuation).toHaveBeenCalledOnce();
+  const repair = JSON.parse(String(upstream.mock.calls[1][1]?.body));
+  const context = JSON.parse(repair.messages.at(-1).content);
+  expect(context).toMatchObject({
+    reason: "rejected-add-on",
+    skippedCommands: [
+      expect.objectContaining({
+        commandType: "set_game",
+        rejectedCommand: winAtCrate("missing-crate"),
+      }),
+    ],
+  });
+  expect(context.project.entities).toHaveLength(10);
+  expect(records.slice(-3)).toEqual([
+    winAtCrate("crate-9"),
+    { type: "scene_command_skips", version: 1, unresolved: [] },
+    verifiedCommit,
+  ]);
+});
+
+it("keeps the held commit when the add-on repair fails", async () => {
+  useSponsoredFlash();
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([]))
+    .mockResolvedValueOnce(
+      ndjsonRound([
+        ...sponsoredScene,
+        winAtCrate("missing-crate"),
+        verifiedCommit,
+      ]),
+    )
+    .mockResolvedValueOnce(new Response(null, { status: 503 }));
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(
+    await POST(featureRequest("rejected-records")),
+  );
+
+  expect(upstream).toHaveBeenCalledTimes(2);
+  expect(records.at(-1)).toEqual({
+    type: "commit_revision",
+    message: "Here’s the world so far.",
+  });
+  expect(records.some((record) => "error" in record)).toBe(false);
+});
+
+it("keeps the legacy all-or-nothing record for editors without stream features", async () => {
+  useSponsoredFlash();
+  quota.claimContinuation.mockResolvedValueOnce(false);
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([]))
+    .mockResolvedValueOnce(
+      ndjsonRound([
+        ...sponsoredScene,
+        winAtCrate("missing-crate"),
+        verifiedCommit,
+      ]),
+    );
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(await POST(request()));
+
+  expect(records.slice(0, sponsoredScene.length)).toEqual(sponsoredScene);
+  expect(records.at(-1)).toEqual({
+    error: "The model returned a scene change that could not be applied.",
+    failure: "parser-failure",
+    code: "INVALID_SCENE_PROTOCOL",
+    diagnostic: {
+      operation: sponsoredScene.length + 1,
+      issues: [],
+      application: {
+        reason: "missing-game-entity",
+        missingEntityRefs: 1,
+        unreadyEntityRefs: 0,
+      },
+      finishReason: "stop",
+      protocolSubreason: "command-apply-rejected",
+      commandType: "set_game",
+    },
+  });
+  expect(records).toHaveLength(sponsoredScene.length + 1);
+});
+
+it.each([429, 500, 401])(
+  "refunds a claimed legacy prompt when the provider rejects with %i before streaming",
+  async (status) => {
+    quota.refund.mockResolvedValueOnce(3);
+    const upstream = vi.fn(async () => new Response(null, { status }));
+    vi.stubGlobal("fetch", upstream);
+
+    const response = await POST(request());
+
+    expect(quota.claim).toHaveBeenCalledOnce();
+    expect(quota.refund).toHaveBeenCalledOnce();
+    expect(await response.json()).toMatchObject({
+      code: "FREE_PROVIDER_UNAVAILABLE",
+      error: expect.stringMatching(/wasn't counted.*try again/),
+    });
+    expect(response.headers.get("X-Orbsie-Trial-Remaining")).toBe("3");
+  },
+);
+
+it("reports an unreachable OpenRouter provider as a provider error and refunds once", async () => {
+  useSponsoredFlash();
+  quota.refund.mockResolvedValueOnce(3);
+  const upstream = vi.fn(async () => {
+    throw new TypeError("fetch failed");
+  });
+  vi.stubGlobal("fetch", upstream);
+  await expect(
+    generateCommands({
+      provider: "openrouter",
+      model: DEEPSEEK_FLASH_1017_MODEL,
+      key: "private-synthetic-openrouter-key",
+      prompt: "A tiny orb",
+      project: blankProject(),
+      signal: new AbortController().signal,
+      keepaliveIntervalMs: 0,
+    }),
+  ).rejects.toBeInstanceOf(GenerationProviderError);
+
+  const response = await POST(request());
+
+  expect(response.status).toBe(503);
+  expect(quota.refund).toHaveBeenCalledOnce();
+  expect(await response.json()).toMatchObject({
+    code: "FREE_PROVIDER_UNAVAILABLE",
+    error: expect.stringMatching(/wasn't counted/),
+  });
+});
+
+it("refunds a sponsored stream that fails before any command", async () => {
+  useSponsoredFlash();
+  const upstream = vi.fn(
+    async () =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            controller.error(Error("socket hang up"));
+          },
+        }),
+      ),
+  );
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(await POST(request()));
+
+  expect(records.at(-1)).toMatchObject({ failure: "stream-error" });
+  expect(quota.refund).toHaveBeenCalledOnce();
+});
+
+it("does not refund a sponsored stream after a command reached the visitor", async () => {
+  useSponsoredFlash();
+  const reserve = { type: "reserve_entity", entity: sponsoredCrate(0) };
+  const encoder = new TextEncoder();
+  let sent = false;
+  const upstream = vi.fn(
+    async () =>
+      new Response(
+        new ReadableStream({
+          pull(controller) {
+            if (sent) return controller.error(Error("socket hang up"));
+            sent = true;
+            controller.enqueue(
+              encoder.encode(
+                `data: ${JSON.stringify({ choices: [{ delta: { content: `${JSON.stringify(reserve)}\n` } }] })}\n\n`,
+              ),
+            );
+          },
+        }),
+      ),
+  );
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(await POST(request()));
+
+  expect(records[0]).toEqual(reserve);
+  expect(records.at(-1)).toMatchObject({ failure: "stream-error" });
+  expect(quota.refund).not.toHaveBeenCalled();
+});
+
+it("returns FREE_POOL_AT_CAPACITY with the UTC reset time", async () => {
+  const { FreePoolAtCapacity } = await import("../src/lib/server/trial");
+  quota.claim.mockRejectedValueOnce(
+    new FreePoolAtCapacity("2026-12-15T00:00:00.000Z"),
+  );
+  const upstream = vi.fn();
+  vi.stubGlobal("fetch", upstream);
+
+  const response = await POST(request());
+
+  expect(response.status).toBe(429);
+  expect(await response.json()).toEqual({
+    error: expect.stringMatching(/at capacity today.*00:00 UTC/),
+    code: "FREE_POOL_AT_CAPACITY",
+    remaining: 0,
+    resetAt: "2026-12-15T00:00:00.000Z",
+  });
+  expect(upstream).not.toHaveBeenCalled();
+});
+
+const lookupAsset = "kenney.nature.bridge-wood";
+function responsesEvents(...events: { type: string }[]) {
+  return new Response(
+    events
+      .map(
+        (event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`,
+      )
+      .join(""),
+  );
+}
+const searchAssetsRound = () =>
+  responsesEvents(
+    {
+      type: "response.output_item.added",
+      item: {
+        id: "fc_1",
+        type: "function_call",
+        call_id: "call_1",
+        name: "search_assets",
+      },
+    } as { type: string },
+    {
+      type: "response.output_item.done",
+      item: {
+        id: "fc_1",
+        type: "function_call",
+        call_id: "call_1",
+        name: "search_assets",
+        arguments: JSON.stringify({ query: lookupAsset }),
+      },
+    } as { type: string },
+    {
+      type: "response.completed",
+      response: { status: "completed", usage: { output_tokens: 60 } },
+    } as { type: string },
+  );
+async function useSponsoredAstraLookups() {
+  useSponsoredAstra();
+  vi.stubEnv(
+    "ORBSIE_GENERATION_FORMAT_OVERRIDES",
+    JSON.stringify({ "openai:gpt-6-astra": "json-object" }),
+  );
+  vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "1");
+  const { openAIModelCapabilities, OPENAI_DEFAULT_MODEL } =
+    await import("../src/lib/openai-model-catalog");
+  vi.mocked(requireGenerationModel).mockResolvedValueOnce({
+    id: OPENAI_DEFAULT_MODEL,
+    capabilities: openAIModelCapabilities(),
+  } as Awaited<ReturnType<typeof requireGenerationModel>>);
+}
+
+it("refunds a zero-command lookup the shared pool cannot pay for", async () => {
+  await useSponsoredAstraLookups();
+  quota.claimContinuation.mockResolvedValueOnce(false);
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => searchAssetsRound())
+    .mockResolvedValueOnce(searchAssetsRound());
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(await POST(request()));
+
+  expect(upstream).toHaveBeenCalledOnce();
+  expect(String(upstream.mock.calls[0][0])).toContain("/v1/responses");
+  expect(quota.claimContinuation).toHaveBeenCalledOnce();
+  expect(records.at(-1)).toMatchObject({
+    diagnostic: { protocolSubreason: "catalog-tool-budget-unavailable" },
+  });
+  expect(quota.refund).toHaveBeenCalledOnce();
+});
+
+it("offers no catalog lookups when the shared pool has no headroom", async () => {
+  await useSponsoredAstraLookups();
+  quota.claim.mockImplementationOnce(
+    async (
+      _identity: unknown,
+      options?: { onGlobalHeadroom?: (units: number) => void },
+    ) => {
+      options?.onGlobalHeadroom?.(0);
+      return 2;
+    },
+  );
+  const reserve = { type: "reserve_entity", entity: sponsoredCrate(0) };
+  const commit = { type: "commit_revision", message: "Ready." };
+  const upstream = vi.fn(
+    async (_url: string, _init?: RequestInit) =>
+      new Response(
+        `data: ${JSON.stringify({
+          choices: [
+            {
+              delta: {
+                content: JSON.stringify({
+                  commands: [reserve, sponsoredGeometry(0), commit],
+                }),
+              },
+              finish_reason: "stop",
+            },
+          ],
+        })}\n\ndata: [DONE]\n\n`,
+      ),
+  );
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(await POST(request()));
+
+  expect(upstream).toHaveBeenCalledOnce();
+  const body = JSON.parse(String(upstream.mock.calls[0][1]?.body));
+  expect(String(upstream.mock.calls[0][0])).toContain("/chat/completions");
+  expect(body.tools).toBeUndefined();
+  expect(records.at(-1)).toEqual(commit);
+  expect(quota.claimContinuation).not.toHaveBeenCalled();
+});
+
+it("never refunds a lookup stopped by the request deadline", async () => {
+  await useSponsoredAstraLookups();
+  vi.useFakeTimers({ toFake: ["Date"] });
+  onTestFinished(() => {
+    vi.useRealTimers();
+  });
+  const upstream = vi.fn(async (_url: string, _init?: RequestInit) => {
+    vi.setSystemTime(Date.now() + 235_000);
+    return searchAssetsRound();
+  });
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(
+    await POST(featureRequest("rejected-records,pause-reasons")),
+  );
+
+  expect(upstream).toHaveBeenCalledOnce();
+  expect(quota.claimContinuation).not.toHaveBeenCalled();
+  expect(records).toContainEqual({
+    type: "generation_continuation_paused",
+    version: 1,
+    attempts: 0,
+    reason: "deadline",
+  });
+  expect(records.at(-1)).toMatchObject({ failure: "deadline" });
+  expect(quota.refund).not.toHaveBeenCalled();
 });

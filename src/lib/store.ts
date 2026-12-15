@@ -3,6 +3,13 @@
 import {
   EDITOR_UPDATE_REQUIRED,
   EditorUpdateRequiredError,
+  gameProgramSceneCommandTypes,
+  isSceneCommandRejectedRecord,
+  isSceneCommandSkipsRecord,
+  rejectedSceneCommandCopy,
+  sceneCommandRejectedRecordSchema,
+  sceneCommandSkipsRecordSchema,
+  type UnresolvedSceneCommand,
 } from "./editor-scene-stream";
 
 import { sceneGameplayVerificationPlans } from "./interaction-prefabs";
@@ -227,6 +234,7 @@ import {
 const generationErrorCodes = new Set([
   EDITOR_UPDATE_REQUIRED,
   "FREE_LIMIT_REACHED",
+  "FREE_POOL_AT_CAPACITY",
   "FREE_PROVIDER_UNAVAILABLE",
   "PROVIDER_AUTH_REJECTED",
   "PROVIDER_ACCESS_DENIED",
@@ -4313,6 +4321,10 @@ export const useOrb = create<State>((setState, getState) => ({
     let compactionAttempts = 0;
     let catalogLookupAttempts = 0;
     let continuationPaused = false;
+    // Commands the server skipped in this run. The server's summary before
+    // commit_revision replaces this with the skips nothing later resolved.
+    let skippedAddOns: UnresolvedSceneCommand[] = [];
+    let skipsSummarized = false;
     let authoringRunExpiresAt: number | undefined;
     let extendedReviewSignal: AbortSignal | undefined;
     const requestedExtendedReview =
@@ -5806,6 +5818,46 @@ export const useOrb = create<State>((setState, getState) => ({
             parserFailure = true;
             throw Error("The build returned invalid continuation information.");
           }
+          if (isSceneCommandRejectedRecord(record)) {
+            // The server skipped one add-on and kept every accepted object.
+            if (!currentAt()) return false;
+            const skipped = sceneCommandRejectedRecordSchema.safeParse(record);
+            if (!skipped.success || lastAppliedCommand === "commit_revision") {
+              parserFailure = true;
+              throw Error("The build returned an invalid skipped change.");
+            }
+            const what = rejectedSceneCommandCopy(skipped.data);
+            skippedAddOns.push({
+              commandType: skipped.data.commandType,
+              ...(skipped.data.dependsOn
+                ? { dependsOn: skipped.data.dependsOn }
+                : {}),
+            });
+            endInitialWait();
+            publishActivity(
+              "waiting",
+              `Couldn’t add ${what}; keeping everything else…`,
+            );
+            return true;
+          }
+          if (isSceneCommandSkipsRecord(record)) {
+            // What is still missing at commit; a repair may have resolved
+            // some of the skips reported above.
+            if (!currentAt()) return false;
+            const summary = sceneCommandSkipsRecordSchema.safeParse(record);
+            if (
+              !summary.success ||
+              !skippedAddOns.length ||
+              skipsSummarized ||
+              lastAppliedCommand === "commit_revision"
+            ) {
+              parserFailure = true;
+              throw Error("The build returned an invalid skipped change.");
+            }
+            skipsSummarized = true;
+            skippedAddOns = summary.data.unresolved;
+            return true;
+          }
           if (isAuthoringStepRecord(record)) {
             await savePlannedStep(record);
             return currentAt();
@@ -6280,7 +6332,16 @@ export const useOrb = create<State>((setState, getState) => ({
               ? `Game saved. The playtest reached the expected ${playtest.expected === "won" ? "win" : "loss"} and verified restart.`
               : "Game scene saved. The playtest could not verify the objective and restart.";
           }
-          appendAuthoringMessage(candidate.revision, gameplayMessage);
+          // Skipped game rules are reported once, with the other skips.
+          if (
+            candidate.game ||
+            !skippedAddOns.some(({ commandType }) =>
+              (gameProgramSceneCommandTypes as readonly string[]).includes(
+                commandType,
+              ),
+            )
+          )
+            appendAuthoringMessage(candidate.revision, gameplayMessage);
         }
         const gameplayRequirements =
           plan?.requirements.filter(({ kind }) => kind === "gameplay") ?? [];
@@ -6343,6 +6404,11 @@ export const useOrb = create<State>((setState, getState) => ({
           ...(pendingChecks.length
             ? [
                 `Still to verify ${list(pendingChecks.slice(0, 3).map((summary) => `“${authoringEntityLabel(summary)}”`))}${pendingChecks.length > 3 ? " and other requirements" : ""}.`,
+              ]
+            : []),
+          ...(skippedAddOns.length
+            ? [
+                `Not applied: ${list([...new Set(skippedAddOns.map(rejectedSceneCommandCopy))].slice(0, 3))}. Everything else is saved; ask Orbsie again to add what’s missing.`,
               ]
             : []),
         ];
@@ -6446,6 +6512,7 @@ export const useOrb = create<State>((setState, getState) => ({
           reviewIncomplete ||
             reviewPartial ||
             remaining.length > 0 ||
+            skippedAddOns.length > 0 ||
             (gameplayRequired && !gameplayPassed)
             ? "failed"
             : "completed",
