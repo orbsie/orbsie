@@ -6315,8 +6315,9 @@ export default function Orbsie() {
                 <OrbSlice select={authoringActivityOf}>
                   {({ activity, wait }) => {
                     // The initial wait gives way to the run's first update,
-                    // and only the latest progress lines stay in view: a
-                    // current summary, not a log.
+                    // a line that repeats the next one is shown once, and
+                    // only the latest progress lines stay in view: a current
+                    // summary, not a log.
                     const nonterminalActivity = activity
                       .filter(
                         (entry, index) =>
@@ -6327,6 +6328,11 @@ export default function Orbsie() {
                               .slice(index + 1)
                               .some(({ runId }) => runId === entry.runId)
                           ),
+                      )
+                      .filter(
+                        (entry, index, progress) =>
+                          progress[index + 1]?.runId !== entry.runId ||
+                          progress[index + 1]?.message !== entry.message,
                       )
                       .slice(-VISIBLE_PROGRESS_LINES);
                     const terminalCount =

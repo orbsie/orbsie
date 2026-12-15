@@ -73,8 +73,13 @@ export function ShellAnnouncer() {
   useEffect(() => {
     if (activityKey === announced.current) return;
     announced.current = activityKey;
+    // A progress line that repeats the one just heard is not news.
     if (activity)
-      setStatus((current) => ({ text: activity, key: current.key + 1 }));
+      setStatus((current) =>
+        current.text === activity
+          ? current
+          : { text: activity, key: current.key + 1 },
+      );
   }, [activity, activityKey]);
 
   return (

@@ -2,7 +2,9 @@
  * Plain-language summaries of a burst of creation updates. The activity
  * throttle collects the entity updates of each two-second window and shows
  * one line such as "Shaping 5 crystals, 2 trees and a pond…" instead of the
- * last object's technical update. Per-object detail stays in diagnostics.
+ * last object's technical update. A window with one object, as a live model
+ * streams them, reads "Shaping a second crystal…". Per-object detail stays in
+ * diagnostics.
  */
 
 export type AuthoringSummaryVerb =
@@ -45,28 +47,32 @@ export function parseAuthoringEntityUpdate(
   }
 }
 
-const IRREGULAR_PLURALS: Record<string, string> = {
-  child: "children",
-  deer: "deer",
-  elf: "elves",
-  fish: "fish",
-  foot: "feet",
-  goose: "geese",
-  knife: "knives",
-  leaf: "leaves",
-  loaf: "loaves",
-  man: "men",
-  mouse: "mice",
-  person: "people",
-  sheep: "sheep",
-  shelf: "shelves",
-  tooth: "teeth",
-  wolf: "wolves",
-  woman: "women",
-};
+// A Map, so a label like "Constructor" never reads an inherited key.
+const IRREGULAR_PLURALS = new Map(
+  Object.entries({
+    child: "children",
+    deer: "deer",
+    elf: "elves",
+    fish: "fish",
+    foot: "feet",
+    goose: "geese",
+    knife: "knives",
+    leaf: "leaves",
+    loaf: "loaves",
+    man: "men",
+    mouse: "mice",
+    person: "people",
+    sheep: "sheep",
+    shelf: "shelves",
+    tooth: "teeth",
+    wolf: "wolves",
+    woman: "women",
+  }),
+);
 
 function plural(noun: string) {
-  if (IRREGULAR_PLURALS[noun]) return IRREGULAR_PLURALS[noun];
+  const irregular = IRREGULAR_PLURALS.get(noun);
+  if (irregular) return irregular;
   if (/[^aeiou]y$/.test(noun)) return `${noun.slice(0, -1)}ies`;
   if (/(?:s|x|z|ch|sh)$/.test(noun)) return `${noun}es`;
   return `${noun}s`;
@@ -116,54 +122,153 @@ function list(items: string[]) {
 
 const MAX_GROUPS = 3;
 
+const ORDINALS = [
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+  "tenth",
+];
+
+/**
+ * The objects a run has named so far, in the order it first named them, so
+ * updates that arrive one object at a time read as "a crystal", then "a
+ * second crystal", instead of the same line again.
+ */
+export type AuthoringRunObjects = {
+  /** Each object's noun, by object key. */
+  nouns: Map<string, string>;
+  /** The id-keyed object that an update without an id joins, by label. */
+  idForLabel: Map<string, string>;
+};
+
+export function createAuthoringRunObjects(): AuthoringRunObjects {
+  return { nouns: new Map(), idForLabel: new Map() };
+}
+
+// A run rarely names more than a few hundred objects; keep the record bounded.
+const RUN_OBJECT_LIMIT = 1024;
+
+/** Record an object in its run and return how many of its kind came first. */
+function rememberObject(
+  run: AuthoringRunObjects,
+  key: string,
+  label: string,
+  noun: string,
+) {
+  const unkeyed = `label:${label.toLowerCase()}`;
+  // The object was first named without its id; it keeps its place.
+  if (key !== unkeyed && run.nouns.has(unkeyed)) {
+    if (run.nouns.has(key)) run.nouns.delete(unkeyed);
+    else
+      run.nouns = new Map(
+        [...run.nouns].map(([entry, value]) => [
+          entry === unkeyed ? key : entry,
+          value,
+        ]),
+      );
+  }
+  if (!run.nouns.has(key) && run.nouns.size < RUN_OBJECT_LIMIT)
+    run.nouns.set(key, noun);
+  let before = 0;
+  for (const [entry, value] of run.nouns) {
+    if (entry === key) break;
+    if (value === noun) before += 1;
+  }
+  return before;
+}
+
+/**
+ * One object in plain words: "a crystal", "a second crystal", or "the pond"
+ * for a change to an object the world already has.
+ */
+function singlePhrase(
+  noun: string,
+  verb: AuthoringSummaryVerb,
+  before: number,
+) {
+  if (!/^[a-z]+$/.test(noun) || looksPlural(noun)) return noun;
+  if (before === 0)
+    return verb === "Updating" ? `the ${noun}` : countPhrase(noun, 1);
+  const ordinal = ORDINALS[before - 1];
+  return ordinal ? `a ${ordinal} ${noun}` : `another ${noun}`;
+}
+
 /**
  * One line for the objects a burst of updates touched, with the change most
- * of them are going through: "Planting 2 trees and a pond…". Each object is
- * counted once, by its entity id when the update has one. Updates about a
- * single object have no summary.
+ * of them are going through: "Planting 2 trees and a pond…", or for a single
+ * object "Shaping a second crystal…". Each object is counted once, by its
+ * entity id when the update has one. Given the run's objects, a single object
+ * is told apart from earlier ones of its kind.
  */
 export function summarizeAuthoringUpdates(
   updates: readonly (AuthoringEntityUpdate & { entityId?: string })[],
+  run: AuthoringRunObjects = createAuthoringRunObjects(),
 ): string | undefined {
+  return describeAuthoringUpdates(updates, run)?.message;
+}
+
+/** The summary of a burst of updates and how many objects it covers. */
+export function describeAuthoringUpdates(
+  updates: readonly (AuthoringEntityUpdate & { entityId?: string })[],
+  run: AuthoringRunObjects = createAuthoringRunObjects(),
+): { message: string; objects: number } | undefined {
   if (!updates.length) return;
   // The latest change of each object, in first-seen order. An update without
-  // an id joins the object with an id that has the same label.
+  // an id joins the object with an id and the same label in this burst, or
+  // else the one the run last named with that label.
+  const burstIds = new Map<string, string>();
+  for (const { label, entityId } of updates)
+    if (entityId) burstIds.set(label.toLowerCase(), `id:${entityId}`);
   const objects = new Map<string, AuthoringEntityUpdate>();
-  const idForLabel = new Map<string, string>();
   for (const { verb, label, entityId } of updates) {
     const name = label.toLowerCase();
-    let key = idForLabel.get(name) ?? `label:${name}`;
-    if (entityId) {
-      key = `id:${entityId}`;
-      objects.delete(`label:${name}`);
-      idForLabel.set(name, key);
-    }
+    const key = entityId
+      ? `id:${entityId}`
+      : (burstIds.get(name) ?? run.idForLabel.get(name) ?? `label:${name}`);
     objects.set(key, { verb, label });
   }
-  // One object keeps its own, more specific update.
-  if (objects.size < 2) return;
+  for (const [name, key] of burstIds) run.idForLabel.set(name, key);
+  const remembered = [...objects].map(([key, { verb, label }]) => {
+    const noun = authoringLabelNoun(label);
+    return { verb, noun, before: rememberObject(run, key, label, noun) };
+  });
+  if (remembered.length === 1) {
+    const [{ verb, noun, before }] = remembered;
+    return {
+      message: `${verb} ${singlePhrase(noun, verb, before)}…`,
+      objects: 1,
+    };
+  }
   const verbs = new Map<AuthoringSummaryVerb, number>();
-  for (const { verb } of objects.values())
+  for (const { verb } of remembered)
     verbs.set(verb, (verbs.get(verb) ?? 0) + 1);
   const latestVerb = updates.at(-1)!.verb;
   let verb = latestVerb;
   for (const [candidate, count] of verbs)
     if (count > (verbs.get(verb) ?? 0)) verb = candidate;
-  const groups = new Map<string, number>();
-  for (const { label } of objects.values()) {
-    const noun = authoringLabelNoun(label);
-    groups.set(noun, (groups.get(noun) ?? 0) + 1);
+  // A kind with one object here reads as that object, as on its own.
+  const groups = new Map<string, { count: number; before: number }>();
+  for (const { noun, before } of remembered) {
+    const group = groups.get(noun);
+    groups.set(noun, { count: (group?.count ?? 0) + 1, before });
   }
-  const ordered = [...groups].sort((a, b) => b[1] - a[1]);
+  const ordered = [...groups].sort((a, b) => b[1].count - a[1].count);
   const shown = ordered.length > MAX_GROUPS ? MAX_GROUPS - 1 : MAX_GROUPS;
   const phrases = ordered
     .slice(0, shown)
-    .map(([noun, count]) => countPhrase(noun, count));
+    .map(([noun, { count, before }]) =>
+      count === 1 ? singlePhrase(noun, verb, before) : countPhrase(noun, count),
+    );
   const rest = ordered
     .slice(shown)
-    .reduce((total, [, count]) => total + count, 0);
+    .reduce((total, [, { count }]) => total + count, 0);
   if (rest) phrases.push(`${rest} more ${rest === 1 ? "object" : "objects"}`);
-  return `${verb} ${list(phrases)}…`;
+  return { message: `${verb} ${list(phrases)}…`, objects: remembered.length };
 }
 
 /** The update a run publishes while it waits for the model's first record. */

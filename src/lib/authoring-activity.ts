@@ -1,7 +1,9 @@
 import { z } from "zod";
 import {
+  createAuthoringRunObjects,
+  describeAuthoringUpdates,
   parseAuthoringEntityUpdate,
-  summarizeAuthoringUpdates,
+  type AuthoringRunObjects,
 } from "./authoring-activity-summary";
 
 export const AUTHORING_ACTIVITY_LIMIT = 18;
@@ -122,33 +124,50 @@ const PENDING_ACTIVITY_LIMIT = 256;
 /**
  * The one line a window of updates shows. A latest update that names no
  * object (the world rules, a test, the final commit) is the current state and
- * is shown as it is. Updates that name several objects become one summary
- * without an object link; updates about one object keep its latest update.
+ * is shown as it is. Updates that name objects become one plain summary; a
+ * summary of one object keeps that object's link, a summary of several links
+ * to none. Given the run's objects, one object is told apart from earlier
+ * ones of its kind.
  */
 export function coalesceAuthoringActivity(
   events: readonly AuthoringActivityDraft[],
+  run: AuthoringRunObjects = createAuthoringRunObjects(),
 ): AuthoringActivityDraft | undefined {
   const latest = events.at(-1);
   if (!latest || !parseAuthoringEntityUpdate(latest.message)) return latest;
-  const message = summarizeAuthoringUpdates(
-    events.flatMap((event) => {
-      const update = parseAuthoringEntityUpdate(event.message);
-      return update ? [{ ...update, entityId: event.entityId }] : [];
-    }),
+  const entityEvents = events.filter((event) =>
+    parseAuthoringEntityUpdate(event.message),
   );
-  if (!message) return latest;
-  return {
+  const described = describeAuthoringUpdates(
+    entityEvents.map((event) => ({
+      ...parseAuthoringEntityUpdate(event.message)!,
+      entityId: event.entityId,
+    })),
+    run,
+  );
+  if (!described) return latest;
+  const summary: AuthoringActivityDraft = {
     runId: latest.runId,
     projectId: latest.projectId,
     revision: latest.revision,
     kind: latest.kind,
-    message,
+    message: described.message,
   };
+  // One object: the summary links to it as its latest linked update did.
+  const linked =
+    described.objects === 1
+      ? entityEvents.findLast((event) => activityEntities.has(event))
+      : undefined;
+  if (!linked?.entityId) return summary;
+  const targeted = { ...summary, entityId: linked.entityId };
+  activityEntities.set(targeted, activityEntities.get(linked)!);
+  return targeted;
 }
 
 /**
  * Publish the first update immediately; later updates of a run collect for
- * up to two seconds and publish as one coalesced line.
+ * up to two seconds and publish as one coalesced line. Object updates always
+ * read as plain summaries, also when a window holds a single one.
  */
 export function createAuthoringActivityThrottle(
   publish: (event: AuthoringActivityDraft) => void,
@@ -167,6 +186,15 @@ export function createAuthoringActivityThrottle(
     [];
   let timer: ActivityTimer | undefined;
   let generation = 0;
+  // The objects the current run has named, for telling one from another.
+  let run: { runId: string; objects: AuthoringRunObjects } | undefined;
+  const coalesce = (events: readonly AuthoringActivityDraft[]) => {
+    const runId = events.at(-1)?.runId;
+    if (runId === undefined) return;
+    if (run?.runId !== runId)
+      run = { runId, objects: createAuthoringRunObjects() };
+    return coalesceAuthoringActivity(events, run.objects);
+  };
 
   const emit = (event: AuthoringActivityDraft) => {
     lastPublishedAt = now();
@@ -186,7 +214,7 @@ export function createAuthoringActivityThrottle(
     }
     const burst = pending;
     pending = [];
-    const event = coalesceAuthoringActivity(
+    const event = coalesce(
       burst.flatMap(({ event, isCurrent }) =>
         !isCurrent || isCurrent() ? [event] : [],
       ),
@@ -230,7 +258,7 @@ export function createAuthoringActivityThrottle(
         current - lastPublishedAt >= AUTHORING_ACTIVITY_INTERVAL_MS
       ) {
         pending = [];
-        emit(event);
+        emit(coalesce([event]) ?? event);
       } else {
         pending.push({ event, isCurrent });
         if (pending.length > PENDING_ACTIVITY_LIMIT) pending.shift();
@@ -240,6 +268,7 @@ export function createAuthoringActivityThrottle(
     clear() {
       generation += 1;
       pending = [];
+      run = undefined;
       if (timer !== undefined) cancel(timer);
       timer = undefined;
       lastPublishedAt = undefined;

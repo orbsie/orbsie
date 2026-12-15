@@ -8,6 +8,7 @@ import {
   coalesceAuthoringActivity,
   createAuthoringActivityThrottle,
   latestAuthoringActivity,
+  retainAuthoringActivityEntities,
   withAuthoringActivityEntity,
   type AuthoringActivity,
   type AuthoringActivityDraft,
@@ -15,6 +16,7 @@ import {
 import {
   authoringActivityCopy,
   authoringLabelNoun,
+  createAuthoringRunObjects,
   isInitialAuthoringWait,
   parseAuthoringEntityUpdate,
   summarizeAuthoringUpdates,
@@ -221,7 +223,7 @@ describe("authoring activity", () => {
     expect(published[1]).toMatchObject({ kind: "applied", runId: "run-1" });
   });
 
-  it("flushes each window on its own and keeps a one-object window as it is", () => {
+  it("flushes each window on its own and links a one-object summary to its object", () => {
     vi.useFakeTimers();
     const published: AuthoringActivityDraft[] = [];
     const throttle = createAuthoringActivityThrottle((event) =>
@@ -232,9 +234,10 @@ describe("authoring activity", () => {
     throttle.publish(draft("constructing", "Building Flower 2…"));
     vi.advanceTimersByTime(AUTHORING_ACTIVITY_INTERVAL_MS);
     // The next window starts empty: earlier flowers are not counted again.
+    const lanternEntity = { id: "lantern" };
     const lantern = withAuthoringActivityEntity(
       draft("applied", "Lantern began to glow in the preview."),
-      { id: "lantern" },
+      lanternEntity,
     );
     throttle.publish(
       draft("constructing", "Placed a seed for Lantern in the scene."),
@@ -244,10 +247,20 @@ describe("authoring activity", () => {
     expect(published.map((event) => event.message)).toEqual([
       "Waiting for a response…",
       "Planting 2 flowers…",
-      "Lantern began to glow in the preview.",
+      "Planting a lantern…",
     ]);
-    // One object keeps its latest update and its object link.
-    expect(published[2]).toBe(lantern);
+    // A summary of one object keeps that object's link.
+    expect(published[2]).toMatchObject({
+      entityId: "lantern",
+      kind: "applied",
+    });
+    expect(
+      authoringActivityEntity(published[2]!, {
+        id: "project-1",
+        revision: 0,
+        entities: [lanternEntity],
+      }),
+    ).toBe(lanternEntity);
     vi.advanceTimersByTime(AUTHORING_ACTIVITY_INTERVAL_MS * 2);
     expect(published).toHaveLength(3);
   });
@@ -281,11 +294,168 @@ describe("authoring activity", () => {
     );
     gone = true;
     vi.advanceTimersByTime(AUTHORING_ACTIVITY_INTERVAL_MS);
-    expect(published.at(-1)?.message).toBe("Previewing the shape for Rock 1.");
+    // Only the rock that is still there is counted.
+    expect(published.at(-1)?.message).toBe("Shaping a rock…");
   });
 
   it("coalesces nothing into nothing", () => {
     expect(coalesceAuthoringActivity([])).toBeUndefined();
+  });
+
+  it("summarizes one object per window, as a live model streams them", () => {
+    vi.useFakeTimers();
+    const published: AuthoringActivityDraft[] = [];
+    const throttle = createAuthoringActivityThrottle((event) =>
+      published.push(event),
+    );
+    throttle.publish(draft("waiting", "Waiting for a response…"));
+    const labels = ["Crystal 1", "Crystal 2", "Crystal 3", "Quiet pond"];
+    const entities = labels.map((_, index) => ({ id: `object-${index}` }));
+    // Each object takes about five seconds: a seed, then its shape.
+    for (const [index, label] of labels.entries()) {
+      vi.advanceTimersByTime(3_000);
+      throttle.publish(
+        withAuthoringActivityEntity(
+          draft("constructing", `Placed a seed for ${label} in the scene.`),
+          entities[index]!,
+        ),
+      );
+      vi.advanceTimersByTime(900);
+      throttle.publish(
+        withAuthoringActivityEntity(
+          draft("applied", `${label} is taking shape in the preview.`),
+          entities[index]!,
+        ),
+      );
+      vi.advanceTimersByTime(900);
+      throttle.publish(
+        withAuthoringActivityEntity(
+          draft("applied", `Previewing the shape for ${label}.`),
+          entities[index]!,
+        ),
+      );
+      vi.advanceTimersByTime(1_200);
+    }
+    vi.advanceTimersByTime(AUTHORING_ACTIVITY_INTERVAL_MS);
+    const messages = published.map((event) => event.message);
+    expect(messages).toEqual([
+      "Waiting for a response…",
+      "Planting a crystal…",
+      "Shaping a crystal…",
+      "Planting a second crystal…",
+      "Shaping a second crystal…",
+      "Planting a third crystal…",
+      "Shaping a third crystal…",
+      "Planting a pond…",
+      "Shaping a pond…",
+    ]);
+    // No technical step or numbered label reaches the chat.
+    expect(
+      messages.filter((message) =>
+        /Previewing|Placed a seed|in the preview|Crystal \d/.test(message),
+      ),
+    ).toEqual([]);
+    // Every line keeps the link to the one object it describes.
+    expect(published.slice(1).map((event) => event.entityId)).toEqual(
+      entities.flatMap(({ id }) => [id, id]),
+    );
+    const project = { id: "project-1", revision: 0, entities };
+    retainAuthoringActivityEntities(entities, entities);
+    expect(authoringActivityEntity(published[3]!, project)).toBe(entities[1]);
+  });
+
+  it("starts each run's objects afresh", () => {
+    vi.useFakeTimers();
+    const published: AuthoringActivityDraft[] = [];
+    const throttle = createAuthoringActivityThrottle((event) =>
+      published.push(event),
+    );
+    throttle.publish(draft("applied", "Previewing the shape for Crystal 1."));
+    vi.advanceTimersByTime(AUTHORING_ACTIVITY_INTERVAL_MS);
+    throttle.publish({
+      ...draft("applied", "Previewing the shape for Crystal 2."),
+      runId: "run-2",
+    });
+    expect(published.map((event) => event.message)).toEqual([
+      "Shaping a crystal…",
+      "Shaping a crystal…",
+    ]);
+  });
+
+  it("tells later objects of a kind apart and changes from new objects", () => {
+    const run = createAuthoringRunObjects();
+    const one = (verb: "Planting" | "Updating", label: string, id?: string) =>
+      summarizeAuthoringUpdates([{ verb, label, entityId: id }], run);
+    expect(one("Updating", "Quiet pond", "pond")).toBe("Updating the pond…");
+    expect(one("Planting", "Crystal 1", "c1")).toBe("Planting a crystal…");
+    // The same object again is still the first crystal.
+    expect(one("Planting", "Crystal 1", "c1")).toBe("Planting a crystal…");
+    expect(one("Planting", "Crystal 2", "c2")).toBe(
+      "Planting a second crystal…",
+    );
+    // An update without an id joins the object with its label.
+    expect(one("Planting", "Crystal 2")).toBe("Planting a second crystal…");
+    for (let crystal = 3; crystal <= 10; crystal++)
+      one("Planting", `Crystal ${crystal}`, `c${crystal}`);
+    expect(one("Planting", "Crystal 10", "c10")).toBe(
+      "Planting a tenth crystal…",
+    );
+    expect(one("Planting", "Crystal 11", "c11")).toBe(
+      "Planting another crystal…",
+    );
+    expect(one("Planting", "Orb", "orb")).toBe("Planting an orb…");
+    // Beside other objects, one of a kind still reads as that object.
+    expect(
+      summarizeAuthoringUpdates(
+        [
+          { verb: "Shaping", label: "Crystal 12", entityId: "c12" },
+          { verb: "Shaping", label: "Crystal 2", entityId: "c2" },
+          { verb: "Shaping", label: "Garden arch", entityId: "arch" },
+        ],
+        run,
+      ),
+    ).toBe("Shaping 2 crystals and an arch…");
+    expect(
+      summarizeAuthoringUpdates(
+        [
+          { verb: "Shaping", label: "Garden arch", entityId: "arch-2" },
+          { verb: "Shaping", label: "Crystal 13", entityId: "c13" },
+        ],
+        run,
+      ),
+    ).toBe("Shaping a second arch and another crystal…");
+    // Words that are not plain English nouns keep their own name.
+    expect(one("Planting", "Árbol 1", "a1")).toBe("Planting árbol…");
+    expect(one("Planting", "Árbol 2", "a2")).toBe("Planting árbol…");
+    // With two objects of one label, an update without an id joins the one
+    // its burst names, not the one the run named last.
+    const twins = createAuthoringRunObjects();
+    summarizeAuthoringUpdates(
+      [{ verb: "Planting", label: "Lantern", entityId: "lantern" }],
+      twins,
+    );
+    summarizeAuthoringUpdates(
+      [{ verb: "Planting", label: "Lantern", entityId: "other" }],
+      twins,
+    );
+    expect(
+      summarizeAuthoringUpdates(
+        [
+          { verb: "Shaping", label: "Lantern" },
+          { verb: "Shaping", label: "Lantern", entityId: "lantern" },
+        ],
+        twins,
+      ),
+    ).toBe("Shaping a lantern…");
+    // An object first named without its id keeps its place once it has one.
+    const later = createAuthoringRunObjects();
+    summarizeAuthoringUpdates([{ verb: "Planting", label: "Lamp" }], later);
+    expect(
+      summarizeAuthoringUpdates(
+        [{ verb: "Shaping", label: "Lamp", entityId: "lamp" }],
+        later,
+      ),
+    ).toBe("Shaping a lamp…");
   });
 
   it("reads the object and change from each update the editor publishes", () => {
@@ -330,8 +500,13 @@ describe("authoring activity", () => {
     expect(
       summary(["Crystal 1", "Crystal 2", "Pond", "Tree", "Rock", "Arch"]),
     ).toBe("Shaping 2 crystals, a pond, and 3 more objects…");
-    expect(summary(["Lantern"])).toBeUndefined();
-    expect(summary(["Lantern", "Lantern"])).toBeUndefined();
+    expect(summary(["Lantern"])).toBe("Shaping a lantern…");
+    expect(summary(["Lantern", "Lantern"])).toBe("Shaping a lantern…");
+    // A label that is an inherited object key is still a plain noun.
+    expect(summary(["Constructor 1", "Constructor 2"])).toBe(
+      "Shaping 2 constructors…",
+    );
+    expect(summary(["Constructor"])).toBe("Shaping a constructor…");
     // The same object is counted once; most objects decide the verb.
     expect(
       summarizeAuthoringUpdates([
