@@ -32,6 +32,8 @@ Commit `094bfb8` adds authenticated `/api/generated-models` upload/read and the 
 
 Generated GLBs use immutable private paths `generated/<owner SHA-256>/<content SHA-256>.glb`. Upload admission verifies byte length, content hash, supported geometry and actual scene bounds. A per-owner database lock reserves quota before storage: at most 256 models or 64 MiB, counting pending uploads. Failed writes remain pending and can be retried at the same identity. A successful immutable-object conflict is accepted only after reading and verifying the stored bytes.
 
+Publish quota reservations need the additive `publish_attempts` table from `scripts/schema.sql`. Run `npm run db:migrate` against each target database before deploying `56cddcf2` or later. Until that table exists, first publishes fail with HTTP 500.
+
 Cloud world saving requires ready assets owned by the signed-in account. Opening a cloud world fetches and verifies its assets before replacing the current draft. Publication copies verified generated files and their manifest into the standalone artifact; private bucket URLs and account credentials are not included. This implementation does not establish successful dedicated Vercel publication, which still needs live verification after the existing token permission failure is resolved.
 
 ## Existing publication token recheck — 2026-09-09 UTC

@@ -108,12 +108,19 @@ async function reservePublication(
     await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
       "publish:global",
     ]);
+  // Each cleanup touches only rows its held lock covers, so concurrent
+  // reservations of different owners never lock the same rows (no deadlock).
   await client.query(
     `DELETE FROM publish_attempts
-     WHERE (state='reserved' AND created_at < now() - $1::interval)
-        OR created_at < now() - interval '1 day'`,
-    [PUBLISH_RESERVATION_TTL],
+     WHERE owner_id=$2
+       AND ((state='reserved' AND created_at < now() - $1::interval)
+            OR created_at < now() - interval '1 day')`,
+    [PUBLISH_RESERVATION_TTL, ownerId],
   );
+  if (dailyLimit !== undefined)
+    await client.query(
+      "DELETE FROM publish_attempts WHERE created_at < now() - interval '1 day'",
+    );
   if (needsWorldSlot) {
     const quota = await client.query(
       `SELECT (SELECT count(*) FROM orbs
@@ -288,6 +295,9 @@ export async function POST(request: Request) {
             "The cloud save changed. Save or reopen this world, then try publishing again.",
           );
         const dailyLimit = dailyPublishLimit();
+        // Reserve before any Vercel call. Once the optional daily ceiling is
+        // reached this also answers a re-POST of a still-pending revision
+        // with 429; its status stays available from GET.
         if (!orb.vercel_project_id || dailyLimit !== undefined) {
           await readClient.query("BEGIN");
           try {
