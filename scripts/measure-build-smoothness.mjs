@@ -23,6 +23,13 @@
  *                                    (`next build --profile --no-mangling`).
  * - BUILD_MORPH=1                    sample every formation's morph progress
  *                                    each frame (adds a little frame work).
+ * - BUILD_HISTORY_OBJECTS=N          after the build, grow the world to N
+ *                                    objects and recolor all of them with two
+ *                                    scripted follow-ups (local deterministic
+ *                                    streams), then Undo and Redo that
+ *                                    recolor and measure how the N morphs
+ *                                    start: first and last start after the
+ *                                    click, long tasks and frames (0 skips).
  * - BUILD_CPU_PROFILE=path-prefix    save a V8 CPU profile of each build.
  * - BUILD_RENDERER=gpu|swiftshader   GL backend for headless Chromium.
  * - BUILD_OUT=path.json              also write the full report there.
@@ -54,6 +61,13 @@ const throttle = Number(process.env.BUILD_THROTTLE ?? 4);
 const runs = Number(process.env.BUILD_RUNS ?? 6);
 const playSeconds = Number(process.env.BUILD_PLAY_SECONDS ?? 10);
 const morph = process.env.BUILD_MORPH === "1";
+const historyObjects = Number(process.env.BUILD_HISTORY_OBJECTS ?? 0);
+/** How long each history step is watched after its click or submit. */
+const HISTORY_WINDOW_MS = 4000;
+const HISTORY_ADD = "History fixture: add objects";
+const HISTORY_RECOLOR = "History fixture: recolor every object";
+const HISTORY_ADDED = "History fixture: objects added.";
+const HISTORY_RECOLORED = "History fixture: every object recolored.";
 /** Measurements run until this long after the completion message. */
 const SETTLE_MS = 1200;
 const rendererKind = process.env.BUILD_RENDERER ?? "gpu";
@@ -124,6 +138,56 @@ async function burstBody() {
   return [...commands]
     .map((command) => JSON.stringify(command) + "\n")
     .join("");
+}
+
+/**
+ * Scripted follow-up streams for the history phase, built from the world the
+ * editor sends: one adds objects up to `historyObjects`, the other recolors
+ * every object. Deterministic and local; no model is involved.
+ */
+function historyStream(project, prompt) {
+  const entities = project?.entities ?? [];
+  const commands = [];
+  if (prompt.startsWith(HISTORY_ADD)) {
+    const kinds = ["tree", "rock", "crystal", "mushroom", "flower"];
+    const colors = ["#8fb866", "#bed0bc", "#a1f0d7", "#ed99b5", "#f2d27a"];
+    for (let index = entities.length; index < historyObjects; index++) {
+      const angle = index * 2.399;
+      const radius = 7 + (index % 6);
+      const kind = kinds[index % kinds.length];
+      const entity = {
+        id: `history-${index}`,
+        label: `Grove ${kind} ${index + 1}`,
+        position: [
+          Math.round(Math.cos(angle) * radius * 100) / 100,
+          0,
+          Math.round(Math.sin(angle) * radius * 100) / 100,
+        ],
+        color: colors[index % colors.length],
+        scale: [0.8, 0.8, 0.8],
+        behavior: { type: "static" },
+        stage: "seed",
+      };
+      commands.push({ type: "reserve_entity", entity });
+      commands.push({
+        type: "set_geometry",
+        id: entity.id,
+        geometry: { kind, detail: "refined" },
+      });
+    }
+    commands.push({ type: "commit_revision", message: HISTORY_ADDED });
+  } else {
+    const palette = ["#e07a5f", "#3d405b", "#81b29a", "#f2cc8f", "#9b5de5"];
+    entities.forEach((entity, index) =>
+      commands.push({
+        type: "set_material",
+        id: entity.id,
+        color: palette[index % palette.length],
+      }),
+    );
+    commands.push({ type: "commit_revision", message: HISTORY_RECOLORED });
+  }
+  return commands.map((command) => JSON.stringify(command) + "\n").join("");
 }
 
 /** Installed before any page script. */
@@ -267,6 +331,15 @@ function probeScript({ morph }) {
           track.samples.push(sample);
       }
     };
+    // Each formation's displayed mesh geometry, by entity id.
+    probe.geometries = () => {
+      const three = window.__orbsieLookProbe?.webgl?.three?.();
+      const found = {};
+      if (three?.scene)
+        for (const { id, mesh } of formations(three.scene))
+          found[id] = mesh?.geometry?.uuid ?? null;
+      return found;
+    };
     const frame = (time) => {
       probe.frames.push(time);
       const visible = window.__orbsieFormationVisibilityProbe;
@@ -277,7 +350,7 @@ function probeScript({ morph }) {
         Object.values(visible).some(Boolean)
       )
         probe.firstVisibleAt = performance.now();
-      ${morph ? `if (probe.submitAt !== null && (probe.completeAt === null || time < probe.completeAt + ${SETTLE_MS})) sampleMorph(time);` : ""}
+      ${morph ? `if (probe.sampleMorph || (probe.submitAt !== null && (probe.completeAt === null || time < probe.completeAt + ${SETTLE_MS}))) sampleMorph(time);` : ""}
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
@@ -456,6 +529,20 @@ async function openPage(browser, label, body) {
     return route.fallback();
   });
   await installFixtureGeneration(context, { fixture });
+  if (historyObjects > 0)
+    await context.route("**/api/generate", (route) => {
+      const request = JSON.parse(route.request().postData() ?? "{}");
+      const prompt = String(request.prompt ?? "");
+      if (!prompt.startsWith("History fixture:")) return route.fallback();
+      return route.fulfill({
+        status: 200,
+        headers: {
+          "content-type": "application/x-ndjson",
+          "cache-control": "no-store",
+        },
+        body: historyStream(request.project, prompt),
+      });
+    });
   if (body)
     // Registered last, so it runs before the fixture's paced transport.
     await context.route("**/api/generate", (route) => {
@@ -470,7 +557,9 @@ async function openPage(browser, label, body) {
         body,
       });
     });
-  await context.addInitScript({ content: probeScript({ morph }) });
+  await context.addInitScript({
+    content: probeScript({ morph: morph || historyObjects > 0 }),
+  });
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
   const errors = [];
@@ -481,6 +570,141 @@ async function openPage(browser, label, body) {
 async function press(locator, touch) {
   if (touch) await locator.tap();
   else await locator.click();
+}
+
+/** Waits for a scripted follow-up's message, then for its morphs. */
+async function followUp(page, touch, prompt, done) {
+  await page.locator("#prompt").fill(prompt);
+  const at = await page.evaluate(() => performance.now());
+  await page.locator("form.prompt-form").evaluate((form) => form.requestSubmit());
+  await page
+    .getByText(done, { exact: false })
+    .first()
+    .waitFor({ timeout: 120000 });
+  await page.waitForFunction(
+    () => !document.querySelector(".authoring-activity-message .pulse-orb"),
+    null,
+    { timeout: 60000, polling: 100 },
+  );
+  await page.waitForTimeout(3000);
+  return at;
+}
+
+/**
+ * When each formation's morph starts after `from` (the first sampled frame
+ * whose formation progress falls below 1; every shape has settled before),
+ * and when its final shape is installed (the last frame its mesh starts
+ * drawing a new geometry, compared with the one it drew at `from`).
+ */
+function morphStarts(tracks, from, geometries) {
+  const starts = [];
+  const swaps = [];
+  for (const [id, track] of Object.entries(tracks)) {
+    const start = track.samples.find(
+      ([at, progress, visible]) =>
+        at >= from && visible && typeof progress === "number" && progress < 1,
+    );
+    if (start) starts.push(start[0] - from);
+    let swap;
+    let previous = geometries[id];
+    for (const [at, , , , geometry] of track.samples) {
+      if (at >= from && id in geometries && geometry !== previous) swap = at;
+      if (at >= from) previous = geometry;
+    }
+    if (swap !== undefined) swaps.push(swap - from);
+  }
+  const ascending = (a, b) => a - b;
+  return { starts: starts.sort(ascending), swaps: swaps.sort(ascending) };
+}
+
+/** Starts sampling morphs, runs `act`, and summarizes the window after it. */
+async function historyStep(page, objects, act) {
+  const geometries = await page.evaluate(() => {
+    const probe = window.__buildProbe;
+    probe.morph = {};
+    probe.sampleMorph = true;
+    return probe.geometries();
+  });
+  const from = await act();
+  await page.waitForTimeout(HISTORY_WINDOW_MS);
+  const data = await page.evaluate(() => {
+    const probe = window.__buildProbe;
+    probe.sampleMorph = false;
+    return {
+      now: performance.now(),
+      morph: probe.morph,
+      frames: probe.frames,
+      longTasks: probe.longTasks,
+      animationFrames: probe.animationFrames,
+    };
+  });
+  const to = from + HISTORY_WINDOW_MS;
+  const { starts, swaps } = morphStarts(data.morph, from, geometries);
+  const tasks = tasksBetween(data.longTasks, from, to);
+  const round = (value) => (value === undefined ? null : Math.round(value));
+  return {
+    objects,
+    morphsStarted: starts.length,
+    firstMorphStartMs: round(starts[0]),
+    lastMorphStartMs: round(starts.at(-1)),
+    morphStartSpreadMs: starts.length
+      ? Math.round(starts.at(-1) - starts[0])
+      : null,
+    distinctStartFrames: new Set(starts.map((value) => Math.round(value)))
+      .size,
+    shapesInstalled: swaps.length,
+    firstInstallMs: round(swaps[0]),
+    lastInstallMs: round(swaps.at(-1)),
+    distinctInstallFrames: new Set(swaps.map((value) => Math.round(value)))
+      .size,
+    frames: frameStats(data.frames, from, to),
+    longTasksOver50ms: tasks.filter(({ duration }) => duration > 50).length,
+    longTaskMaxMs: tasks.length
+      ? Math.round(Math.max(...tasks.map(({ duration }) => duration)))
+      : 0,
+    longAnimationFrames: tasksBetween(data.animationFrames, from, to)
+      .filter(({ duration }) => duration > 50)
+      .map(({ start, duration, blocking, scripts }) => ({
+        afterMs: Math.round(start - from),
+        durationMs: Math.round(duration),
+        blockingMs: Math.round(blocking),
+        scripts,
+      })),
+  };
+}
+
+/** Grows the world, recolors it, then measures Undo and Redo of that edit. */
+async function measureHistory(page, touch) {
+  await followUp(page, touch, `${HISTORY_ADD} (${historyObjects})`, HISTORY_ADDED);
+  const objects = await page.evaluate(
+    () =>
+      Object.values(window.__orbsieFormationVisibilityProbe ?? {}).filter(
+        Boolean,
+      ).length,
+  );
+  const history = {};
+  history.recolor = await historyStep(page, objects, () =>
+    followUp(page, touch, HISTORY_RECOLOR, HISTORY_RECOLORED),
+  );
+  for (const [step, name] of [
+    ["undo", "Undo last change"],
+    ["redo", "Redo last change"],
+  ]) {
+    const button = page.getByRole("button", { name, exact: true });
+    await button.waitFor({ state: "visible", timeout: 30000 });
+    await page.waitForFunction(
+      (label) =>
+        !document.querySelector(`button[aria-label="${label}"]`)?.disabled,
+      name,
+      { timeout: 30000, polling: 100 },
+    );
+    history[step] = await historyStep(page, objects, async () => {
+      const at = await page.evaluate(() => performance.now());
+      await press(button, touch);
+      return at;
+    });
+  }
+  return history;
 }
 
 async function measureRun(browser, label, run, body) {
@@ -608,6 +832,8 @@ async function measureRun(browser, label, run, body) {
         ]),
       );
 
+    if (historyObjects > 0) result.history = await measureHistory(page, touch);
+
     if (playSeconds > 0) {
       await page.waitForTimeout(1500);
       await press(
@@ -690,6 +916,14 @@ try {
         `${stream} ${label} run ${run}: after-seed tasks >50ms ${b.longTasks.afterFirstSeedOver50ms} (max ${b.longTasks.afterFirstSeedMax} ms), building max task ${b.longTasks.whileBuildingMax} ms, frame max ${b.frames?.max} ms` +
           (result.play
             ? `, play shell commits ${result.play.shellCommits} in ${result.play.seconds}s`
+            : "") +
+          (result.history
+            ? Object.entries(result.history)
+                .map(
+                  ([step, h]) =>
+                    `, ${step}: ${h.morphsStarted}/${h.objects} morphs from ${h.firstMorphStartMs} to ${h.lastMorphStartMs} ms (${h.distinctStartFrames} frames), ${h.shapesInstalled} shapes installed from ${h.firstInstallMs} to ${h.lastInstallMs} ms (${h.distinctInstallFrames} frames), max task ${h.longTaskMaxMs} ms, frame max ${h.frames?.max} ms`,
+                )
+                .join("")
             : ""),
       );
     }
@@ -712,6 +946,7 @@ try {
         playShellCommitsPerSecond: results.map(
           (result) => result.play?.shellCommitsPerSecond ?? null,
         ),
+        history: results.map((result) => result.history ?? null),
         pageErrors: results.reduce(
           (total, result) => total + result.pageErrors.length,
           0,
