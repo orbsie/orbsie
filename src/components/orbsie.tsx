@@ -275,6 +275,7 @@ import {
   recordStartupDiagnostic,
 } from "@/lib/generation-diagnostics-client";
 import { parcelTransitionController } from "@/lib/parcel-transition";
+import { yieldToNextFrame } from "@/lib/main-thread-yield";
 import {
   parseChatGPTSnapshot,
   parseChatGPTModels,
@@ -2812,6 +2813,11 @@ export default function Orbsie() {
     });
   }, []);
   const landing = s.phase === "landing";
+  // A build from the planet first turns the composer into the chat panel,
+  // with its prompt, while the world still shows the planet. The workspace
+  // and the descent follow in the next task, so the press paints at once.
+  const [departure, setDeparture] = useState<string | null>(null);
+  const composerLanding = landing && departure === null;
   const compactSheet = useCompactSheet();
   // Off screen below the fold, the collapsed sheet must not take focus.
   const sheetCollapsed = !landing && !sheet && compactSheet;
@@ -3310,11 +3316,13 @@ export default function Orbsie() {
   );
   useLayoutEffect(() => {
     parcelTransitionController.setTarget(landing ? 0 : 1);
-    parcelTransitionController.setUiLayout(landing);
-  }, [landing, publicView]);
+    parcelTransitionController.setUiLayout(composerLanding);
+  }, [landing, composerLanding, publicView]);
+  // The workspace that follows a departure can move the chat panel's resting
+  // box; re-measuring keeps the composer's motion heading for it.
   useLayoutEffect(() => {
-    if (!landing) parcelTransitionController.refreshUi();
-  }, [landing, sheet]);
+    if (!composerLanding) parcelTransitionController.refreshUi();
+  }, [composerLanding, landing, sheet]);
   const readOnlyHint =
     "This world is open in another tab. Choose Edit here instead to make changes.";
   // Tooltips name the request each step reverses or repeats.
@@ -4628,6 +4636,27 @@ export default function Orbsie() {
           ? current.generationRecovery.feedback
           : undefined;
       if (current.phase === "landing") parcelTransitionController.refreshUi();
+      const departing = useOrb.getState();
+      if (departing.phase === "landing") {
+        // Paint the prompt in the chat panel first; the workspace, the world
+        // and the run start after that frame, in a task of their own.
+        setDeparture(instruction);
+        await yieldToNextFrame();
+        const latest = useOrb.getState();
+        if (
+          preflight.signal.aborted ||
+          sequence !== submission.current.sequence ||
+          rendererAvailabilityRef.current !== "ready" ||
+          !originalWorld() ||
+          connectionVersion.current !== selectedConnectionVersion ||
+          latest.phase !== "landing" ||
+          latest.project !== departing.project ||
+          latest.building
+        ) {
+          if (!textarea.current?.value) setPrompt(instruction);
+          return;
+        }
+      }
       const generation = useOrb
         .getState()
         .run(
@@ -4645,6 +4674,7 @@ export default function Orbsie() {
       const generationWorld = captureCloudRequest();
       submission.current.checking = false;
       if (submitPreflight.current === preflight) setSubmitting(null);
+      setDeparture(null);
       const outcome = await generation;
       if (isRunRejection(outcome)) {
         // A refused prompt never reached the conversation; give it back.
@@ -4751,6 +4781,7 @@ export default function Orbsie() {
       if (submission.current.sequence === sequence) {
         submission.current.checking = false;
         submittedPrompt.current = null;
+        setDeparture(null);
       }
       if (submitPreflight.current === preflight) {
         submitPreflight.current = null;
@@ -6113,9 +6144,15 @@ export default function Orbsie() {
       {!publicView && (
         <section
           ref={composer}
-          className={`composer-shell ${landing ? "landing-composer" : "chat-panel"}`}
+          className={`composer-shell ${composerLanding ? "landing-composer" : "chat-panel"}`}
           aria-label={landing ? "Create a world" : "World conversation"}
         >
+          {landing && departure !== null && (
+            // Only the prompt, until the workspace replaces it.
+            <div className="chat-messages">
+              {renderProjectMessage({ role: "user", text: departure }, -1)}
+            </div>
+          )}
           {!landing && (
             <>
               <button
@@ -6625,11 +6662,11 @@ export default function Orbsie() {
               placeholder={
                 selected
                   ? "What would you like to change?"
-                  : landing
+                  : composerLanding
                     ? "What experience to build?"
                     : "A little taller? A little more magical?"
               }
-              rows={landing ? 2 : 3}
+              rows={composerLanding ? 2 : 3}
               onSubmitShortcut={submitComposer}
               referenceStatus={catalogPreviewStatusFor}
               leading={
@@ -6807,7 +6844,7 @@ export default function Orbsie() {
           </form>
         </section>
       )}
-      {landing && (
+      {composerLanding && (
         <>
           <OrbSlice select={(state) => Boolean(state.recovered)}>
             {(recovered) =>
