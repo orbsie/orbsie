@@ -219,6 +219,51 @@ describe("key light shadow follow", () => {
     }
   });
 
+  it("keeps the whole shadow box, ground and casters, between the shadow near and far planes", () => {
+    // Shadow-camera axes for this direction, as in keyLightFollow.
+    const d = new THREE.Vector3(...unit);
+    const xAxis = new THREE.Vector3(d.z, 0, -d.x).normalize();
+    const yAxis = new THREE.Vector3().crossVectors(d, xAxis);
+    for (const viewDistance of [4, 24, 52, 64, 80, 200, 2000]) {
+      for (const focus of [
+        [0, 0, 0],
+        [40, 0, 0],
+        [28.3, 1.5, 28.3],
+      ] as const) {
+        const placement = keyLightFollow(focus, direction, viewDistance, 2048);
+        expect(placement.near).toBeGreaterThan(0);
+        expect(placement.far).toBeGreaterThan(placement.near);
+        const target = new THREE.Vector3(...placement.target);
+        for (const sx of [-1, 0, 1])
+          for (const sy of [-1, 0, 1])
+            // Ground at the focus height and 6 m below it (a player on a
+            // platform), with a 6 m caster standing on it.
+            for (const drop of [0, 6])
+              for (const height of [0, 6]) {
+                // The point on the ground plane at this light-space x/y.
+                const lateral = new THREE.Vector3()
+                  .addScaledVector(xAxis, sx * placement.extent)
+                  .addScaledVector(yAxis, sy * placement.extent)
+                  .add(target);
+                const groundY = focus[1] - drop;
+                const along = (groundY - lateral.y) / d.y;
+                const ground = lateral.addScaledVector(d, along);
+                const point: [number, number, number] = [
+                  ground.x,
+                  ground.y + height,
+                  ground.z,
+                ];
+                const depth = -inShadowFrame(point, placement).z;
+                expect(
+                  depth,
+                  `view ${viewDistance}, focus ${focus}, corner ${sx},${sy}, drop ${drop}, height ${height}`,
+                ).toBeGreaterThanOrEqual(placement.near);
+                expect(depth).toBeLessThanOrEqual(placement.far);
+              }
+      }
+    }
+  });
+
   it("snaps the box to whole shadow texels so panning does not shimmer", () => {
     const a = keyLightFollow([10, 0, 3], direction, 24, 2048);
     const b = keyLightFollow([10.001, 0, 3.001], direction, 24, 2048);

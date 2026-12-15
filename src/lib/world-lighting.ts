@@ -244,8 +244,17 @@ export function landingGroundBlend(progress: number): number {
 
 type Vec3 = readonly [number, number, number];
 
-/** The key light sits this far from the focus along its direction. */
+/** The key light sits at least this far from the focus along its direction. */
 export const KEY_LIGHT_FOLLOW_DISTANCE = 30;
+
+/** Shadow-camera near plane while the key light follows the focus. */
+export const KEY_LIGHT_SHADOW_NEAR = 0.5;
+
+/**
+ * Height above and below the focus (casters, raised players, lower ground)
+ * the followed shadow box keeps between its near and far planes.
+ */
+const KEY_LIGHT_SHADOW_HEADROOM = 20;
 
 /** Half-size of the key light's shadow box for a camera at this distance. */
 export function keyShadowExtent(viewDistance: number): number {
@@ -264,7 +273,7 @@ export function keyLightFollow(
   lightDirection: Vec3,
   viewDistance: number,
   mapSize: number,
-): { position: Vec3; target: Vec3; extent: number } {
+): { position: Vec3; target: Vec3; extent: number; near: number; far: number } {
   const length = Math.hypot(...lightDirection) || 1;
   const direction = lightDirection.map((value) => value / length) as [
     number,
@@ -288,8 +297,26 @@ export function keyLightFollow(
   const target = [0, 1, 2].map(
     (axis) => xAxis[axis] * x + yAxis[axis] * y + direction[axis] * z,
   ) as unknown as Vec3;
+  // Across the box, flat ground at the focus height spans
+  // ±extent·|yAxis.y|/direction.y of depth along the light; casters rise and
+  // lower ground falls by height/direction.y. Keep all of it between the near
+  // and far planes, so zoomed-out views keep their contact shadows on the
+  // side toward the light too.
+  const elevation = Math.max(Math.abs(direction[1]), 0.2);
+  const reach =
+    (extent * Math.abs(yAxis[1]) + KEY_LIGHT_SHADOW_HEADROOM) / elevation;
+  const distance = Math.max(
+    KEY_LIGHT_FOLLOW_DISTANCE,
+    reach + KEY_LIGHT_SHADOW_NEAR,
+  );
   const position = [0, 1, 2].map(
-    (axis) => target[axis] + direction[axis] * KEY_LIGHT_FOLLOW_DISTANCE,
+    (axis) => target[axis] + direction[axis] * distance,
   ) as unknown as Vec3;
-  return { position, target, extent };
+  return {
+    position,
+    target,
+    extent,
+    near: KEY_LIGHT_SHADOW_NEAR,
+    far: distance + reach,
+  };
 }

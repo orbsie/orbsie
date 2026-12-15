@@ -621,6 +621,9 @@ function LandingSceneLights({
     shadow.normalBias = mix(light.shadowNormalBias, 0.05, blend);
     shadow.radius = mix(light.shadowRadius, current.shadowRadius, blend);
     let extent = mix(light.shadowExtent, 12, blend);
+    // DirectionalLightShadow's own depth range outside the follow mode.
+    let near = 0.5;
+    let far = 500;
     if (follow) {
       const placement = keyLightFollow(
         follow.target,
@@ -630,7 +633,7 @@ function LandingSceneLights({
       );
       key.current.position.set(...placement.position);
       key.current.target.position.set(...placement.target);
-      extent = placement.extent;
+      ({ extent, near, far } = placement);
     } else {
       key.current.position
         .set(...light.keyPosition)
@@ -644,9 +647,15 @@ function LandingSceneLights({
       key.current,
       scene.environment ? scene.environmentIntensity : 0,
     );
-    if (shadow.camera.right !== extent) {
+    if (
+      shadow.camera.right !== extent ||
+      shadow.camera.near !== near ||
+      shadow.camera.far !== far
+    ) {
       shadow.camera.left = shadow.camera.bottom = -extent;
       shadow.camera.right = shadow.camera.top = extent;
+      shadow.camera.near = near;
+      shadow.camera.far = far;
       shadow.camera.updateProjectionMatrix();
     }
   }, -0.3);
