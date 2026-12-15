@@ -119,8 +119,24 @@ export function isAuthoringPlanRecord(value: unknown) {
   );
 }
 
+/** Which plan check failed. Carries no model text, so it is safe to log. */
+export type AuthoringPlanRejection =
+  | "schema"
+  | "proofs"
+  | "all-optional"
+  | "duplicate-id"
+  | "duplicate-reference"
+  | "unknown-requirement"
+  | "uncovered-requirement"
+  | "requirement-target"
+  | "step-dependency";
+
 export class AuthoringPlanError extends Error {
-  constructor() {
+  constructor(
+    readonly reason: AuthoringPlanRejection = "schema",
+    /** Schema issue paths and codes, without the rejected values. */
+    readonly issues: readonly { path: string; code: string }[] = [],
+  ) {
     super("The build plan is invalid.");
     this.name = "AuthoringPlanError";
   }
@@ -171,7 +187,14 @@ export function compileAuthoringPlan(
   existingEntityIds: readonly string[],
 ): AuthoringPlan {
   const parsed = authoringPlanSchema.safeParse(value);
-  if (!parsed.success) throw new AuthoringPlanError();
+  if (!parsed.success)
+    throw new AuthoringPlanError(
+      "schema",
+      parsed.error.issues.slice(0, 8).map(({ path, code }) => ({
+        path: path.map(String).join(".").slice(0, 120),
+        code: String(code),
+      })),
+    );
   const plan = parsed.data;
   const offeredProofs = plan.requirements.reduce(
     (count, entry) =>
@@ -182,18 +205,17 @@ export function compileAuthoringPlan(
         : count,
     0,
   );
-  if (
-    offeredProofs > (plan.intent === "object" ? 0 : 1) ||
-    plan.requirements.every(({ optional }) => optional)
-  )
-    throw new AuthoringPlanError();
+  if (offeredProofs > (plan.intent === "object" ? 0 : 1))
+    throw new AuthoringPlanError("proofs");
+  if (plan.requirements.every(({ optional }) => optional))
+    throw new AuthoringPlanError("all-optional");
   const requirements = new Set(plan.requirements.map(({ id }) => id));
   const steps = new Map(plan.steps.map((step) => [step.id, step]));
   if (
     requirements.size !== plan.requirements.length ||
     steps.size !== plan.steps.length
   )
-    throw new AuthoringPlanError();
+    throw new AuthoringPlanError("duplicate-id");
   const covered = new Set<string>();
   const knownTargets = new Set(existingEntityIds);
   for (const step of steps.values()) {
@@ -202,15 +224,17 @@ export function compileAuthoringPlan(
       !unique(step.dependsOn) ||
       !unique(step.requirements)
     )
-      throw new AuthoringPlanError();
+      throw new AuthoringPlanError("duplicate-reference");
     for (const id of step.requirements) {
-      if (!requirements.has(id)) throw new AuthoringPlanError();
+      if (!requirements.has(id))
+        throw new AuthoringPlanError("unknown-requirement");
       covered.add(id);
     }
     for (const target of step.targets) knownTargets.add(target);
   }
+  if (covered.size !== requirements.size)
+    throw new AuthoringPlanError("uncovered-requirement");
   if (
-    covered.size !== requirements.size ||
     plan.requirements.some((entry) => {
       const targets = authoringRequirementTargets(entry);
       return (
@@ -222,7 +246,7 @@ export function compileAuthoringPlan(
       );
     })
   )
-    throw new AuthoringPlanError();
+    throw new AuthoringPlanError("requirement-target");
 
   const ordered: AuthoringPlan["steps"] = [];
   const visiting = new Set<string>();
@@ -230,7 +254,8 @@ export function compileAuthoringPlan(
   const visit = (id: string) => {
     if (visited.has(id)) return;
     const step = steps.get(id);
-    if (!step || visiting.has(id)) throw new AuthoringPlanError();
+    if (!step || visiting.has(id))
+      throw new AuthoringPlanError("step-dependency");
     visiting.add(id);
     for (const dep of step.dependsOn) visit(dep);
     visiting.delete(id);

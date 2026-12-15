@@ -88,6 +88,7 @@ import {
   isAuthoringStepRecord,
 } from "../authoring-checkpoint-policy";
 import {
+  AuthoringPlanError,
   authoringPlanSchema,
   compileAuthoringPlan,
   isAuthoringPlanRecord,
@@ -192,6 +193,7 @@ import {
 } from "../review-image";
 import {
   logAddOnRepairWindowClosed,
+  logAuthoringPlanDropped,
   logGenerationRoundStart,
   type GenerationObservation,
   type GenerationRoundKind,
@@ -1646,6 +1648,8 @@ export async function generateCommands({
       let sawAuthoringNote = false;
       let sawInvalidAuthoringNote = false;
       let sawInvalidAuthoringStep = false;
+      // A plan record this run could not use. It was dropped, not relayed.
+      let droppedPlan = false;
       let planOnlyRecovery: "admitted" | "budget-unavailable" | undefined;
       const publishedNotes = new Set<string>();
       const publishedCatalogAssets = new Set<string>();
@@ -2194,15 +2198,32 @@ export async function generateCommands({
           return;
         }
         if (isAuthoringPlanRecord(input)) {
-          if (!authoringPlan || resumedAuthoring || count !== 1)
-            throw new SceneProtocolError(finishReason, {
-              message: "A build plan must be the first record in this run.",
-              protocolSubreason: "invalid-authoring-plan",
+          // A plan is a proposal with no authority over the scene. One this
+          // run cannot use is dropped, so the scene commands after it still
+          // build. It is never relayed and leaves no plan for the editor.
+          const drop = (
+            reason: Parameters<typeof logAuthoringPlanDropped>[0]["reason"],
+            issues?: AuthoringPlanError["issues"],
+          ) => {
+            droppedPlan = true;
+            count -= 1;
+            activeCommandInput = undefined;
+            commandTypeUnderValidation = undefined;
+            observation?.phase("authoring-plan-dropped");
+            logAuthoringPlanDropped({
+              requestId: observation?.requestId,
+              reason,
+              issues,
             });
+          };
+          if (!authoringPlan) return drop("not-requested");
+          if (resumedAuthoring) return drop("resumed");
+          if (count !== 1) return drop("position");
+          let plan: AuthoringPlan;
           try {
             const existingIds = project.entities.map(({ id }) => id);
             try {
-              acceptedPlan = compileAuthoringPlan(input, existingIds);
+              plan = compileAuthoringPlan(input, existingIds);
             } catch (firstError) {
               // Interactive isolated objects (e.g., clickable mechanisms) that
               // include a valid verification proof belong under intent:"world".
@@ -2212,7 +2233,7 @@ export async function generateCommands({
                 "intent" in input &&
                 (input as { intent?: unknown }).intent === "object"
               ) {
-                acceptedPlan = compileAuthoringPlan(
+                plan = compileAuthoringPlan(
                   { ...(input as Record<string, unknown>), intent: "world" },
                   existingIds,
                 );
@@ -2220,12 +2241,12 @@ export async function generateCommands({
                 throw firstError;
               }
             }
-          } catch {
-            throw new SceneProtocolError(finishReason, {
-              message: "The build plan is invalid.",
-              protocolSubreason: "invalid-authoring-plan",
-            });
+          } catch (error) {
+            return error instanceof AuthoringPlanError
+              ? drop(error.reason, error.issues)
+              : drop("schema");
           }
+          acceptedPlan = plan;
           const bytes = encoder.encode(JSON.stringify(acceptedPlan) + "\n");
           observation?.noteOutputBytes(bytes.byteLength);
           emitToEditor(bytes);
@@ -3331,6 +3352,12 @@ export async function generateCommands({
         if (!count) {
           if (finishReason === "length")
             throw new TruncatedSceneStreamError(finishReason);
+          // Only an unusable plan arrived: report it rather than an empty turn.
+          if (droppedPlan)
+            throw new SceneProtocolError(finishReason, {
+              message: "The build plan is invalid.",
+              protocolSubreason: "invalid-authoring-plan",
+            });
           missingCommit = true;
           throw new SceneProtocolError(finishReason, {
             message:

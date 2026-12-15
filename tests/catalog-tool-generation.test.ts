@@ -574,6 +574,90 @@ describe("direct Astra catalog lookup", () => {
     );
   });
 
+  // Production regression (2026-12-14): Astra sent two lookup rounds, then a
+  // commands round whose first record was a plan the server could not
+  // compile. The whole build after it was discarded as a terminal
+  // invalid-authoring-plan parser failure.
+  it("drops an unusable build plan after lookups and builds from the commands that follow it", async () => {
+    vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "3");
+    const invalidPlan = {
+      type: "authoring_plan",
+      version: 1,
+      intent: "game",
+      requirements: [
+        { id: "bridge-ready", kind: "ready-entities", targets: ["bridge"] },
+      ],
+      steps: [
+        {
+          id: "place",
+          summary: "Place the bridge",
+          targets: ["bridge"],
+          dependsOn: [],
+          // Names a requirement the plan never declares.
+          requirements: ["bridge-ready", "restart-replay"],
+        },
+      ],
+    };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(searchBridge("call_first", 60))
+      .mockResolvedValueOnce(searchBridge("call_second", 60))
+      .mockResolvedValueOnce(
+        responsesStream(
+          responsesEnvelope(invalidPlan, reserve, geometry, commit),
+          responsesCompleted(230),
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const repair = vi.fn(async () => true);
+    const sink = vi.fn();
+    const failures: SceneFailure[] = [];
+    const records = await nativeRecords(
+      await generateNative({
+        authoringPlan: true,
+        authoringCheckpoints: true,
+        authoringNotes: true,
+        claimGenerationContinuation: repair,
+        lifecycle: { onFailure: (failure) => void failures.push(failure) },
+        observability: createGenerationObservation({
+          layer: "provider",
+          requestId: crypto.randomUUID(),
+          sink,
+        }),
+      }),
+    );
+
+    expect(records).toEqual([
+      { type: "generation_catalog_lookup", version: 1, attempt: 1 },
+      { type: "generation_catalog_lookup", version: 1, attempt: 2 },
+      reserve,
+      geometry,
+      commit,
+    ]);
+    expect(failures).toEqual([]);
+    expect(repair).not.toHaveBeenCalled();
+    expect(fetch).toHaveBeenCalledTimes(3);
+    expect(sink).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: "authoring-plan-dropped" }),
+    );
+    expect(sink).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        event: "terminal",
+        terminalReason: "completed",
+      }),
+    );
+    const dropped = warn.mock.calls
+      .map(([line]) => String(line))
+      .filter((line) => line.includes("generation-authoring-plan-dropped"))
+      .map((line) => JSON.parse(line));
+    expect(dropped).toEqual([
+      expect.objectContaining({ reason: "unknown-requirement" }),
+    ]);
+    expect(JSON.stringify(dropped)).not.toContain("restart-replay");
+    warn.mockRestore();
+  });
+
   it("preserves the strict response format across stateless catalog exchanges", async () => {
     vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "1");
     const fetch = vi
