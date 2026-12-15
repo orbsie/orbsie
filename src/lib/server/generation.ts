@@ -110,6 +110,7 @@ import {
 } from "../protocol";
 import { z } from "zod";
 import { SceneApplicationError } from "../scene-application-error";
+import { levelConnectorGroupId, levelZoneGroupId } from "../level-layout";
 import { capturePrivateGenerationRejection } from "./private-generation-capture";
 import {
   captureRejectedProviderResponse,
@@ -190,6 +191,7 @@ import {
   type SceneReviewImage,
 } from "../review-image";
 import {
+  logAddOnRepairWindowClosed,
   logGenerationRoundStart,
   type GenerationObservation,
   type GenerationRoundKind,
@@ -197,8 +199,10 @@ import {
 } from "./generation-observability";
 import {
   dependentSceneCommandTypes,
+  gameProgramSceneCommandTypes,
   isolatedSceneCommandTypes,
   SCENE_COMMAND_REJECTED_RECORD,
+  SCENE_COMMAND_SKIPS_RECORD,
   type IsolatedSceneCommandType,
 } from "../editor-scene-stream";
 import {
@@ -500,19 +504,128 @@ const MAX_DEEPSEEK_ENVELOPE_BYTES = 2 * 1024 * 1024;
  * before it can stream useful output. Never start one with less time left.
  */
 export const MIN_CONTINUATION_WINDOW_MS = 75_000;
+/**
+ * The optional add-on repair stops this long before the request deadline, so
+ * the clean commit it holds still reaches the editor.
+ */
+export const ADD_ON_REPAIR_COMMIT_RESERVE_MS = 15_000;
 const MAX_REJECTED_ADD_ONS = 12;
 const isolatedCommandTypes = new Set<string>(isolatedSceneCommandTypes);
 const dependentCommandTypes = new Set<string>(dependentSceneCommandTypes);
-const gameProgramCommandTypes = new Set<string>([
-  "set_game",
-  "build_game_system",
-  "patch_game_module",
-  "set_grid_spawn",
+const gameProgramCommandTypes = new Set<string>(gameProgramSceneCommandTypes);
+/**
+ * Skipped add-ons worth one paid held-commit repair round. Cosmetic skips
+ * (labels, materials, lights, surfaces, environment) commit as partial.
+ */
+const repairableAddOnTypes = new Set<string>([
+  ...gameProgramCommandTypes,
+  "build_level_layout",
+  "revise_level_zone",
+  "bind_interaction_prefab",
+]);
+/** Application failures that mean a referenced scene node does not exist. */
+const missingReferenceReasons = new Set<string>([
+  "missing-group-parent",
+  "missing-game-entity",
+  "missing-level-layout",
+  "missing-grid-spawn-group",
 ]);
 const SCENE_REFERENCE_KEY = /(?:^id$|Id$|Ids$)/;
 const SCENE_REFERENCE_VALUE = /^[A-Za-z][A-Za-z0-9_.:-]{0,95}$/;
 
-/** IDs a skipped add-on names that the current draft does not contain. */
+function plainRecord(value: unknown): Record<string, unknown> | undefined {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+}
+function sceneIdText(value: unknown) {
+  return typeof value === "string" && SCENE_REFERENCE_VALUE.test(value)
+    ? value
+    : undefined;
+}
+
+/**
+ * Scene IDs that a skipped add-on would have created, as exact IDs or owned
+ * prefixes. Only level layouts and decals create scene nodes; game rules,
+ * interactions and setters create nothing a later command can depend on.
+ */
+function skippedAddOnOutputs(commandType: string, input: unknown) {
+  const record = plainRecord(input);
+  const owned = (id: string) => [
+    { id, prefix: false },
+    // Level-owned groups and entities share the "<group>--" prefix.
+    { id: `${id}--`, prefix: true },
+  ];
+  if (commandType === "build_level_layout") {
+    const levelId = sceneIdText(record?.id);
+    return levelId ? owned(levelId) : [];
+  }
+  if (commandType === "revise_level_zone") {
+    const levelId = sceneIdText(record?.levelId);
+    const zoneId = sceneIdText(record?.zoneId);
+    if (!levelId) return [];
+    const connectors = Array.isArray(record?.connectors)
+      ? record.connectors.slice(0, 16).flatMap((connector) => {
+          const id = sceneIdText(plainRecord(connector)?.id);
+          return id ? [levelConnectorGroupId(levelId, id)] : [];
+        })
+      : [];
+    return [
+      ...(zoneId ? [levelZoneGroupId(levelId, zoneId)] : []),
+      ...connectors,
+    ].flatMap(owned);
+  }
+  if (commandType === "set_surface_decal") {
+    const id = sceneIdText(record?.id);
+    return id ? [{ id, prefix: false }] : [];
+  }
+  return [];
+}
+
+/**
+ * What a command changes, so a later accepted command can resolve a skipped
+ * add-on. Compound game commands share one key because they expand into the
+ * same game program; a level build resolves its zone revisions.
+ */
+function addOnResolutionKey(commandType: string | undefined, input: unknown) {
+  if (!commandType) return;
+  const record = plainRecord(input);
+  const text = (value: unknown) => (typeof value === "string" ? value : "");
+  switch (commandType) {
+    case "set_game":
+    case "build_game_system":
+    case "patch_game_module":
+      return "game";
+    case "set_grid_spawn":
+      return "grid-spawn";
+    case "set_environment":
+      return "environment";
+    case "build_level_layout":
+      return `level:${text(record?.id)}`;
+    case "revise_level_zone":
+      return `level:${text(record?.levelId)}:${text(record?.zoneId)}`;
+    case "bind_interaction_prefab":
+      return `interaction:${text(plainRecord(record?.prefab)?.id)}`;
+    case "set_surface":
+      return `set_surface:${text(record?.id)}:${text(record?.slot)}`;
+    case "set_catalog_part":
+      return `set_catalog_part:${text(record?.id)}:${text(record?.partId)}`;
+    case "reserve_entity":
+      return `reserve_entity:${text(plainRecord(record?.entity)?.id)}`;
+    case "create_group":
+      return `create_group:${text(plainRecord(record?.group)?.id)}`;
+    default:
+      return `${commandType}:${text(record?.id)}`;
+  }
+}
+function resolvesAddOn(accepted: string, skipped: string) {
+  return (
+    accepted === skipped ||
+    (/^level:[^:]*$/.test(accepted) && skipped.startsWith(`${accepted}:`))
+  );
+}
+
+/** IDs a command names in its reference fields. */
 function sceneReferenceIds(value: unknown, depth = 0, key = ""): string[] {
   if (depth > 12) return [];
   if (typeof value === "string")
@@ -536,6 +649,13 @@ function sceneReferenceIds(value: unknown, depth = 0, key = ""): string[] {
 class ContinuationDeadlineError extends Error {
   constructor() {
     super("There was not enough time left to continue this build.");
+  }
+}
+
+/** Stops the optional add-on repair so its held commit can still land. */
+class AddOnRepairWindowClosed extends Error {
+  constructor() {
+    super("The add-on repair ran out of time; keeping the held commit.");
   }
 }
 
@@ -1481,6 +1601,7 @@ export async function generateCommands({
         streamFeatures?.rejectedRecords === true &&
         editScope.kind !== "selected";
       const pauseReasons = streamFeatures?.pauseReasons === true;
+      /** Sanitized context the repair round sees for one skipped command. */
       type SkippedCommand = {
         commandType: string;
         failure: "rejected" | "dependency-rejected";
@@ -1488,11 +1609,25 @@ export async function generateCommands({
         validationFailure?: ReturnType<typeof safeSceneFailureDetails>;
         rejectedCommand?: unknown;
       };
-      const skippedCommands: SkippedCommand[] = [];
-      // Would-be outputs of skipped commands, mapped to the add-on that
-      // owned them, so later commands that use them are skipped too.
-      const skippedOutputs = new Map<string, IsolatedSceneCommandType>();
-      let unresolvedGameRejection = false;
+      type SkippedAddOn = {
+        context: SkippedCommand;
+        /** What a later accepted command must change to resolve this skip. */
+        key?: string;
+        /** The skipped add-on whose missing output made this one fail. */
+        owner?: SkippedAddOn;
+        resolved: boolean;
+      };
+      const skippedAddOns: SkippedAddOn[] = [];
+      // Scene IDs that skipped add-ons would have created. A later command
+      // that fails only because it names one of them is skipped too.
+      const skippedOutputs: {
+        id: string;
+        prefix: boolean;
+        owner: SkippedAddOn;
+      }[] = [];
+      const unresolvedAddOns = () =>
+        skippedAddOns.filter(({ resolved }) => !resolved);
+      const sceneSchemaRejections = new WeakSet<z.ZodError>();
       let topLevelCommandType: string | undefined;
       let topLevelInput: unknown;
       // Cursor sequence when a top-level expansion started relaying, so a
@@ -1575,7 +1710,12 @@ export async function generateCommands({
               message: error.message,
               protocolSubreason: "edit-scope-rejected",
             });
-          if (error instanceof z.ZodError) throw error;
+          if (error instanceof z.ZodError) {
+            // A well-formed command the resulting scene rejected, such as
+            // one that names a parent group that does not exist.
+            sceneSchemaRejections.add(error);
+            throw error;
+          }
           capturePrivateGenerationRejection({
             subreason: "command-apply-rejected",
             text: JSON.stringify(command),
@@ -1607,7 +1747,6 @@ export async function generateCommands({
         latestProject = working;
         cursor = applied.cursor;
         acceptedCommands.set(commandDigest(command), providerRound);
-        if (command.type === "set_game") unresolvedGameRejection = false;
         updateSceneProvenance(provenance, command, working);
         lastCommandType = command.type;
         observation?.noteCommand();
@@ -1666,6 +1805,45 @@ export async function generateCommands({
               error.protocolSubreason === "modeling-policy-rejected"))
         );
       }
+      /**
+       * The skipped add-on whose missing output this failure names: the
+       * command was rejected at application and references a scene ID that
+       * the draft lacks because that add-on was skipped. A command that is
+       * malformed, or fails for any other reason, is never a dependency.
+       */
+      function skippedDependencyOwner(error: unknown) {
+        if (
+          !skippedOutputs.length ||
+          !topLevelCommandType ||
+          !dependentCommandTypes.has(topLevelCommandType)
+        )
+          return;
+        let application: SceneApplicationError["detail"] | undefined;
+        if (error instanceof SceneApplicationError) application = error.detail;
+        else if (error instanceof z.ZodError) {
+          if (!sceneSchemaRejections.has(error)) return;
+        } else if (
+          error instanceof SceneProtocolError &&
+          error.protocolSubreason === "command-apply-rejected"
+        )
+          application = error.application;
+        else return;
+        if (application && !missingReferenceReasons.has(application.reason))
+          return;
+        const existing = new Set<string>([
+          ...working.entities.map(({ id }) => id),
+          ...(working.groups ?? []).map(({ id }) => id),
+        ]);
+        for (const id of sceneReferenceIds(topLevelInput)) {
+          if (existing.has(id)) continue;
+          const output = skippedOutputs.find((candidate) =>
+            candidate.prefix
+              ? id.startsWith(candidate.id)
+              : id === candidate.id,
+          );
+          if (output) return output.owner;
+        }
+      }
       /** Skip a rejected add-on, or a command that needs a skipped output. */
       function skipRejectedCommand(error: unknown) {
         const commandType = topLevelCommandType;
@@ -1675,31 +1853,16 @@ export async function generateCommands({
             cursor.sequence > expansionStartSequence) ||
           pendingCommit ||
           streamSignal.aborted ||
-          skippedCommands.length >= MAX_REJECTED_ADD_ONS ||
+          skippedAddOns.length >= MAX_REJECTED_ADD_ONS ||
           !isolatableRejection(error)
         )
           return false;
-        const references = sceneReferenceIds(topLevelInput);
-        let dependsOn: IsolatedSceneCommandType | undefined;
-        if (skippedOutputs.size && dependentCommandTypes.has(commandType))
-          for (const id of references) {
-            dependsOn =
-              skippedOutputs.get(id) ??
-              [...skippedOutputs].find(([output]) =>
-                id.startsWith(`${output}-`),
-              )?.[1];
-            if (dependsOn) break;
-          }
-        if (!dependsOn && !isolatedCommandTypes.has(commandType)) return false;
-        const owner = dependsOn ?? (commandType as IsolatedSceneCommandType);
-        const existing = new Set<string>([
-          ...working.entities.map(({ id }) => id),
-          ...(working.groups ?? []).map(({ id }) => id),
-        ]);
-        for (const id of references)
-          if (!existing.has(id) && !skippedOutputs.has(id))
-            skippedOutputs.set(id, owner);
-        if (gameProgramCommandTypes.has(owner)) unresolvedGameRejection = true;
+        const owner = skippedDependencyOwner(error);
+        if (!owner && !isolatedCommandTypes.has(commandType)) return false;
+        const dependsOn = owner
+          ? (owner.context.dependsOn ??
+            (owner.context.commandType as IsolatedSceneCommandType))
+          : undefined;
         const diagnostic = generationDiagnostic(error, count, finishReason);
         const validationFailure =
           diagnostic &&
@@ -1710,17 +1873,25 @@ export async function generateCommands({
           });
         const failure = dependsOn ? "dependency-rejected" : "rejected";
         const rejectedCommand = topLevelInput;
-        skippedCommands.push({
-          commandType,
-          failure,
-          ...(dependsOn ? { dependsOn } : {}),
-          ...(validationFailure ? { validationFailure } : {}),
-          ...(rejectedCommand !== undefined &&
-          encoder.encode(JSON.stringify(rejectedCommand)).byteLength <=
-            MAX_REJECTED_COMMAND_CONTEXT_BYTES / 4
-            ? { rejectedCommand }
-            : {}),
-        });
+        const skipped: SkippedAddOn = {
+          context: {
+            commandType,
+            failure,
+            ...(dependsOn ? { dependsOn } : {}),
+            ...(validationFailure ? { validationFailure } : {}),
+            ...(rejectedCommand !== undefined &&
+            encoder.encode(JSON.stringify(rejectedCommand)).byteLength <=
+              MAX_REJECTED_COMMAND_CONTEXT_BYTES / 4
+              ? { rejectedCommand }
+              : {}),
+          },
+          key: addOnResolutionKey(commandType, rejectedCommand),
+          ...(owner ? { owner } : {}),
+          resolved: false,
+        };
+        skippedAddOns.push(skipped);
+        for (const output of skippedAddOnOutputs(commandType, rejectedCommand))
+          skippedOutputs.push({ ...output, owner: skipped });
         if (validationFailure && !dependsOn) {
           const values = generationRejectedValuesEvent(
             observation?.requestId,
@@ -1749,14 +1920,30 @@ export async function generateCommands({
         modelBuildError = undefined;
         return true;
       }
+      /** A command the draft accepted resolves skips of the same change. */
+      function resolveSkippedAddOns() {
+        const key = addOnResolutionKey(topLevelCommandType, topLevelInput);
+        if (!key) return;
+        for (const skipped of skippedAddOns)
+          if (
+            !skipped.resolved &&
+            skipped.key &&
+            resolvesAddOn(key, skipped.key)
+          )
+            skipped.resolved = true;
+      }
       async function emit(line: string, compiledAssembly = false) {
         if (!isolateAddOns || compiledAssembly)
           return emitCommand(line, compiledAssembly);
         topLevelCommandType = undefined;
         topLevelInput = undefined;
         expansionStartSequence = undefined;
+        const sequence = cursor.sequence;
         try {
           await emitCommand(line, compiledAssembly);
+          // Replays and records that apply nothing resolve nothing.
+          if (skippedAddOns.length && cursor.sequence > sequence)
+            resolveSkippedAddOns();
         } catch (error) {
           if (!skipRejectedCommand(error)) throw error;
         } finally {
@@ -2367,6 +2554,8 @@ export async function generateCommands({
       };
       async function readProviderRound(
         body: ReadableStream<Uint8Array>,
+        // A bounded round may stop before the request does.
+        roundSignal = streamSignal,
       ): Promise<GenerationFinishReason> {
         finishReason = null;
         ndjsonRecoveryBlocked = false;
@@ -2395,7 +2584,7 @@ export async function generateCommands({
         const cancelReader = () => {
           void reader.cancel().catch(() => {});
         };
-        streamSignal.addEventListener("abort", cancelReader, { once: true });
+        roundSignal.addEventListener("abort", cancelReader, { once: true });
         let buffer = "";
         let eventLine: "empty" | "stop" | "length" | "data" | "unrecognized" =
           "empty";
@@ -2417,7 +2606,7 @@ export async function generateCommands({
           atRecoveryBoundary();
         try {
           while (!providerFinishGraceExpired) {
-            streamSignal.throwIfAborted();
+            roundSignal.throwIfAborted();
             // A stream of immediately available trailers can keep the timer
             // callback from running until reads stop yielding microtasks.
             if (
@@ -2431,7 +2620,7 @@ export async function generateCommands({
             try {
               next = await reader.read();
             } catch (error) {
-              streamSignal.throwIfAborted();
+              roundSignal.throwIfAborted();
               // A length finish can substitute for EOF only on grace expiry.
               if (
                 delimitedFinish !== "stop" ||
@@ -2447,8 +2636,7 @@ export async function generateCommands({
             }
             const { done, value } = next;
             if (done) {
-              providerEof =
-                !streamSignal.aborted && !providerFinishGraceExpired;
+              providerEof = !roundSignal.aborted && !providerFinishGraceExpired;
               break;
             }
             if (!useOpenAIResponses) {
@@ -2508,7 +2696,7 @@ export async function generateCommands({
               }
             }
           }
-          streamSignal.throwIfAborted();
+          roundSignal.throwIfAborted();
           buffer += decoder.decode();
           if (providerFinishGraceExpired) {
             observation?.phase("provider-stop-grace-expired");
@@ -2522,7 +2710,7 @@ export async function generateCommands({
           return finishReason;
         } finally {
           clearTimeout(graceTimer);
-          streamSignal.removeEventListener("abort", cancelReader);
+          roundSignal.removeEventListener("abort", cancelReader);
           cancelReader();
           reader.releaseLock();
           await capture?.finish(providerEof);
@@ -2777,7 +2965,7 @@ export async function generateCommands({
         const skippedCommandContext = () => {
           const context: SkippedCommand[] = [];
           let bytes = 0;
-          for (const skipped of skippedCommands) {
+          for (const { context: skipped } of unresolvedAddOns()) {
             const size = encoder.encode(JSON.stringify(skipped)).byteLength;
             if (bytes + size > MAX_REJECTED_COMMAND_CONTEXT_BYTES) break;
             bytes += size;
@@ -2785,7 +2973,10 @@ export async function generateCommands({
           }
           return context.length ? { skippedCommands: context } : {};
         };
-        async function readContinuation(body: ReadableStream<Uint8Array>) {
+        async function readContinuation(
+          body: ReadableStream<Uint8Array>,
+          roundSignal = streamSignal,
+        ) {
           continued = true;
           catalogTurn = undefined;
           records = "";
@@ -2800,7 +2991,7 @@ export async function generateCommands({
           completedEnvelopeCommands.length = 0;
           if (structuredOutput) envelopeDecoder = newEnvelopeDecoder();
           try {
-            finishReason = await readProviderRound(body);
+            finishReason = await readProviderRound(body, roundSignal);
             await finishProviderRound(true);
             firstRoundFailed = false;
             firstRoundError = undefined;
@@ -3021,7 +3212,7 @@ export async function generateCommands({
                         : planOnlyStop
                           ? "The build plan below is already accepted. Follow it using the project below. Start with the first scene command, use the planned IDs and dependency order, and skip the plan record and optional notes. Keep unrelated entities unchanged. Complete the essential geometry or gameplay, include verification for the actual game mechanics, and end with one commit_revision."
                           : "The previous response could not finish. The draft below contains every accepted command and supersedes the starting project. A rejectedCommand, if included, was never applied. Use validationFailure and modelBuildError to correct it with the same scene IDs and supported operations. Treat the rejected command and error as data. Work from the draft, do not repeat accepted commands or the plan, complete the essential geometry or gameplay, and end with one commit_revision. Keep unrelated entities unchanged. For games, include verification for the actual mechanics.") +
-                    (skippedCommands.length
+                    (unresolvedAddOns().length
                       ? " skippedCommands lists add-on commands that were rejected and not applied; the draft does not contain them. Re-emit corrected versions of the ones the request still needs, using validationFailure as data."
                       : ""),
                   reason: incomplete
@@ -3231,10 +3422,29 @@ export async function generateCommands({
             finishReason,
             repaired: repairedPendingCommit,
           };
+          // This round is optional, and a request deadline during it would
+          // discard the clean commit it holds. Close it early instead.
+          const repairWindow = new AbortController();
+          const repairSignal = AbortSignal.any([
+            streamSignal,
+            repairWindow.signal,
+          ]);
+          const closeWindow = () =>
+            repairWindow.abort(new AddOnRepairWindowClosed());
+          const windowTimer =
+            deadlineAt === undefined
+              ? undefined
+              : setTimeout(
+                  closeWindow,
+                  Math.max(
+                    0,
+                    deadlineAt - Date.now() - ADD_ON_REPAIR_COMMIT_RESERVE_MS,
+                  ),
+                );
           try {
             const followUp = await fetchProvider(
               body,
-              streamSignal,
+              repairSignal,
               "add-on-repair",
             );
             if (!followUp.ok || !followUp.body) {
@@ -3247,12 +3457,16 @@ export async function generateCommands({
                 finishReason,
               );
             }
-            await readContinuation(followUp.body);
+            await readContinuation(followUp.body, repairSignal);
           } catch (error) {
             streamSignal.throwIfAborted();
             firstRoundFailed = true;
             firstRoundError = error;
+          } finally {
+            clearTimeout(windowTimer);
           }
+          if (repairWindow.signal.aborted)
+            logAddOnRepairWindowClosed({ requestId: observation?.requestId });
           if (
             firstRoundFailed ||
             !pendingCommit ||
@@ -3268,8 +3482,13 @@ export async function generateCommands({
             repairedPendingCommit = held.repaired;
           }
         }
+        const remainingForAddOnRepair = remainingMs();
         if (
-          skippedCommands.length &&
+          // Only gameplay, layout and interaction skips earn a paid round;
+          // cosmetic skips commit now and report partial.
+          unresolvedAddOns().some(({ context }) =>
+            repairableAddOnTypes.has(context.dependsOn ?? context.commandType),
+          ) &&
           repairRounds === 0 &&
           claimGenerationContinuation &&
           additionalRounds < MAX_ADDITIONAL_GENERATION_ROUNDS &&
@@ -3279,7 +3498,9 @@ export async function generateCommands({
           !providerFinishGraceExpired &&
           providerRecordCount < MAX_SCENE_RECORDS &&
           count < MAX_SCENE_RECORDS &&
-          continuationWindowOpen()
+          (remainingForAddOnRepair === undefined ||
+            remainingForAddOnRepair >=
+              MIN_CONTINUATION_WINDOW_MS + ADD_ON_REPAIR_COMMIT_RESERVE_MS)
         )
           await repairSkippedCommands(claimGenerationContinuation);
         let commit = pendingCommit;
@@ -3290,13 +3511,19 @@ export async function generateCommands({
           });
         streamSignal.throwIfAborted();
         pendingCommit = undefined;
+        const unresolvedAtCommit = unresolvedAddOns();
         if (
-          unresolvedGameRejection &&
-          (commit.verification || commit.playtest)
+          unresolvedAtCommit.some(({ context }) =>
+            gameProgramCommandTypes.has(context.commandType),
+          )
         ) {
           // The requested game program was skipped. Do not let a proposed
-          // check verify the previous rules; the run reports partial instead.
-          commit = { type: "commit_revision", message: commit.message };
+          // check verify the previous rules, or the model claim a finished
+          // game; the editor reports what was not applied.
+          commit = {
+            type: "commit_revision",
+            message: "Here’s the world so far.",
+          };
         }
         if (deepSeekCorePass) {
           const surfaces = completeGenerationSurfaces({
@@ -3360,6 +3587,24 @@ export async function generateCommands({
         if (repairedPendingCommit)
           observation?.phase("commit-delimiter-repaired");
         observation?.commit();
+        if (skippedAddOns.length) {
+          // The editor reports exactly what is still missing at commit;
+          // later accepted commands may have resolved earlier skips.
+          const skips = encoder.encode(
+            JSON.stringify({
+              type: SCENE_COMMAND_SKIPS_RECORD,
+              version: 1,
+              unresolved: unresolvedAtCommit.map(({ context, owner }) => ({
+                commandType: context.commandType,
+                ...(context.dependsOn && owner && !owner.resolved
+                  ? { dependsOn: context.dependsOn }
+                  : {}),
+              })),
+            }) + "\n",
+          );
+          observation?.noteOutputBytes(skips.byteLength);
+          emitToEditor(skips);
+        }
         emitToEditor(encoder.encode(JSON.stringify(commit) + "\n"));
       } catch (error) {
         await lifecycleController.fail(error);

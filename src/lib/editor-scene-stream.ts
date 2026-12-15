@@ -94,6 +94,13 @@ export const isolatedSceneCommandTypes = [
 ] as const;
 export type IsolatedSceneCommandType =
   (typeof isolatedSceneCommandTypes)[number];
+/** Skipped add-ons that leave the requested game program unapplied. */
+export const gameProgramSceneCommandTypes = [
+  "set_game",
+  "build_game_system",
+  "patch_game_module",
+  "set_grid_spawn",
+] as const satisfies readonly IsolatedSceneCommandType[];
 /** Commands a skipped add-on's outputs can make fail; never core geometry. */
 export const dependentSceneCommandTypes = [
   ...isolatedSceneCommandTypes,
@@ -152,13 +159,44 @@ export function isSceneCommandRejectedRecord(value: unknown): boolean {
   );
 }
 
+/**
+ * Sent once, just before commit_revision, by a run that skipped any command:
+ * the skips that later accepted commands did not resolve. The editor reports
+ * these, not the per-command records, as not applied.
+ */
+export const SCENE_COMMAND_SKIPS_RECORD = "scene_command_skips";
+export const sceneCommandSkipsRecordSchema = z.strictObject({
+  type: z.literal(SCENE_COMMAND_SKIPS_RECORD),
+  version: z.literal(1),
+  unresolved: z
+    .array(
+      z.strictObject({
+        commandType: z.enum(dependentSceneCommandTypes),
+        dependsOn: z.enum(isolatedSceneCommandTypes).optional(),
+      }),
+    )
+    .max(32),
+});
+export type UnresolvedSceneCommand = z.infer<
+  typeof sceneCommandSkipsRecordSchema
+>["unresolved"][number];
+
+export function isSceneCommandSkipsRecord(value: unknown): boolean {
+  return (
+    !!value &&
+    typeof value === "object" &&
+    !Array.isArray(value) &&
+    (value as { type?: unknown }).type === SCENE_COMMAND_SKIPS_RECORD
+  );
+}
+
 /** Plain-language name for what a skipped command would have added. */
 export function rejectedSceneCommandCopy(
   record: Pick<SceneCommandRejectedRecord, "commandType" | "dependsOn">,
 ): string {
-  const type = record.dependsOn ?? record.commandType;
   return (
-    rejectedCommandCopy[type as IsolatedSceneCommandType] ??
-    "a scene change that depended on it"
+    rejectedCommandCopy[record.commandType as IsolatedSceneCommandType] ??
+    (record.dependsOn && rejectedCommandCopy[record.dependsOn]) ??
+    "a related scene change"
   );
 }

@@ -43,9 +43,30 @@ const skippedRules = {
   },
 };
 
-function response(records: unknown[]) {
+const skips = (unresolved: { commandType: string; dependsOn?: string }[]) => ({
+  type: "scene_command_skips",
+  version: 1,
+  unresolved,
+});
+const rules = {
+  type: "set_game",
+  game: {
+    variables: [],
+    rules: [
+      {
+        id: "touch-tree",
+        trigger: { type: "collision", entityId: "tree-0" },
+        conditions: [],
+        actions: [{ type: "win" }],
+      },
+    ],
+  },
+};
+
+function response(records: unknown[], headers?: Record<string, string>) {
   return new Response(
     records.map((record) => JSON.stringify(record)).join("\n") + "\n",
+    { headers },
   );
 }
 
@@ -97,6 +118,7 @@ describe("skipped add-on records", () => {
       { timeout: 5_000 },
     );
     expect(useOrb.getState().project.entities[0].color).toBe(update.color);
+    push(skips([{ commandType: "set_game" }]));
     push(commit);
     controller.close();
     await building;
@@ -114,11 +136,11 @@ describe("skipped add-on records", () => {
     });
   });
 
-  it("clears the notice when a later command applies the same add-on", async () => {
+  it("reports nothing missing when the server resolved every skip", async () => {
     const recolor = { ...skippedRules, commandType: "set_material" };
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => response([recolor, update, commit])),
+      vi.fn(async () => response([recolor, update, skips([]), commit])),
     );
 
     await useOrb.getState().run("Recolor the tree", connection);
@@ -132,28 +154,144 @@ describe("skipped add-on records", () => {
     expect(state.authoringActivity.at(-1)?.kind).not.toBe("failed");
   });
 
-  it("reports skipped game rules once for a game request", async () => {
+  it("does not let an applied command of the same type hide a skip", async () => {
+    // The skipped recolor targeted another object; tree-0's recolor applied.
+    const recolor = { ...skippedRules, commandType: "set_material" };
     vi.stubGlobal(
       "fetch",
-      vi.fn(async () => response([update, skippedRules, commit])),
+      vi.fn(async () =>
+        response([
+          recolor,
+          update,
+          skips([{ commandType: "set_material" }]),
+          commit,
+        ]),
+      ),
     );
 
-    await useOrb
-      .getState()
-      .run("Make a game where I collect the trees", connection);
+    await useOrb.getState().run("Recolor the tree", connection);
+
+    const state = useOrb.getState();
+    expect(state.authoringActivity.at(-1)).toMatchObject({
+      kind: "failed",
+      message:
+        "Scene saved. Not applied: a material change. Everything else is saved; ask Orbsie again to add what’s missing.",
+    });
+  });
+
+  it("reports a repaired compound game add-on as applied (P6)", async () => {
+    const system = { ...skippedRules, commandType: "build_game_system" };
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response([update, system, rules, skips([]), commit])),
+    );
+
+    await useOrb.getState().run("Recolor the tree", connection);
 
     const state = useOrb.getState();
     expect(state.error).toBeFalsy();
-    expect(state.project.entities[0].color).toBe(update.color);
-    const replies = state.project.messages
-      .filter(({ role }) => role === "assistant")
-      .map(({ text }) => text);
-    expect(replies.filter((text) => text.includes("Not applied"))).toEqual([
-      "Scene saved. Not applied: the game rules. Everything else is saved; ask Orbsie again to add what’s missing.",
-    ]);
-    expect(replies.join("\n")).not.toContain("still needs gameplay rules");
-    expect(state.authoringActivity.at(-1)?.kind).toBe("failed");
+    expect(state.project.game).toBeTruthy();
+    expect(
+      state.project.messages.some(({ text }) => text.includes("Not applied")),
+    ).toBe(false);
+    // Only the new, unverified game keeps the run open; nothing is missing.
+    expect(state.authoringActivity.at(-1)?.message).toBe(
+      "Game scene saved. Gameplay still needs verification.",
+    );
   });
+
+  it("commits a review-bound standard run with a skipped add-on (P5)", async () => {
+    const fetcher = vi.fn(async (url: string) =>
+      url === "/api/generate"
+        ? response(
+            [
+              update,
+              skippedRules,
+              skips([{ commandType: "set_game" }]),
+              commit,
+            ],
+            {
+              "X-Orbsie-Authoring-Run-Id":
+                "11111111-1111-4111-8111-111111111111",
+            },
+          )
+        : Response.json({ error: "unavailable" }, { status: 503 }),
+    );
+    vi.stubGlobal("fetch", fetcher);
+
+    await useOrb.getState().run("Recolor the tree and add rules", {
+      ...connection,
+      authoringReview: true,
+    } as never);
+
+    const state = useOrb.getState();
+    // The commit is kept; only the (unavailable) review is left unfinished.
+    expect(state.project.revision).toBe(before.revision + 2);
+    expect(state.project.entities[0].color).toBe(update.color);
+    expect(state.error).toBe(
+      "Scene saved, but review could not finish. Your world is safe.",
+    );
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      "/api/generate",
+      "/api/generate/review",
+    ]);
+  });
+
+  it("treats a skip summary without any skipped command as a failed stream", async () => {
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () => response([update, skips([]), commit])),
+    );
+
+    await useOrb.getState().run("Recolor the tree", connection);
+
+    const state = useOrb.getState();
+    expect(state.error).toBeTruthy();
+    expect(state.project.revision).not.toBe(before.revision + 2);
+  });
+
+  it.each([
+    { label: "rejected", dependsOn: undefined },
+    { label: "skipped with a level layout", dependsOn: "build_level_layout" },
+  ])(
+    "reports game rules $label once for a game request",
+    async ({ dependsOn }) => {
+      const records = dependsOn
+        ? [
+            update,
+            { ...skippedRules, commandType: "build_level_layout" },
+            { ...skippedRules, failure: "dependency-rejected", dependsOn },
+            skips([
+              { commandType: "build_level_layout" },
+              { commandType: "set_game", dependsOn },
+            ]),
+            commit,
+          ]
+        : [update, skippedRules, skips([{ commandType: "set_game" }]), commit];
+      vi.stubGlobal(
+        "fetch",
+        vi.fn(async () => response(records)),
+      );
+
+      await useOrb
+        .getState()
+        .run("Make a game where I collect the trees", connection);
+
+      const state = useOrb.getState();
+      expect(state.error).toBeFalsy();
+      expect(state.project.entities[0].color).toBe(update.color);
+      const replies = state.project.messages
+        .filter(({ role }) => role === "assistant")
+        .map(({ text }) => text);
+      expect(replies.filter((text) => text.includes("Not applied"))).toEqual([
+        dependsOn
+          ? "Scene saved. Not applied: a connected level layout and the game rules. Everything else is saved; ask Orbsie again to add what’s missing."
+          : "Scene saved. Not applied: the game rules. Everything else is saved; ask Orbsie again to add what’s missing.",
+      ]);
+      expect(replies.join("\n")).not.toContain("still needs gameplay rules");
+      expect(state.authoringActivity.at(-1)?.kind).toBe("failed");
+    },
+  );
 
   it("treats a malformed skipped record as a failed stream", async () => {
     vi.stubGlobal(

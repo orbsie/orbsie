@@ -13,7 +13,8 @@ const FIXTURES = new Set(["legacy", "modern", "late-rejection", "stream-cut"]);
  * - "late-rejection": ten ready objects, then a set_game the server rejects,
  *   then the commit. Like the real server, editors that send
  *   X-Orbsie-Stream-Features: rejected-records get a scene_command_rejected
- *   record and the commit; others get the legacy all-or-nothing error record;
+ *   record, a scene_command_skips summary and a neutral commit; others get
+ *   the legacy all-or-nothing error record;
  * - "stream-cut": ten ready objects, then the connection drops.
  */
 export async function installFixtureGeneration(context, options = {}) {
@@ -59,6 +60,7 @@ export async function installFixtureGeneration(context, options = {}) {
         "Cache-Control": "no-store",
       });
       let operation = 0;
+      let skippedGame = false;
       for (const command of commands) {
         if (response.destroyed) break;
         await new Promise((resolve) =>
@@ -104,8 +106,27 @@ export async function installFixtureGeneration(context, options = {}) {
                 diagnostic,
               }) + "\n",
             );
+            skippedGame = true;
             continue;
           }
+        }
+        if (skippedGame && command.type === "commit_revision") {
+          // Like the server: report what is still missing, and never let the
+          // commit claim the skipped game.
+          response.write(
+            JSON.stringify({
+              type: "scene_command_skips",
+              version: 1,
+              unresolved: [{ commandType: "set_game" }],
+            }) + "\n",
+          );
+          response.write(
+            JSON.stringify({
+              type: "commit_revision",
+              message: "Here’s the world so far.",
+            }) + "\n",
+          );
+          continue;
         }
         response.write(JSON.stringify(command) + "\n");
       }

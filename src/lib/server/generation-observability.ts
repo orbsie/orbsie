@@ -74,6 +74,21 @@ export function logGenerationRoundStart(event: {
   );
 }
 
+/**
+ * The optional add-on repair was stopped before the request deadline so the
+ * clean commit it held could still be relayed.
+ */
+export function logAddOnRepairWindowClosed(event: { requestId?: string }) {
+  console.info(
+    JSON.stringify({
+      event: "generation-add-on-repair-window-closed",
+      ...(validatedGenerationRequestId(event.requestId)
+        ? { requestId: event.requestId }
+        : {}),
+    }),
+  );
+}
+
 export function withGenerationRequestId(response: Response, requestId: string) {
   const headers = new Headers(response.headers);
   headers.set(

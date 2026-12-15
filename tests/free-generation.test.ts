@@ -1481,11 +1481,16 @@ it("keeps ten finished objects when a late add-on is rejected (with stream featu
       }),
     }),
   ]);
-  // The proposed check would verify rules that were never applied.
-  expect(records.at(-1)).toEqual({
-    type: "commit_revision",
-    message: verifiedCommit.message,
-  });
+  // The proposed check and the model's "ready" message would describe rules
+  // that were never applied; the editor reports what is still missing.
+  expect(records.slice(-2)).toEqual([
+    {
+      type: "scene_command_skips",
+      version: 1,
+      unresolved: [{ commandType: "set_game" }],
+    },
+    { type: "commit_revision", message: "Here’s the world so far." },
+  ]);
   expect(records.some((record) => "error" in record)).toBe(false);
   expect(quota.refund).not.toHaveBeenCalled();
 });
@@ -1524,7 +1529,11 @@ it("repairs a rejected add-on once while holding the clean commit", async () => 
     ],
   });
   expect(context.project.entities).toHaveLength(10);
-  expect(records.slice(-2)).toEqual([winAtCrate("crate-9"), verifiedCommit]);
+  expect(records.slice(-3)).toEqual([
+    winAtCrate("crate-9"),
+    { type: "scene_command_skips", version: 1, unresolved: [] },
+    verifiedCommit,
+  ]);
 });
 
 it("keeps the held commit when the add-on repair fails", async () => {
@@ -1548,7 +1557,7 @@ it("keeps the held commit when the add-on repair fails", async () => {
   expect(upstream).toHaveBeenCalledTimes(2);
   expect(records.at(-1)).toEqual({
     type: "commit_revision",
-    message: verifiedCommit.message,
+    message: "Here’s the world so far.",
   });
   expect(records.some((record) => "error" in record)).toBe(false);
 });
