@@ -660,5 +660,25 @@ describe("world navigation gesture recognizer", () => {
         5,
       );
     });
+
+    it("zooms a Ctrl-held mouse wheel notch like a plain notch", () => {
+      const gestures = new WorldNavigationGestureController();
+      const state = createWorldNavigationState({ distance: 30 });
+      for (const deltaY of [100, -100, 120, -360]) {
+        const plain = gestures.wheel(
+          { deltaY, x: 640, y: 400 },
+          viewportFor(state),
+        ).commands[0];
+        const ctrl = gestures.wheel(
+          { deltaY, x: 640, y: 400, ctrlKey: true },
+          viewportFor(state),
+        ).commands[0];
+        if (plain?.type !== "transform_view" || ctrl?.type !== "transform_view")
+          throw Error("Expected cursor zoom commands.");
+        expect(ctrl.factor).toBeCloseTo(plain.factor, 12);
+        // About 1.12x per 100 px notch, never e (2.7x) or more.
+        expect(Math.abs(Math.log(ctrl.factor))).toBeLessThan(0.5);
+      }
+    });
   });
 });

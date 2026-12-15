@@ -107,6 +107,11 @@ export const NORTH_SNAP_RADIANS = (5 * Math.PI) / 180;
 const WHEEL_EXPONENT_LIMIT = 3;
 /** Chromium reports trackpad pinch as deltaY = -100·ln(scale). */
 const PINCH_WHEEL_PIXELS_PER_E = 100;
+/**
+ * A pinch arrives as many small ctrl-wheel deltas. A larger one is a mouse
+ * wheel notch with Ctrl held (about 100 px), which zooms like any notch.
+ */
+const PINCH_WHEEL_MAX_DELTA = 50;
 const EMPTY_RESULT: NavigationGestureResult = {
   commands: [],
   handled: false,
@@ -325,7 +330,8 @@ export class WorldNavigationGestureController {
     if (!Number.isFinite(input.deltaY) || !validViewport(viewport))
       return EMPTY_RESULT;
     // A trackpad pinch follows the fingers; a wheel notch is a fixed step.
-    const exponent = input.ctrlKey
+    const exponent =
+      input.ctrlKey && Math.abs(input.deltaY) < PINCH_WHEEL_MAX_DELTA
       ? input.deltaY / PINCH_WHEEL_PIXELS_PER_E
       : (input.deltaY / viewport.height) * 0.9;
     const factor = Math.exp(

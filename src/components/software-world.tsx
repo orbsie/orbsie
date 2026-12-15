@@ -156,6 +156,7 @@ import {
   worldNavigationCameraPose,
   worldNavigationFarPlane,
   worldNavigationFollowState,
+  usesObjectInspection,
   type WorldNavigationState,
 } from "@/lib/world-navigation";
 import type { WorldNavigationCommand } from "@/lib/world-navigation";
@@ -3834,7 +3835,10 @@ export default function SoftwareWorld({
         elevation:
           currentNavigation.elevation ??
           WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
-        targetHeight: currentNavigation.target[1],
+        // An inspected object is held about its own center, not the ground.
+        ...(usesObjectInspection(projectRef.current)
+          ? {}
+          : { targetHeight: currentNavigation.target[1] }),
       };
     };
     const hitNavigationObject = (event: PointerEvent) => {

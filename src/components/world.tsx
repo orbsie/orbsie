@@ -3296,6 +3296,37 @@ const Scene = memo(function Scene({
   ]);
   const visibleEntityIdsRef = useRef(visibleEntityIds);
   visibleEntityIdsRef.current = visibleEntityIds;
+  // Residency ranks what is actually on screen (no culling margin), so an
+  // object just past the edge never takes a full slot from a visible one.
+  const cullingEnabled = visibleEntityIds !== undefined;
+  const shownNavigation = visibilityView.navigation;
+  const onScreenEntityIds = useMemo(() => {
+    if (!cullingEnabled) return undefined;
+    const shown = visibleWebGLNavigationEntityIds(
+      project,
+      boundsByEntity,
+      shownNavigation,
+      size.width,
+      size.height,
+    );
+    if (shownNavigation === navigation) return shown;
+    const destination = visibleWebGLNavigationEntityIds(
+      project,
+      boundsByEntity,
+      navigation,
+      size.width,
+      size.height,
+    );
+    return new Set([...shown, ...destination]);
+  }, [
+    boundsByEntity,
+    cullingEnabled,
+    navigation,
+    project,
+    shownNavigation,
+    size.height,
+    size.width,
+  ]);
   const visibilityCheckRef = useRef<{
     at: number;
     navigation?: WorldNavigationProjectState["navigation"];
@@ -3407,17 +3438,17 @@ const Scene = memo(function Scene({
         size.width,
         size.height,
       );
-    return visibleEntityIds ?? allEntityIds;
+    return onScreenEntityIds ?? allEntityIds;
   }, [
     boundsByEntity,
     entities,
     allEntityIds,
+    onScreenEntityIds,
     playing,
     project,
     residencyNavigation,
     size.height,
     size.width,
-    visibleEntityIds,
   ]);
   const residencyPresentation = useMemo(
     () =>
@@ -3750,6 +3781,8 @@ const Scene = memo(function Scene({
     notifySceneReviewCaptureChanged();
   }, [phase, projectId]);
   useEffect(() => parcelTransitionController.attachRenderer(), []);
+  const objectInspectionRef = useRef(false);
+  objectInspectionRef.current = usesObjectInspection(project);
   useEffect(() => {
     navigationGestureController.reset();
     if (!navigationEnabledRef.current) {
@@ -3798,7 +3831,10 @@ const Scene = memo(function Scene({
         elevation:
           currentNavigation.elevation ??
           WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
-        targetHeight: currentNavigation.target[1],
+        // An inspected object is held about its own center, not the ground.
+        ...(objectInspectionRef.current
+          ? {}
+          : { targetHeight: currentNavigation.target[1] }),
       };
     };
     const hitNavigationObject = (event: PointerEvent) => {
@@ -4427,7 +4463,9 @@ const Scene = memo(function Scene({
                   hierarchical={hierarchicalScene}
                   projectId={projectId}
                   revision={revision}
-                  visible={residencyVisibleIds.has(e.id)}
+                  visible={(visibleEntityIds ?? residencyVisibleIds).has(
+                    e.id,
+                  )}
                   session={session}
                   onReviewState={setFormationReviewState}
                   consumeNavigationClick={consumeNavigationClick}
@@ -4714,6 +4752,7 @@ function WorldNavigationControls({
   const framesSelected = inline && Boolean(onFrameSelected);
   const frameLabel = framesSelected ? "Frame selected object" : "Frame content";
   const usable = enabled && !inactive;
+  const frameButton = useRef<HTMLButtonElement>(null);
   return (
     <div
       className={
@@ -4768,6 +4807,7 @@ function WorldNavigationControls({
         </button>
       )}
       <button
+        ref={frameButton}
         type="button"
         aria-label={frameLabel}
         title={frameLabel}
@@ -4785,11 +4825,18 @@ function WorldNavigationControls({
           className="editor-camera-compass"
           data-visible={compassVisible ? "" : undefined}
           aria-label={`Reset north. Current heading ${headingDegrees} degrees.`}
+          aria-keyshortcuts="N"
           aria-hidden={compassVisible ? undefined : true}
           tabIndex={compassVisible ? undefined : -1}
-          title={`Reset north · ${headingLabel}`}
+          title={`Reset north (N) · ${headingLabel}`}
           disabled={!usable || !compassVisible}
-          onClick={() => onCommand({ type: "north_reset" })}
+          onClick={(event) => {
+            const focused = document.activeElement === event.currentTarget;
+            onCommand({ type: "north_reset" });
+            // Facing north hides the compass; keep keyboard focus in the
+            // camera controls rather than dropping it to the page.
+            if (focused) frameButton.current?.focus();
+          }}
         >
           <svg
             className="world-navigation-north-arrow"
