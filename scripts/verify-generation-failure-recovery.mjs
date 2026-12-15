@@ -145,6 +145,7 @@ const report = {
   api: [],
   blocked: [],
   unexpectedApi: [],
+  diagnosticUploads: 0,
   pageErrors: [],
   checks: {},
 };
@@ -635,6 +636,11 @@ try {
       return route.fulfill({ json: { models: [] } });
     if (path === "/api/trial" && method === "GET")
       return route.fulfill({ json: { enabled: true, remaining: 3, limit: 3 } });
+    // Sanitized failure reports are accepted locally and never stored.
+    if (path === "/api/generation-diagnostics" && method === "POST") {
+      report.diagnosticUploads += 1;
+      return route.fulfill({ status: 202, json: {} });
+    }
     report.unexpectedApi.push({ method, path });
     await route.abort();
   });
@@ -943,8 +949,16 @@ try {
   await expect(
     page.getByRole("button", { name: "Change this", exact: true }),
   ).toBeVisible();
+  // The stopped edit finished nothing: the world is unchanged, and the prompt
+  // stays visible with a Stopped marker and returns to the composer.
   await expect(page.locator(".toast").last()).toContainText(
-    "Stopped. Finished objects are safe.",
+    "Stopped before anything was finished.",
+  );
+  await expect(page.locator("[data-testid=stopped-prompt]")).toContainText(
+    "Start an edit that I will stop",
+  );
+  await expect(page.locator("#prompt")).toHaveValue(
+    "Start an edit that I will stop",
   );
   await expect(
     page.getByRole("button", { name: "Try again", exact: true }),
