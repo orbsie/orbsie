@@ -1065,11 +1065,11 @@ describe("requests about how the selected object moves", () => {
   it("explains a refused movement change in plain words", () => {
     const look = transaction(island(), "make it pink", "platform-1");
     expect(() => look.apply(slower)).toThrow(
-      "This edit was limited to the object’s look, so I didn’t change how it moves.",
+      "This edit was limited to the object’s look, so I didn’t change how it moves. Nothing was changed.",
     );
     const size = transaction(island(), "make it bigger", "platform-1");
     expect(() => size.apply(slower)).toThrow(
-      "This edit didn’t ask to change how the object moves, so I left its movement as it was.",
+      "This edit didn’t ask to change how the object moves, so I left its movement as it was. Nothing was changed.",
     );
     // An unchanged behavior is not a movement change.
     expect(() =>

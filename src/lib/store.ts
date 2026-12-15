@@ -6762,11 +6762,18 @@ export const useOrb = create<State>((setState, getState) => ({
                   checkpoint,
                   ...(failureFeedback ? { feedback: failureFeedback } : {}),
                 })));
-        // A movement change the request never asked for fails the same way
-        // on every retry, so the request needs rewording instead.
+        // A movement change the request never asked for may need the request
+        // reworded. Only a selected edit that did not ask for movement makes
+        // the server's refusal of one "unrequested": with movement allowed,
+        // the model moved an object outside the edit.
+        const behaviorNotRequested =
+          editScope.kind === "selected" && !editScope.allowBehavior
+            ? editScope.intent
+            : undefined;
         const unrequestedBehavior =
           error instanceof UnrequestedBehaviorError ||
-          (sceneFailure?.protocolSubreason === "edit-scope-rejected" &&
+          (behaviorNotRequested !== undefined &&
+            sceneFailure?.protocolSubreason === "edit-scope-rejected" &&
             sceneFailure.commandType === "set_behavior");
         const retryAfter =
           error instanceof GenerationHttpError
@@ -6841,6 +6848,7 @@ export const useOrb = create<State>((setState, getState) => ({
                                       {
                                         freeAccess:
                                           connection.provider === "free",
+                                        behaviorNotRequested,
                                       },
                                     );
         setState({

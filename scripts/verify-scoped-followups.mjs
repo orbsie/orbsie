@@ -550,15 +550,17 @@ try {
       await send(unrequestedMovement);
       const failure = page.locator(".toast.error");
       await expect(failure).toContainText(
-        "This edit was limited to the object’s look, so I didn’t change how it moves.",
+        "This edit was limited to the object’s look, so I didn’t change how it moves. Nothing was changed.",
       );
       await expect(
         failure.getByRole("button", { name: "Edit request", exact: true }),
       ).toBeVisible();
+      // The model added the movement itself, so another try stays offered.
       await expect(
-        failure.getByRole("button", {
-          name: /^(?:Try again|Use last working)$/,
-        }),
+        failure.getByRole("button", { name: "Try again", exact: true }),
+      ).toBeEnabled();
+      await expect(
+        failure.getByRole("button", { name: "Use last working", exact: true }),
       ).toHaveCount(0);
       await screenshot("unrequested-movement");
       await failure

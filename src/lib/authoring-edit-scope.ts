@@ -18,17 +18,22 @@ export class AuthoringEditScopeError extends Error {
 }
 
 type Intent = "material" | "geometry" | "general";
+export type AuthoringEditIntent = Intent;
 
-/** Why an edit that did not ask to change movement left it alone. */
+/**
+ * Why an edit that did not ask to change movement left it alone. The whole
+ * edit is refused, so the copy says nothing else changed either.
+ */
 export function unrequestedBehaviorCopy(intent?: Intent) {
   return intent === "material"
-    ? "This edit was limited to the object’s look, so I didn’t change how it moves."
-    : "This edit didn’t ask to change how the object moves, so I left its movement as it was.";
+    ? "This edit was limited to the object’s look, so I didn’t change how it moves. Nothing was changed."
+    : "This edit didn’t ask to change how the object moves, so I left its movement as it was. Nothing was changed.";
 }
 
 /**
  * The model changed how a selected object moves when the request did not
- * ask for that. Sending the same request again cannot help; rewording it can.
+ * ask for that. Rewording the request may help; the model may also get it
+ * right on another try.
  */
 export class UnrequestedBehaviorError extends AuthoringEditScopeError {
   constructor(intent: Intent) {

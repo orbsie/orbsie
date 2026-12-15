@@ -1,5 +1,8 @@
 import { z } from "zod";
-import { unrequestedBehaviorCopy } from "./authoring-edit-scope";
+import {
+  unrequestedBehaviorCopy,
+  type AuthoringEditIntent,
+} from "./authoring-edit-scope";
 import {
   chatGPTGenerationDiagnosticCode,
   chatGPTGenerationReasons,
@@ -80,7 +83,18 @@ export function generationFailureCopy(
     SceneFailureDetails,
     "commandType" | "issues" | "protocolSubreason"
   >,
-  { freeAccess = false }: { freeAccess?: boolean } = {},
+  {
+    freeAccess = false,
+    behaviorNotRequested,
+  }: {
+    freeAccess?: boolean;
+    /**
+     * The intent of a selected edit that did not ask to change movement.
+     * Without it a refused movement change is an edit outside the scope,
+     * such as movement on an object outside the selection.
+     */
+    behaviorNotRequested?: AuthoringEditIntent;
+  } = {},
 ) {
   switch (reason) {
     case "clean-eof-without-commit":
@@ -97,8 +111,9 @@ export function generationFailureCopy(
       if (sceneFailure?.protocolSubreason === "invalid-authoring-plan")
         return "The model sent a plan that could not be used for this build. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "edit-scope-rejected")
-        return sceneFailure.commandType === "set_behavior"
-          ? unrequestedBehaviorCopy()
+        return behaviorNotRequested &&
+          sceneFailure.commandType === "set_behavior"
+          ? unrequestedBehaviorCopy(behaviorNotRequested)
           : "The model tried to change something outside this edit. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "invalid-authoring-step")
         return "The model reported a build checkpoint before changing the scene. Your last working scene is safe.";

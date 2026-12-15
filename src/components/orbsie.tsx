@@ -7131,14 +7131,30 @@ export default function Orbsie() {
                   {interruptedReviewResumeLabel}
                 </button>
               ) : generationRecovery?.editRequest ? (
-                <button
-                  type="button"
-                  className="toast-action retry"
-                  disabled={s.building}
-                  onClick={editFailedRequest}
-                >
-                  Edit request
-                </button>
+                <>
+                  <button
+                    type="button"
+                    className="toast-action retry"
+                    disabled={s.building}
+                    onClick={editFailedRequest}
+                  >
+                    Edit request
+                  </button>
+                  {/* The model added the movement itself, so another try
+                      may leave it alone. */}
+                  <button
+                    type="button"
+                    className="toast-action"
+                    disabled={
+                      s.building ||
+                      rendererAvailability !== "ready" ||
+                      retryBlocked
+                    }
+                    onClick={retryFailedGeneration}
+                  >
+                    Try again
+                  </button>
+                </>
               ) : generationRecovery ? (
                 <>
                   <button

@@ -58,7 +58,7 @@ it("asks to reword a request when the model changes movement it was not asked to
   const failed = orb.getState();
   expect(failed.project).toEqual(project);
   expect(failed.error).toBe(
-    "This edit was limited to the object’s look, so I didn’t change how it moves.",
+    "This edit was limited to the object’s look, so I didn’t change how it moves. Nothing was changed.",
   );
   expect(failed.generationRecovery).toMatchObject({
     prompt: "Make it pink",
@@ -96,9 +96,49 @@ it("explains a server refusal of an unrequested movement change the same way", a
 
   const failed = orb.getState();
   expect(failed.error).toBe(
-    "This edit didn’t ask to change how the object moves, so I left its movement as it was.",
+    "This edit didn’t ask to change how the object moves, so I left its movement as it was. Nothing was changed.",
   );
   expect(failed.generationRecovery?.editRequest).toBe(true);
+});
+
+it("keeps Try again when a requested movement change was refused", async () => {
+  const project = island();
+  await orb.getState().load(project);
+  await orb.getState().save();
+  orb.getState().set({ selected: "platform-1" });
+  // The model moved another platform; the server refused that set_behavior.
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      ndjson([
+        {
+          error: "The model returned a scene change that could not be applied.",
+          failure: "parser-failure",
+          code: "INVALID_SCENE_PROTOCOL",
+          diagnostic: {
+            operation: 1,
+            finishReason: "stop",
+            issues: [],
+            protocolSubreason: "edit-scope-rejected",
+            commandType: "set_behavior",
+          },
+        },
+      ]),
+    ),
+  );
+
+  await orb.getState().run("Make it spin");
+
+  const failed = orb.getState();
+  expect(failed.project).toEqual(project);
+  expect(failed.error).toBe(
+    "The model tried to change something outside this edit. Your last working scene is safe.",
+  );
+  expect(failed.generationRecovery).toMatchObject({
+    prompt: "Make it spin",
+    selected: "platform-1",
+  });
+  expect(failed.generationRecovery?.editRequest).toBeUndefined();
 });
 
 it("keeps Try again for other refused edits", async () => {
@@ -265,6 +305,7 @@ it("leaves a spent free allowance to the connection dialog", async () => {
   expect(failed.phase).toBe("landing");
   expect(failed.generationRecovery?.prompt).toBe("Make a sunny island");
 });
+
 
 it("ends a build whose stream goes silent and says so", async () => {
   const project = island();
