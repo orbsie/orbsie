@@ -1,4 +1,5 @@
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createHash } from "node:crypto";
 import { readFileSync } from "node:fs";
 import {
   makePublicationManifest,
@@ -1641,5 +1642,398 @@ it("encodes binary catalog files for the Vercel deployment API", () => {
     file: catalogAsset.path.slice(1),
     data: Buffer.from([0, 255, 1, 254]).toString("base64"),
     encoding: "base64",
+  });
+});
+
+describe("already-promoted publication status", () => {
+  const promotedMetadata = {
+    title: "Test world",
+    creator: "Orbsie creator",
+    revision: 2,
+    snapshotToken: "b".repeat(64),
+  };
+  function promotedFetch(deployment: ReturnType<typeof publicDeployment>) {
+    const fetchMock = vi.fn(async (input: URL | RequestInfo) => {
+      const url = String(input);
+      if (url.startsWith("https://api.vercel.com"))
+        return Response.json({
+          id: "d2",
+          readyState: "READY",
+          url: "orb.vercel.app",
+          meta: {
+            orbId: "orb",
+            orbRevision: "2",
+            artifactDigest: deployment.artifact.digest,
+          },
+        });
+      return (
+        deployment.responses.get(new URL(url).pathname.slice(1)) ??
+        new Response("missing", { status: 404 })
+      );
+    });
+    vi.stubGlobal("fetch", fetchMock);
+    const fileFetches = () =>
+      fetchMock.mock.calls.filter(
+        ([input]) => !String(input).startsWith("https://api.vercel.com"),
+      ).length;
+    return { fetchMock, fileFetches };
+  }
+
+  it("answers READY without re-downloading a verified, promoted release", async () => {
+    mock.query.mockResolvedValueOnce({
+      rows: [
+        row({
+          public_url: "https://orb.vercel.app",
+          published_revision: 2,
+          publication_metadata: promotedMetadata,
+          published_metadata: { ...promotedMetadata },
+        }),
+      ],
+    });
+    const { fetchMock, fileFetches } = promotedFetch(
+      publicDeployment(shippedPublicationFiles()),
+    );
+
+    const response = await get();
+
+    expect(await response.json()).toEqual({
+      state: "READY",
+      deploymentId: "d2",
+      servedRevision: 2,
+      servedSnapshotToken: promotedMetadata.snapshotToken,
+      url: "/o/orb",
+      deploymentUrl: "https://orb.vercel.app",
+      vercelProjectId: "vp",
+    });
+    expect(fetchMock).toHaveBeenCalledOnce();
+    expect(fileFetches()).toBe(0);
+    expect(mock.query).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    [
+      "a newer pending attempt",
+      {
+        public_url: "https://old.vercel.app",
+        published_revision: 1,
+        publication_metadata: promotedMetadata,
+        published_metadata: { ...promotedMetadata, revision: 1 },
+      },
+    ],
+    [
+      "a same-revision metadata repair",
+      {
+        public_url: "https://orb.vercel.app",
+        published_revision: 2,
+        publication_metadata: { ...promotedMetadata, title: "Renamed" },
+        published_metadata: promotedMetadata,
+      },
+    ],
+  ])("still verifies a release with %s", async (_, stored) => {
+    mock.query.mockResolvedValueOnce({ rows: [row(stored)] });
+    mock.query.mockResolvedValueOnce({
+      rows: [{ published_revision: 2, published_metadata: promotedMetadata }],
+    });
+    const { fileFetches } = promotedFetch(
+      publicDeployment(shippedPublicationFiles()),
+    );
+
+    const response = await get();
+
+    expect((await response.json()).state).toBe("READY");
+    expect(fileFetches()).toBeGreaterThan(PUBLICATION_ARTIFACT_PATHS.length);
+    expect(mock.query.mock.calls[1][0]).toContain("UPDATE orbs");
+  });
+});
+
+describe("publication quota reservations", () => {
+  type FakeOrb = {
+    id: string;
+    owner_id: string;
+    revision: number;
+    snapshot: unknown;
+    vercel_project_id: string | null;
+    deployment_id: string | null;
+    publication_revision: number | null;
+    published_revision: number | null;
+    publication_metadata: unknown;
+    published_metadata: unknown;
+  };
+  type Attempt = {
+    id: string;
+    owner_id: string;
+    orb_id: string;
+    state: "reserved" | "committed";
+  };
+
+  // A small in-memory Postgres stand-in: per-transaction advisory locks plus
+  // the orbs and publish_attempts rows the publish route reads and writes.
+  function fakeDatabase(orbs: FakeOrb[]) {
+    const attempts: Attempt[] = [];
+    const locks = new Map<string, Promise<void>>();
+    const run = async (
+      held: Array<() => void>,
+      sql: string,
+      params: unknown[] = [],
+    ) => {
+      if (sql === "BEGIN") return { rows: [] };
+      if (sql === "COMMIT" || sql === "ROLLBACK") {
+        held.splice(0).forEach((unlock) => unlock());
+        return { rows: [] };
+      }
+      if (sql.includes("pg_advisory_xact_lock")) {
+        const key = String(params[0]);
+        while (locks.has(key)) await locks.get(key);
+        let unlock!: () => void;
+        locks.set(
+          key,
+          new Promise<void>((resolve) => {
+            unlock = () => {
+              locks.delete(key);
+              resolve();
+            };
+          }),
+        );
+        held.push(unlock);
+        return { rows: [] };
+      }
+      if (sql.startsWith("SELECT * FROM orbs"))
+        return {
+          rows: orbs.filter(
+            (orb) => orb.id === params[0] && orb.owner_id === params[1],
+          ),
+        };
+      if (sql.startsWith("DELETE FROM publish_attempts WHERE id=$1")) {
+        const index = attempts.findIndex(
+          (attempt) => attempt.id === params[0] && attempt.state === "reserved",
+        );
+        if (index >= 0) attempts.splice(index, 1);
+        return { rows: [] };
+      }
+      if (sql.startsWith("DELETE FROM publish_attempts")) return { rows: [] };
+      if (sql.includes("count(DISTINCT a.orb_id)")) {
+        const [owner, orbId] = params;
+        const published = orbs.filter(
+          (orb) =>
+            orb.owner_id === owner &&
+            orb.id !== orbId &&
+            orb.vercel_project_id !== null,
+        ).length;
+        const reserved = new Set(
+          attempts
+            .filter(
+              (attempt) =>
+                attempt.owner_id === owner &&
+                attempt.orb_id !== orbId &&
+                attempt.state === "reserved" &&
+                !orbs.some(
+                  (orb) =>
+                    orb.id === attempt.orb_id && orb.vercel_project_id !== null,
+                ),
+            )
+            .map((attempt) => attempt.orb_id),
+        ).size;
+        return { rows: [{ count: String(published + reserved) }] };
+      }
+      if (sql.startsWith("SELECT count(*) FROM publish_attempts"))
+        return { rows: [{ count: String(attempts.length) }] };
+      if (sql.startsWith("SELECT count(*) FROM orbs"))
+        return {
+          rows: [
+            {
+              count: String(
+                orbs.filter(
+                  (orb) =>
+                    orb.owner_id === params[0] &&
+                    orb.vercel_project_id !== null,
+                ).length,
+              ),
+            },
+          ],
+        };
+      if (sql.startsWith("INSERT INTO publish_attempts")) {
+        attempts.push({
+          id: String(params[0]),
+          owner_id: String(params[1]),
+          orb_id: String(params[2]),
+          state: "reserved",
+        });
+        return { rows: [] };
+      }
+      if (sql.startsWith("UPDATE publish_attempts SET state='committed'")) {
+        for (const attempt of attempts)
+          if (attempt.id === params[0]) attempt.state = "committed";
+        return { rows: [] };
+      }
+      if (sql.startsWith("UPDATE orbs SET vercel_project_id")) {
+        const orb = orbs.find((candidate) => candidate.id === params[4])!;
+        orb.vercel_project_id = String(params[0]);
+        orb.deployment_id = String(params[1]);
+        orb.publication_revision = Number(params[2]);
+        return { rows: [] };
+      }
+      throw new Error(`Unexpected SQL: ${sql}`);
+    };
+    mock.connect.mockImplementation(async () => {
+      const held: Array<() => void> = [];
+      return {
+        query: (sql: string, params?: unknown[]) => run(held, sql, params),
+        release: vi.fn(),
+      };
+    });
+    mock.query.mockImplementation((sql: string, params?: unknown[]) =>
+      run([], sql, params),
+    );
+    return { attempts };
+  }
+
+  function world(id: string, published = false): FakeOrb {
+    return {
+      id,
+      owner_id: "owner",
+      revision: 2,
+      snapshot: { ...publishSnapshot(), id },
+      vercel_project_id: published ? `prj_${id}` : null,
+      deployment_id: null,
+      publication_revision: null,
+      published_revision: null,
+      publication_metadata: null,
+      published_metadata: null,
+    };
+  }
+
+  const projectName = (id: string) =>
+    `orb-${createHash("sha256").update(id).digest("hex").slice(0, 20)}`;
+
+  function vercelApi({ failDeployment = false } = {}) {
+    const fetchMock = vi.fn(
+      async (input: URL | RequestInfo, init?: RequestInit) => {
+        const url = new URL(String(input));
+        const method = init?.method ?? "GET";
+        if (method === "GET" && url.pathname.startsWith("/v9/projects/"))
+          return Response.json({ error: "missing" }, { status: 404 });
+        if (method === "POST" && url.pathname === "/v11/projects")
+          return Response.json({
+            id: `prj_${JSON.parse(String(init?.body)).name}`,
+          });
+        if (method === "GET" && url.pathname === "/v7/deployments")
+          return Response.json({ deployments: [], pagination: { next: null } });
+        if (method === "POST" && url.pathname === "/v13/deployments")
+          return failDeployment
+            ? Response.json({ error: "boom" }, { status: 500 })
+            : Response.json({
+                id: "dpl_new",
+                readyState: "BUILDING",
+                url: "new.vercel.app",
+              });
+        throw new Error(`Unexpected Vercel call: ${method} ${url.pathname}`);
+      },
+    );
+    vi.stubGlobal("fetch", fetchMock);
+    const createProjectCalls = () =>
+      fetchMock.mock.calls.filter(
+        ([input, init]) =>
+          init?.method === "POST" &&
+          new URL(String(input)).pathname === "/v11/projects",
+      );
+    return { fetchMock, createProjectCalls };
+  }
+
+  const publishWorld = (projectId: string) =>
+    POST(
+      new Request("https://orbsie.test/api/publish", {
+        method: "POST",
+        body: JSON.stringify({ projectId, revision: 2 }),
+      }),
+    );
+
+  beforeEach(() => {
+    mock.boundedJSON.mockImplementation((request: Request) => request.json());
+    vi.stubEnv("MAX_PUBLISHED_ORBS", undefined);
+    vi.stubEnv("ORBSIE_PUBLISH_DAILY_LIMIT", undefined);
+  });
+  afterEach(() => vi.unstubAllEnvs());
+
+  const atFourPublished = () => [
+    world("first", true),
+    world("second", true),
+    world("third", true),
+    world("fourth", true),
+  ];
+
+  it("lets only one of two concurrent first publishes take the last slot", async () => {
+    const db = fakeDatabase([
+      ...atFourPublished(),
+      world("left"),
+      world("right"),
+    ]);
+    const { fetchMock, createProjectCalls } = vercelApi();
+
+    const [left, right] = await Promise.all([
+      publishWorld("left"),
+      publishWorld("right"),
+    ]);
+
+    expect(left.status).toBe(200);
+    expect(right.status).toBe(429);
+    expect(await right.json()).toEqual({
+      error: "Your account has reached its published-world limit.",
+    });
+    expect(createProjectCalls()).toHaveLength(1);
+    expect(JSON.parse(String(createProjectCalls()[0][1]?.body)).name).toBe(
+      projectName("left"),
+    );
+    expect(
+      fetchMock.mock.calls.some(([input]) =>
+        String(input).includes(projectName("right")),
+      ),
+    ).toBe(false);
+    expect(db.attempts).toEqual([
+      expect.objectContaining({ orb_id: "left", state: "committed" }),
+    ]);
+  });
+
+  it("releases the reservation when the deployment fails", async () => {
+    const db = fakeDatabase([
+      ...atFourPublished(),
+      world("left"),
+      world("right"),
+    ]);
+    vercelApi({ failDeployment: true });
+
+    const failed = await publishWorld("left");
+
+    expect(failed.status).toBe(502);
+    expect(db.attempts).toEqual([]);
+
+    const { createProjectCalls } = vercelApi();
+    const retried = await publishWorld("right");
+    expect(retried.status).toBe(200);
+    expect(createProjectCalls()).toHaveLength(1);
+  });
+
+  it("enforces the optional global daily ceiling before any Vercel request", async () => {
+    vi.stubEnv("ORBSIE_PUBLISH_DAILY_LIMIT", "1");
+    const db = fakeDatabase([world("left"), world("right", true)]);
+    const { fetchMock } = vercelApi();
+
+    expect((await publishWorld("left")).status).toBe(200);
+    const calls = fetchMock.mock.calls.length;
+    const limited = await publishWorld("right");
+
+    expect(limited.status).toBe(429);
+    expect((await limited.json()).error).toContain("today's publishing limit");
+    expect(fetchMock.mock.calls.length).toBe(calls);
+    expect(db.attempts).toHaveLength(1);
+  });
+
+  it("fails closed on an invalid daily ceiling", async () => {
+    vi.stubEnv("ORBSIE_PUBLISH_DAILY_LIMIT", "lots");
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    fakeDatabase([world("left")]);
+    const { fetchMock } = vercelApi();
+
+    expect((await publishWorld("left")).status).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });
