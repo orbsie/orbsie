@@ -4711,9 +4711,6 @@ export default function Orbsie() {
       // A busy free service (FREE_PROVIDER_UNAVAILABLE) keeps its toast and
       // Try again; only a spent allowance needs the connection dialog.
       if (selectedConnection.provider === "free") {
-        // The dialog explains a spent allowance; a toast would say it twice.
-        if (quotaExceeded && generationWorld())
-          useOrb.getState().set({ error: "" });
         await refreshTrial();
         if (
           quotaExceeded &&

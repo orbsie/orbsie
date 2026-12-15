@@ -6792,10 +6792,17 @@ export const useOrb = create<State>((setState, getState) => ({
                           : catalogMissing
                             ? "A catalog model could not be loaded. Your last working scene is safe."
                             : error instanceof GenerationHttpError
-                              ? generationHttpFailureCopy(error.failure, {
-                                  freeAccess: connection.provider === "free",
-                                  landing: rejectedFromLanding,
-                                })
+                              ? connection.provider === "free" &&
+                                (error.failure.code === "FREE_LIMIT_REACHED" ||
+                                  error.failure.code ===
+                                    "FREE_POOL_AT_CAPACITY")
+                                ? // The connection dialog explains a spent
+                                  // allowance; a toast would say it twice.
+                                  ""
+                                : generationHttpFailureCopy(error.failure, {
+                                    freeAccess: connection.provider === "free",
+                                    landing: rejectedFromLanding,
+                                  })
                               : requestUnreachable
                                 ? generationNetworkFailureCopy({
                                     online:

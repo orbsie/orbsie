@@ -244,3 +244,24 @@ it("returns a first build that never reached Orbsie to the planet", async () => 
     unreachable: true,
   });
 });
+
+it("leaves a spent free allowance to the connection dialog", async () => {
+  landing();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json(
+        { error: "No allowance remains", code: "FREE_LIMIT_REACHED" },
+        { status: 429, headers: { "X-Orbsie-Trial-Remaining": "0" } },
+      ),
+    ),
+  );
+
+  await orb.getState().run("Make a sunny island");
+
+  const failed = orb.getState();
+  expect(failed.generationErrorCode).toBe("FREE_LIMIT_REACHED");
+  expect(failed.error).toBe("");
+  expect(failed.phase).toBe("landing");
+  expect(failed.generationRecovery?.prompt).toBe("Make a sunny island");
+});
