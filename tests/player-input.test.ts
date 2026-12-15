@@ -1,9 +1,28 @@
 import { describe, expect, it } from "vitest";
 import {
   PlayerInputTracker,
+  TouchInputEmitter,
   actionForPlayerKey,
+  dpadDirection,
   playerGameplayInput,
+  stickDirections,
 } from "../src/lib/player-input";
+import type { GameSessionInput } from "../src/lib/game-session";
+
+/** Wire touch edges into a tracker exactly as the orbsie-input listener does. */
+function touchRig() {
+  const tracker = new PlayerInputTracker();
+  const events: { key: string; down: boolean; pointerId: number }[] = [];
+  const emitter = new TouchInputEmitter((key, down, pointerId) => {
+    events.push({ key, down, pointerId });
+    tracker.setPointer(pointerId, key, down);
+  });
+  const held = () =>
+    (["up", "down", "left", "right", "jump"] as GameSessionInput[]).filter(
+      (action) => tracker.isHeld(action),
+    );
+  return { tracker, emitter, events, held };
+}
 
 describe("continuous player movement", () => {
   it("uses the play camera heading for keyboard and pointer movement", () => {
@@ -212,5 +231,125 @@ describe("player input latency telemetry", () => {
     now = 20;
     input.consumePressed();
     expect(input.getLatencySnapshot().samplesMs).toEqual([]);
+  });
+});
+
+describe("touch stick and D-pad input", () => {
+  it("lets one pointer slide from up onto right and report only right", () => {
+    const { tracker, emitter, events, held } = touchRig();
+
+    emitter.set(7, [dpadDirection(0, -40, 12)!]);
+    expect(held()).toEqual(["up"]);
+    expect(tracker.consumePressed()).toEqual(["up"]);
+
+    // The thumb slides onto the right arm without lifting.
+    emitter.set(7, [dpadDirection(38, -6, 12)!]);
+    expect(held()).toEqual(["right"]);
+    expect(tracker.consumePressed()).toEqual(["right"]);
+    expect(events).toEqual([
+      { key: "w", down: true, pointerId: 7 },
+      { key: "w", down: false, pointerId: 7 },
+      { key: "d", down: true, pointerId: 7 },
+    ]);
+  });
+
+  it("reports up and right for a 45 degree stick vector", () => {
+    const { tracker, emitter, held } = touchRig();
+    const vector = 40 * Math.SQRT1_2;
+
+    expect(stickDirections(vector, -vector, 10)).toEqual(["up", "right"]);
+    emitter.set(3, stickDirections(vector, -vector, 10));
+    expect(held()).toEqual(["up", "right"]);
+    expect(tracker.consumePressed()).toEqual(["up", "right"]);
+
+    const movement = playerGameplayInput(
+      (action) => tracker.isHeld(action),
+      [],
+      undefined,
+      0,
+    );
+    expect(movement.x).toBeCloseTo(Math.SQRT1_2);
+    expect(movement.z).toBeCloseTo(-Math.SQRT1_2);
+  });
+
+  it("quantizes the stick to eight sectors with a dead zone", () => {
+    const at = (degrees: number, radius = 30) => {
+      const radians = (degrees * Math.PI) / 180;
+      return stickDirections(
+        Math.cos(radians) * radius,
+        -Math.sin(radians) * radius,
+        10,
+      );
+    };
+    expect(at(0)).toEqual(["right"]);
+    expect(at(22)).toEqual(["right"]);
+    expect(at(23)).toEqual(["up", "right"]);
+    expect(at(90)).toEqual(["up"]);
+    expect(at(135)).toEqual(["up", "left"]);
+    expect(at(180)).toEqual(["left"]);
+    expect(at(225)).toEqual(["down", "left"]);
+    expect(at(270)).toEqual(["down"]);
+    expect(at(-45)).toEqual(["down", "right"]);
+    expect(at(45, 9)).toEqual([]);
+    expect(stickDirections(Number.NaN, 4, 1)).toEqual([]);
+    expect(dpadDirection(5, 5, 10)).toBeUndefined();
+    expect(dpadDirection(-30, 12, 10)).toBe("left");
+    expect(dpadDirection(4, 30, 10)).toBe("down");
+  });
+
+  it("keeps a diagonal held while the other direction is released", () => {
+    const { tracker, emitter, held } = touchRig();
+
+    emitter.set(1, ["up", "right"]);
+    tracker.consumePressed();
+    emitter.set(1, ["up"]);
+    expect(held()).toEqual(["up"]);
+    expect(tracker.consumePressed()).toEqual([]);
+  });
+
+  it("does not release an action another source still holds", () => {
+    const { tracker, emitter, held } = touchRig();
+
+    tracker.setKeyboard("d", true);
+    emitter.set(4, ["right", "up"]);
+    expect(tracker.consumePressed()).toEqual(["right", "up"]);
+    emitter.release(4);
+    expect(held()).toEqual(["right"]);
+  });
+
+  it("clears every held touch action on pointercancel and blur", () => {
+    const { tracker, emitter, held } = touchRig();
+
+    emitter.set(1, ["down", "left"]);
+    emitter.set(2, ["jump"]);
+    // pointercancel for the stick finger releases only that finger.
+    emitter.release(1);
+    expect(held()).toEqual(["jump"]);
+    expect(emitter.get(1).size).toBe(0);
+
+    emitter.set(1, ["up"]);
+    // Blur clears the tracker and the controls drop their pointer state.
+    tracker.clear();
+    emitter.releaseAll();
+    expect(held()).toEqual([]);
+    expect(tracker.consumePressed()).toEqual([]);
+    expect(emitter.get(1).size + emitter.get(2).size).toBe(0);
+
+    emitter.set(1, ["up"]);
+    expect(tracker.consumePressed()).toEqual(["up"]);
+  });
+
+  it("replaces a pointer's whole action set with setDirections", () => {
+    const tracker = new PlayerInputTracker();
+
+    tracker.setDirections(9, ["up", "left"]);
+    expect(tracker.consumePressed()).toEqual(["up", "left"]);
+    tracker.setDirections(9, ["left", "down"]);
+    expect(tracker.consumePressed()).toEqual(["down"]);
+    expect(tracker.isHeld("up")).toBe(false);
+    tracker.setDirections(9, []);
+    expect(tracker.isHeld("left")).toBe(false);
+    tracker.setDirections(1.5, ["up"]);
+    expect(tracker.isHeld("up")).toBe(false);
   });
 });

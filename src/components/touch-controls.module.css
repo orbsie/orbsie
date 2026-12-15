@@ -1,0 +1,122 @@
+/*
+ * Shared by the editor and the standalone player. Hosts position the root
+ * and may set --touch-pad-size; every target stays at least 44px.
+ */
+.pad {
+  position: relative;
+  flex: none;
+  width: var(--touch-pad-size, 128px);
+  height: var(--touch-pad-size, 128px);
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+  transform: translate(var(--touch-pad-x, 0px), var(--touch-pad-y, 0px));
+}
+.pad[data-controller="stick"]::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid #ffffffd9;
+  border-radius: 50%;
+  background: #fffff0b8;
+  box-shadow: 0 8px 22px #294c3b26;
+}
+.arm {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 13px;
+  background: transparent;
+  color: #3a6b56;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.arm[data-direction="up"] {
+  top: 0;
+  left: calc(50% - 22px);
+}
+.arm[data-direction="down"] {
+  bottom: 0;
+  left: calc(50% - 22px);
+}
+.arm[data-direction="left"] {
+  top: calc(50% - 22px);
+  left: 0;
+}
+.arm[data-direction="right"] {
+  top: calc(50% - 22px);
+  right: 0;
+}
+.arm svg {
+  pointer-events: none;
+}
+.pad[data-controller="dpad"] .arm {
+  border: 1px solid #fff;
+  background: #fffff0e0;
+  box-shadow: 0 6px 16px #294c3b1f;
+}
+.pad[data-controller="dpad"] .arm[data-active] {
+  border-color: #3a6b56;
+  background: #3a6b56;
+  color: #fff;
+}
+.knob {
+  position: absolute;
+  top: calc(50% - 22px);
+  left: calc(50% - 22px);
+  width: 44px;
+  height: 44px;
+  border: 2px solid #fffff0;
+  border-radius: 50%;
+  background: #3a6b56d9;
+  box-shadow: 0 4px 12px #294c3b40;
+  pointer-events: none;
+  transform: translate(var(--touch-knob-x, 0px), var(--touch-knob-y, 0px));
+}
+.pad[data-controller="stick"] .arm[data-active] {
+  color: #1f4a3a;
+  transform: scale(1.12);
+}
+.action {
+  display: grid;
+  flex: none;
+  place-content: center;
+  justify-items: center;
+  gap: 1px;
+  width: var(--touch-action-size, 72px);
+  height: var(--touch-action-size, 72px);
+  min-width: 64px;
+  min-height: 64px;
+  margin: 0;
+  padding: 0;
+  border: 2px solid #fffff0;
+  border-radius: 50%;
+  background: #3a6b56;
+  color: #fff;
+  box-shadow: 0 8px 22px #294c3b40;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.1;
+  pointer-events: auto;
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.action[data-active] {
+  background: #2b5545;
+  transform: scale(0.95);
+}

@@ -102,6 +102,101 @@ export function endPlayerPointerInput(
   dispatchPlayerPointerInput(key, false, event.pointerId);
 }
 
+export type PlayerDirection = "up" | "down" | "left" | "right";
+
+const KEY_BY_ACTION: Record<GameSessionInput, string> = {
+  up: "w",
+  down: "s",
+  left: "a",
+  right: "d",
+  jump: " ",
+};
+
+export function playerKeyForAction(action: GameSessionInput): string {
+  return KEY_BY_ACTION[action];
+}
+
+// Counterclockwise from screen-right in 45 degree sectors.
+const STICK_SECTORS: readonly (readonly PlayerDirection[])[] = [
+  ["right"],
+  ["up", "right"],
+  ["up"],
+  ["up", "left"],
+  ["left"],
+  ["down", "left"],
+  ["down"],
+  ["down", "right"],
+];
+
+/**
+ * Quantize a screen-space thumb offset (x right, y down) to one of eight
+ * held direction combinations. Movement stays full speed, so authored
+ * traversal traces built from the discrete actions keep their meaning.
+ */
+export function stickDirections(
+  x: number,
+  y: number,
+  deadZone: number,
+): PlayerDirection[] {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return [];
+  if (!(Math.hypot(x, y) > deadZone)) return [];
+  const sector = Math.round(Math.atan2(-y, x) / (Math.PI / 4));
+  return [...STICK_SECTORS[((sector % 8) + 8) % 8]];
+}
+
+/** A four-way D-pad: the dominant screen axis wins, so sliding switches. */
+export function dpadDirection(
+  x: number,
+  y: number,
+  deadZone: number,
+): PlayerDirection | undefined {
+  if (!Number.isFinite(x) || !Number.isFinite(y)) return undefined;
+  if (Math.max(Math.abs(x), Math.abs(y)) <= deadZone) return undefined;
+  if (Math.abs(x) > Math.abs(y)) return x > 0 ? "right" : "left";
+  return y > 0 ? "down" : "up";
+}
+
+/**
+ * Turns each touch pointer's held action set into ordered orbsie-input edges.
+ * Releases are sent before presses so a slide never holds both directions.
+ */
+export class TouchInputEmitter {
+  private readonly held = new Map<number, ReadonlySet<GameSessionInput>>();
+
+  constructor(
+    private readonly dispatch: (
+      key: string,
+      down: boolean,
+      pointerId: number,
+    ) => void = dispatchPlayerPointerInput,
+  ) {}
+
+  set(pointerId: number, actions: Iterable<GameSessionInput>): void {
+    const previous = this.held.get(pointerId) ?? new Set<GameSessionInput>();
+    const next = new Set(actions);
+    for (const action of previous)
+      if (!next.has(action))
+        this.dispatch(KEY_BY_ACTION[action], false, pointerId);
+    for (const action of next)
+      if (!previous.has(action))
+        this.dispatch(KEY_BY_ACTION[action], true, pointerId);
+    if (next.size) this.held.set(pointerId, next);
+    else this.held.delete(pointerId);
+  }
+
+  get(pointerId: number): ReadonlySet<GameSessionInput> {
+    return this.held.get(pointerId) ?? new Set();
+  }
+
+  release(pointerId: number): void {
+    this.set(pointerId, []);
+  }
+
+  releaseAll(): void {
+    for (const pointerId of [...this.held.keys()]) this.release(pointerId);
+  }
+}
+
 const MAX_LATENCY_SAMPLES = 128;
 
 export type PlayerInputTrackerOptions = {
@@ -126,7 +221,7 @@ export class PlayerInputTracker {
   private readonly keyboardKeys = new Set<string>();
   private readonly pointerActions = new Map<
     number | string,
-    GameSessionInput
+    ReadonlySet<GameSessionInput>
   >();
   private readonly pressed: GameSessionInput[] = [];
   private readonly pendingPressTimes: (number | undefined)[] = [];
@@ -179,29 +274,45 @@ export class PlayerInputTracker {
     } else this.keyboardKeys.delete(normalized);
   }
 
+  /**
+   * Press or release one action for a pointer. A pointer may hold several
+   * actions at once, such as up and right from one thumb on the stick.
+   */
   setPointer(pointerId: number | string, key: string, down: boolean): void {
-    if (typeof pointerId === "number" && !Number.isInteger(pointerId)) return;
     const action = actionForPlayerKey(key);
     if (!action) return;
-    if (down) {
-      const previous = this.pointerActions.get(pointerId);
-      if (previous === action) return;
-      if (previous !== undefined) this.pointerActions.delete(pointerId);
-      const wasHeld = this.isHeld(action);
-      this.pointerActions.set(pointerId, action);
-      if (!wasHeld) this.queuePressed(action);
-      return;
-    }
-    if (this.pointerActions.get(pointerId) === action)
-      this.pointerActions.delete(pointerId);
+    const held = new Set(this.pointerActions.get(pointerId));
+    if (down) held.add(action);
+    else held.delete(action);
+    this.setDirections(pointerId, held);
+  }
+
+  /** Replace everything one pointer holds; new actions queue one edge each. */
+  setDirections(
+    pointerId: number | string,
+    actions: Iterable<GameSessionInput>,
+  ): void {
+    if (typeof pointerId === "number" && !Number.isInteger(pointerId)) return;
+    const previous = this.pointerActions.get(pointerId);
+    const next = new Set<GameSessionInput>();
+    for (const action of actions)
+      if (Object.hasOwn(KEY_BY_ACTION, action)) next.add(action);
+    const pressed = [...next].filter(
+      (action) => !previous?.has(action) && !this.isHeld(action),
+    );
+    if (next.size) this.pointerActions.set(pointerId, next);
+    else this.pointerActions.delete(pointerId);
+    for (const action of pressed) this.queuePressed(action);
   }
 
   isHeld(action: GameSessionInput): boolean {
-    return (
-      [...this.keyboardKeys].some(
-        (key) => actionForPlayerKey(key) === action,
-      ) || [...this.pointerActions.values()].includes(action)
-    );
+    if (
+      [...this.keyboardKeys].some((key) => actionForPlayerKey(key) === action)
+    )
+      return true;
+    for (const actions of this.pointerActions.values())
+      if (actions.has(action)) return true;
+    return false;
   }
 
   consumePressed(): GameSessionInput[] {
