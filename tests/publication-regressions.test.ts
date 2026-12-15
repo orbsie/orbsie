@@ -21,6 +21,7 @@ import {
 import { projectSnapshotToken } from "../src/lib/server/project-snapshot-token";
 import { assetManifest } from "../src/lib/asset-catalog";
 import { projectSchema, type Project } from "../src/lib/protocol";
+import { PLAYER_BOOT_SCRIPT_TAG } from "../src/lib/player-boot";
 import {
   physicsDoorGame,
   physicsDoorProject,
@@ -283,7 +284,7 @@ function shippedPublicationFiles(): PublicationFile[] {
   return [
     {
       file: "index.html",
-      data: '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Orbsie world</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>',
+      data: `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${PLAYER_BOOT_SCRIPT_TAG}<title>Orbsie world</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>`,
     },
     { file: "project.json", data: JSON.stringify(publishSnapshot()) },
     {
