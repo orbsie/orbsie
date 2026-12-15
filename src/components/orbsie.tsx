@@ -180,6 +180,19 @@ function isWorkspaceHistoryEntry(
     typeof (state as { projectId?: unknown }).projectId === "string"
   );
 }
+/**
+ * Add the workspace entry. Call only on entering a workspace or from a user
+ * action: Chromium marks the previous entry skippable for browser Back when
+ * an entry is added without user activation, so Back would leave Orbsie.
+ */
+function pushWorkspaceEntry(projectId: string) {
+  const entry: WorkspaceHistoryEntry = { orbsie: "workspace", projectId };
+  history.pushState(
+    entry,
+    "",
+    setOrbSession(new URL(location.href), projectId).href,
+  );
+}
 /** Replace the current entry with the planet URL (no session, no marker). */
 function replaceWithPlanetUrl() {
   const url = new URL(location.href);
@@ -2890,6 +2903,15 @@ export default function Orbsie() {
     returnToPlanet();
     leaveWorkspaceHistory();
   };
+  const keepBuilding = () => {
+    setLeaveBuildChoice(false);
+    // If stepping forward did not restore the workspace entry, this choice
+    // is a user action, so adding it back keeps the planet entry reachable.
+    if (!isWorkspaceHistoryEntry(history.state)) {
+      pushWorkspaceEntry(useOrb.getState().project.id);
+      pushedWorkspaceEntry.current = true;
+    }
+  };
   const reopenWorkspaceFromHistory = async (projectId: string) => {
     const current = useOrb.getState();
     const project =
@@ -2927,18 +2949,12 @@ export default function Orbsie() {
     // Sharing belongs to the workspace being left.
     if (modal === "share") closeDialog();
     if (current.building && !leaveBuildChoice) {
-      // Hold this workspace and ask; a second Back confirms leaving.
-      const entry: WorkspaceHistoryEntry = {
-        orbsie: "workspace",
-        projectId: current.project.id,
-      };
-      history.pushState(
-        entry,
-        "",
-        setOrbSession(new URL(location.href), current.project.id).href,
-      );
-      pushedWorkspaceEntry.current = true;
+      // Ask first, and step forward onto the workspace entry this Back just
+      // left instead of pushing a new one: an entry pushed here has no user
+      // activation, so Chromium would let the next browser Back skip the
+      // planet and leave Orbsie. A second Back then confirms leaving.
       setLeaveBuildChoice(true);
+      history.forward();
       return;
     }
     setLeaveBuildChoice(false);
@@ -3328,15 +3344,7 @@ export default function Orbsie() {
     if (previous !== "landing" || s.phase === "landing") return;
     if (publicView || location.hash.startsWith("#orb=")) return;
     if (isWorkspaceHistoryEntry(history.state)) return;
-    const entry: WorkspaceHistoryEntry = {
-      orbsie: "workspace",
-      projectId: s.project.id,
-    };
-    history.pushState(
-      entry,
-      "",
-      setOrbSession(new URL(location.href), s.project.id).href,
-    );
+    pushWorkspaceEntry(s.project.id);
     pushedWorkspaceEntry.current = true;
   }, [s.phase, s.project.id, publicView]);
   useEffect(() => {
@@ -5254,7 +5262,7 @@ export default function Orbsie() {
               aria-labelledby="leave-build-title"
               aria-describedby="leave-build-detail"
               onKeyDown={(event) => {
-                if (event.key === "Escape") setLeaveBuildChoice(false);
+                if (event.key === "Escape") keepBuilding();
               }}
             >
               <h2 id="leave-build-title">Your world is still building</h2>
@@ -5270,7 +5278,7 @@ export default function Orbsie() {
                   type="button"
                   className="primary"
                   autoFocus
-                  onClick={() => setLeaveBuildChoice(false)}
+                  onClick={keepBuilding}
                 >
                   Keep building
                 </button>
