@@ -156,7 +156,7 @@ try {
     (response) => response.url() === base + "/api/generate",
     { timeout: 125000 },
   );
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   expect((await generationResponse).status()).toBe(200);
   expect(realCommands.some((command) => command.type === "set_game")).toBe(
     true,

@@ -68,7 +68,7 @@ try {
       expect(generations).toHaveLength(1);
       await page.locator("#prompt").fill("Keep this follow-up while I sign in");
       await page
-        .getByRole("button", { name: "Change this", exact: true })
+        .getByRole("button", { name: /^(?:Change this|Send)$/ })
         .click();
       await expect(
         page.getByRole("button", { name: "Sign in", exact: true }),

@@ -127,7 +127,7 @@ try {
     await page.locator("#prompt").fill(prompt);
     await page
       .getByRole("button", {
-        name: index === 0 ? "Create" : "Change this",
+        name: index === 0 ? "Create" : /^(?:Change this|Send)$/,
         exact: true,
       })
       .click();

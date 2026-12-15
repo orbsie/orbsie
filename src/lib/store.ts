@@ -1727,6 +1727,88 @@ function clearActiveAuthoringRun() {
 function invalidatePendingLoad() {
   return ++loadEpoch;
 }
+// Names of the requests that undo and redo steps reverse or repeat. They
+// are cached per snapshot object for this tab and never saved.
+const undoLabels = new WeakMap<Project, string>();
+const redoLabels = new WeakMap<Project, string>();
+/** The request that turned `snapshot` into `next`, when `next` still says. */
+function requestAfter(snapshot: Project, next: Project) {
+  const at = snapshot.messages.length;
+  const request = next.messages[at];
+  const last = snapshot.messages.at(-1);
+  return request?.role === "user" &&
+    (!last || next.messages[at - 1]?.text === last.text)
+    ? request.text
+    : undefined;
+}
+export function undoStepLabel(
+  state: Pick<State, "history" | "future" | "project">,
+) {
+  const snapshot = state.history.at(-1);
+  if (!snapshot) return;
+  return (
+    undoLabels.get(snapshot) ??
+    // Without a redo stack the current world is the snapshot's successor;
+    // after a Redo, its note names the change, also after a reload.
+    (state.future.length
+      ? latestHistoryNoteLabel(state.project, "redo")
+      : requestAfter(snapshot, state.project))
+  );
+}
+export function redoStepLabel(state: Pick<State, "future" | "project">) {
+  const next = state.future[0];
+  return (
+    next &&
+    (redoLabels.get(next) ?? latestHistoryNoteLabel(state.project, "undo"))
+  );
+}
+/** Keep the selection through Undo and Redo while its object exists. */
+function selectionAfterHistoryStep(state: State, project: Project) {
+  const editView = activeCampaignEditView({ ...state, project });
+  if (state.campaignEditSelection?.scope.kind === "shared-asset")
+    return editView?.sharedSourceId;
+  const entities = editView?.project.entities ?? project.entities;
+  return state.selected &&
+    entities.some((entity) => entity.id === state.selected)
+    ? state.selected
+    : undefined;
+}
+const historyNotePattern = /^(Undid|Redid) (?:“.*”|the last change)\.$/;
+/** Whether an assistant message is the note an Undo or Redo left. */
+export function historyNoteKind(message: Project["messages"][number]) {
+  if (message.role !== "assistant") return;
+  const verb = historyNotePattern.exec(message.text)?.[1];
+  return verb === "Undid" ? "undo" : verb === "Redid" ? "redo" : undefined;
+}
+/** The request a transcript's closing Undo or Redo note quotes. */
+function latestHistoryNoteLabel(project: Project, kind: "undo" | "redo") {
+  const last = project.messages.at(-1);
+  return last && historyNoteKind(last) === kind
+    ? /“(.*)”\.$/.exec(last.text)?.[1]
+    : undefined;
+}
+/**
+ * The transcript after an Undo or Redo: it keeps every request and adds a
+ * short note, so the saved chat and the model's recent conversation say the
+ * change was reversed or repeated.
+ */
+function withHistoryNote(
+  project: Project,
+  kind: "undo" | "redo",
+  label: string | undefined,
+): Project["messages"] {
+  const line = label?.replace(/\s+/g, " ").trim();
+  const text = `${kind === "undo" ? "Undid" : "Redid"} ${
+    line
+      ? `“${line.length > 80 ? `${line.slice(0, 79)}…` : line}”`
+      : "the last change"
+  }.`;
+  const { messages } =
+    project.messages.length < PROJECT_MESSAGE_LIMIT
+      ? project
+      : compactProjectMessages(project);
+  return [...messages, { role: "assistant", text }];
+}
 function finishActiveExperience(outcome: "success" | "error" | "cancelled") {
   const experience = activeExperience;
   if (!experience) return;
@@ -2548,12 +2630,24 @@ export const useOrb = create<State>((setState, getState) => ({
     )
       void getState().save();
   },
+  // Undo and Redo restore the world and keep the conversation: the request
+  // stays in the transcript and a short note records the step. Both wait
+  // while playing, which renders a separate round copy.
   undo() {
     const s = getState();
-    if (s.readOnly || s.building || !s.history.length) return;
+    if (s.readOnly || s.building || s.playing || !s.history.length) return;
     void removePersistedInterruptedReviewContinuation(s.project.id);
+    const snapshot = s.history.at(-1)!;
+    const label = undoStepLabel(s);
+    const previous = s.history.at(-2);
+    if (previous && !undoLabels.has(previous)) {
+      const request = requestAfter(previous, snapshot);
+      if (request) undoLabels.set(previous, request);
+    }
+    if (label) redoLabels.set(s.project, label);
     const project = withoutStaleAuthoringProgress({
-      ...s.history.at(-1)!,
+      ...snapshot,
+      messages: withHistoryNote(s.project, "undo", label),
       revision: s.project.revision + 1,
     });
     setState({
@@ -2561,9 +2655,8 @@ export const useOrb = create<State>((setState, getState) => ({
       checkedBuild: undefined,
       future: [s.project, ...s.future].slice(0, HISTORY_LIMIT),
       history: s.history.slice(0, -1),
-      selected: s.playing
-        ? undefined
-        : activeCampaignEditView({ ...s, project })?.sharedSourceId,
+      authoringActivity: [],
+      selected: selectionAfterHistoryStep(s, project),
       generationRecovery: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
@@ -2573,28 +2666,22 @@ export const useOrb = create<State>((setState, getState) => ({
   },
   redo() {
     const s = getState();
-    if (s.readOnly || s.building || !s.future.length) return;
+    if (s.readOnly || s.building || s.playing || !s.future.length) return;
     void removePersistedInterruptedReviewContinuation(s.project.id);
+    const label = redoStepLabel(s);
+    if (label) undoLabels.set(s.project, label);
     const project = withoutStaleAuthoringProgress({
       ...s.future[0],
+      messages: withHistoryNote(s.project, "redo", label),
       revision: s.project.revision + 1,
     });
-    const editView = !s.playing
-      ? activeCampaignEditView({ ...s, project })
-      : undefined;
-    const entities = editView?.project.entities ?? project.entities;
-    const selected =
-      !s.playing && s.campaignEditSelection?.scope.kind === "shared-asset"
-        ? editView?.sharedSourceId
-        : s.selected && entities.some((entity) => entity.id === s.selected)
-          ? s.selected
-          : undefined;
     setState({
       project,
       checkedBuild: undefined,
       history: [...s.history, s.project].slice(-HISTORY_LIMIT),
       future: s.future.slice(1),
-      selected,
+      authoringActivity: [],
+      selected: selectionAfterHistoryStep(s, project),
       generationRecovery: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,

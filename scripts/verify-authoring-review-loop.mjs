@@ -289,7 +289,7 @@ async function editLanternOpening(
     .getByRole("button", { name: /^Lantern\b/ })
     .click();
   await page.locator("#prompt").fill(openingEditPrompt);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
 
   let after;
   await expect
@@ -1737,7 +1737,7 @@ async function runSignedInJournalScenario(
     await expect(page.getByTestId("authoring-review-toggle")).toHaveCount(0);
     await page
       .getByRole("button", {
-        name: localOnlySavedDraft ? "Change this" : "Create",
+        name: localOnlySavedDraft ? /^(?:Change this|Send)$/ : "Create",
         exact: true,
       })
       .click();

@@ -300,6 +300,10 @@ it("restores the last committed project and UI history after a failed edit", asy
   // checkpoint before a recovery action can restore it.
   orb.getState().set({ selected: "tree-1" });
   expect(orb.getState().generationRecovery).toBeDefined();
+  // Undo waits while playing; it applies once the creator is editing.
+  orb.getState().undo();
+  expect(orb.getState().generationRecovery).toBeDefined();
+  orb.getState().set({ playing: false });
   orb.getState().undo();
   expect(orb.getState().generationRecovery).toBeUndefined();
   orb.getState().redo();

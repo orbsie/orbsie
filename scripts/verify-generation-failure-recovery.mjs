@@ -248,7 +248,7 @@ async function selectObject(page, label) {
 }
 async function submitEdit(page, text) {
   await page.locator("#prompt").fill(text);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
 }
 
 async function exerciseTerminalRecovery({
@@ -947,7 +947,7 @@ try {
   ).toBeVisible();
   await page.getByRole("button", { name: "Stop", exact: true }).click();
   await expect(
-    page.getByRole("button", { name: "Change this", exact: true }),
+    page.getByRole("button", { name: /^(?:Change this|Send)$/ }),
   ).toBeVisible();
   // The stopped edit finished nothing: the world is unchanged, and the prompt
   // stays visible with a Stopped marker and returns to the composer.

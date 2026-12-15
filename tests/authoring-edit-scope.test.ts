@@ -6,6 +6,7 @@ import {
   assertAuthoringEditResult,
   deriveAuthoringEditScope,
 } from "../src/lib/authoring-edit-scope";
+import type { AssetId } from "../src/lib/asset-catalog";
 import {
   applyOperation,
   blankProject,
@@ -606,6 +607,268 @@ describe("revision-bound selected follow-ups", () => {
         targetId: "lantern",
       });
     }
+  });
+
+  describe("natural names for the selected object", () => {
+    const asset = (id: string, label: string, assetId: string): Entity => ({
+      ...object(id, label),
+      geometry: {
+        kind: "asset",
+        assetId: assetId as AssetId,
+        detail: "refined",
+      },
+    });
+    // Real manifest labels: catalog scene kits label every instance with
+    // the asset label, so repeated labels are normal.
+    function catalogWorld() {
+      return projectSchema.parse({
+        ...blankProject(),
+        revision: 4,
+        entities: [
+          asset("t1", "Tree / default", "kenney.nature.tree-default"),
+          asset("t2", "Tree / default", "kenney.nature.tree-default"),
+          asset("fence-1", "Fence / gate", "kenney.nature.fence-gate"),
+          asset("fence-2", "Fence / gate", "kenney.nature.fence-gate"),
+          asset("shroom", "Mushroom / red", "kenney.nature.mushroom-red"),
+          asset("canoe-1", "Canoe", "kenney.nature.canoe"),
+          asset("canoe-2", "Canoe", "kenney.nature.canoe"),
+          object("lantern", "Lantern"),
+        ],
+      });
+    }
+    const cases: [string, string][] = [
+      ["Make the tree taller", "t1"],
+      ["make the tree pink", "t2"],
+      ["make the mushroom bigger", "shroom"],
+      ["make the fence taller", "fence-1"],
+      ["paint the fence blue", "fence-2"],
+      ["Make the canoe red", "canoe-1"],
+      ["Move the tree to the left", "t1"],
+      ["Make the tree glow", "t2"],
+      ["Make the big trees taller", "t1"],
+      ["Make the fence gate wider", "fence-2"],
+      ["Rotate the canoe 90 degrees", "canoe-2"],
+      // The selection's noun heads the subject, whatever follows it.
+      ["Move the tree next to the canoe", "t1"],
+      ["Move the tree behind the canoe", "t1"],
+      ["Move the tree closer to the fence", "t2"],
+      ["Move the tree near the mushroom", "t1"],
+      ["Make the tree's leaves orange", "t1"],
+      ["Make the tree snowy", "t2"],
+      ["Make the tree enormous", "t1"],
+      ["Make the tree disappear", "t1"],
+      ["Make the tree autumn colored", "t2"],
+      ["Make the tree have red leaves", "t1"],
+    ];
+    it.each(cases)("resolves “%s” to the selected %s", (prompt, selected) => {
+      expect(
+        deriveAuthoringEditScope(prompt, selected, catalogWorld()),
+      ).toMatchObject({
+        kind: "selected",
+        selectedId: selected,
+        targetId: selected,
+      });
+    });
+
+    it("treats repeated primitive labels the same way", () => {
+      const baseline = projectSchema.parse({
+        ...blankProject(),
+        revision: 2,
+        entities: [
+          {
+            ...object("tree-a", "Tree"),
+            geometry: { kind: "tree", detail: "refined" },
+          },
+          {
+            ...object("tree-b", "Tree"),
+            geometry: { kind: "tree", detail: "refined" },
+          },
+          object("lantern", "Lantern"),
+        ],
+      });
+      for (const prompt of [
+        "Make the tree taller",
+        "make the tree pink",
+        "Move the tree to the left",
+        "Recolor the tree",
+      ])
+        expect(
+          deriveAuthoringEditScope(prompt, "tree-a", baseline),
+        ).toMatchObject({ kind: "selected", targetId: "tree-a" });
+      expect(
+        deriveAuthoringEditScope("Make the tree taller", "tree-b", baseline),
+      ).toMatchObject({ targetId: "tree-b" });
+      // A catalog tree beside a primitive "Tree" is still the tree meant.
+      const mixed = projectSchema.parse({
+        ...baseline,
+        entities: [
+          ...baseline.entities.slice(1),
+          {
+            ...object("t1", "Tree / default"),
+            geometry: {
+              kind: "asset",
+              assetId: "kenney.nature.tree-default",
+              detail: "refined",
+            },
+          },
+        ],
+      });
+      expect(
+        deriveAuthoringEditScope("Make the tree taller", "t1", mixed),
+      ).toMatchObject({ targetId: "t1" });
+    });
+
+    it("still refuses names that do not describe the selection", () => {
+      const baseline = catalogWorld();
+      expect(() =>
+        deriveAuthoringEditScope(
+          "Paint the Observatory sundial red",
+          "lantern",
+          baseline,
+        ),
+      ).toThrow("The named object could not be found.");
+      // "Tree house" names a house when the world has one.
+      const withHouse = projectSchema.parse({
+        ...baseline,
+        entities: [...baseline.entities, object("house", "House")],
+      });
+      expect(() =>
+        deriveAuthoringEditScope("Make the tree house bigger", "t1", withHouse),
+      ).toThrow("The named object could not be found.");
+      expect(
+        deriveAuthoringEditScope(
+          "Move the house next to the tree",
+          "t1",
+          withHouse,
+        ),
+      ).toMatchObject({ targetId: "house" });
+      expect(() =>
+        deriveAuthoringEditScope("Paint the canoe red", "t1", baseline),
+      ).toThrow(
+        expect.objectContaining({
+          code: "ambiguous-target",
+          candidateIds: ["canoe-1", "canoe-2"],
+        }),
+      );
+      expect(() =>
+        deriveAuthoringEditScope(
+          "Make the tree taller and paint the fence blue",
+          "t1",
+          baseline,
+        ),
+      ).toThrow(AuthoringEditScopeError);
+      // A uniquely and more specifically named object still wins.
+      expect(
+        deriveAuthoringEditScope("Paint the Lantern red", "t1", baseline),
+      ).toMatchObject({ targetId: "lantern" });
+    });
+
+    it("weighs another object's own name against the selection's label", () => {
+      const baseline = projectSchema.parse({
+        ...blankProject(),
+        revision: 3,
+        entities: [
+          // A lantern built from a rock primitive is still called Lantern.
+          object("lantern", "Lantern"),
+          object("rock", "Rock"),
+          object("red-crystal", "Red crystal"),
+          object("crystal", "Crystal"),
+        ],
+      });
+      expect(
+        deriveAuthoringEditScope("Make the rock bigger", "lantern", baseline),
+      ).toMatchObject({ targetId: "rock" });
+      // Words of the selection's own label keep pointing at the selection.
+      expect(
+        deriveAuthoringEditScope(
+          "Make the crystal blue",
+          "red-crystal",
+          baseline,
+        ),
+      ).toMatchObject({ targetId: "red-crystal" });
+      expect(
+        deriveAuthoringEditScope("Make the crystal blue", undefined, baseline),
+      ).toMatchObject({ targetId: "crystal" });
+    });
+
+    it("asks which object a name means when nothing is selected", () => {
+      let error: unknown;
+      try {
+        deriveAuthoringEditScope(
+          "Make the canoe red",
+          undefined,
+          catalogWorld(),
+        );
+      } catch (caught) {
+        error = caught;
+      }
+      expect(error).toBeInstanceOf(AuthoringEditScopeError);
+      expect(error).toMatchObject({
+        code: "ambiguous-target",
+        candidateIds: ["canoe-1", "canoe-2"],
+        message: expect.stringMatching(/Tap the one you mean/),
+      });
+    });
+
+    it("asks for a selection before an object-level “this” or “it”", () => {
+      const baseline = catalogWorld();
+      const require = { requireSelectedObject: true };
+      for (const prompt of [
+        "Make this a giant pink mushroom",
+        "Make that a crystal",
+        "Make this a canoe with a sail",
+        "Paint it blue",
+        "Make this bigger",
+        "Make this tree taller",
+        "Delete this",
+      ])
+        expect(() =>
+          deriveAuthoringEditScope(prompt, undefined, baseline, require),
+        ).toThrow(expect.objectContaining({ code: "needs-selection" }));
+      for (const prompt of [
+        "Make it night",
+        "Make it a racing game",
+        "Make this more fun",
+        "Make it harder",
+        "Add three more canoes",
+        // "It" is the object the same request creates.
+        "Add a tower and paint it blue",
+        "Create a castle and paint it gray",
+        "Place a boat on the water, then paint it red",
+        "Build a bridge over the pond and make it wooden",
+        "Add a red barn and make it a bakery",
+        "Add a dragon and make it fly",
+        "Add a big tree and rotate it 45 degrees",
+        // Restyling the whole world.
+        "Make it a jungle",
+        "Make it a maze",
+        "make it an obstacle course",
+        "Make it a spooky forest",
+        "Make this a winter wonderland",
+        "Make this an underwater kingdom",
+        "Make it a farm with animals",
+        "Make it snowy",
+      ])
+        expect(
+          deriveAuthoringEditScope(prompt, undefined, baseline, require),
+        ).toMatchObject({ kind: "project" });
+      // Saved runs and reviews keep their original scope.
+      expect(
+        deriveAuthoringEditScope(
+          "Make this a giant pink mushroom",
+          undefined,
+          baseline,
+        ),
+      ).toMatchObject({ kind: "project" });
+      expect(
+        deriveAuthoringEditScope(
+          "Make this a giant pink mushroom",
+          "t1",
+          baseline,
+          require,
+        ),
+      ).toMatchObject({ kind: "selected", targetId: "t1" });
+    });
   });
 
   it("does not mistake a color in a shape creation request for a recolor", () => {

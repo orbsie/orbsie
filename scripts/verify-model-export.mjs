@@ -496,9 +496,7 @@ try {
       ({ id }) => id === "ring",
     );
     await page.locator("#prompt").fill(slotEditPrompt);
-    await page
-      .getByRole("button", { name: "Change this", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
     await expect(
       page.getByText("Polished the insert and widened the opening.", {
         exact: true,
@@ -543,9 +541,7 @@ try {
       `Two-node edit used ${patchBytes} command bytes. The equivalent full recipe used ${fullBytes} bytes.`,
     );
     await page.locator("#prompt").fill(staleEditPrompt);
-    await page
-      .getByRole("button", { name: "Change this", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
     await expect(
       page.getByText(
         "The edit used an older model recipe. Your last working scene is safe.",
@@ -699,7 +695,7 @@ try {
       .getByRole("textbox", { name: "What experience to build?" })
       .fill("Give the imported case a green finish");
     await restored
-      .getByRole("button", { name: "Change this", exact: true })
+      .getByRole("button", { name: /^(?:Change this|Send)$/ })
       .click();
     await expect(
       restored.getByText("Recolored the imported case.", { exact: true }),

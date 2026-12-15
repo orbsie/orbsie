@@ -388,7 +388,7 @@ try {
     .filter({ hasText: "Feedback sculpture" })
     .click();
   await page.locator("#prompt").fill("Make the sculpture more open");
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(page.locator(".toast.error")).toBeVisible({ timeout: 45_000 });
   const invalidState = (await storageSnapshot(page)).project;
   assert.deepEqual(invalidState.entities, first.entities);
@@ -415,7 +415,7 @@ try {
   await page
     .locator("#prompt")
     .fill("Fix the rejected overlap with a boolean union");
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   const correctedRequest = await expect
     .poll(() => report.requests[2], { timeout: 15_000 })
     .toBeTruthy()
@@ -482,7 +482,7 @@ try {
   await page
     .locator("#prompt")
     .fill("Confirm the repaired sculpture remains usable");
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   const followupRequest = await expect
     .poll(() => report.requests[3], { timeout: 15_000 })
     .toBeTruthy()

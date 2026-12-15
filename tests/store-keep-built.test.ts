@@ -188,7 +188,15 @@ it("keeps 10 finished objects after a late error record as one undoable revision
 
   orb.getState().undo();
   expect(orb.getState().project.entities).toEqual(before.entities);
-  expect(orb.getState().project.messages).toEqual(before.messages);
+  // Undo restores the world, keeps the conversation that led to it and
+  // says the kept objects were undone.
+  expect(orb.getState().project.messages).toEqual([
+    ...state.project.messages,
+    {
+      role: "assistant",
+      text: "Undid “Build a night market with ten lanterns”.",
+    },
+  ]);
   expect(orb.getState().project.revision).toBeGreaterThan(
     state.project.revision,
   );

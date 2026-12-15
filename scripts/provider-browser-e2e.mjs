@@ -6986,7 +6986,7 @@ async function runFlagshipStory(
     initialStory.tree.label,
   );
   await page.locator("#prompt").fill(FLAGSHIP_STORY_MUSHROOM_PROMPT);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect
     .poll(() => info.generationRequests, { timeout: 30000 })
     .toBe(generationRequestOffset + 1);
@@ -7037,7 +7037,7 @@ async function runFlagshipStory(
     .getByRole("button", { name: "Clear selected object", exact: true })
     .click();
   await page.locator("#prompt").fill(FLAGSHIP_STORY_PLATFORM_PROMPT);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect
     .poll(() => info.generationRequests, { timeout: 30000 })
     .toBe(generationRequestOffset + 2);
@@ -7244,7 +7244,7 @@ async function runMushroomReplacement(
   await targetRow.click();
   await expect(page.locator(".selection-chip")).toContainText(tree.label);
   await page.locator("#prompt").fill(config.editPrompt);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect.poll(() => info.generationRequests, { timeout: 30000 }).toBe(2);
   assert.equal(
     info.generationBodies.at(-1)?.selectedId,
@@ -7471,7 +7471,7 @@ async function runFlagshipResume(
       await clearSelection.click();
     await page.locator("#prompt").fill(config.editPrompt);
     await page
-      .getByRole("button", { name: "Change this", exact: true })
+      .getByRole("button", { name: /^(?:Change this|Send)$/ })
       .click();
     await expect
       .poll(() => info.generationRequests, { timeout: 30000 })
@@ -8994,8 +8994,7 @@ async function verifyInterruptedRecovery(
   });
 
   const continuationButton = page.getByRole("button", {
-    name: "Change this",
-    exact: true,
+    name: /^(?:Change this|Send)$/,
   });
   await expect(continuationButton).toBeEnabled({ timeout: 30000 });
   assert.equal(
@@ -10450,10 +10449,10 @@ async function run(config, report = emptyReport(config)) {
         }
         await editInput.fill(config.editPrompt);
         await expect(
-          page.getByRole("button", { name: "Change this", exact: true }),
+          page.getByRole("button", { name: /^(?:Change this|Send)$/ }),
         ).toBeEnabled();
         await page
-          .getByRole("button", { name: "Change this", exact: true })
+          .getByRole("button", { name: /^(?:Change this|Send)$/ })
           .click();
         await expect
           .poll(() => info.generationRequests, { timeout: 30000 })

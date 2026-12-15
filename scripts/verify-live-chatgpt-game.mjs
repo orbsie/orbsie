@@ -305,7 +305,7 @@ try {
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(page.getByText("Program ready.", { exact: true })).toBeVisible();
   await page.locator("#prompt").fill(followupPrompt);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect
     .poll(() => realCommands.some((command) => command.type === "set_game"), {
       timeout: 180000,

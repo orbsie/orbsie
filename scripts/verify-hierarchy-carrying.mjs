@@ -453,7 +453,7 @@ try {
     .fill(
       "Rotate the carrying group 90 degrees around Y, scale it uniformly by 1.2, and move it slightly while I am standing on the platform",
     );
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   const edited = await waitProject(
     (project) =>
       project.groups?.find((group) => group.id === ids.group)?.rotation?.[1] ===

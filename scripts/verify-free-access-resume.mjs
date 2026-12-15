@@ -164,7 +164,7 @@ try {
         .click();
       await composer.fill(editPrompt);
       await page
-        .getByRole("button", { name: "Change this", exact: true })
+        .getByRole("button", { name: /^(?:Change this|Send)$/ })
         .click();
       await expect(composer).toHaveValue(editPrompt);
       assert.equal(generation.length, 1);

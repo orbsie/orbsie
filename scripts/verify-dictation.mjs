@@ -442,7 +442,7 @@ async function verifyDictatedSubmission(landing, viewport) {
       workspace.getByRole("button", { name: "Stop dictation", exact: true }),
     );
   await activate(
-    workspace.getByRole("button", { name: "Change this", exact: true }),
+    workspace.getByRole("button", { name: /^(?:Change this|Send)$/ }),
   );
   await assertSubmissionCancels(page);
   await expect(

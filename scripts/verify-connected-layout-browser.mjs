@@ -234,9 +234,7 @@ try {
       .fill(
         "Recolor only the vault floor to teal. Keep the stairs and the signal crystal.",
       );
-    await page
-      .getByRole("button", { name: "Change this", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
     await expect(
       page.getByText("The vault floor is now teal.", { exact: true }),
     ).toBeVisible({ timeout: 25_000 });

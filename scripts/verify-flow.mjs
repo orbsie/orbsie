@@ -42,7 +42,7 @@ await page.screenshot({ path: "docs/evidence/workspace.png" });
 await page.getByRole("button", { name: "Show objects" }).click();
 await page.getByRole("button", { name: "Friendly tree" }).click();
 await page.locator("#prompt").fill("Make this a giant pink mushroom");
-await page.getByRole("button", { name: "Change this", exact: true }).click();
+await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
 await expect(
   page.getByText("Done. I kept the rest", { exact: false }),
 ).toBeVisible();

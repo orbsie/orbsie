@@ -331,7 +331,7 @@ try {
     .getByRole("button", { name: "ChatGPT prism ready", exact: true })
     .click();
   await page.locator("#prompt").fill("Make the prism deeper");
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   const second = await saved(1);
   assert.equal(second.entities.length, 1);
   assert.notEqual(
@@ -343,7 +343,7 @@ try {
   await page.screenshot({ path: join(out, "edited.png") });
   expired = true;
   await page.locator("#prompt").fill("Make this taller");
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(
     page.getByRole("heading", { name: "A little creative power" }),
   ).toBeVisible();
@@ -353,7 +353,7 @@ try {
     page.getByRole("button", { name: "Connect ChatGPT", exact: true }),
   ).toBeVisible();
   await page.getByRole("button", { name: "Close dialog" }).click();
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(
     page.getByRole("heading", { name: "A little creative power" }),
   ).toBeVisible();

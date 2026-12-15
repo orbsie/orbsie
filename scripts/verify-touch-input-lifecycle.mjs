@@ -401,7 +401,7 @@ async function assertToastLayout(page, result, mode) {
           headerButtons: buttonsBySpec(headerLabels),
           restart: hitFor(buttonByLabel("Restart game")),
           prompt: boxFor(document.querySelector("#prompt")),
-          submit: hitFor(buttonByText("Change this")),
+          submit: hitFor(buttonByText("Change this") ?? buttonByText("Send")),
           actions: Object.fromEntries(
             [
               "Try again",
@@ -558,7 +558,7 @@ async function assertToastLayout(page, result, mode) {
       throw Error(
         `Prompt or submit is outside the open ${mode} viewport: ${JSON.stringify({ prompt, submit })}`,
       );
-    if (!expected(submit, "Change this"))
+    if (!expected(submit, "Change this") && !expected(submit, "Send"))
       throw Error(`Submit control is not hit-testable in ${mode}.`);
     if (requiredTouch.some((label) => overlaps(submit.box, touch[label].box)))
       throw Error(`Submit overlaps a touch control in ${mode}.`);
@@ -885,6 +885,9 @@ try {
   await expect(
     editor.getByRole("button", { name: "Move d", exact: true }),
   ).toBeVisible();
+  // A notice leaves after a few seconds unless a pointer rests on it; hold it
+  // for the layout and touch checks that measure it.
+  await editor.locator(".toast").hover();
   await assertToastLayout(editor, report.toastLayout, "successClosed");
   await runTouchSequence(
     editor,
@@ -901,8 +904,24 @@ try {
   await editor.keyboard.press("Space");
   await expect(editor.locator(".game-hud strong")).toHaveText("0");
   report.editor.buttonSpaceActivation = true;
+  // Play collapses the sheet, and the collapsed composer is inert: the
+  // off-screen prompt cannot take focus until the sheet is opened.
+  report.editor.collapsedPromptInert = await editor
+    .locator("#prompt")
+    .evaluate((field) => {
+      field.focus();
+      return (
+        document.activeElement !== field && Boolean(field.closest("[inert]"))
+      );
+    });
+  if (!report.editor.collapsedPromptInert)
+    throw Error("The collapsed sheet's prompt can take focus.");
+  await editor.locator(".sheet-handle").tap();
   await editor.locator("#prompt").focus();
+  await expect(editor.locator("#prompt")).toBeFocused();
   await editor.keyboard.press("d");
+  // The rule would add its points on the next frame; give it several.
+  await editor.waitForTimeout(500);
   await expect(editor.locator(".game-hud strong")).toHaveText("0");
   report.editor.textEntryDoesNotMove = true;
   await editor.getByRole("button", { name: "Play", exact: true }).click();
@@ -1006,11 +1025,14 @@ try {
     "Last working world restored.",
   );
   report.toastLayout.recoveryShortLandscapeOpen.restoreByTouch = true;
+  // The notice leaves by itself after a few seconds; dismiss it while it is
+  // still there instead of racing that timer.
+  await dismissNotice(editor);
   await editor.locator(".sheet-handle").tap();
   await safeArea.send("Emulation.setSafeAreaInsetsOverride", { insets: {} });
   await safeArea.detach();
   await editor.setViewportSize({ width: 390, height: 844 });
-  await editor.getByRole("button", { name: "Dismiss message" }).click();
+  await expect(editor.locator(".toast")).toHaveCount(0);
   await editor.screenshot({
     path: join(output, "editor-touch.png"),
     fullPage: true,
