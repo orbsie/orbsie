@@ -4931,8 +4931,12 @@ export const useOrb = create<State>((setState, getState) => ({
         !previewOnly &&
         command.type === "commit_revision" &&
         !holdsBuildCheckpoint()
-      )
+      ) {
         await getState().save();
+        // Records that waited for the save apply after the next frame, not
+        // in the task that completes it.
+        await yieldToNextFrame();
+      }
       return !signal.aborted && active === controller;
     };
     const currentAt = (revision?: number) =>
@@ -5323,6 +5327,15 @@ export const useOrb = create<State>((setState, getState) => ({
           cloudSyncFailed = true;
         }
       }
+      // The save's task ends with its small `saved` commit. The finished
+      // build renders after the next frame, in a task of its own, so its
+      // commit and layout reads never lengthen the save's completion.
+      await yieldToNextFrame();
+      if (
+        !currentAt(finalizedRevision) ||
+        getState().project !== finalizedProject
+      )
+        return;
       markExperience(project.id, "generationComplete", experienceToken);
       finishRunExperience(
         kind === "failed" || cloudSyncFailed ? "error" : "success",

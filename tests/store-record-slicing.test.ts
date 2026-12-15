@@ -79,8 +79,11 @@ it("applies a buffered stream in slices, giving frames back between records", as
     true,
   );
   // One yield before every record of the single chunk, with the scene
-  // growing between them: the burst was not applied in one task.
-  expect(slicing.seen).toHaveLength(records.length);
+  // growing between them: the burst was not applied in one task. Two more
+  // follow the last record, a commit: one after its save, and one before
+  // the finished build renders, so neither runs in a save's task.
+  expect(slicing.seen).toHaveLength(records.length + 2);
+  expect(slicing.seen.slice(-3)).toEqual([14, 14, 14]);
   expect(slicing.seen[0]).toBe(0);
   for (let index = 1; index < slicing.seen.length; index++)
     expect(slicing.seen[index]).toBeGreaterThanOrEqual(slicing.seen[index - 1]);
