@@ -31,6 +31,25 @@
  *                                    start: first and last start after the
  *                                    click, long tasks and frames (0 skips).
  * - BUILD_CPU_PROFILE=path-prefix    save a V8 CPU profile of each build.
+ * - BUILD_TASKS=1                    trace each build's main-thread tasks
+ *                                    (Chromium tracing, toplevel and user
+ *                                    timing only) and report the exact
+ *                                    length of any task, long or not: the
+ *                                    task that handles the Create submit,
+ *                                    the longest tasks in the second after
+ *                                    it, every task that handles a local
+ *                                    save (an IndexedDB read or a completed
+ *                                    transaction), the task that shows
+ *                                    "Saved on this device" and the one
+ *                                    that shows the finished build. Also
+ *                                    reports in which frame after the
+ *                                    submit the prompt first shows in the
+ *                                    chat panel (1 is the very next frame)
+ *                                    and in which the workspace, with the
+ *                                    descent, first shows.
+ * - BUILD_TRACE=path-prefix          as BUILD_TASKS, adding sampled JS
+ *                                    stacks, and save each build's trace
+ *                                    there for a closer look.
  * - BUILD_RENDERER=gpu|swiftshader   GL backend for headless Chromium.
  * - BUILD_OUT=path.json              also write the full report there.
  *
@@ -62,6 +81,10 @@ const runs = Number(process.env.BUILD_RUNS ?? 6);
 const playSeconds = Number(process.env.BUILD_PLAY_SECONDS ?? 10);
 const morph = process.env.BUILD_MORPH === "1";
 const historyObjects = Number(process.env.BUILD_HISTORY_OBJECTS ?? 0);
+const tracePrefix = process.env.BUILD_TRACE;
+const taskTiming = process.env.BUILD_TASKS === "1" || Boolean(tracePrefix);
+/** Tasks after the submit task are listed for this long. */
+const AFTER_SUBMIT_MS = 1000;
 /** How long each history step is watched after its click or submit. */
 const HISTORY_WINDOW_MS = 4000;
 const HISTORY_ADD = "History fixture: add objects";
@@ -190,8 +213,68 @@ function historyStream(project, prompt) {
   return commands.map((command) => JSON.stringify(command) + "\n").join("");
 }
 
+/**
+ * Probe additions for BUILD_TASKS: user timing marks that place the submit,
+ * each IndexedDB read and completed transaction, and the "Saved on this
+ * device" commit inside the traced tasks, and the first frame that shows the
+ * submitted prompt in the chat panel. Marks are only made after a submit.
+ */
+function taskMarks() {
+  return `
+    const mark = (name) => {
+      if (probe.submitAt !== null) performance.mark(name);
+    };
+    // Registered before the page's own handlers, so the mark comes first.
+    const transaction = IDBDatabase.prototype.transaction;
+    IDBDatabase.prototype.transaction = function (...args) {
+      const opened = transaction.apply(this, args);
+      opened.addEventListener("complete", () => mark("orbsie-probe:idb-complete"));
+      return opened;
+    };
+    for (const method of ["get", "getAll", "getAllKeys", "openCursor"]) {
+      const read = IDBObjectStore.prototype[method];
+      IDBObjectStore.prototype[method] = function (...args) {
+        const request = read.apply(this, args);
+        request.addEventListener("success", () => mark("orbsie-probe:idb-success"));
+        return request;
+      };
+    }
+    // Runs before the frame's paint: what is in the DOM now shows in it.
+    const pendingCheck = () => {
+      if (
+        probe.submitAt === null ||
+        !probe.submitText ||
+        (probe.pendingFrame !== null && probe.workspaceFrame !== null)
+      )
+        return;
+      probe.framesAfterSubmit += 1;
+      const chat = document.querySelector(".composer-shell.chat-panel .chat-messages");
+      if (
+        probe.pendingFrame === null &&
+        chat?.textContent.includes(probe.submitText.slice(0, 80))
+      ) {
+        probe.pendingFrame = probe.framesAfterSubmit;
+        probe.pendingAt = performance.now();
+      }
+      // The workspace layout and the descent start together.
+      if (probe.workspaceFrame === null && document.querySelector("main.app.is-workspace")) {
+        probe.workspaceFrame = probe.framesAfterSubmit;
+        probe.workspaceAt = performance.now();
+      }
+    };
+    // Mutation records are delivered in the task that made the change.
+    const savedCheck = () => {
+      if (probe.submitAt === null || probe.savedAt !== null) return;
+      const saved = document.querySelector(".header-actions .saved");
+      if (saved?.textContent.includes("Saved on this device")) {
+        probe.savedAt = performance.now();
+        performance.mark("orbsie-probe:saved");
+      }
+    };`;
+}
+
 /** Installed before any page script. */
-function probeScript({ morph }) {
+function probeScript({ morph, tasks }) {
   return `(() => {
     const PERFORMED_WORK = 1;
     const COMPONENT_TAGS = new Set([0, 1, 11, 14, 15]);
@@ -207,7 +290,15 @@ function probeScript({ morph }) {
       submitAt: null,
       firstVisibleAt: null,
       completeAt: null,
+      submitText: null,
+      framesAfterSubmit: 0,
+      pendingFrame: null,
+      pendingAt: null,
+      workspaceFrame: null,
+      workspaceAt: null,
+      savedAt: null,
     });
+    ${tasks ? taskMarks() : ""}
     window.__orbsieFormationVisibilityProbe = {};
     ${morph ? "window.__orbsieLookProbe = {};" : ""}
     const nameOf = (fiber) => {
@@ -350,6 +441,7 @@ function probeScript({ morph }) {
         Object.values(visible).some(Boolean)
       )
         probe.firstVisibleAt = performance.now();
+      ${tasks ? "pendingCheck();" : ""}
       ${morph ? `if (probe.sampleMorph || (probe.submitAt !== null && (probe.completeAt === null || time < probe.completeAt + ${SETTLE_MS}))) sampleMorph(time);` : ""}
       requestAnimationFrame(frame);
     };
@@ -363,6 +455,14 @@ function probeScript({ morph }) {
         probe.submitAt = performance.now();
         probe.firstVisibleAt = null;
         probe.completeAt = null;
+        probe.submitText = form.querySelector("textarea")?.value.trim() || null;
+        probe.framesAfterSubmit = 0;
+        probe.pendingFrame = null;
+        probe.pendingAt = null;
+        probe.workspaceFrame = null;
+        probe.workspaceAt = null;
+        probe.savedAt = null;
+        ${tasks ? 'performance.mark("orbsie-probe:submit");' : ""}
         const visible = window.__orbsieFormationVisibilityProbe;
         if (visible) for (const key of Object.keys(visible)) delete visible[key];
       },
@@ -370,10 +470,13 @@ function probeScript({ morph }) {
     );
     // Build end: the completion message is shown and the activity pulse gone.
     const watch = () => {
+      ${tasks ? "savedCheck();" : ""}
       if (probe.submitAt === null || probe.completeAt !== null) return;
       const pulse = document.querySelector(".authoring-activity-message .pulse-orb");
-      if (!pulse && (document.body?.innerText ?? "").includes("Your island is alive!"))
+      if (!pulse && (document.body?.innerText ?? "").includes("Your island is alive!")) {
         probe.completeAt = performance.now();
+        ${tasks ? 'performance.mark("orbsie-probe:complete");' : ""}
+      }
     };
     const attach = () => {
       if (!document.documentElement || probe.observer) return;
@@ -503,6 +606,114 @@ function summarizeMorph(track) {
   );
 }
 
+/** Main-thread tasks only need toplevel; samples add the profiler. */
+const TRACE_CATEGORIES = [
+  "toplevel",
+  "blink.user_timing",
+  ...(tracePrefix
+    ? ["devtools.timeline", "v8.execute", "disabled-by-default-v8.cpu_profiler"]
+    : []),
+];
+
+/**
+ * The tasks the probe's marks fall in, from a Chromium trace: the submit
+ * task, the longest tasks in the second after it, and the save tasks.
+ * Durations are wall time, so they include CPU throttling.
+ */
+function taskSummary(
+  trace,
+  { submitAt, pendingFrame, pendingAt, workspaceFrame, workspaceAt },
+) {
+  const events = Array.isArray(trace) ? trace : trace.traceEvents;
+  const marks = events.filter(
+    (event) =>
+      event.cat === "blink.user_timing" &&
+      String(event.name).startsWith("orbsie-probe:"),
+  );
+  const submit = marks.find(({ name }) => name === "orbsie-probe:submit");
+  assert(submit, "The trace has no submit mark.");
+  const tasks = events
+    .filter(
+      (event) =>
+        event.ph === "X" &&
+        event.pid === submit.pid &&
+        event.tid === submit.tid &&
+        event.name === "ThreadControllerImpl::RunTask",
+    )
+    .sort((a, b) => a.ts - b.ts);
+  // The outermost task that runs at `ts`.
+  const taskAt = (ts) => {
+    let found;
+    for (const task of tasks) {
+      if (task.ts > ts) break;
+      if (task.ts + task.dur >= ts && (!found || task.dur > found.dur))
+        found = task;
+    }
+    return found;
+  };
+  const ms = (us) => Math.round(us / 100) / 10;
+  const submitTask = taskAt(submit.ts);
+  const submitEnd = submitTask ? submitTask.ts + submitTask.dur : submit.ts;
+  const afterSubmit = tasks
+    .filter(
+      (task) =>
+        task !== submitTask &&
+        task.ts >= submitEnd &&
+        task.ts <= submitEnd + AFTER_SUBMIT_MS * 1000,
+    )
+    .sort((a, b) => b.dur - a.dur)
+    .slice(0, 5)
+    .map((task) => ({
+      afterSubmitMs: ms(task.ts - submit.ts),
+      durationMs: ms(task.dur),
+    }));
+  const saves = new Map();
+  for (const { name, ts } of marks) {
+    if (name === "orbsie-probe:submit") continue;
+    const task = taskAt(ts);
+    if (!task) continue;
+    const entry = saves.get(task) ?? {
+      afterSubmitMs: ms(task.ts - submit.ts),
+      durationMs: ms(task.dur),
+      completes: 0,
+      reads: 0,
+      saved: false,
+      complete: false,
+    };
+    if (name === "orbsie-probe:saved") entry.saved = true;
+    else if (name === "orbsie-probe:complete") entry.complete = true;
+    else if (name === "orbsie-probe:idb-complete") entry.completes += 1;
+    else if (name === "orbsie-probe:idb-success") entry.reads += 1;
+    saves.set(task, entry);
+  }
+  const saveTasks = [...saves.values()].sort(
+    (a, b) => a.afterSubmitMs - b.afterSubmitMs,
+  );
+  const longest = (list) =>
+    list.length ? Math.max(...list.map(({ durationMs }) => durationMs)) : 0;
+  return {
+    submitTaskMs: submitTask ? ms(submitTask.dur) : null,
+    afterSubmitMaxMs: afterSubmit[0]?.durationMs ?? 0,
+    afterSubmit,
+    pendingFrame,
+    pendingShownMs:
+      pendingAt === null ? null : Math.round(pendingAt - submitAt),
+    workspaceFrame,
+    workspaceShownMs:
+      workspaceAt === null ? null : Math.round(workspaceAt - submitAt),
+    savedTaskMs: saveTasks.find(({ saved }) => saved)?.durationMs ?? null,
+    // The task that shows the finished build; it holds a save's completion
+    // only when the two share a task.
+    completionTaskMs:
+      saveTasks.find(({ complete }) => complete)?.durationMs ?? null,
+    saveCompletionMaxMs: longest(
+      saveTasks.filter(({ completes }) => completes > 0),
+    ),
+    saveReadMaxMs: longest(saveTasks.filter(({ reads }) => reads > 0)),
+    saveTasks,
+  };
+}
+
 async function openPage(browser, label, body) {
   const context = await browser.newContext({
     serviceWorkers: "block",
@@ -558,7 +769,10 @@ async function openPage(browser, label, body) {
       });
     });
   await context.addInitScript({
-    content: probeScript({ morph: morph || historyObjects > 0 }),
+    content: probeScript({
+      morph: morph || historyObjects > 0,
+      tasks: taskTiming,
+    }),
   });
   const page = await context.newPage();
   page.setDefaultTimeout(60000);
@@ -716,6 +930,7 @@ async function measureRun(browser, label, run, body) {
   );
   const cdp = await context.newCDPSession(page);
   const result = { viewport: contexts[label].viewport, run };
+  let tracing = false;
   try {
     await page.goto(base, { waitUntil: "domcontentloaded" });
     await page
@@ -732,6 +947,10 @@ async function measureRun(browser, label, run, body) {
       await cdp.send("Profiler.enable");
       await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
       await cdp.send("Profiler.start");
+    }
+    if (taskTiming) {
+      await browser.startTracing(page, { categories: TRACE_CATEGORIES });
+      tracing = true;
     }
     await press(
       page.getByRole("button", { name: "Create", exact: true }),
@@ -753,10 +972,18 @@ async function measureRun(browser, label, run, body) {
         JSON.stringify(profile),
       );
     }
+    const trace = tracing ? await browser.stopTracing() : undefined;
+    tracing = false;
+    if (trace && tracePrefix)
+      await writeFile(`${tracePrefix}-${stream}-${label}-${run}.json`, trace);
     const data = await page.evaluate(() => {
       const probe = window.__buildProbe;
       return {
         submitAt: probe.submitAt,
+        pendingFrame: probe.pendingFrame,
+        pendingAt: probe.pendingAt,
+        workspaceFrame: probe.workspaceFrame,
+        workspaceAt: probe.workspaceAt,
         firstVisibleAt: probe.firstVisibleAt,
         completeAt: probe.completeAt,
         frames: probe.frames,
@@ -824,6 +1051,8 @@ async function measureRun(browser, label, run, body) {
           scripts,
         })),
     };
+    if (trace)
+      result.build.tasks = taskSummary(JSON.parse(trace.toString()), data);
     if (morph)
       result.build.morph = Object.fromEntries(
         Object.entries(data.morph).map(([id, track]) => [
@@ -886,6 +1115,7 @@ async function measureRun(browser, label, run, body) {
       };
     }
   } finally {
+    if (tracing) await browser.stopTracing().catch(() => undefined);
     result.external = external;
     result.pageErrors = errors;
     await context.close();
@@ -914,6 +1144,9 @@ try {
       const { build: b } = result;
       console.error(
         `${stream} ${label} run ${run}: after-seed tasks >50ms ${b.longTasks.afterFirstSeedOver50ms} (max ${b.longTasks.afterFirstSeedMax} ms), building max task ${b.longTasks.whileBuildingMax} ms, frame max ${b.frames?.max} ms` +
+          (b.tasks
+            ? `, submit task ${b.tasks.submitTaskMs} ms (prompt shown in frame ${b.tasks.pendingFrame} at ${b.tasks.pendingShownMs} ms, workspace in frame ${b.tasks.workspaceFrame} at ${b.tasks.workspaceShownMs} ms), next 1 s max task ${b.tasks.afterSubmitMaxMs} ms, saved task ${b.tasks.savedTaskMs} ms, completion task ${b.tasks.completionTaskMs} ms, save completion max ${b.tasks.saveCompletionMaxMs} ms, save read max ${b.tasks.saveReadMaxMs} ms`
+            : "") +
           (result.play
             ? `, play shell commits ${result.play.shellCommits} in ${result.play.seconds}s`
             : "") +
@@ -943,6 +1176,33 @@ try {
         buildFrameP99Ms: builds.map((b) => b.frames?.p99 ?? null),
         submitToCompleteMs: builds.map((b) => b.submitToCompleteMs),
         visibleObjects: builds.map((b) => b.visibleObjects),
+        ...(taskTiming && {
+          tasks: {
+            submitTaskMs: builds.map((b) => b.tasks?.submitTaskMs ?? null),
+            runsWithSubmitTaskOver50ms: builds.filter(
+              (b) => (b.tasks?.submitTaskMs ?? 0) > 50,
+            ).length,
+            pendingFrame: builds.map((b) => b.tasks?.pendingFrame ?? null),
+            pendingShownMs: builds.map((b) => b.tasks?.pendingShownMs ?? null),
+            workspaceShownMs: builds.map(
+              (b) => b.tasks?.workspaceShownMs ?? null,
+            ),
+            afterSubmitMaxMs: builds.map(
+              (b) => b.tasks?.afterSubmitMaxMs ?? null,
+            ),
+            savedTaskMs: builds.map((b) => b.tasks?.savedTaskMs ?? null),
+            completionTaskMs: builds.map(
+              (b) => b.tasks?.completionTaskMs ?? null,
+            ),
+            saveCompletionMaxMs: builds.map(
+              (b) => b.tasks?.saveCompletionMaxMs ?? null,
+            ),
+            runsWithSaveCompletionOver25ms: builds.filter(
+              (b) => (b.tasks?.saveCompletionMaxMs ?? 0) > 25,
+            ).length,
+            saveReadMaxMs: builds.map((b) => b.tasks?.saveReadMaxMs ?? null),
+          },
+        }),
         playShellCommitsPerSecond: results.map(
           (result) => result.play?.shellCommitsPerSecond ?? null,
         ),
