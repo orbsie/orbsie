@@ -13,6 +13,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
@@ -72,8 +73,11 @@ import {
   authoringReviewEligibleForConnection,
   isRunRejection,
   matchingKeptCloudBase,
+  redoStepLabel,
+  undoStepLabel,
   useOrb,
 } from "@/lib/store";
+import { editSuggestions } from "@/lib/selection-suggestions";
 import { collectibleNoun, playerSpaceControl } from "@/lib/player-controls";
 import { TouchControls, type TouchMovementLabels } from "./touch-controls";
 import {
@@ -645,18 +649,46 @@ function untilAborted<T>(promise: Promise<T>, signal: AbortSignal) {
   });
 }
 
+/** How long a notice without actions stays on screen. */
+const TOAST_NOTICE_MS = 4000;
+
+// The chat becomes a bottom sheet that can collapse at these sizes.
+const COMPACT_SHEET_QUERY =
+  "(max-width: 650px), (orientation: landscape) and (max-height: 600px) and (pointer: coarse)";
+function subscribeCompactSheet(change: () => void) {
+  const query = window.matchMedia(COMPACT_SHEET_QUERY);
+  query.addEventListener("change", change);
+  return () => query.removeEventListener("change", change);
+}
+function useCompactSheet() {
+  return useSyncExternalStore(
+    subscribeCompactSheet,
+    () => window.matchMedia(COMPACT_SHEET_QUERY).matches,
+    () => false,
+  );
+}
+
+/** A short quote of a request for tooltips and chat markers. */
+function requestQuote(text: string) {
+  const line = text.replace(/\s+/g, " ").trim();
+  return `“${line.length > 60 ? `${line.slice(0, 59)}…` : line}”`;
+}
+
 function ObjectFinder({
   entities,
   groups,
   selected,
   onSelect,
   onClose,
+  inert,
 }: {
   entities: Project["entities"];
   groups: Project["groups"];
   selected: string | undefined;
   onSelect: (id: string) => void;
   onClose: () => void;
+  /** The collapsed sheet hides the finder from focus and touch. */
+  inert?: boolean;
 }) {
   const [query, setQuery] = useState("");
   const input = useRef<HTMLInputElement>(null);
@@ -694,6 +726,7 @@ function ObjectFinder({
       id="object-finder"
       className="object-finder"
       aria-label="Objects"
+      inert={inert}
       onKeyDown={(event) => {
         const { key, target, nativeEvent } = event;
         // Some browsers report the final IME keydown with keyCode 229.
@@ -2606,6 +2639,13 @@ export default function Orbsie() {
     [cancelPublication],
   );
   const [objectList, setObjectList] = useState(false);
+  // A request that needs the user to point at an object: "Make this…" with
+  // nothing selected, or a name that several objects share.
+  const [scopeHint, setScopeHint] = useState<{
+    projectId: string;
+    message: string;
+    candidateIds: readonly string[];
+  } | null>(null);
   const objectListToggle = useRef<HTMLButtonElement>(null);
   const closeObjectList = () => {
     setObjectList(false);
@@ -2624,6 +2664,21 @@ export default function Orbsie() {
       return;
     current.set({ selected: id, playing: false });
     closeObjectList();
+  };
+  /** Reselect an object named in the chat or offered as a scope choice. */
+  const selectMessageEntity = (id: string) => {
+    const current = useOrb.getState();
+    const view = activeCampaignEditView(current);
+    if (
+      current.project.id !== s.project.id ||
+      current.phase === "landing" ||
+      (view?.project ?? current.project) !== editProject ||
+      (view?.sharedSourceId && view.sharedSourceId !== id) ||
+      !editableEntities.some((entity) => entity.id === id)
+    )
+      return;
+    setScopeHint(null);
+    current.set({ selected: id, playing: false });
   };
   const [publicView, setPublicView] = useState(false);
   // Read-only play cannot build the missing level, so it ends the campaign.
@@ -2655,7 +2710,30 @@ export default function Orbsie() {
     });
   }, []);
   const landing = s.phase === "landing";
+  const compactSheet = useCompactSheet();
+  // Off screen below the fold, the collapsed sheet must not take focus.
+  const sheetCollapsed = !landing && !sheet && compactSheet;
   const selected = editableEntities.find((e) => e.id === s.selected);
+  const suggestions = useMemo(
+    () => editSuggestions(editProject, selected?.id),
+    [editProject, selected?.id],
+  );
+  const visibleScopeHint =
+    scopeHint &&
+    !landing &&
+    !selected &&
+    !s.playing &&
+    scopeHint.projectId === editProject.id
+      ? scopeHint
+      : null;
+  const scopeCandidates = (visibleScopeHint?.candidateIds ?? []).flatMap(
+    (id) => editableEntities.find((entity) => entity.id === id) ?? [],
+  );
+  const historyMarkers = s.historyMarkers.filter(
+    (marker) =>
+      marker.projectId === s.project.id &&
+      marker.messageCount === s.project.messages.length,
+  );
   const catalogScopeKey = catalogDraftScopeKey({
     projectId: s.project.id,
     revision: s.project.revision,
@@ -2962,13 +3040,25 @@ export default function Orbsie() {
     >
       {m.role === "assistant" && <span className="assistant-icon">✧</span>}
       <div>
-        {m.entityId && (
-          <span className="entity-chip">
-            <Leaf size={12} />
-            {s.project.entities.find((e) => e.id === m.entityId)?.label ??
-              "Selected object"}
-          </span>
-        )}
+        {m.entityId &&
+          (editableEntities.some((entity) => entity.id === m.entityId) ? (
+            <button
+              type="button"
+              className="entity-chip"
+              title="Select this object"
+              onClick={() => selectMessageEntity(m.entityId!)}
+            >
+              <Leaf size={12} />
+              {editableEntities.find((entity) => entity.id === m.entityId)
+                ?.label ?? "Selected object"}
+            </button>
+          ) : (
+            <span className="entity-chip">
+              <Leaf size={12} />
+              {s.project.entities.find((entity) => entity.id === m.entityId)
+                ?.label ?? "Removed object"}
+            </span>
+          ))}
         <p>{m.text}</p>
         {stopped && (
           <span className="stopped-prompt-actions">
@@ -3031,6 +3121,19 @@ export default function Orbsie() {
   }, [landing, sheet]);
   const readOnlyHint =
     "This world is open in another tab. Choose Edit here instead to make changes.";
+  // Tooltips name the request each step reverses or repeats.
+  const undoLabel = undoStepLabel(s);
+  const redoLabel = redoStepLabel(s);
+  const undoTitle = s.readOnly
+    ? readOnlyHint
+    : undoLabel
+      ? `Undo ${requestQuote(undoLabel)}`
+      : "Undo last change";
+  const redoTitle = s.readOnly
+    ? readOnlyHint
+    : redoLabel
+      ? `Redo ${requestQuote(redoLabel)}`
+      : "Redo last change";
   const [takingOver, setTakingOver] = useState(false);
   const takeoverInFlight = useRef(false);
   const takeOverWorld = async () => {
@@ -3167,6 +3270,60 @@ export default function Orbsie() {
     if (leaveBuildChoice && (!s.building || s.phase === "landing"))
       setLeaveBuildChoice(false);
   }, [leaveBuildChoice, s.building, s.phase]);
+  // Cmd/Ctrl+Z and Shift+Cmd/Ctrl+Z (or Ctrl+Y) undo and redo world changes.
+  // Text fields keep their own undo, and nothing changes while playing.
+  useEffect(() => {
+    if (publicView) return;
+    const onKeyDown = (event: globalThis.KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.isComposing ||
+        event.altKey ||
+        event.metaKey === event.ctrlKey
+      )
+        return;
+      const key = event.key.toLowerCase();
+      const redo =
+        (key === "z" && event.shiftKey) ||
+        (key === "y" && event.ctrlKey && !event.shiftKey);
+      if (!redo && (key !== "z" || event.shiftKey)) return;
+      const target = event.target;
+      if (
+        (target instanceof Element &&
+          target.closest(
+            "input, textarea, select, [contenteditable]:not([contenteditable='false'])",
+          )) ||
+        document.querySelector("dialog[open], [aria-modal='true']")
+      )
+        return;
+      const current = useOrb.getState();
+      if (
+        current.phase !== "editing" ||
+        current.playing ||
+        current.building ||
+        current.readOnly ||
+        !(redo ? current.future : current.history).length
+      )
+        return;
+      event.preventDefault();
+      if (redo) current.redo();
+      else current.undo();
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [publicView]);
+  // Selecting an object while editing brings the composer into view on a
+  // phone. It does not focus the field, which would open the keyboard.
+  const previousSelection = useRef(s.selected);
+  useEffect(() => {
+    const previous = previousSelection.current;
+    previousSelection.current = s.selected;
+    if (previous === undefined && s.selected !== undefined) {
+      // A pointed-at object answers the "which object?" hint.
+      setScopeHint(null);
+      if (s.phase === "editing" && !s.playing) setSheet(true);
+    }
+  }, [s.selected, s.phase, s.playing]);
   useEffect(() => {
     const panel = composer.current;
     const field = textarea.current;
@@ -3786,6 +3943,28 @@ export default function Orbsie() {
     connectionVersion.current === entry.connectionVersion &&
     accountGeneration.current === entry.accountVersion &&
     canApplyFollowUp(entry);
+  /**
+   * With nothing selected, ask the user to point at the object instead of
+   * failing the request. The prompt stays in the composer.
+   */
+  const askForObject = (
+    error: unknown,
+    selectedId: string | undefined,
+    scene: Project,
+  ) => {
+    if (
+      !(error instanceof AuthoringEditScopeError) ||
+      selectedId ||
+      (error.code !== "needs-selection" && !error.candidateIds.length)
+    )
+      return false;
+    setScopeHint({
+      projectId: scene.id,
+      message: error.message,
+      candidateIds: error.candidateIds,
+    });
+    return true;
+  };
   const submit = async (
     text = prompt,
     {
@@ -4194,8 +4373,11 @@ export default function Orbsie() {
             instruction,
             selectedId,
             committed(requestScene),
+            { requireSelectedObject: true },
           );
+          setScopeHint(null);
         } catch (error) {
+          if (askForObject(error, selectedId, requestScene)) return;
           const stale = useOrb.getState().generationRecovery;
           useOrb.getState().set({
             error:
@@ -4475,10 +4657,13 @@ export default function Orbsie() {
     const scene = view?.project ?? current.project;
     let target: (typeof scene.entities)[number] | undefined;
     try {
-      const scope = deriveAuthoringEditScope(text, current.selected, scene);
+      const scope = deriveAuthoringEditScope(text, current.selected, scene, {
+        requireSelectedObject: true,
+      });
       if (scope.kind === "selected")
         target = scene.entities.find(({ id }) => id === scope.targetId);
     } catch (error) {
+      if (askForObject(error, current.selected, scene)) return;
       current.set({
         error:
           error instanceof Error
@@ -4567,6 +4752,22 @@ export default function Orbsie() {
     generationRecovery?.localBuildCheckpoint ||
     generationRecovery?.pausedAtOutputLimit ||
     keptFinished !== undefined;
+  // Notices without actions leave after about four seconds unless the
+  // pointer or focus is on them. Errors stay until dismissed.
+  const [toastHeld, setToastHeld] = useState("");
+  useEffect(() => {
+    // A closed toast cannot report the pointer leaving it.
+    if (!s.notice && !s.error) setToastHeld("");
+    if (!s.notice || s.error || canContinueBuild || toastHeld === s.notice)
+      return;
+    const notice = s.notice;
+    const timer = window.setTimeout(() => {
+      const current = useOrb.getState();
+      if (current.notice === notice && !current.error)
+        current.set({ notice: "" });
+    }, TOAST_NOTICE_MS);
+    return () => window.clearTimeout(timer);
+  }, [s.notice, s.error, canContinueBuild, toastHeld]);
   const checkedBuild =
     s.checkedBuild?.id === s.project.id ? s.checkedBuild : undefined;
   const newerCheckedBuild =
@@ -4581,12 +4782,15 @@ export default function Orbsie() {
           ({ id }) => !checkpointResume.completedStepIds.includes(id),
         )
       : undefined;
+  // Dismissing clears the message. A kept build stays ready to continue
+  // from the chat.
   const dismissGenerationFailure = () => {
+    setToastHeld("");
     s.set({
       error: "",
       notice: "",
       generationErrorCode: undefined,
-      generationRecovery: undefined,
+      ...(canContinueBuild ? {} : { generationRecovery: undefined }),
     });
   };
   const restoreLastWorking = () => {
@@ -4616,6 +4820,7 @@ export default function Orbsie() {
     const recovery = current.generationRecovery;
     if (
       current.building ||
+      current.playing ||
       recovery?.keptFinished === undefined ||
       recovery.projectId !== current.project.id ||
       recovery.checkpoint !== current.project
@@ -5624,7 +5829,10 @@ export default function Orbsie() {
           <div className="play-toolbar">
             <button
               className={!s.playing ? "active" : ""}
-              onClick={() => s.set({ playing: false })}
+              onClick={() => {
+                s.set({ playing: false });
+                setSheet(true);
+              }}
             >
               <MousePointer2 size={14} />
               Edit
@@ -5652,18 +5860,20 @@ export default function Orbsie() {
             <span />
             <button
               aria-label="Undo last change"
-              disabled={!s.history.length || s.building}
+              aria-keyshortcuts="Control+Z Meta+Z"
+              disabled={!s.history.length || s.building || s.playing}
               aria-disabled={s.readOnly || undefined}
-              title={s.readOnly ? readOnlyHint : undefined}
+              title={undoTitle}
               onClick={s.undo}
             >
               <Undo2 size={16} />
             </button>
             <button
               aria-label="Redo last change"
-              disabled={!s.future.length || s.building}
+              aria-keyshortcuts="Control+Shift+Z Meta+Shift+Z Control+Y"
+              disabled={!s.future.length || s.building || s.playing}
               aria-disabled={s.readOnly || undefined}
-              title={s.readOnly ? readOnlyHint : undefined}
+              title={redoTitle}
               onClick={s.redo}
             >
               <Redo2 size={16} />
@@ -5681,12 +5891,15 @@ export default function Orbsie() {
           {!landing && (
             <>
               <button
+                type="button"
                 className="sheet-handle"
                 onClick={() => {
                   if (sheet) setObjectList(false);
                   setSheet(!sheet);
                 }}
+                aria-label={sheet ? "Collapse chat" : "Expand chat"}
                 aria-expanded={sheet}
+                aria-controls="world-chat world-composer"
               >
                 <span />
                 <ChevronDown size={15} />
@@ -5699,10 +5912,13 @@ export default function Orbsie() {
                   selected={s.selected}
                   onSelect={selectListedObject}
                   onClose={closeObjectList}
+                  inert={sheetCollapsed}
                 />
               )}
               <div
+                id="world-chat"
                 className="chat-messages"
+                inert={sheetCollapsed}
                 ref={chat}
                 tabIndex={0}
                 onWheel={() => {
@@ -5852,33 +6068,76 @@ export default function Orbsie() {
                     )}
                   </div>
                 )}
-                {!s.building && s.project.entities.length > 0 && (
+                {historyMarkers.map((marker, index) => (
+                  <div
+                    key={marker.id}
+                    className="message assistant history-marker"
+                    data-testid="history-marker"
+                  >
+                    <span className="assistant-icon" aria-hidden="true">
+                      {marker.kind === "undo" ? (
+                        <Undo2 size={12} />
+                      ) : (
+                        <Redo2 size={12} />
+                      )}
+                    </span>
+                    <div>
+                      <p>
+                        {marker.kind === "undo" ? "Undid" : "Redid"}{" "}
+                        {marker.label
+                          ? requestQuote(marker.label)
+                          : "the last change"}
+                      </p>
+                      {index === historyMarkers.length - 1 &&
+                        s.future.length > 0 && (
+                          <button
+                            type="button"
+                            className="history-marker-redo"
+                            title={redoTitle}
+                            disabled={s.building || s.playing || s.readOnly}
+                            onClick={s.redo}
+                          >
+                            <Redo2 size={12} /> Redo
+                          </button>
+                        )}
+                    </div>
+                  </div>
+                ))}
+                {canContinueBuild && !s.building && !(s.error || s.notice) && (
+                  <div className="review-continuation">
+                    <button
+                      type="button"
+                      data-testid="chat-continue-building"
+                      disabled={rendererAvailability !== "ready"}
+                      onClick={retryFailedGeneration}
+                    >
+                      Continue building <ArrowUpRight size={12} />
+                    </button>
+                  </div>
+                )}
+                {!s.building && suggestions.length > 0 && (
                   <div className="suggested-edits">
-                    <button
-                      onClick={() => {
-                        setPrompt("Make this a giant pink mushroom");
-                        textarea.current?.focus();
-                      }}
-                    >
-                      Make a giant pink mushroom <Plus size={12} />
-                    </button>
-                    <button
-                      onClick={() => {
-                        setPrompt(
-                          "Make the middle platform slower and add two more crystals",
-                        );
-                        textarea.current?.focus();
-                      }}
-                    >
-                      A little more adventure <Plus size={12} />
-                    </button>
+                    {suggestions.map(({ label, prompt: suggestion }) => (
+                      <button
+                        key={suggestion}
+                        type="button"
+                        onClick={() => {
+                          setPrompt(suggestion);
+                          textarea.current?.focus();
+                        }}
+                      >
+                        {label} <Plus size={12} />
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
             </>
           )}
           <form
+            id={landing ? undefined : "world-composer"}
             className="prompt-form"
+            inert={sheetCollapsed}
             onSubmit={submitComposer}
             aria-busy={(submitting !== null && !s.building) || undefined}
           >
@@ -5965,6 +6224,47 @@ export default function Orbsie() {
                     <X size={13} />
                   </button>
                 )}
+              </div>
+            )}
+            {visibleScopeHint && (
+              <div className="scope-hint" role="status">
+                <p>{visibleScopeHint.message}</p>
+                <div className="scope-hint-choices">
+                  {scopeCandidates.map((entity, index) => (
+                    <button
+                      type="button"
+                      key={entity.id}
+                      onClick={() => selectMessageEntity(entity.id)}
+                    >
+                      <Leaf size={12} />
+                      {scopeCandidates.length > 1 &&
+                      scopeCandidates.some(
+                        (other) =>
+                          other !== entity && other.label === entity.label,
+                      )
+                        ? `${entity.label} ${index + 1}`
+                        : entity.label}
+                    </button>
+                  ))}
+                  {!scopeCandidates.length && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setSheet(true);
+                        setObjectList(true);
+                      }}
+                    >
+                      <Box size={12} /> Find it in the list
+                    </button>
+                  )}
+                  <button
+                    type="button"
+                    aria-label="Dismiss hint"
+                    onClick={() => setScopeHint(null)}
+                  >
+                    <X size={12} />
+                  </button>
+                </div>
               </div>
             )}
             {visibleFollowUp && (
@@ -6095,10 +6395,12 @@ export default function Orbsie() {
               rows={landing ? 2 : 3}
               maxLength={4000}
               onKeyDown={(e) => {
+                // Some browsers report the IME's confirming Enter as 229.
                 if (
                   e.key === "Enter" &&
                   !e.shiftKey &&
-                  !e.nativeEvent.isComposing
+                  !e.nativeEvent.isComposing &&
+                  e.nativeEvent.keyCode !== 229
                 ) {
                   e.preventDefault();
                   submitComposer();
@@ -6289,7 +6591,7 @@ export default function Orbsie() {
                       }
                       title={s.readOnly && !landing ? readOnlyHint : undefined}
                     >
-                      {landing ? "Create" : "Change this"}
+                      {landing ? "Create" : selected ? "Change this" : "Send"}
                       {submitting !== null ? (
                         <span className="pending-orb" aria-hidden="true" />
                       ) : (
@@ -6301,24 +6603,6 @@ export default function Orbsie() {
               </div>
             </div>
           </form>
-          {!landing && (
-            <div className="panel-foot">
-              <span className="mode-dot" />
-              {isGenerationReady(connection) && connection.provider !== "free"
-                ? connection.provider === "chatgpt-hosted"
-                  ? `ChatGPT · ${selectedQuality ?? "Custom model"}`
-                  : connection.provider === "openai"
-                    ? "OpenAI API connected"
-                    : "AI key added"
-                : connection.provider === "chatgpt-hosted"
-                  ? "Choose ChatGPT model"
-                  : connection.provider === "openai" && explicitOpenAI
-                    ? "Connect OpenAI API"
-                    : trial.enabled
-                      ? `Free · ${freeAllowancePercent}% left`
-                      : "Connect to keep creating"}
-            </div>
-          )}
         </section>
       )}
       {landing && (
@@ -6353,6 +6637,8 @@ export default function Orbsie() {
             <div
               className="scene-caption"
               data-building={nextBuildStep ? "true" : undefined}
+              // The collapsed chat cannot announce progress; the caption does.
+              role={sheetCollapsed ? "status" : undefined}
             >
               <Sun size={15} />
               {nextBuildStep
@@ -6559,7 +6845,22 @@ export default function Orbsie() {
         </>
       )}
       {(s.error || s.notice) && (
-        <div className={`toast ${s.error ? "error" : ""}`} role="status">
+        <div
+          className={`toast ${s.error ? "error" : ""}`}
+          role={s.error ? "alert" : "status"}
+          onPointerEnter={() => setToastHeld(s.notice)}
+          onPointerLeave={(event) => {
+            if (!event.currentTarget.contains(document.activeElement))
+              setToastHeld("");
+          }}
+          onFocus={() => setToastHeld(s.notice)}
+          onBlur={(event) => {
+            if (
+              !event.currentTarget.contains(event.relatedTarget as Node | null)
+            )
+              setToastHeld("");
+          }}
+        >
           <span className="toast-copy">{s.error || s.notice}</span>
           {(s.error || canContinueBuild) && (
             <div className="toast-actions">
@@ -6587,6 +6888,7 @@ export default function Orbsie() {
                       className="toast-action"
                       disabled={
                         s.building ||
+                        s.playing ||
                         generationRecovery?.checkpoint !== s.project
                       }
                       onClick={undoKeptDraft}

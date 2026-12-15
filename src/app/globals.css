@@ -751,6 +751,24 @@ html:has(.published-orb) body {
 .review-continuation {
   margin: 8px 0 14px 25px;
 }
+.history-marker {
+  color: #6c7f6a;
+}
+.history-marker .assistant-icon {
+  display: flex;
+  padding-top: 4px;
+}
+.history-marker-redo {
+  gap: 5px;
+  margin-top: 4px;
+  min-height: 30px;
+  padding: 0 9px;
+  border: 1px solid #d4dec9;
+  border-radius: 7px;
+  background: #edf3e5;
+  color: #48674f;
+  font-size: 11px;
+}
 .review-continuation button {
   display: flex;
   align-items: center;
@@ -781,19 +799,37 @@ html:has(.published-orb) body {
   font-size: 12px;
   min-height: 70px;
 }
+/* Long prompts grow the field to about five lines before it scrolls. */
+.prompt-form textarea {
+  field-sizing: content;
+  max-height: calc(5lh + 2px);
+}
 .chat-panel .create-button {
   font-size: 10px;
   padding: 10px;
 }
-.panel-foot {
-  font-size: 8px;
-  text-align: center;
-  color: #97a28f;
-  padding: 9px 7px 13px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: 6px;
+/* The chat composer keeps its actions on one row and the provider chip on a
+   single line beneath them. Small landscape phones keep their own grid. */
+@media not all and (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .chat-panel .composer-bottom {
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    row-gap: 2px;
+  }
+  .chat-panel .composer-bottom > :not(.composer-actions) {
+    order: 1;
+    display: flex;
+    flex-basis: 100%;
+    justify-content: center;
+  }
+  .chat-panel :is(.mode-button, .create-button) {
+    white-space: nowrap;
+  }
+}
+@media (min-width: 380px) {
+  .is-landing .mode-button {
+    white-space: nowrap;
+  }
 }
 .play-toolbar {
   --toolbar-gap: 3px;
@@ -882,6 +918,9 @@ html:has(.published-orb) body {
   .topbar .primary.small,
   .toast button[aria-label="Dismiss message"] {
     min-width: 44px;
+    min-height: 44px;
+  }
+  .toast .toast-action {
     min-height: 44px;
   }
 }
@@ -1053,6 +1092,47 @@ kbd {
   margin-bottom: 8px;
 }
 .selection-chip button {
+  padding: 0;
+  background: transparent;
+}
+button.entity-chip {
+  color: inherit;
+  font-weight: inherit;
+}
+button.entity-chip:hover {
+  background: #d3e1c0;
+}
+.scope-hint {
+  margin-bottom: 8px;
+  padding: 8px 9px;
+  border: 1px solid #d4dec9;
+  border-radius: 9px;
+  background: #f3f6ea;
+  color: #48674f;
+  font-size: 11px;
+  line-height: 1.4;
+}
+.scope-hint-choices {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+  margin-top: 6px;
+}
+.scope-hint-choices button {
+  gap: 5px;
+  min-height: 32px;
+  padding: 0 9px;
+  border-radius: 7px;
+  background: #e1ead2;
+  font-size: 11px;
+}
+.scope-hint-choices button:hover {
+  background: #d3e1c0;
+}
+.scope-hint-choices button[aria-label="Dismiss hint"] {
+  margin-left: auto;
+  min-width: 32px;
   padding: 0;
   background: transparent;
 }
@@ -1913,16 +1993,26 @@ kbd {
     transition: transform 0.3s;
     animation: none;
   }
+  /* The handle is a full-width 44 px target; content starts below its bar. */
+  .chat-panel:not([data-keyboard-open]) {
+    padding-top: 24px;
+  }
   .sheet-closed .chat-panel {
-    transform: translateY(calc(100% - 42px));
+    transform: translateY(calc(100% - 44px));
   }
   .sheet-handle {
     display: flex;
     position: absolute;
+    z-index: 1;
     top: 0;
     width: 100%;
-    height: 20px;
-    background: transparent;
+    height: 44px;
+    border-radius: 18px 18px 0 0;
+    /* Chat text scrolls under the handle without showing through its bar. */
+    background: linear-gradient(#fbfcf2 62%, #fbfcf200);
+  }
+  .sheet-closed .sheet-handle svg {
+    transform: translateY(-50%) rotate(180deg);
   }
   .sheet-handle > span {
     width: 33px;
@@ -1942,16 +2032,14 @@ kbd {
     padding: 7px 5px;
   }
   .chat-panel textarea {
-    min-height: 35px;
-    height: 40px;
+    min-height: 40px;
+    height: auto;
+    /* Grow with the prompt while the sheet keeps room for the chat. */
+    max-height: max(2lh, min(5lh, calc(max(43dvh, 270px) - 190px)));
     font-size: 11px;
   }
   .composer-bottom {
     margin-top: 4px;
-  }
-  .panel-foot {
-    padding: 4px 5px 8px;
-    font-size: 7px;
   }
   .suggested-edits {
     display: none;
@@ -2017,22 +2105,23 @@ kbd {
     width: calc(100% - 30px);
     font-size: 10px;
   }
-  .toast.error {
+  /* Messages with actions put the actions under the copy. */
+  .toast:is(.error, :has(> .toast-actions)) {
     display: grid;
     grid-template-columns: minmax(0, 1fr) auto;
     align-items: start;
     gap: 8px 10px;
   }
-  .toast.error .toast-copy {
+  .toast:is(.error, :has(> .toast-actions)) .toast-copy {
     grid-column: 1 / -1;
     min-width: 0;
   }
-  .toast.error .toast-actions {
+  .toast:is(.error, :has(> .toast-actions)) .toast-actions {
     grid-column: 1;
     grid-row: 2;
     min-width: 0;
   }
-  .toast.error > button:last-child {
+  .toast:is(.error, :has(> .toast-actions)) > button:last-child {
     grid-column: 2;
     grid-row: 2;
     align-self: center;
@@ -2197,16 +2286,30 @@ kbd {
     transition: transform 0.3s;
     animation: none;
   }
+  /* The short sheet keeps its content height: the handle's 44 px target
+     reaches 20 px above the sheet instead. */
+  .chat-panel:not([data-keyboard-open]) {
+    padding-top: 0;
+  }
   .sheet-closed .chat-panel {
     transform: translateY(calc(100% - 42px));
   }
   .sheet-handle {
     display: flex;
     position: absolute;
-    top: 0;
+    z-index: 1;
+    top: -20px;
     width: 100%;
-    height: 20px;
+    height: 44px;
+    align-items: flex-end;
+    padding-bottom: 10px;
     background: transparent;
+  }
+  .sheet-handle svg {
+    top: calc(50% + 10px);
+  }
+  .sheet-closed .sheet-handle svg {
+    transform: translateY(-50%) rotate(180deg);
   }
   .sheet-handle > span {
     width: 33px;
@@ -2229,10 +2332,6 @@ kbd {
     min-height: 35px;
     height: 40px;
     font-size: 11px;
-  }
-  .panel-foot {
-    padding: 4px 5px 8px;
-    font-size: 7px;
   }
   .toast {
     position: fixed;
@@ -2456,8 +2555,8 @@ kbd {
 .is-landing .prompt-form textarea {
   color: #254f46;
   font-size: 15px;
-  min-height: 40px;
-  height: 44px;
+  min-height: 44px;
+  height: auto;
 }
 .is-landing .prompt-form textarea::placeholder {
   color: #53726d;
@@ -3043,14 +3142,26 @@ kbd {
     transform: none;
     font-size: 10px;
   }
-  /* Playing with the sheet open: notices sit below the score, between the
-     104px movement pad and the 64px action button, above the sheet. */
-  .is-workspace.sheet-open:not(.is-public):has(> .touch-controls) > .toast {
-    top: 252px;
-    left: calc(max(20px, env(safe-area-inset-left, 0px)) + 112px);
-    right: calc(max(20px, env(safe-area-inset-right, 0px)) + 72px);
+  /* Playing with the sheet closed: messages can use the space down to the
+     touch controls (67px from the bottom, 128px tall). */
+  .is-workspace.sheet-closed:not(.is-public):has(> .touch-controls) > .toast {
+    max-height: max(96px, calc(100dvh - 443px));
+  }
+  /* Without a game HUD on the right, messages use the full width. */
+  .is-workspace:not(.is-public):not(:has(> .game-hud-stack:not([hidden])))
+    > .toast {
+    right: 12px;
     width: auto;
-    max-height: calc(57dvh - 270px);
+  }
+  /* Playing with the sheet open: notices use the full width over the top of
+     the open sheet, below its handle and clear of the movement pad and the
+     action button above it. */
+  .is-workspace.sheet-open:not(.is-public):has(> .touch-controls) > .toast {
+    top: calc(100dvh - max(43dvh, 270px) + 34px);
+    left: max(20px, env(safe-area-inset-left, 0px));
+    right: max(20px, env(safe-area-inset-right, 0px));
+    width: auto;
+    max-height: calc(max(43dvh, 270px) - 160px);
   }
 }
 
@@ -3178,8 +3289,10 @@ kbd {
     > .toast > button:last-child {
       grid-area: 1 / 2;
       align-self: start;
-      min-width: 28px;
-      min-height: 28px;
+      min-width: 44px;
+      min-height: 44px;
+      /* A full touch target that does not make the first row taller. */
+      margin: -12px -10px -12px 0;
     }
     > .graphics-error.is-advisory {
       top: var(--play-notice-top);
@@ -3219,6 +3332,11 @@ kbd {
         max-height: calc(
           100dvh - var(--play-bottom) - var(--play-chat-height) - 64px
         );
+      }
+      /* Both use this band. The compatibility advice yields while a
+         message that may need an answer is showing. */
+      &:has(> .toast) > .graphics-error.is-advisory {
+        visibility: hidden;
       }
     }
   }
