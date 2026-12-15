@@ -1,5 +1,9 @@
 import { describe, expect, it, beforeEach, afterEach } from "vitest";
-import { ParcelTransitionController } from "../src/lib/parcel-transition";
+import {
+  PARCEL_ARRIVAL_FROM,
+  PARCEL_ARRIVAL_SECONDS,
+  ParcelTransitionController,
+} from "../src/lib/parcel-transition";
 
 type Mode = "landing" | "workspace";
 
@@ -300,5 +304,110 @@ describe("parcel transition controller", () => {
     expect(controller.hasRenderer).toBe(false);
     detach();
     expect(controller.hasRenderer).toBe(false);
+  });
+
+  it("lands an Orb opened from the planet in step with the composer", () => {
+    const controller = new ParcelTransitionController();
+    const composer = fakeComposer();
+    controller.attachRenderer();
+    controller.reset(0);
+    controller.attachUi(composer);
+    controller.setUiLayout(true);
+    composer.setMode("workspace");
+    controller.arrive();
+    controller.setUiLayout(false);
+    expect(controller.snapshot).toMatchObject({
+      progress: PARCEL_ARRIVAL_FROM,
+      target: 1,
+      settled: false,
+    });
+    const seen = new Set<number>();
+    for (let frame = 0; frame < 3; frame++) {
+      controller.step(PARCEL_ARRIVAL_SECONDS / 3 - 0.01);
+      seen.add(controller.snapshot.progress);
+    }
+    expect(seen.size).toBe(3);
+    controller.step(0.05);
+    expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+    expect(composer.style.getPropertyValue("translate")).toBe("");
+  });
+
+  it("lands from the current height when an ascent is reopened above the arrival start", () => {
+    const controller = new ParcelTransitionController();
+    controller.reset(1);
+    controller.setTarget(0);
+    // Back to planet, then reopen the same Orb while the ascent is still high.
+    let previous = 1;
+    while (controller.snapshot.progress > 0.86) {
+      previous = controller.snapshot.progress;
+      controller.step(1 / 60);
+    }
+    const reopenedAt = controller.snapshot.progress;
+    expect(reopenedAt).toBeGreaterThan(PARCEL_ARRIVAL_FROM);
+    expect(reopenedAt).toBeLessThan(previous);
+    controller.arrive();
+    expect(controller.snapshot).toMatchObject({
+      progress: reopenedAt,
+      target: 1,
+      settled: false,
+    });
+    // It never jumps back: each frame moves forward from where it was.
+    let last = reopenedAt;
+    let elapsed = 0;
+    while (controller.snapshot.progress < 1 && elapsed < 2) {
+      controller.step(1 / 60);
+      elapsed += 1 / 60;
+      expect(controller.snapshot.progress).toBeGreaterThanOrEqual(last);
+      expect(controller.snapshot.progress - last).toBeLessThan(0.02);
+      last = controller.snapshot.progress;
+    }
+    expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+    // The shorter remaining stretch takes proportionally less time.
+    expect(elapsed).toBeLessThan(PARCEL_ARRIVAL_SECONDS * 0.5);
+    // From the planet at rest it still starts at the arrival's start.
+    controller.reset(0);
+    controller.arrive();
+    expect(controller.snapshot.progress).toBe(PARCEL_ARRIVAL_FROM);
+    expect(controller.snapshot.duration).toBe(PARCEL_ARRIVAL_SECONDS);
+  });
+
+  it("plays the arrival only for an open the landing UI requested", () => {
+    const controller = new ParcelTransitionController();
+    // A reload, history step or play link never asks.
+    expect(controller.takeArrivalRequest()).toBe(false);
+    controller.requestArrival();
+    expect(controller.takeArrivalRequest()).toBe(true);
+    // The request is used once, by the next project or phase change.
+    expect(controller.takeArrivalRequest()).toBe(false);
+  });
+
+  it("cuts straight to the workspace when reduced motion is requested", () => {
+    const controller = new ParcelTransitionController();
+    controller.arrive(true);
+    expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+    controller.step(1 / 60, true);
+    expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+  });
+
+  it("holds the descent at a pinned progress only while a test probe asks", () => {
+    const probe = globalThis as { __orbsieDescentProbe?: { hold?: number } };
+    const controller = new ParcelTransitionController();
+    controller.reset(0);
+    controller.setTarget(1);
+    try {
+      probe.__orbsieDescentProbe = { hold: 0.42 };
+      for (let frame = 0; frame < 5; frame++) controller.step(1);
+      expect(controller.snapshot).toMatchObject({
+        progress: 0.42,
+        settled: false,
+      });
+      probe.__orbsieDescentProbe = {};
+      controller.step(1 / 60);
+      expect(controller.snapshot.progress).toBeGreaterThan(0.42);
+      controller.step(10);
+      expect(controller.snapshot).toMatchObject({ progress: 1, settled: true });
+    } finally {
+      delete probe.__orbsieDescentProbe;
+    }
   });
 });

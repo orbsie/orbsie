@@ -32,12 +32,11 @@ import {
   retainLandingGeometry,
 } from "../src/lib/landing-orb-resource-cache";
 import { LANDING_ORB_THEMES } from "../src/lib/landing-orb-themes";
-import { parcelFrame } from "../src/lib/parcel-transition";
+import { parcelDescentPose, parcelFrame } from "../src/lib/parcel-transition";
 import {
   LandingOrbQuality,
   maximumLandingRenderDpr,
 } from "../src/lib/render-budget";
-import { worldNavigationLandingLookTarget } from "../src/lib/world-navigation";
 
 const destination = {
   position: [6.2, 5.3, 7.9],
@@ -190,7 +189,7 @@ describe("landing orb framing", () => {
     },
   );
 
-  it("clears the lens shift into the existing parcel path and reverses to the same composition", () => {
+  it("clears the lens shift into the parcel glide and reverses to the same composition", () => {
     const width = 390;
     const height = 844;
     const camera = new THREE.PerspectiveCamera(
@@ -199,32 +198,41 @@ describe("landing orb framing", () => {
       0.1,
       250,
     );
+    // The renderers always pass the descent pose's parcel.
     const pose = (progress: number) => {
-      applyLandingOrbCamera(camera, width, height, true, progress, destination);
+      applyLandingOrbCamera(
+        camera,
+        width,
+        height,
+        true,
+        progress,
+        destination,
+        parcelDescentPose(progress, 0.06, 1.02).islandPosition,
+      );
       return camera.matrixWorld
         .toArray()
         .concat(camera.projectionMatrix.toArray());
     };
     const opening = pose(0);
+    expect(camera.view?.enabled).toBe(true);
     const halfway = pose(0.16);
-    pose(0.32);
+    const released = pose(0.32);
     expect(camera.view?.enabled).toBe(false);
-    expect(camera.position.toArray()).toEqual(
-      new THREE.Vector3(0, 1.8, 14.5)
-        .lerp(new THREE.Vector3(...destination.position), 0.32)
-        .toArray(),
-    );
-    const close = pose(0.320001);
-    expect(
-      Math.max(
-        ...close.map((value, index) => Math.abs(value - pose(0.32)[index])),
-      ),
-    ).toBeLessThan(0.0001);
+    for (const nearby of [0.319999, 0.320001]) {
+      const close = pose(nearby);
+      expect(
+        Math.max(
+          ...close.map((value, index) => Math.abs(value - released[index])),
+        ),
+      ).toBeLessThan(0.0001);
+    }
     pose(1);
-    expect(camera.position.toArray()).toEqual([...destination.position]);
-    const look = new THREE.Vector3(
-      ...worldNavigationLandingLookTarget(1, destination.target),
-    )
+    camera.position
+      .toArray()
+      .forEach((value, index) =>
+        expect(value).toBeCloseTo(destination.position[index], 12),
+      );
+    const look = new THREE.Vector3(...destination.target)
       .sub(camera.position)
       .normalize();
     expect(

@@ -1,12 +1,12 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from "three";
 import {
-  globeOffsetY,
   globeScale,
+  parcelDescentPose,
+  parcelPlanetTurn,
   smoothTransition,
   type Vec3,
 } from "./parcel-transition";
 import { ORB_DAYLIGHT } from "./landing-orb-visuals";
-import { worldNavigationLandingLookTarget } from "./world-navigation";
 
 export const ORB_PLANET_RADIUS = 3;
 export const ORB_LANDING_FOV = 43;
@@ -221,7 +221,22 @@ export function landingOrbOpeningFrame(
   };
 }
 
-/** Both renderers ease from the front-on art pose into the same parcel descent. */
+const lookScratch = new Vector3();
+const sightScratch = new Vector3();
+const viewScratch = new Vector3();
+const OPENING_SIGHT = new Vector3(0, 0, 1);
+// The camera aims at the parcel until here, then eases onto the destination.
+const PARCEL_CAMERA_RELEASE = 0.62;
+
+/**
+ * Both renderers ease from the front-on art pose into the same parcel descent.
+ *
+ * The camera glides onto the parcel, the descent pose's parcel position: it
+ * keeps the parcel on its sight line while the planet turns, swinging from
+ * the opening view (straight down onto the parcel) to the destination's
+ * viewing direction, and closes to the destination distance. Both ends are
+ * fixed: the opening frame at 0 and the destination at 1.
+ */
 export function applyLandingOrbCamera(
   camera: PerspectiveCamera,
   width: number,
@@ -229,30 +244,41 @@ export function applyLandingOrbCamera(
   hasRings: boolean | undefined,
   progress: number,
   destination: { position: Vec3; target: Vec3 },
+  parcel: Vec3 = parcelDescentPose(progress).islandPosition,
 ) {
   const opening = landingOrbOpeningFrame(width, height, hasRings);
   const ease = smoothTransition(progress, 0, 0.32);
   const openingAmount = 1 - ease;
   const original = width < 700 ? 14.5 : 10.2;
-  const previous = worldNavigationLandingLookTarget(
-    progress,
-    destination.target,
-  );
-  camera.position.set(
-    destination.position[0] * progress,
-    MathUtils.lerp(1.8 * ease, destination.position[1], progress),
-    MathUtils.lerp(
-      MathUtils.lerp(opening.distance, original, ease),
-      destination.position[2],
-      progress,
-    ),
-  );
+  const view = viewScratch
+    .set(...destination.position)
+    .sub(lookScratch.set(...destination.target));
+  const viewLength = view.length();
+  if (viewLength > 0) view.divideScalar(viewLength);
+  else view.set(0, 0, 1);
+  // The sight line turns with the planet, so the parcel is always seen at
+  // the same height above its own horizon as at the matching point of the
+  // turn, never edge-on.
+  const sight = sightScratch
+    .copy(OPENING_SIGHT)
+    .lerp(view, parcelPlanetTurn(progress));
+  // Only a destination looking straight back along +Z could cancel out.
+  if (sight.lengthSq() < 1e-12) sight.set(0, 1, 0);
+  sight.normalize();
+  const settle = smoothTransition(progress, 0, 1);
+  const approach = MathUtils.lerp(opening.distance, original, ease);
+  // At rest the camera is on +Z at the opening distance from the planet
+  // centre, which is the parcel's distance plus its height on that axis.
+  const distance = MathUtils.lerp(approach - parcel[2], viewLength, settle);
+  const anchor = lookScratch
+    .set(...parcel)
+    .lerp(
+      viewScratch.set(...destination.target),
+      smoothTransition(progress, PARCEL_CAMERA_RELEASE, 1),
+    );
+  camera.position.copy(anchor).addScaledVector(sight, distance);
   camera.up.set(0, 1, 0);
-  camera.lookAt(
-    previous[0],
-    previous[1] - 0.35 * (1 - progress) * openingAmount,
-    previous[2],
-  );
+  camera.lookAt(anchor);
   if (openingAmount > 0 && width > 0 && height > 0) {
     camera.setViewOffset(
       width,
@@ -278,15 +304,20 @@ export function landingOrbDetailOpacity(progress: number) {
 
 const projectionScratch = new Vector3();
 
+/** Screen disc of the globe; `planet` is the descent pose's centre and radius. */
 export function projectLandingOrb(
   camera: PerspectiveCamera,
   width: number,
   height: number,
   progress: number,
+  planet: { center: Vec3; radius: number } = {
+    center: [0, 0, 0],
+    radius: ORB_PLANET_RADIUS * globeScale(progress),
+  },
 ) {
-  const radius = ORB_PLANET_RADIUS * globeScale(progress);
+  const radius = planet.radius;
   const center = projectionScratch
-    .set(0, globeOffsetY(progress), 0)
+    .set(...planet.center)
     .applyMatrix4(camera.matrixWorldInverse);
   const depth = -center.z;
   center.applyMatrix4(camera.projectionMatrix);

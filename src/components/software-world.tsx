@@ -146,10 +146,17 @@ import {
 } from "@/lib/software-formation-residency";
 import { selectVisibleWorldEntityIds } from "@/lib/world-visibility";
 import {
-  globeOffsetY,
-  globeScale,
+  parcelBeaconHandoff,
+  parcelDescentPose,
+  parcelDescentProbe,
+  parcelSurfaceProfile,
+  parcelSurfaceRadius,
   parcelTransitionController,
+  parcelWorldRadius,
+  easeParcelWorldRadius,
   smoothTransition,
+  type ParcelDescentPose,
+  type ParcelSurfaceProfile,
 } from "@/lib/parcel-transition";
 import {
   WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
@@ -1759,6 +1766,39 @@ function drawOrbLandmark(
   ctx.restore();
 }
 
+const parcelSurfaceByTheme = new Map<string, ParcelSurfaceProfile>();
+
+/** The globe's relief around the parcel, shared with the WebGL pose. */
+function landingParcelSurface(theme: LandingOrbTheme) {
+  let surface = parcelSurfaceByTheme.get(theme.id);
+  if (surface === undefined) {
+    const art = landingOrbArt(theme);
+    surface = parcelSurfaceProfile(
+      (x, y, z) => sculptedOrbSurface(theme, art, x, y, z).radius,
+    );
+    parcelSurfaceByTheme.set(theme.id, surface);
+  }
+  return surface;
+}
+
+const parcelWorldRadiusByProject = new WeakMap<Project, number>();
+
+/** The world's horizontal reach, which the WebGL pose fits as well. */
+function softwareParcelWorldRadius(project: Project) {
+  let radius = parcelWorldRadiusByProject.get(project);
+  if (radius === undefined) {
+    try {
+      radius = parcelWorldRadius(
+        worldNavigationBoundsByEntity(project).values(),
+      );
+    } catch {
+      radius = 0;
+    }
+    parcelWorldRadiusByProject.set(project, radius);
+  }
+  return radius;
+}
+
 function landingPlanetSurface(theme: LandingOrbTheme) {
   if (landingPlanetTexture?.themeId === theme.id)
     return landingPlanetTexture.canvas;
@@ -1878,22 +1918,22 @@ function drawLandingRings(
   camera: THREE.PerspectiveCamera,
   width: number,
   height: number,
-  progress: number,
+  pose: ParcelDescentPose,
   angle: number,
   front: boolean,
 ) {
   const start = front ? Math.PI : 0;
-  const scale = globeScale(progress);
+  const scale = pose.planetScale;
   const cos = Math.cos(angle);
   const sin = Math.sin(angle);
-  const yOffset = globeOffsetY(progress);
+  const [centerX, centerY, centerZ] = pose.planetCenter;
   const project = (radius: number, angle: number) => {
     const [x, y, z] = landingOrbRingPoint(radius, angle);
     ringProjection
       .set(
-        (x * cos - y * sin) * scale,
-        yOffset + (x * sin + y * cos) * scale,
-        z * scale,
+        centerX + (x * cos - y * sin) * scale,
+        centerY + (x * sin + y * cos) * scale,
+        centerZ + z * scale,
       )
       .project(camera);
     return ringProjection;
@@ -1919,6 +1959,9 @@ function drawLandingRings(
   ctx.globalAlpha = alpha;
 }
 
+type SoftwareGlobeDisc = { x: number; y: number; radius: number };
+
+/** Draws the portrait globe and returns its screen disc while it shows. */
 function drawLandingPlanet(
   ctx: CanvasRenderingContext2D,
   camera: THREE.PerspectiveCamera,
@@ -1927,18 +1970,26 @@ function drawLandingPlanet(
   progress: number,
   theme: LandingOrbTheme,
   dpr: number,
-) {
+  pose: ParcelDescentPose,
+): SoftwareGlobeDisc | undefined {
   const opacity = landingOrbOpacity(progress);
-  if (opacity <= 0.001) return;
+  if (opacity <= 0.001) return undefined;
   const detail = landingOrbDetailOpacity(progress);
   const {
     x: centerX,
     y: centerY,
     radius: planetRadius,
-  } = projectLandingOrb(camera, width, height, progress);
+  } = projectLandingOrb(camera, width, height, progress, {
+    center: pose.planetCenter,
+    radius: pose.planetRadius,
+  });
+  const disc = { x: centerX, y: centerY, radius: planetRadius };
+  if (parcelDescentProbe()?.hidePlanet) return disc;
   const opening = landingOrbOpeningFrame(width, height, theme.hasRings);
   const radius = opening.radius;
-  const roll = landingOrbRoll(landingOrbMotion.time);
+  // The portrait cannot turn over like the 3D globe, but it unwinds the same
+  // idle roll so both renderers settle north-up.
+  const roll = landingOrbRoll(landingOrbMotion.time) * (1 - pose.turn);
   const portrait = landingOrbPortrait(theme.id, radius * 2 * dpr);
   const drawPortrait = (alpha: number) => {
     if (!portrait || alpha <= 0) return;
@@ -1958,12 +2009,22 @@ function drawLandingPlanet(
   if (portrait && detail === 1) {
     drawPortrait(opacity);
     ctx.restore();
-    return;
+    drawParcelBeacon(
+      ctx,
+      camera,
+      width,
+      height,
+      pose,
+      opacity,
+      disc,
+      theme.atmosphereRgb,
+    );
+    return disc;
   }
 
   if (theme.hasRings && !portrait && detail > 0) {
     ctx.globalAlpha *= detail;
-    drawLandingRings(ctx, camera, width, height, progress, roll, false);
+    drawLandingRings(ctx, camera, width, height, pose, roll, false);
     ctx.globalAlpha = opacity;
   }
   ctx.shadowColor = landingOrbRgbCss(theme.atmosphereRgb, 0.62);
@@ -2063,7 +2124,7 @@ function drawLandingPlanet(
   ctx.restore();
   if (theme.hasRings && !portrait && detail > 0) {
     ctx.globalAlpha *= detail;
-    drawLandingRings(ctx, camera, width, height, progress, roll, true);
+    drawLandingRings(ctx, camera, width, height, pose, roll, true);
     ctx.globalAlpha = opacity;
   }
 
@@ -2073,6 +2134,55 @@ function drawLandingPlanet(
   ctx.lineWidth = Math.max(1, radius * 0.009);
   ctx.stroke();
   drawPortrait(opacity * detail);
+  ctx.restore();
+  drawParcelBeacon(
+    ctx,
+    camera,
+    width,
+    height,
+    pose,
+    opacity,
+    disc,
+    theme.atmosphereRgb,
+  );
+  return disc;
+}
+
+const beaconProjection = new THREE.Vector3();
+const softwareIslandMatrix = new THREE.Matrix4();
+const islandPosition = new THREE.Vector3();
+const islandQuaternion = new THREE.Quaternion();
+const islandScale = new THREE.Vector3();
+
+/** The parcel beacon from the WebGL globe, as a glow on the disc. */
+function drawParcelBeacon(
+  ctx: CanvasRenderingContext2D,
+  camera: THREE.PerspectiveCamera,
+  width: number,
+  height: number,
+  pose: ParcelDescentPose,
+  opacity: number,
+  disc: SoftwareGlobeDisc,
+  color: LandingOrbColor,
+) {
+  const alpha = pose.beacon * opacity;
+  if (alpha <= 0.001) return;
+  beaconProjection.set(...pose.islandPosition).project(camera);
+  const x = ((1 + beaconProjection.x) * width) / 2;
+  const y = ((1 - beaconProjection.y) * height) / 2;
+  const size = Math.max(6, disc.radius * 0.16);
+  ctx.save();
+  ctx.beginPath();
+  ctx.arc(disc.x, disc.y, disc.radius, 0, Math.PI * 2);
+  ctx.clip();
+  const glow = ctx.createRadialGradient(x, y, 0, x, y, size);
+  glow.addColorStop(0, landingOrbRgbCss(color, alpha));
+  glow.addColorStop(0.16, landingOrbRgbCss(color, alpha * 0.85));
+  glow.addColorStop(0.42, landingOrbRgbCss(color, alpha * 0.22));
+  glow.addColorStop(1, landingOrbRgbCss(color, 0));
+  ctx.globalCompositeOperation = "lighter";
+  ctx.fillStyle = glow;
+  ctx.fillRect(x - size, y - size, size * 2, size * 2);
   ctx.restore();
 }
 
@@ -2103,6 +2213,7 @@ function drawScene(
   picks: PickedEntity[],
   settledWorkspace: boolean,
   landingProgress: number | undefined,
+  descentPose: ParcelDescentPose | undefined,
   landingTheme: LandingOrbTheme,
   navigation: WorldNavigationState,
   terrainCache: TerrainChunkSelectionCache,
@@ -2160,6 +2271,9 @@ function drawScene(
     navigation,
     groundVisible ? fog : undefined,
   );
+  // The globe is drawn as a flat portrait, so while it shows, the parcel's
+  // contents stay inside its disc instead of covering it.
+  let globeDisc: SoftwareGlobeDisc | undefined;
   if (landingProgress !== undefined) {
     drawLandingSpace(
       ctx,
@@ -2170,7 +2284,7 @@ function drawScene(
       project.environment.ground,
       landingTheme,
     );
-    drawLandingPlanet(
+    globeDisc = drawLandingPlanet(
       ctx,
       camera,
       width,
@@ -2178,6 +2292,7 @@ function drawScene(
       landingProgress,
       landingTheme,
       dpr,
+      descentPose ?? parcelDescentPose(landingProgress),
     );
   } else {
     if (groundVisible) ctx.fillStyle = groundFill;
@@ -2224,6 +2339,17 @@ function drawScene(
       groundFill,
     );
   picks.length = 0;
+  // During the descent the world rides the parcel pose, as in WebGL.
+  const islandMatrix = descentPose
+    ? softwareIslandMatrix.compose(
+        islandPosition.set(...descentPose.islandPosition),
+        islandQuaternion.set(...descentPose.islandQuaternion),
+        islandScale.setScalar(descentPose.islandScale),
+      )
+    : undefined;
+  const islandHidden =
+    landingProgress !== undefined &&
+    (landingProgress <= 0 || Boolean(parcelDescentProbe()?.hideIsland));
   const faces: SoftwareFace[] = [];
   const markers: SoftwareMarker[] = [];
   const decalReceivers = softwareDecalReceivers(project.entities);
@@ -2290,10 +2416,16 @@ function drawScene(
     const override = playing ? session.entityOverride(entity.id) : undefined;
     const intensity = resolvedEntityLightIntensity(entity, override);
     if (intensity <= 0) continue;
+    const lightMatrix = softwareEntityMatrix(
+      project,
+      entity,
+      time,
+      session,
+      playing,
+    );
+    if (islandMatrix) lightMatrix.premultiply(islandMatrix);
     localLights.push({
-      position: new THREE.Vector3().setFromMatrixPosition(
-        softwareEntityMatrix(project, entity, time, session, playing),
-      ),
+      position: new THREE.Vector3().setFromMatrixPosition(lightMatrix),
       color: new THREE.Color(entity.light.color),
       intensity,
       distance: entity.light.distance,
@@ -2337,6 +2469,7 @@ function drawScene(
     if (canDrawFull) fullReadyEntityIds.add(entity.id);
     const proxyOnly = proxyIds.has(entity.id) && (!entry || !canDrawFull);
     if (!entry && !bounds) continue;
+    if (islandHidden) continue;
     const matrix = softwareEntityMatrix(
       project,
       entity,
@@ -2344,6 +2477,7 @@ function drawScene(
       session,
       playing,
     );
+    if (islandMatrix) matrix.premultiply(islandMatrix);
     if (!visibleByBounds) continue;
     const completion = completionRecords.get(entity.id);
     const passesGameplayFrustum =
@@ -2432,6 +2566,12 @@ function drawScene(
         face.depth = Math.max(face.depth, receiverDepth + 0.0001);
     }
   faces.sort((left, right) => left.depth - right.depth);
+  if (globeDisc) {
+    ctx.save();
+    ctx.beginPath();
+    ctx.arc(globeDisc.x, globeDisc.y, globeDisc.radius, 0, Math.PI * 2);
+    ctx.clip();
+  }
   for (const face of faces) {
     ctx.beginPath();
     ctx.moveTo(face.points[0].x, face.points[0].y);
@@ -2530,6 +2670,14 @@ function drawScene(
       }
     }
   }
+  if (globeDisc) ctx.restore();
+  const probe = parcelDescentProbe();
+  if (probe && landingProgress !== undefined)
+    probe.software = {
+      progress: landingProgress,
+      disc: globeDisc ?? null,
+      globeOpacity: landingOrbOpacity(landingProgress),
+    };
   for (const entityId of paintedGeometryEntityIds) {
     const entity = pendingAuthoringEntities.get(entityId);
     if (!entity) continue;
@@ -3073,19 +3221,20 @@ export default function SoftwareWorld({
   useLayoutEffect(() => {
     const firstMount = !transitionInitialized.current;
     const projectChanged = previousTransitionProjectId.current !== project.id;
+    const openedFromPlanet =
+      phase === "editing" && previousPhase.current === "landing";
+    const arrivalRequested = parcelTransitionController.takeArrivalRequest();
     if (projectChanged || phase === "landing" || phase === "descending")
       navigationReadyNotified.current = false;
-    const directWorkspace =
-      phase === "editing" &&
-      previousPhase.current === "landing" &&
-      !projectChanged;
     const transition = parcelTransitionController.snapshot;
     const sameProject = landingOrbMotion.setProject(project.id, phase);
     const carryingLanding = phase === "landing" && transition.target === 0;
+    // A renderer that takes over mid-arrival (context loss) carries it on.
+    const carryingArrival = phase === "editing" && transition.target === 1;
     if (
       firstMount &&
       sameProject &&
-      (phase === "descending" || carryingLanding)
+      (phase === "descending" || carryingLanding || carryingArrival)
     )
       parcelTransitionController.setTarget(phase === "landing" ? 0 : 1);
     else if (firstMount)
@@ -3096,7 +3245,13 @@ export default function SoftwareWorld({
       projectChanged
         ? parcelTransitionController.reset(0)
         : parcelTransitionController.setTarget(0);
-    else if (projectChanged || directWorkspace)
+    else if (openedFromPlanet && arrivalRequested && !useOrb.getState().playing)
+      // An Orb the user opened from the planet lands with the end of the
+      // descent; reduced motion cuts straight to the workspace. A reload, a
+      // history step or a play link cuts straight in, so gameplay, navigation
+      // and review never wait for it.
+      parcelTransitionController.arrive(reduced());
+    else if (projectChanged || openedFromPlanet)
       parcelTransitionController.reset(phase === "descending" ? 0 : 1);
     else parcelTransitionController.setTarget(1);
     transitionInitialized.current = true;
@@ -3133,6 +3288,11 @@ export default function SoftwareWorld({
     camera.updateMatrixWorld();
     let frame = 0;
     let last = performance.now();
+    // The beacon hands the parcel over to the first seed once one arrives.
+    let beaconHandoff = 0;
+    // The world radius the parcel is fitted to, and the project it is for.
+    let worldRadius = 0;
+    let worldRadiusProjectId: string | undefined;
     let stopped = false;
     let mounted = true;
     let frameScheduled = false;
@@ -3484,6 +3644,39 @@ export default function SoftwareWorld({
           reducedMotion,
           currentPhase === "landing" && progress === 0,
         );
+        beaconHandoff = parcelBeaconHandoff(
+          beaconHandoff,
+          projectNow.entities.length > 0,
+          frameDelta,
+          reducedMotion,
+        );
+        let descentPose: ParcelDescentPose | undefined;
+        if (progress < 1) {
+          // A world at rest, or a newly opened one, fits at once; seeds
+          // streaming into a descent widen it smoothly.
+          const worldRadiusTarget = softwareParcelWorldRadius(projectNow);
+          worldRadius =
+            worldRadiusProjectId !== projectNow.id ||
+            (transition.settled && progress <= 0)
+              ? worldRadiusTarget
+              : easeParcelWorldRadius(
+                  worldRadius,
+                  worldRadiusTarget,
+                  visible ? frameDelta : 0,
+                  reducedMotion,
+                );
+          worldRadiusProjectId = projectNow.id;
+          descentPose = parcelDescentPose(
+            progress,
+            landingOrbRoll(landingOrbMotion.time),
+            parcelSurfaceRadius(
+              landingParcelSurface(landingTheme),
+              worldRadius,
+            ),
+            worldRadius,
+          );
+        } else worldRadiusProjectId = undefined;
+        if (descentPose) descentPose.beacon *= 1 - beaconHandoff;
         if (
           currentPhase === "landing" ||
           progress < 1 ||
@@ -3497,6 +3690,7 @@ export default function SoftwareWorld({
             landingTheme.hasRings,
             progress,
             landingPose,
+            descentPose?.islandPosition,
           );
           initializedScene.current = progress > 0.99;
         }
@@ -3606,9 +3800,13 @@ export default function SoftwareWorld({
           camera,
           picksRef.current,
           workspaceSettled,
-          currentPhase === "landing" || currentPhase === "descending"
+          // The reopen arrival draws the fading globe like the descent does.
+          currentPhase === "landing" ||
+            currentPhase === "descending" ||
+            progress < 1
             ? progress
             : undefined,
+          descentPose,
           landingTheme,
           activeNavigation,
           terrainCacheRef.current,

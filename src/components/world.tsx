@@ -273,12 +273,16 @@ import {
   publishGameplayObservation,
 } from "@/lib/gameplay-observation";
 import {
-  globeOffsetY,
-  globeScale,
-  parcelFrame,
-  patchBlend,
+  parcelBeaconHandoff,
+  parcelDescentPose,
+  parcelDescentProbe,
+  parcelSurfaceProfile,
+  parcelSurfaceRadius,
   parcelTransitionController,
+  parcelWorldRadius,
+  easeParcelWorldRadius,
   smoothTransition,
+  type ParcelDescentPose,
 } from "@/lib/parcel-transition";
 import {
   landingPlanetGeometry,
@@ -965,21 +969,66 @@ class WorkspaceLightState {
   }
 }
 
-// The visible globe is the theme art turned by the landing roll about the
-// view axis, for every parcel frame: group·mesh = R(Z, roll)·art. Building it
-// in the art's own orientation keeps the meshes independent of the project,
-// so a submit never rebuilds or re-poses them.
-const PLANET_ROLL_AXIS = new THREE.Vector3(0, 0, 1);
+/**
+ * Whether the built globe may stay resident (hidden) in the workspace: on a
+ * device that reports at least 4 GB, or, where the browser reports no memory
+ * (Safari, Firefox), only on a desktop-class device with a fine pointer.
+ * Phones and tablets release it, as WebGL context loss is likeliest there.
+ */
+function keepLandingPlanetWarm() {
+  if (typeof navigator === "undefined") return false;
+  const memory = (navigator as Navigator & { deviceMemory?: number })
+    .deviceMemory;
+  if (typeof memory === "number" && Number.isFinite(memory)) return memory >= 4;
+  return (
+    typeof window !== "undefined" &&
+    typeof window.matchMedia === "function" &&
+    window.matchMedia("(pointer: fine)").matches
+  );
+}
+
+// The visible globe is the theme art posed by parcelDescentPose for every
+// project: group·mesh = Q(progress, roll)·art. Building it in the art's own
+// orientation keeps the meshes independent of the project, so a submit never
+// rebuilds them. The parcel is the art's front point, where the beacon sits.
 const PLANET_ART_FRAME = new THREE.Quaternion();
+let parcelBeaconTexture: THREE.Texture | undefined;
+
+function parcelBeaconMap() {
+  if (parcelBeaconTexture) return parcelBeaconTexture;
+  const size = 64;
+  const canvas = document.createElement("canvas");
+  canvas.width = canvas.height = size;
+  const context = canvas.getContext("2d");
+  if (context) {
+    const glow = context.createRadialGradient(
+      size / 2,
+      size / 2,
+      0,
+      size / 2,
+      size / 2,
+      size / 2,
+    );
+    glow.addColorStop(0, "rgba(255, 255, 255, 1)");
+    glow.addColorStop(0.16, "rgba(255, 255, 255, 0.85)");
+    glow.addColorStop(0.42, "rgba(255, 255, 255, 0.22)");
+    glow.addColorStop(1, "rgba(255, 255, 255, 0)");
+    context.fillStyle = glow;
+    context.fillRect(0, 0, size, size);
+  }
+  parcelBeaconTexture = new THREE.CanvasTexture(canvas);
+  parcelBeaconTexture.colorSpace = THREE.SRGBColorSpace;
+  return parcelBeaconTexture;
+}
 
 function Planet({
   progress,
-  spin,
+  pose,
   theme,
   tier,
 }: {
   progress: React.RefObject<number>;
-  spin: React.RefObject<number>;
+  pose: React.RefObject<ParcelDescentPose>;
   theme: LandingOrbTheme;
   tier: LandingOrbTier;
 }) {
@@ -1000,6 +1049,9 @@ function Planet({
     () => (theme.hasRings ? createOrbRingShadow() : undefined),
     [theme.hasRings],
   );
+  const beacon = useRef<THREE.Sprite>(null);
+  const beaconMaterial = useRef<THREE.SpriteMaterial>(null);
+  const beaconMap = useMemo(() => parcelBeaconMap(), []);
   const cloudSpin = useMemo(() => new THREE.Quaternion(), []);
   const cloudAxis = useMemo(() => new THREE.Vector3(0, 1, 0), []);
   const atmosphereUniforms = useMemo(
@@ -1093,20 +1145,19 @@ function Planet({
     if (!group.current) return;
     const p = progress.current;
     const opacity = landingOrbOpacity(p);
-    group.current.visible = opacity > 0;
+    group.current.visible = opacity > 0 && !parcelDescentProbe()?.hidePlanet;
     if (!group.current.visible) return;
 
     // Let the smaller silhouettes recede while the planet still hides its
     // back face. The globe then fades through its existing atmospheric rim.
     detailOpacity.current = landingOrbDetailOpacity(p);
-    const scale = globeScale(p);
-    const offsetY = globeOffsetY(p);
+    const posed = pose.current;
     if (rings.current) rings.current.visible = detailOpacity.current > 0;
     if (rings.current?.visible) {
       for (let index = 0; index < ringUniforms.length; index++) {
         ringUniforms[index].visibility.value = detailOpacity.current;
-        ringUniforms[index].planetCenter.value.set(0, offsetY, 0);
-        ringUniforms[index].planetRadius.value = ORB_PLANET_RADIUS * scale;
+        ringUniforms[index].planetCenter.value.set(...posed.planetCenter);
+        ringUniforms[index].planetRadius.value = posed.planetRadius;
       }
     }
     if (cloudsMesh.current && art?.clouds) {
@@ -1127,9 +1178,14 @@ function Planet({
     accent?.update(landingOrbMotion.time);
     if (atmosphere.current)
       atmosphere.current.uniforms.visibility.value = opacity * light.atmosphere;
-    group.current.quaternion.setFromAxisAngle(PLANET_ROLL_AXIS, spin.current);
-    group.current.scale.setScalar(scale);
-    group.current.position.y = offsetY;
+    group.current.quaternion.set(...posed.planetQuaternion);
+    group.current.scale.setScalar(posed.planetScale);
+    group.current.position.set(...posed.planetCenter);
+    if (beacon.current && beaconMaterial.current) {
+      beacon.current.visible = posed.beacon > 0;
+      beacon.current.position.z = ORB_PLANET_RADIUS * posed.surface * 1.012;
+      beaconMaterial.current.opacity = posed.beacon * opacity;
+    }
     if (rings.current && ringShadow) {
       rings.current.updateWorldMatrix(true, false);
       ringShadow.update(rings.current.matrixWorld, sun, detailOpacity.current);
@@ -1213,6 +1269,24 @@ function Planet({
           envIntensity={light.environment}
         />
       )}
+      {/* The parcel beacon marks the landing site until its seeds take over. */}
+      <sprite
+        ref={beacon}
+        visible={false}
+        position={[0, 0, ORB_PLANET_RADIUS * 1.012]}
+        scale={0.95}
+        renderOrder={-1}
+      >
+        <spriteMaterial
+          ref={beaconMaterial}
+          map={beaconMap}
+          color={theme.atmosphere}
+          blending={THREE.AdditiveBlending}
+          transparent
+          depthWrite={false}
+          opacity={0}
+        />
+      </sprite>
       {theme.hasRings && (
         <group ref={rings} rotation={[...ORB_RING_ROTATION]}>
           {ORB_RING_BANDS.map(([inner, outer], index) => (
@@ -5104,29 +5178,33 @@ const Scene = memo(function Scene({
   );
   const renderOrigin = useRef<RenderOriginVec3>(ZERO_RENDER_ORIGIN);
   const initialized = useRef(false);
-  const frame = useMemo(() => parcelFrame(projectId), [projectId]);
-  const alignment = useMemo(
-    () =>
-      new THREE.Quaternion().setFromUnitVectors(
-        new THREE.Vector3(...frame.normal),
-        new THREE.Vector3(0, 0, 1),
-      ),
-    [frame],
+  // The globe's relief around the parcel, so seeds rest on the surface.
+  const parcelSurface = useMemo(() => {
+    const art = landingOrbArt(landingTheme);
+    return parcelSurfaceProfile(
+      (x, y, z) => sculptedOrbSurface(landingTheme, art, x, y, z).radius,
+    );
+  }, [landingTheme]);
+  // The world's horizontal reach; a wide world is fitted onto the parcel.
+  const worldRadiusTarget = useMemo(
+    () => parcelWorldRadius(boundsByEntity.values()),
+    [boundsByEntity],
   );
-  const spinQuaternion = useMemo(() => new THREE.Quaternion(), []);
-  const surfaceOrientation = useMemo(() => new THREE.Quaternion(), []);
-  const flatQuaternion = useMemo(() => new THREE.Quaternion(), []);
-  const localNormal = useMemo(
-    () => new THREE.Vector3(...frame.normal),
-    [frame],
-  );
-  const surfaceNormal = useMemo(() => new THREE.Vector3(), []);
-  const surfaceEast = useMemo(() => new THREE.Vector3(), []);
-  const surfaceZ = useMemo(() => new THREE.Vector3(), []);
-  const surfacePosition = useMemo(() => new THREE.Vector3(), []);
-  const patchQuaternion = useMemo(() => new THREE.Quaternion(), []);
-  const tangentMatrix = useMemo(() => new THREE.Matrix4(), []);
-  const origin = useMemo(() => new THREE.Vector3(), []);
+  const worldRadius = useRef(worldRadiusTarget);
+  const worldRadiusProject = useRef(projectId);
+  // Scene computes one descent pose per frame; Planet reads it afterwards.
+  const descentPose = useRef<ParcelDescentPose>(parcelDescentPose(0));
+  // The beacon hands the parcel over to the first seed once one arrives.
+  const beaconHandoff = useRef(0);
+  // Once built, the globe stays mounted (hidden) in the workspace, so 'Back
+  // to planet' and the reopen arrival start from warm GPU textures and
+  // programs instead of rebuilding them on the first frame. Phones, tablets
+  // and devices that report little memory release it instead; a direct open
+  // never builds it.
+  const [planetBuilt, setPlanetBuilt] = useState(phase !== "editing");
+  if (phase !== "editing" && !planetBuilt) setPlanetBuilt(true);
+  const [planetKeptWarm] = useState(keepLandingPlanetWarm);
+  const planetMounted = phase !== "editing" || (planetBuilt && planetKeptWarm);
   const navigationReadyNotified = useRef(false);
   const initializedScene = useRef(false);
   const previousProjectId = useRef(projectId);
@@ -5134,17 +5212,18 @@ const Scene = memo(function Scene({
   useLayoutEffect(() => {
     const firstMount = !initializedScene.current;
     const projectChanged = previousProjectId.current !== projectId;
-    const directWorkspace =
-      phase === "editing" &&
-      previousPhase.current === "landing" &&
-      !projectChanged;
+    const openedFromPlanet =
+      phase === "editing" && previousPhase.current === "landing";
+    const arrivalRequested = parcelTransitionController.takeArrivalRequest();
     const transition = parcelTransitionController.snapshot;
     const sameProject = landingOrbMotion.setProject(projectId, phase);
     const carryingLanding = phase === "landing" && transition.target === 0;
+    // A renderer that takes over mid-arrival (context loss) carries it on.
+    const carryingArrival = phase === "editing" && transition.target === 1;
     if (
       firstMount &&
       sameProject &&
-      (phase === "descending" || carryingLanding)
+      (phase === "descending" || carryingLanding || carryingArrival)
     )
       parcelTransitionController.setTarget(phase === "landing" ? 0 : 1);
     else if (firstMount)
@@ -5155,7 +5234,13 @@ const Scene = memo(function Scene({
       projectChanged
         ? parcelTransitionController.reset(0)
         : parcelTransitionController.setTarget(0);
-    else if (projectChanged || directWorkspace)
+    else if (openedFromPlanet && arrivalRequested && !useOrb.getState().playing)
+      // An Orb the user opened from the planet lands with the end of the
+      // descent; reduced motion cuts straight to the workspace. A reload, a
+      // history step or a play link cuts straight in, so gameplay, navigation
+      // and review never wait for it.
+      parcelTransitionController.arrive(reduced());
+    else if (projectChanged || openedFromPlanet)
       parcelTransitionController.reset(phase === "descending" ? 0 : 1);
     else parcelTransitionController.setTarget(1);
     initializedScene.current = true;
@@ -5236,8 +5321,10 @@ const Scene = memo(function Scene({
       navigationRaycaster.near = camera.near;
       navigationRaycaster.far = camera.far;
       navigationRaycaster.setFromCamera(navigationNdc, camera);
+      // Hidden top-level groups, such as the globe kept warm in the
+      // workspace, are never hits, so they are not intersected at all.
       const intersections = navigationRaycaster.intersectObjects(
-        scene.children,
+        scene.children.filter((object) => object.visible),
         true,
       );
       const nearestRelevant = intersections.find((intersection) => {
@@ -5550,6 +5637,32 @@ const Scene = memo(function Scene({
     progress.current = snapshot.progress;
     spin.current = landingOrbRoll(landingOrbMotion.time);
     const t = progress.current;
+    // A world at rest, or a newly opened one, fits at once; seeds streaming
+    // into a descent widen it smoothly.
+    worldRadius.current =
+      worldRadiusProject.current !== projectId ||
+      (snapshot.settled && (t <= 0 || t >= 1))
+        ? worldRadiusTarget
+        : easeParcelWorldRadius(
+            worldRadius.current,
+            worldRadiusTarget,
+            visible ? dt : 0,
+            reducedMotion,
+          );
+    worldRadiusProject.current = projectId;
+    const pose = (descentPose.current = parcelDescentPose(
+      t,
+      spin.current,
+      parcelSurfaceRadius(parcelSurface, worldRadius.current),
+      worldRadius.current,
+    ));
+    beaconHandoff.current = parcelBeaconHandoff(
+      beaconHandoff.current,
+      entities.length > 0,
+      dt,
+      reducedMotion,
+    );
+    pose.beacon *= 1 - beaconHandoff.current;
     if (
       camera instanceof THREE.PerspectiveCamera &&
       (phase === "landing" ||
@@ -5568,6 +5681,7 @@ const Scene = memo(function Scene({
         landingTheme.hasRings,
         t,
         landingPose,
+        pose.islandPosition,
       );
       initialized.current = t > 0.99;
     }
@@ -5733,27 +5847,48 @@ const Scene = memo(function Scene({
       });
     }
     if (island.current) {
-      const blend = patchBlend(t);
-      spinQuaternion.setFromAxisAngle(
-        localNormal,
-        frame.spinPhase + snapshot.spin,
-      );
-      surfaceOrientation.copy(alignment).multiply(spinQuaternion);
-      surfaceNormal.set(...frame.normal).applyQuaternion(surfaceOrientation);
-      surfaceEast.set(...frame.east).applyQuaternion(surfaceOrientation);
-      surfaceZ.copy(surfaceEast).cross(surfaceNormal).normalize();
-      tangentMatrix.makeBasis(surfaceEast, surfaceNormal, surfaceZ);
-      patchQuaternion.setFromRotationMatrix(tangentMatrix);
-      island.current.visible = blend > 0.001 || phase !== "landing";
-      surfacePosition.copy(surfaceNormal).multiplyScalar(3 * globeScale(t));
-      surfacePosition.y += globeOffsetY(t);
-      island.current.position.lerpVectors(surfacePosition, origin, blend);
-      island.current.quaternion.slerpQuaternions(
-        patchQuaternion,
-        flatQuaternion,
-        blend,
-      );
-      island.current.scale.setScalar(Math.max(0.001, blend));
+      // The parcel rests on the turning planet, tilted only about +X, then
+      // grows into the flat workspace once the globe has faded.
+      island.current.visible =
+        (t > 0 || phase !== "landing") && !parcelDescentProbe()?.hideIsland;
+      island.current.position.set(...pose.islandPosition);
+      island.current.quaternion.set(...pose.islandQuaternion);
+      island.current.scale.setScalar(pose.islandScale);
+    }
+    const probe = parcelDescentProbe();
+    if (probe) {
+      island.current?.updateMatrixWorld();
+      camera.updateMatrixWorld();
+      const reach =
+        Math.hypot(
+          pose.islandPosition[0] - pose.planetCenter[0],
+          pose.islandPosition[1] - pose.planetCenter[1],
+          pose.islandPosition[2] - pose.planetCenter[2],
+        ) /
+        (pose.planetRadius * pose.surface);
+      probe.webgl = {
+        progress: t,
+        planet: {
+          center: pose.planetCenter,
+          radius: pose.planetRadius,
+          opacity: landingOrbOpacity(t),
+        },
+        islandOutsideGlobe: reach >= 1 - 1e-6,
+        island: {
+          position: pose.islandPosition,
+          quaternion: pose.islandQuaternion,
+          scale: pose.islandScale,
+        },
+        camera: {
+          position: camera.position.toArray(),
+          projectionView: new THREE.Matrix4()
+            .multiplyMatrices(
+              camera.projectionMatrix,
+              camera.matrixWorldInverse,
+            )
+            .toArray(),
+        },
+      };
     }
     if (playViewActive)
       gameplayVisibility.ready = updateGameplayRenderVisibility(
@@ -5802,7 +5937,9 @@ const Scene = memo(function Scene({
           args={[lighting.fogColor, ...worldFogRange(navigation.distance)]}
         />
       )}
-      {phase !== "editing" && (
+      {/* The stars stay mounted (hidden) in the workspace, so 'Back to
+          planet' does not rebuild them on its first frame. */}
+      <group visible={phase !== "editing"}>
         <Stars
           radius={80}
           depth={50}
@@ -5812,7 +5949,7 @@ const Scene = memo(function Scene({
           fade
           speed={0}
         />
-      )}
+      </group>
       <LandingSceneLights
         progress={progress}
         theme={landingTheme}
@@ -5820,10 +5957,10 @@ const Scene = memo(function Scene({
         workspace={lighting}
         focus={cameraFocus}
       />
-      {phase !== "editing" && (
+      {planetMounted && (
         <Planet
           progress={progress}
-          spin={spin}
+          pose={descentPose}
           theme={landingTheme}
           tier={orbTier}
         />
