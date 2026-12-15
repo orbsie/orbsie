@@ -1,0 +1,497 @@
+{
+  "input": {
+    "before": {
+      "version": 1,
+      "seed": 42,
+      "environment": {
+        "sky": "#dceee9",
+        "ground": "#91b977",
+        "water": "#59bdbb"
+      },
+      "id": "5f0d4b8e-2c1a-4e57-9d3b-7a6e1c2f9b01",
+      "title": "Round trip island",
+      "revision": 1,
+      "entities": [
+        {
+          "id": "tree-0",
+          "label": "Friendly tree",
+          "position": [-4.5, 0, 1],
+          "color": "#6d9d58",
+          "scale": [1.25, 1.35, 1.25],
+          "geometry": {
+            "kind": "tree",
+            "detail": "refined"
+          },
+          "behavior": {
+            "type": "static"
+          },
+          "stage": "ready"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "A floating island"
+        }
+      ]
+    },
+    "after": {
+      "version": 1,
+      "seed": 42,
+      "environment": {
+        "sky": "#dceee9",
+        "ground": "#91b977",
+        "water": "#59bdbb"
+      },
+      "id": "5f0d4b8e-2c1a-4e57-9d3b-7a6e1c2f9b01",
+      "title": "Round trip island",
+      "revision": 2,
+      "entities": [
+        {
+          "id": "tree-0",
+          "label": "Friendly tree",
+          "position": [-4.5, 0, 1],
+          "color": "#6d9d58",
+          "scale": [1.25, 1.35, 1.25],
+          "geometry": {
+            "kind": "tree",
+            "detail": "refined"
+          },
+          "behavior": {
+            "type": "static"
+          },
+          "stage": "ready"
+        },
+        {
+          "id": "tree-1",
+          "label": "Little tree",
+          "position": [4, 0, 3],
+          "color": "#8fb866",
+          "scale": [1, 1, 1],
+          "geometry": {
+            "kind": "tree",
+            "detail": "refined"
+          },
+          "behavior": {
+            "type": "static"
+          },
+          "stage": "ready"
+        },
+        {
+          "id": "pond",
+          "label": "Quiet pond",
+          "position": [-3, 0.04, -3],
+          "color": "#7bced0",
+          "scale": [1.6, 1, 1.25],
+          "geometry": {
+            "kind": "pond",
+            "detail": "refined"
+          },
+          "behavior": {
+            "type": "static"
+          },
+          "stage": "ready"
+        }
+      ],
+      "messages": [
+        {
+          "role": "user",
+          "text": "A floating island"
+        },
+        {
+          "role": "assistant",
+          "text": "Your island is alive!"
+        }
+      ]
+    },
+    "other": {
+      "version": 1,
+      "seed": 42,
+      "environment": {
+        "sky": "#dceee9",
+        "ground": "#91b977",
+        "water": "#59bdbb"
+      },
+      "id": "9a3e7c21-6b4d-4f08-8e15-2d7b9c0a4f02",
+      "title": "Another world",
+      "revision": 4,
+      "entities": [
+        {
+          "id": "tree-1",
+          "label": "Little tree",
+          "position": [4, 0, 3],
+          "color": "#8fb866",
+          "scale": [1, 1, 1],
+          "geometry": {
+            "kind": "tree",
+            "detail": "refined"
+          },
+          "behavior": {
+            "type": "static"
+          },
+          "stage": "ready"
+        }
+      ],
+      "messages": []
+    }
+  },
+  "savedAt": 1765432100000,
+  "records": {
+    "orbsie-library": {
+      "9a3e7c21-6b4d-4f08-8e15-2d7b9c0a4f02": {
+        "version": 1,
+        "seed": 42,
+        "environment": {
+          "sky": "#dceee9",
+          "ground": "#91b977",
+          "water": "#59bdbb"
+        },
+        "id": "9a3e7c21-6b4d-4f08-8e15-2d7b9c0a4f02",
+        "title": "Another world",
+        "revision": 4,
+        "entities": [
+          {
+            "id": "tree-1",
+            "label": "Little tree",
+            "position": [4, 0, 3],
+            "color": "#8fb866",
+            "scale": [1, 1, 1],
+            "geometry": {
+              "kind": "tree",
+              "detail": "refined"
+            },
+            "behavior": {
+              "type": "static"
+            },
+            "stage": "ready"
+          }
+        ],
+        "messages": []
+      },
+      "5f0d4b8e-2c1a-4e57-9d3b-7a6e1c2f9b01": {
+        "version": 1,
+        "id": "5f0d4b8e-2c1a-4e57-9d3b-7a6e1c2f9b01",
+        "title": "Round trip island",
+        "seed": 42,
+        "revision": 2,
+        "entities": [
+          {
+            "id": "tree-0",
+            "label": "Friendly tree",
+            "position": [-4.5, 0, 1],
+            "scale": [1.25, 1.35, 1.25],
+            "color": "#6d9d58",
+            "geometry": {
+              "kind": "tree",
+              "detail": "refined"
+            },
+            "behavior": {
+              "type": "static"
+            },
+            "stage": "ready"
+          },
+          {
+            "id": "tree-1",
+            "label": "Little tree",
+            "position": [4, 0, 3],
+            "scale": [1, 1, 1],
+            "color": "#8fb866",
+            "geometry": {
+              "kind": "tree",
+              "detail": "refined"
+            },
+            "behavior": {
+              "type": "static"
+            },
+            "stage": "ready"
+          },
+          {
+            "id": "pond",
+            "label": "Quiet pond",
+            "position": [-3, 0.04, -3],
+            "scale": [1.6, 1, 1.25],
+            "color": "#7bced0",
+            "geometry": {
+              "kind": "pond",
+              "detail": "refined"
+            },
+            "behavior": {
+              "type": "static"
+            },
+            "stage": "ready"
+          }
+        ],
+        "environment": {
+          "sky": "#dceee9",
+          "ground": "#91b977",
+          "water": "#59bdbb"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "text": "A floating island"
+          },
+          {
+            "role": "assistant",
+            "text": "Your island is alive!"
+          }
+        ]
+      }
+    },
+    "orbsie-history": {
+      "9a3e7c21-6b4d-4f08-8e15-2d7b9c0a4f02": {
+        "project": {
+          "version": 1,
+          "seed": 42,
+          "environment": {
+            "sky": "#dceee9",
+            "ground": "#91b977",
+            "water": "#59bdbb"
+          },
+          "id": "9a3e7c21-6b4d-4f08-8e15-2d7b9c0a4f02",
+          "title": "Another world",
+          "revision": 4,
+          "entities": [
+            {
+              "id": "tree-1",
+              "label": "Little tree",
+              "position": [4, 0, 3],
+              "color": "#8fb866",
+              "scale": [1, 1, 1],
+              "geometry": {
+                "kind": "tree",
+                "detail": "refined"
+              },
+              "behavior": {
+                "type": "static"
+              },
+              "stage": "ready"
+            }
+          ],
+          "messages": []
+        },
+        "history": [],
+        "future": []
+      },
+      "5f0d4b8e-2c1a-4e57-9d3b-7a6e1c2f9b01": {
+        "project": {
+          "version": 1,
+          "id": "5f0d4b8e-2c1a-4e57-9d3b-7a6e1c2f9b01",
+          "title": "Round trip island",
+          "seed": 42,
+          "revision": 2,
+          "entities": [
+            {
+              "id": "tree-0",
+              "label": "Friendly tree",
+              "position": [-4.5, 0, 1],
+              "scale": [1.25, 1.35, 1.25],
+              "color": "#6d9d58",
+              "geometry": {
+                "kind": "tree",
+                "detail": "refined"
+              },
+              "behavior": {
+                "type": "static"
+              },
+              "stage": "ready"
+            },
+            {
+              "id": "tree-1",
+              "label": "Little tree",
+              "position": [4, 0, 3],
+              "scale": [1, 1, 1],
+              "color": "#8fb866",
+              "geometry": {
+                "kind": "tree",
+                "detail": "refined"
+              },
+              "behavior": {
+                "type": "static"
+              },
+              "stage": "ready"
+            },
+            {
+              "id": "pond",
+              "label": "Quiet pond",
+              "position": [-3, 0.04, -3],
+              "scale": [1.6, 1, 1.25],
+              "color": "#7bced0",
+              "geometry": {
+                "kind": "pond",
+                "detail": "refined"
+              },
+              "behavior": {
+                "type": "static"
+              },
+              "stage": "ready"
+            }
+          ],
+          "environment": {
+            "sky": "#dceee9",
+            "ground": "#91b977",
+            "water": "#59bdbb"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "text": "A floating island"
+            },
+            {
+              "role": "assistant",
+              "text": "Your island is alive!"
+            }
+          ]
+        },
+        "history": [
+          {
+            "version": 1,
+            "id": "5f0d4b8e-2c1a-4e57-9d3b-7a6e1c2f9b01",
+            "title": "Round trip island",
+            "seed": 42,
+            "revision": 1,
+            "entities": [
+              {
+                "id": "tree-0",
+                "label": "Friendly tree",
+                "position": [-4.5, 0, 1],
+                "scale": [1.25, 1.35, 1.25],
+                "color": "#6d9d58",
+                "geometry": {
+                  "kind": "tree",
+                  "detail": "refined"
+                },
+                "behavior": {
+                  "type": "static"
+                },
+                "stage": "ready"
+              }
+            ],
+            "environment": {
+              "sky": "#dceee9",
+              "ground": "#91b977",
+              "water": "#59bdbb"
+            },
+            "messages": [
+              {
+                "role": "user",
+                "text": "A floating island"
+              }
+            ]
+          }
+        ],
+        "future": []
+      }
+    },
+    "orbsie-draft": {
+      "project": {
+        "version": 1,
+        "id": "5f0d4b8e-2c1a-4e57-9d3b-7a6e1c2f9b01",
+        "title": "Round trip island",
+        "seed": 42,
+        "revision": 2,
+        "entities": [
+          {
+            "id": "tree-0",
+            "label": "Friendly tree",
+            "position": [-4.5, 0, 1],
+            "scale": [1.25, 1.35, 1.25],
+            "color": "#6d9d58",
+            "geometry": {
+              "kind": "tree",
+              "detail": "refined"
+            },
+            "behavior": {
+              "type": "static"
+            },
+            "stage": "ready"
+          },
+          {
+            "id": "tree-1",
+            "label": "Little tree",
+            "position": [4, 0, 3],
+            "scale": [1, 1, 1],
+            "color": "#8fb866",
+            "geometry": {
+              "kind": "tree",
+              "detail": "refined"
+            },
+            "behavior": {
+              "type": "static"
+            },
+            "stage": "ready"
+          },
+          {
+            "id": "pond",
+            "label": "Quiet pond",
+            "position": [-3, 0.04, -3],
+            "scale": [1.6, 1, 1.25],
+            "color": "#7bced0",
+            "geometry": {
+              "kind": "pond",
+              "detail": "refined"
+            },
+            "behavior": {
+              "type": "static"
+            },
+            "stage": "ready"
+          }
+        ],
+        "environment": {
+          "sky": "#dceee9",
+          "ground": "#91b977",
+          "water": "#59bdbb"
+        },
+        "messages": [
+          {
+            "role": "user",
+            "text": "A floating island"
+          },
+          {
+            "role": "assistant",
+            "text": "Your island is alive!"
+          }
+        ]
+      },
+      "history": [
+        {
+          "version": 1,
+          "id": "5f0d4b8e-2c1a-4e57-9d3b-7a6e1c2f9b01",
+          "title": "Round trip island",
+          "seed": 42,
+          "revision": 1,
+          "entities": [
+            {
+              "id": "tree-0",
+              "label": "Friendly tree",
+              "position": [-4.5, 0, 1],
+              "scale": [1.25, 1.35, 1.25],
+              "color": "#6d9d58",
+              "geometry": {
+                "kind": "tree",
+                "detail": "refined"
+              },
+              "behavior": {
+                "type": "static"
+              },
+              "stage": "ready"
+            }
+          ],
+          "environment": {
+            "sky": "#dceee9",
+            "ground": "#91b977",
+            "water": "#59bdbb"
+          },
+          "messages": [
+            {
+              "role": "user",
+              "text": "A floating island"
+            }
+          ]
+        }
+      ],
+      "future": [],
+      "savedAt": 1765432100000
+    }
+  }
+}

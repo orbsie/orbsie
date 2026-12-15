@@ -1721,6 +1721,13 @@ let activeReviewActivity:
       clear: () => void;
     }
   | undefined;
+/**
+ * A run whose build is saved and whose completion shows after the next
+ * frame. `complete` shows it now; it returns false when the run is no longer
+ * current, so there is nothing to complete.
+ */
+let finalizingRun:
+  { controller: AbortController; complete: () => boolean } | undefined;
 
 const AUTHORING_RUN_HEADER = "X-Orbsie-Authoring-Run-Id";
 const REVIEW_IMAGE_HEADER = "X-Orbsie-Review-Image-Supported";
@@ -2434,6 +2441,10 @@ export const useOrb = create<State>((setState, getState) => ({
     const current = getState();
     // A settled run can still be finishing local checkpoint bookkeeping.
     if (!active || !current.building) return;
+    // The build is already saved and only waiting a frame to show it, so
+    // Stop shows it now rather than marking a finished world as stopped.
+    if (finalizingRun?.controller === active && finalizingRun.complete())
+      return;
     const run = activeAuthoringRun;
     const keepVersion = mode === "use-version";
     if (
@@ -4931,8 +4942,12 @@ export const useOrb = create<State>((setState, getState) => ({
         !previewOnly &&
         command.type === "commit_revision" &&
         !holdsBuildCheckpoint()
-      )
+      ) {
         await getState().save();
+        // Records that waited for the save apply after the next frame, not
+        // in the task that completes it.
+        await yieldToNextFrame();
+      }
       return !signal.aborted && active === controller;
     };
     const currentAt = (revision?: number) =>
@@ -5323,10 +5338,6 @@ export const useOrb = create<State>((setState, getState) => ({
           cloudSyncFailed = true;
         }
       }
-      markExperience(project.id, "generationComplete", experienceToken);
-      finishRunExperience(
-        kind === "failed" || cloudSyncFailed ? "error" : "success",
-      );
       const savedReview = getState().interruptedReviewContinuation;
       const pendingExtendedReview =
         reviewIncomplete &&
@@ -5339,48 +5350,91 @@ export const useOrb = create<State>((setState, getState) => ({
         await removePersistedInterruptedReviewContinuation(project.id);
         if (!currentAt(finalizedRevision)) return;
       }
-      setState({
-        reviewContinuation:
-          continuationIssue !== undefined && continuationRevision !== undefined
-            ? {
-                projectId: project.id,
-                revision: continuationRevision,
-                issue: continuationIssue,
-              }
-            : undefined,
-        interruptedReviewContinuation: pendingExtendedReview,
-      });
-      publishActivity(
-        cloudSyncFailed ? "failed" : kind,
-        cloudSyncFailed ? cloudSyncCopy : message,
-        getState().project.revision,
-      );
-      setState({
-        building: false,
-        awaitingCheckedBuild: undefined,
-        ...((checkpointsRequested ||
-          getState().checkedBuild?.id === project.id) &&
-          hasCheckedGameplay(baseline) && { checkedBuild: baseline }),
-        ...(cloudSyncFailed ? { error: cloudSyncCopy } : {}),
-        notice:
-          backgroundReviewStatus === "active"
-            ? "Refinement is continuing in the background."
-            : backgroundReviewStatus === "ready"
-              ? "A finished review is ready to restore."
-              : recovery
-                ? "Your draft is saved on this device."
-                : getState().ruleRestartCount !== ruleRestartsBeforeGeneration
-                  ? GAME_RULES_RESTART_NOTICE
-                  : "Your world is saved on this device.",
-        generationRecovery: recovery,
-        modelingFeedback: undefined,
-      });
-      diagnostic.terminal(
-        cloudSyncFailed
-          ? { reason: "completion-record-failure", failureCode: "unknown" }
-          : { reason: "completed" },
-      );
-      settleWithoutRenderer();
+      const finalizedCurrent = () =>
+        currentAt(finalizedRevision) && getState().project === finalizedProject;
+      // The run's outcome goes into the diagnostics once.
+      let terminalRecorded = false;
+      const recordTerminal = () => {
+        if (terminalRecorded) return;
+        terminalRecorded = true;
+        diagnostic.terminal(
+          cloudSyncFailed
+            ? { reason: "completion-record-failure", failureCode: "unknown" }
+            : { reason: "completed" },
+        );
+      };
+      // Shows the finished build. It waits for nothing, so Stop can call it.
+      let completed = false;
+      const complete = () => {
+        if (completed) return true;
+        if (!finalizedCurrent()) return false;
+        completed = true;
+        markExperience(project.id, "generationComplete", experienceToken);
+        finishRunExperience(
+          kind === "failed" || cloudSyncFailed ? "error" : "success",
+        );
+        setState({
+          reviewContinuation:
+            continuationIssue !== undefined &&
+            continuationRevision !== undefined
+              ? {
+                  projectId: project.id,
+                  revision: continuationRevision,
+                  issue: continuationIssue,
+                }
+              : undefined,
+          interruptedReviewContinuation: pendingExtendedReview,
+        });
+        publishActivity(
+          cloudSyncFailed ? "failed" : kind,
+          cloudSyncFailed ? cloudSyncCopy : message,
+          getState().project.revision,
+        );
+        const finished = baseline;
+        setState({
+          building: false,
+          awaitingCheckedBuild: undefined,
+          ...(finished &&
+            (checkpointsRequested ||
+              getState().checkedBuild?.id === project.id) &&
+            hasCheckedGameplay(finished) && { checkedBuild: finished }),
+          ...(cloudSyncFailed ? { error: cloudSyncCopy } : {}),
+          notice:
+            backgroundReviewStatus === "active"
+              ? "Refinement is continuing in the background."
+              : backgroundReviewStatus === "ready"
+                ? "A finished review is ready to restore."
+                : recovery
+                  ? "Your draft is saved on this device."
+                  : getState().ruleRestartCount !== ruleRestartsBeforeGeneration
+                    ? GAME_RULES_RESTART_NOTICE
+                    : "Your world is saved on this device.",
+          generationRecovery: recovery,
+          modelingFeedback: undefined,
+        });
+        recordTerminal();
+        settleWithoutRenderer();
+        return true;
+      };
+      // The save's task ends with its small `saved` commit. After the next
+      // frame the outcome is recorded (its validation is the costly part),
+      // and after the one after that the finished build shows, each in a
+      // task of its own: neither lengthens the save's completion, and they
+      // do not add up in one task. The world is saved by now, so Stop in
+      // these frames shows it at once.
+      const finalizing = { controller, complete };
+      finalizingRun = finalizing;
+      try {
+        await yieldToNextFrame();
+        if (!completed) {
+          if (!finalizedCurrent()) return;
+          recordTerminal();
+          await yieldToNextFrame();
+        }
+      } finally {
+        if (finalizingRun === finalizing) finalizingRun = undefined;
+      }
+      if (!complete()) return;
       return !cloudSyncFailed &&
         kind === "completed" &&
         currentAt(finalizedRevision) &&
