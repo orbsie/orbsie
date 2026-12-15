@@ -7,8 +7,12 @@
  *   (within 0.01 m) and the score unchanged;
  * - a context the browser never restores is rebuilt after the page has been
  *   visible for 1.5 s;
- * - repeated losses (two failed restores within 60 s) end in the software
- *   renderer with interruption copy that is honest and retryable.
+ * - losses after a restore that worked (more than 10 s on a visible page) and
+ *   losses while the page is hidden (backgrounding) always restore, however
+ *   many arrive within a minute;
+ * - only two failed restores within 60 s (the rebuilt context lost again
+ *   within 10 s while visible) end in the software renderer, with
+ *   interruption copy that is honest and retryable.
  * The page never claims that WebGL "could not initialize".
  *
  * TEST_URL defaults to http://127.0.0.1:3035. Evidence goes to
@@ -247,6 +251,40 @@ async function waitForRebuiltWebGL(page, sinceMs) {
   return handle.jsonValue();
 }
 
+/** Simulates backgrounding: the app reads document.visibilityState. */
+function setPageVisibility(page, visible) {
+  return page.evaluate((show) => {
+    if (show) {
+      delete document.visibilityState;
+      delete document.hidden;
+    } else {
+      Object.defineProperty(document, "visibilityState", {
+        configurable: true,
+        get: () => "hidden",
+      });
+      Object.defineProperty(document, "hidden", {
+        configurable: true,
+        get: () => true,
+      });
+    }
+    document.dispatchEvent(new Event("visibilitychange"));
+    return performance.now();
+  }, visible);
+}
+
+/** Play continues as it was before the first loss: same place, same score. */
+async function assertPlayKept(page, before, label) {
+  const after = await observe(page);
+  assert.equal(after.renderer, "webgl", `${label}: WebGL is back`);
+  assert.equal(after.playing, true, `${label}: still playing`);
+  assert.ok(
+    distance(before.position, after.position) <= 0.01,
+    `${label}: the avatar stays where it was`,
+  );
+  assert.deepEqual(after.scoreIds, before.scoreIds, `${label}: score kept`);
+  return after;
+}
+
 function distance(a, b) {
   return Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
 }
@@ -287,20 +325,46 @@ async function scenario(label, options) {
     assert.equal(after.gameScore, before.gameScore);
     assert.equal(after.playing, true);
 
-    // 2. The browser never restores it: rebuild once visible for 1.5 s.
+    // 2. That restore worked: once it has run visibly for more than 10 s, a
+    // new loss the browser never restores is rebuilt again, after 1.5 s.
+    await page.waitForTimeout(10_500);
     const stuck = await loseContext(page, null);
     assert.ok(stuck.ok);
     run.unrestoredRebuiltAfterMs = Math.round(
       await waitForRebuiltWebGL(page, stuck.at),
     );
-    const afterUnrestored = await observe(page);
-    run.afterUnrestored = afterUnrestored;
-    assert.ok(distance(before.position, afterUnrestored.position) <= 0.01);
-    assert.deepEqual(afterUnrestored.scoreIds, before.scoreIds);
+    run.afterUnrestored = await assertPlayKept(page, before, "unrestored");
 
-    // 3. A third interruption inside 60 s means two restores failed.
-    const third = await loseContext(page, 100);
-    assert.ok(third.ok);
+    // 3. Backgrounding soon after: the loss arrives while hidden. Nothing is
+    // rebuilt until the page is shown, and it is not a failed restore,
+    // although this is the third loss within a minute.
+    await page.waitForTimeout(2_000);
+    await setPageVisibility(page, false);
+    const background = await loseContext(page, null);
+    assert.ok(background.ok);
+    await page.waitForTimeout(2_500);
+    assert.equal(
+      await page.locator("[data-webgl-restoring]").count(),
+      1,
+      "a hidden page waits to rebuild",
+    );
+    const shownAt = await setPageVisibility(page, true);
+    run.backgroundRebuiltAfterShownMs = Math.round(
+      await waitForRebuiltWebGL(page, shownAt),
+    );
+    run.afterBackground = await assertPlayKept(page, before, "background");
+    run.interruptionsWithinAMinuteThatRestored = 3;
+
+    // 4. Two failed restores: the rebuilt context is lost again within
+    // seconds on a visible page, twice. The first still restores.
+    const firstFailed = await loseContext(page, 100);
+    assert.ok(firstFailed.ok);
+    run.firstFailedRestoreRebuiltAfterMs = Math.round(
+      await waitForRebuiltWebGL(page, firstFailed.at),
+    );
+    await assertPlayKept(page, before, "first failed restore");
+    const secondFailed = await loseContext(page, 100);
+    assert.ok(secondFailed.ok);
     await page.locator(".software-world").waitFor({ timeout: 10_000 });
     const summary = page.locator(".graphics-guidance details summary");
     if (await summary.count()) await summary.first().click();

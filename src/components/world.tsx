@@ -5541,37 +5541,44 @@ export default function World({
     [attempt, clearNavigationGestures, countdownHud, onRendererFallback],
   );
   /** A lost context, or a rebuilt renderer that failed to start. */
-  const interruptContext = useCallback(() => {
-    if (
-      attemptRef.current !== attempt ||
-      failedAttemptRef.current === attempt ||
-      lostAttemptRef.current === attempt
-    )
-      return;
-    lostAttemptRef.current = attempt;
-    // Capture play before anything else runs; a renderer that never started
-    // keeps the capture from the interruption before it.
-    const capture = playResumeSourceRef.current?.();
-    if (capture) playResumeRef.current = capture;
-    clearNavigationGestures();
-    setNavigationReady(false);
-    if (contextRecovery.interrupt(performance.now()) === "fallback") {
-      fallBack(webglInterruptedMessage);
-      return;
-    }
-    setContextRestore((current) => ({
-      ...(current.token === rendererRetryToken
-        ? current
-        : { token: rendererRetryToken, generation: 0 }),
-      lost: true,
-    }));
-  }, [
-    attempt,
-    clearNavigationGestures,
-    contextRecovery,
-    fallBack,
-    rendererRetryToken,
-  ]);
+  const interruptContext = useCallback(
+    (cause: "lost" | "failed-start" = "lost") => {
+      if (
+        attemptRef.current !== attempt ||
+        failedAttemptRef.current === attempt ||
+        lostAttemptRef.current === attempt
+      )
+        return;
+      lostAttemptRef.current = attempt;
+      // Capture play before anything else runs; a renderer that never started
+      // keeps the capture from the interruption before it.
+      const capture = playResumeSourceRef.current?.();
+      if (capture) playResumeRef.current = capture;
+      clearNavigationGestures();
+      setNavigationReady(false);
+      const decision = contextRecovery.interrupt(performance.now(), {
+        failedStart: cause === "failed-start",
+        hidden: document.visibilityState === "hidden",
+      });
+      if (decision === "fallback") {
+        fallBack(webglInterruptedMessage);
+        return;
+      }
+      setContextRestore((current) => ({
+        ...(current.token === rendererRetryToken
+          ? current
+          : { token: rendererRetryToken, generation: 0 }),
+        lost: true,
+      }));
+    },
+    [
+      attempt,
+      clearNavigationGestures,
+      contextRecovery,
+      fallBack,
+      rendererRetryToken,
+    ],
+  );
   const restoreContext = useCallback(() => {
     if (
       attemptRef.current !== attempt ||
@@ -5600,7 +5607,7 @@ export default function World({
         return;
       // A rebuilt renderer that cannot start counts as a failed restore.
       if (restoringContext) {
-        interruptContext();
+        interruptContext("failed-start");
         return;
       }
       fallBack(message);
@@ -5626,6 +5633,17 @@ export default function World({
       document.removeEventListener("visibilitychange", schedule);
     };
   }, [attempt, currentRestore.lost, restoreContext]);
+  // A rebuild that lasts until the page is hidden worked; the loss that
+  // backgrounding brings next is not a failed restore.
+  useEffect(() => {
+    const changed = () =>
+      contextRecovery.visibilityChanged(
+        performance.now(),
+        document.visibilityState === "visible",
+      );
+    document.addEventListener("visibilitychange", changed);
+    return () => document.removeEventListener("visibilitychange", changed);
+  }, [contextRecovery]);
   const notifyPrimaryFailureRef = useRef(notifyPrimaryFailure);
   notifyPrimaryFailureRef.current = notifyPrimaryFailure;
   const notifySoftwareFailure = (message: string) => {
@@ -5754,6 +5772,11 @@ export default function World({
           fallback={<CanvasFallback />}
           onCreated={({ gl }) => {
             gl.domElement.dataset.landingOrbTheme = landingTheme.id;
+            if (attemptRef.current === attempt)
+              contextRecovery.rendererStarted(
+                performance.now(),
+                document.visibilityState === "visible",
+              );
             notifyRendererReady("webgl");
           }}
           onPointerMissed={(event) => {
