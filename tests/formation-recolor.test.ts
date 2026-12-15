@@ -6,6 +6,7 @@ import {
 } from "../src/lib/geometry";
 import { restartFormationInPlace } from "../src/lib/formation-morph";
 import {
+  cachedProceduralGeometrySource,
   clearProceduralGeometryCache,
   instantiateProceduralGeometry,
   instantiateProceduralParticles,
@@ -16,9 +17,23 @@ import {
   recolorProceduralInstance,
 } from "../src/lib/procedural-geometry-cache";
 import {
+  completedFormationShape,
   formationRecipeIdentity,
   formationRecipeShape,
 } from "../src/lib/formation-completion";
+import {
+  formationRecolorSource,
+  type FormationRecolorBuild,
+  type FormationRecolorTarget,
+} from "../src/lib/formation-recolor";
+import {
+  holdFormationBuffers,
+  releaseFormationBuffers,
+} from "../src/lib/formation-shared-buffers";
+import {
+  formationPointBudget,
+  formationWorldArea,
+} from "../src/lib/formation-particles";
 import {
   selectFormationResidencyPresentation,
   type FormationResidencyPresentationCandidate,
@@ -152,6 +167,192 @@ describe("restarting a formation's morph in place", () => {
   });
 });
 
+describe("deciding to recolor the shape on screen in place", () => {
+  const maxPoints = (entity: Entity) =>
+    formationPointBudget(
+      formationWorldArea(
+        proceduralGeometrySource(entity.geometry).area,
+        entity.scale,
+      ),
+    );
+  function displayed(
+    entity: Entity,
+    overrides?: Partial<FormationRecolorBuild>,
+  ) {
+    return {
+      procedural: {
+        source: new WeakRef(proceduralGeometrySource(entity.geometry)),
+        maxPoints: maxPoints(entity),
+        ...overrides,
+      },
+      disposed: false,
+    };
+  }
+  const target = (
+    entity: Entity,
+    overrides?: Partial<FormationRecolorTarget>,
+  ): FormationRecolorTarget => ({
+    geometry: entity.geometry,
+    scale: entity.scale,
+    surfaced: false,
+    ...overrides,
+  });
+
+  it("recolors a live procedural shape whose new recipe changes only colour", () => {
+    const before = lamp("#d77fa1");
+    const after = recolored(before, "#2468bd");
+    expect(formationRecolorSource(displayed(before), target(after))).toBe(
+      proceduralGeometrySource(before.geometry),
+    );
+    // The same colour again (an equal recipe in a new object) too.
+    expect(
+      formationRecolorSource(displayed(before), target(lamp("#d77fa1"))),
+    ).toBe(proceduralGeometrySource(before.geometry));
+  });
+
+  it("prepares a new shape for every other change", () => {
+    const before = lamp("#d77fa1");
+    const after = recolored(before, "#2468bd");
+    const shown = displayed(before);
+    const cases: [string, ReturnType<typeof formationRecolorSource>][] = [
+      [
+        "no procedural build",
+        formationRecolorSource({ disposed: false }, target(after)),
+      ],
+      [
+        "a released resource",
+        formationRecolorSource({ ...shown, disposed: true }, target(after)),
+      ],
+      [
+        "surface maps",
+        formationRecolorSource(shown, target(after, { surfaced: true })),
+      ],
+      [
+        "a model",
+        formationRecolorSource(
+          shown,
+          target(after, {
+            geometry: {
+              kind: "asset",
+              assetId: "tree-oak",
+            } as Entity["geometry"],
+          }),
+        ),
+      ],
+      [
+        "a generated model",
+        formationRecolorSource(
+          shown,
+          target(after, {
+            geometry: { kind: "generated" } as unknown as Entity["geometry"],
+          }),
+        ),
+      ],
+      [
+        "another shape",
+        formationRecolorSource(shown, target(lamp("#2468bd", undefined, 2))),
+      ],
+      // Grown past the sampled particle budget.
+      [
+        "another particle budget",
+        formationRecolorSource(shown, target(after, { scale: [9, 9, 9] })),
+      ],
+      [
+        "a build the cache dropped",
+        formationRecolorSource(shown, target(after), () => undefined),
+      ],
+      [
+        "a build replaced in the cache",
+        formationRecolorSource(shown, target(after), (key) => ({
+          ...cachedProceduralGeometrySource(key)!,
+        })),
+      ],
+      [
+        "a build already collected",
+        formationRecolorSource(
+          displayed(before, {
+            source: { deref: () => undefined } as unknown as WeakRef<never>,
+          }),
+          target(after),
+        ),
+      ],
+    ];
+    expect(
+      cases.filter(([, source]) => source !== undefined).map(([name]) => name),
+    ).toEqual([]);
+    // The shape on screen is still eligible, so each case was the refusal.
+    expect(formationRecolorSource(shown, target(after))).toBeDefined();
+  });
+
+  it("refuses a build once the cache has evicted it", () => {
+    const before = lamp("#d77fa1");
+    const shown = displayed(before);
+    clearProceduralGeometryCache();
+    expect(
+      formationRecolorSource(shown, target(recolored(before, "#2468bd"))),
+    ).toBeUndefined();
+  });
+});
+
+describe("a completed shape across colour changes", () => {
+  const current = { recipeIdentity: "lamp:blue", shape: "lamp" };
+
+  it("is the current recipe's shape when that recipe completed", () => {
+    expect(
+      completedFormationShape("lamp:blue", current, undefined, undefined),
+    ).toBe("lamp");
+  });
+
+  it("is the shape the last committed recipe completed, while only its colour changed", () => {
+    expect(
+      completedFormationShape(
+        "lamp:pink",
+        current,
+        { recipeIdentity: "lamp:pink", shape: "lamp" },
+        undefined,
+      ),
+    ).toBe("lamp");
+    expect(
+      completedFormationShape(
+        "tall-lamp:pink",
+        current,
+        { recipeIdentity: "tall-lamp:pink", shape: "tall-lamp" },
+        undefined,
+      ),
+    ).toBeUndefined();
+  });
+
+  it("carries a shape completed before over later colour changes, and drops it for a new shape", () => {
+    expect(completedFormationShape(undefined, current, undefined, "lamp")).toBe(
+      "lamp",
+    );
+    expect(
+      completedFormationShape(undefined, current, undefined, "tall-lamp"),
+    ).toBeUndefined();
+    expect(
+      completedFormationShape(undefined, current, undefined, undefined),
+    ).toBeUndefined();
+  });
+});
+
+describe("buffers shared by a recolored successor", () => {
+  it("are freed once, by the last of their holders, in either order", () => {
+    for (const order of [
+      ["predecessor", "successor"],
+      ["successor", "predecessor"],
+    ]) {
+      const shared = holdFormationBuffers();
+      expect(holdFormationBuffers(shared)).toBe(shared);
+      expect(order.map(() => releaseFormationBuffers(shared))).toEqual([
+        false,
+        true,
+      ]);
+      // A stray extra release never frees them again.
+      expect(releaseFormationBuffers(shared)).toBe(false);
+    }
+  });
+});
+
 describe("a material-only change", () => {
   it("keeps the shape: same build, same shape identity, new recipe identity", () => {
     const before = lamp("#d77fa1");
@@ -165,12 +366,33 @@ describe("a material-only change", () => {
     expect(formationRecipeIdentity(after)).not.toBe(
       formationRecipeIdentity(before),
     );
-    expect(formationRecipeShape(formationRecipeIdentity(after))).toBe(
-      formationRecipeShape(formationRecipeIdentity(before)),
-    );
+    expect(formationRecipeShape(after)).toBe(formationRecipeShape(before));
     const taller = lamp("#d77fa1", undefined, 2);
-    expect(formationRecipeShape(formationRecipeIdentity(taller))).not.toBe(
-      formationRecipeShape(formationRecipeIdentity(before)),
+    expect(formationRecipeShape(taller)).not.toBe(formationRecipeShape(before));
+    // A surface is part of the shape.
+    expect(
+      formationRecipeShape({ ...before, surface: { kind: "x" } } as never),
+    ).not.toBe(formationRecipeShape(before));
+  });
+
+  it("keeps a short shape key, however large the recipe", () => {
+    const big = lamp("#d77fa1");
+    const parts = Array.from({ length: 32 }, (_, index) => ({
+      shape: "box",
+      position: [index * 0.1, 0, 0],
+      scale: [0.1, 0.1, 0.1],
+      rotation: [0, 0, 0],
+      color: "#5a5f6b",
+    }));
+    const recipe = { ...big, geometry: { ...big.geometry!, parts } } as Entity;
+    expect(formationRecipeIdentity(recipe).length).toBeGreaterThan(2000);
+    expect(formationRecipeShape(recipe).length).toBeLessThan(24);
+    expect(formationRecipeShape(recipe)).toBe(
+      formationRecipeShape(recolored(recipe, "#2468bd")),
+    );
+    // An equal recipe in new objects has the same shape key.
+    expect(formationRecipeShape(structuredClone(recipe))).toBe(
+      formationRecipeShape(recipe),
     );
   });
 

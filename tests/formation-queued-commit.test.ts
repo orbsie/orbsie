@@ -11,9 +11,27 @@ type RaceResult = {
   pending: number;
 };
 
+type RecolorScenario = "replace" | "unmount" | "supersede";
+
+type RecolorResult = {
+  log: string[];
+  /** Resources React committed after they were released. */
+  committedAfterRelease: string[];
+  /** How many times each buffer was freed. */
+  freed: Record<string, number>;
+  /** Buffers freed while a mounted formation still drew them. */
+  freedWhileDrawn: string[];
+  shownBeforeUnmount: string;
+  pending: number;
+};
+
 declare global {
   interface Window {
     formationRace: (commit: boolean) => Promise<RaceResult>;
+    formationRecolor: (
+      scenario: RecolorScenario,
+      legacy?: boolean,
+    ) => Promise<RecolorResult>;
   }
 }
 
@@ -36,6 +54,10 @@ import {
   FormationPreparationQueue,
   formationPreparationHost,
 } from "./src/lib/formation-preparation";
+import {
+  holdFormationBuffers,
+  releaseFormationBuffers,
+} from "./src/lib/formation-shared-buffers";
 
 extend({ Group: THREE.Group });
 
@@ -173,6 +195,180 @@ window.formationRace = async (commit) => {
     pending: queue.pending,
   };
 };
+
+/**
+ * A recolor in place, as Formation does it: a new colour for the shape on
+ * screen is written into that shape's buffers, and a successor resource
+ * that draws the same buffers takes over. Both hold the buffers
+ * (formation-shared-buffers); the successor is registered and cleaned up
+ * like a prepared shape. With "legacy", the first version instead: the
+ * predecessor is marked released and the successor is not registered.
+ */
+window.formationRecolor = async (scenario, legacy = false) => {
+  const log = [];
+  const committedAfterRelease = [];
+  const freed = {};
+  const freedWhileDrawn = [];
+  let drawn;
+  let nextBuffers = 0;
+  const release = (resource) => {
+    if (resource === EMPTY || resource.disposed) return;
+    resource.disposed = true;
+    log.push("release " + resource.id);
+    if (!releaseFormationBuffers(resource.buffers)) return;
+    const id = resource.buffers.id;
+    freed[id] = (freed[id] ?? 0) + 1;
+    log.push("free " + id);
+    if (drawn === resource.buffers) freedWhileDrawn.push(id);
+  };
+  const store = create(() => ({ shape: 0, color: 0, visible: true }));
+  let drain;
+  const queue = new FormationPreparationQueue({
+    ...formationPreparationHost,
+    requestDrain: (next) => (drain = next),
+  });
+  let shown = EMPTY.id;
+  let afterRecolor;
+
+  function Shape() {
+    const shape = store((state) => state.shape);
+    const color = store((state) => state.color);
+    const [resource, setResource] = useState(EMPTY);
+    const active = useRef(resource);
+    const mounted = useRef(false);
+    const allocations = useRef(new Set());
+    useLayoutEffect(() => {
+      for (const allocation of allocations.current) {
+        if (allocation.committed) continue;
+        allocation.cancelled = true;
+        allocations.current.delete(allocation);
+        release(allocation.resource);
+      }
+      let prepared;
+      const id = "s" + shape + "c" + color;
+      const register = (next) => {
+        const allocation = { resource: next, cancelled: false, committed: false };
+        prepared = allocation;
+        allocations.current.add(allocation);
+        setResource((current) => (allocation.cancelled ? current : next));
+      };
+      const prepare = () => {
+        const buffers = holdFormationBuffers();
+        buffers.id = "b" + nextBuffers++;
+        log.push("prepare " + id + " on " + buffers.id);
+        register({ id, shape, buffers, disposed: false });
+      };
+      const recolorInPlace = () => {
+        const displayed = active.current;
+        if (
+          displayed === EMPTY ||
+          displayed.disposed ||
+          displayed.shape !== shape
+        )
+          return false;
+        log.push("recolor " + displayed.id + " as " + id);
+        if (legacy) {
+          displayed.disposed = true;
+          const next = { id, shape, buffers: displayed.buffers, disposed: false };
+          setResource(next);
+        } else
+          register({
+            id,
+            shape,
+            buffers: holdFormationBuffers(displayed.buffers),
+            disposed: false,
+          });
+        const after = afterRecolor;
+        afterRecolor = undefined;
+        after?.();
+        return true;
+      };
+      let cancel;
+      if (active.current === EMPTY) prepare();
+      else if (!recolorInPlace()) cancel = queue.enqueue(() => prepare());
+      return () => {
+        cancel?.();
+        if (!prepared) return;
+        prepared.cancelled = true;
+        allocations.current.delete(prepared);
+        if (!prepared.committed) release(prepared.resource);
+      };
+    }, [shape, color]);
+    useLayoutEffect(() => {
+      active.current = resource;
+      shown = resource.id;
+      drawn = resource === EMPTY ? undefined : resource.buffers;
+      if (resource === EMPTY) return;
+      log.push("commit " + resource.id);
+      if (resource.disposed) committedAfterRelease.push(resource.id);
+      for (const allocation of allocations.current)
+        if (allocation.resource === resource) {
+          allocation.committed = true;
+          break;
+        }
+    }, [resource]);
+    useLayoutEffect(
+      () => () => {
+        drawn = undefined;
+      },
+      [],
+    );
+    useEffect(() => {
+      mounted.current = true;
+      return () => {
+        mounted.current = false;
+        queueMicrotask(() => {
+          if (!mounted.current || active.current !== resource) release(resource);
+        });
+      };
+    }, [resource]);
+    return <group name={resource.id} />;
+  }
+
+  function World() {
+    const visible = store((state) => state.visible);
+    return visible ? <Shape /> : null;
+  }
+
+  const canvas = document.createElement("canvas");
+  document.body.append(canvas);
+  const reactRoot = createRoot(canvas);
+  await reactRoot.configure({ frameloop: "never" });
+  reactRoot.render(<World />);
+  await settle();
+  if (scenario === "unmount")
+    // The world drops the formation in the same flush that would commit
+    // its recolored successor.
+    afterRecolor = () => store.setState({ visible: false });
+  if (scenario === "supersede")
+    // Another colour arrives before the recolored successor commits.
+    afterRecolor = () => store.setState({ color: 2 });
+  store.setState({ color: 1 });
+  await settle();
+  if (scenario === "replace") {
+    // A new shape replaces the recolored one through the queue.
+    store.setState({ shape: 1 });
+    await settle();
+    while (drain) {
+      const next = drain;
+      drain = undefined;
+      next();
+      await settle();
+    }
+  }
+  const shownBeforeUnmount = shown;
+  reactRoot.unmount();
+  await settle();
+  canvas.remove();
+  return {
+    log,
+    committedAfterRelease,
+    freed,
+    freedWhileDrawn,
+    shownBeforeUnmount,
+    pending: queue.pending,
+  };
+};
 `;
 
 async function bundleFixture() {
@@ -255,6 +451,80 @@ describe("queued formation shapes in a browser", () => {
     expect(result.log.indexOf("dispose r1")).toBeGreaterThan(
       result.log.indexOf("commit r2"),
     );
+    expect(pageErrors).toEqual([]);
+  }, 30000);
+
+  it("frees recolored buffers once, after the shape that replaces them commits", async () => {
+    const result = await page.evaluate(() =>
+      window.formationRecolor("replace"),
+    );
+    expect(result.log).toEqual([
+      "prepare s0c0 on b0",
+      "commit s0c0",
+      "recolor s0c0 as s0c1",
+      "commit s0c1",
+      // The predecessor lets go; the recolored successor still draws b0.
+      "release s0c0",
+      "prepare s1c1 on b1",
+      "commit s1c1",
+      "release s0c1",
+      "free b0",
+      "release s1c1",
+      "free b1",
+    ]);
+    expect(result.freed).toEqual({ b0: 1, b1: 1 });
+    expect(result.freedWhileDrawn).toEqual([]);
+    expect(result.committedAfterRelease).toEqual([]);
+    expect(result.shownBeforeUnmount).toBe("s1c1");
+    expect(result.pending).toBe(0);
+    expect(pageErrors).toEqual([]);
+  }, 30000);
+
+  it("frees the buffers of a recolor whose formation unmounts before it commits", async () => {
+    const result = await page.evaluate(() =>
+      window.formationRecolor("unmount"),
+    );
+    expect(result.log).toEqual([
+      "prepare s0c0 on b0",
+      "commit s0c0",
+      "recolor s0c0 as s0c1",
+      // Never committed: the effect's cleanup releases it, and the shape on
+      // screen frees the buffers when it unmounts.
+      "release s0c1",
+      "release s0c0",
+      "free b0",
+    ]);
+    expect(result.freed).toEqual({ b0: 1 });
+    expect(result.freedWhileDrawn).toEqual([]);
+    expect(result.committedAfterRelease).toEqual([]);
+    expect(result.shownBeforeUnmount).toBe("s0c0");
+    expect(pageErrors).toEqual([]);
+  }, 30000);
+
+  it("would leak those buffers if the successor were not registered", async () => {
+    // Documents what registering the successor closes: the first version
+    // marked the predecessor released at hand-off and never registered the
+    // successor, so neither could free the buffers.
+    const result = await page.evaluate(() =>
+      window.formationRecolor("unmount", true),
+    );
+    expect(result.log).toContain("recolor s0c0 as s0c1");
+    expect(result.freed).toEqual({});
+  }, 30000);
+
+  it("keeps recolored buffers while a second recolor supersedes the first in one flush", async () => {
+    const result = await page.evaluate(() =>
+      window.formationRecolor("supersede"),
+    );
+    expect(result.freed).toEqual({ b0: 1 });
+    expect(result.freedWhileDrawn).toEqual([]);
+    expect(result.log.at(-1)).toBe("free b0");
+    expect(result.shownBeforeUnmount).toBe("s0c2");
+    // As with a shape prepared inside the effect, React commits the first
+    // successor after the re-run's cleanup released it. Its buffers stay
+    // held by the shape on screen and the second successor, so nothing it
+    // draws is freed.
+    expect(result.committedAfterRelease).toEqual(["s0c1"]);
     expect(pageErrors).toEqual([]);
   }, 30000);
 });

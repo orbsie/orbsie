@@ -204,6 +204,21 @@ export function proceduralGeometrySource(
   return source;
 }
 
+/**
+ * The cached build for a key, refreshed as recently used, or undefined once
+ * the cache has dropped it. Never builds one.
+ */
+export function cachedProceduralGeometrySource(
+  key: string,
+): ProceduralGeometrySource | undefined {
+  const cached = sources.get(key);
+  if (cached) {
+    sources.delete(key);
+    sources.set(key, cached);
+  }
+  return cached;
+}
+
 /** Linear vertex colors per slot, matching entityGeometry's own colors. */
 function slotPalette(
   source: ProceduralGeometrySource,
