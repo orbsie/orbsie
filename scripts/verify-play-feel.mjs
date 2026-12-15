@@ -40,6 +40,9 @@ const VIEWPORTS = {
 };
 // Only the canvas is measured: overlays are hidden and the page behind the
 // transparent sky turns black, so near-white pixels come from the scene.
+// Confetti under the win card is then excluded by the card's own box, and
+// full-page (composited) captures of the same frames are kept as evidence.
+const CANVAS_ONLY_ID = "play-feel-canvas-only";
 const CANVAS_ONLY = `
   html, body { background: #000 !important; }
   body * { visibility: hidden !important; }
@@ -53,7 +56,7 @@ const report = {
   fixture: "modern",
   liveProviderCalls: 0,
   method:
-    "Playwright fake clock paused during measurement: 50 ms of game time per capture. Canvas-only screenshots. Pickup: near-white pixels (all channels >= 235) inside a radius of the cue's projected screen point that were not near-white in the last frame before the pickup. Win: net gain of near-white or warm/violet confetti pixels around the win point.",
+    "Playwright fake clock paused during measurement: 50 ms of game time per capture. Canvas-only screenshots. Pickup: near-white pixels (all channels >= 235) inside a radius of the cue's projected screen point that were not near-white in the last frame before the pickup. Win: net gain of near-white or warm/violet confetti pixels around the win point; 'visible' counts only those outside the win card's box in the same frame (full-page captures of those frames are kept as evidence).",
   runs: {},
 };
 
@@ -226,14 +229,23 @@ function brightAround(frame, point, radius, base) {
   };
 }
 
+const inside = (rect, x, y) =>
+  rect !== null &&
+  x >= rect[0] &&
+  x < rect[0] + rect[2] &&
+  y >= rect[1] &&
+  y < rect[1] + rect[3];
+
 /**
  * Pixels within `radius` of `point` that look like confetti: warm or violet
  * colored, or near-white. Returned separately, since the reduced-motion
- * glint is white and must come with no colored pieces.
+ * glint is white and must come with no colored pieces. `uncovered` counts
+ * both kinds outside the `card` box, where a player can see them.
  */
-function confettiAround(frame, point, radius) {
+function confettiAround(frame, point, radius, card = null) {
   let colored = 0;
   let white = 0;
+  let uncovered = 0;
   const x0 = Math.max(0, Math.floor(point[0] - radius));
   const x1 = Math.min(frame.width - 1, Math.ceil(point[0] + radius));
   const y0 = Math.max(0, Math.floor(point[1] - radius));
@@ -246,8 +258,10 @@ function confettiAround(frame, point, radius) {
       if (r >= BRIGHT && g >= BRIGHT && b >= BRIGHT) white += 1;
       else if (Math.max(r, b) >= 190 && (r - g >= 30 || b - g >= 30))
         colored += 1;
+      else continue;
+      if (!inside(card, x, y)) uncovered += 1;
     }
-  return { colored, white };
+  return { colored, white, uncovered };
 }
 
 /** Largest shift of a bounding box from the first one, in pixels. */
@@ -265,24 +279,53 @@ const step = (page, ms = STEP_MS) => page.clock.runFor(ms);
 const fakeNow = (page) => page.evaluate(() => performance.now());
 const winCardRect = (page) =>
   page.evaluate(() => {
-    const element = document.querySelector(".win-card");
+    const element = document.querySelector(
+      '.win-card, [aria-labelledby="play-result-title"]',
+    );
     if (!element) return null;
     const { x, y, width, height } = element.getBoundingClientRect();
     return [x, y, width, height].map(Math.round);
   });
 
-/** Capture `duration` ms of 50 ms frames after a cue spawned at `atMs`. */
-async function follow(page, atMs, duration, sample, keep, dir, name) {
+/** Show overlays again for a full-page capture of the paused frame. */
+const setCanvasOnly = (page, on) =>
+  page.evaluate(
+    ([id, on]) => {
+      const style = document.getElementById(id);
+      if (style) style.media = on ? "all" : "not all";
+    },
+    [CANVAS_ONLY_ID, on],
+  );
+
+/**
+ * Capture `duration` ms of 50 ms frames after a cue spawned at `atMs`. Kept
+ * frames are saved as canvas-only captures and, with `composited`, also as
+ * full-page captures with every overlay in place.
+ */
+async function follow(
+  page,
+  atMs,
+  duration,
+  sample,
+  keep,
+  dir,
+  name,
+  composited = false,
+) {
   const frames = [];
   for (let index = 0; ; index++) {
     const frame = await canvasFrame(page);
     const ms = Math.round((await fakeNow(page)) - atMs);
     frames.push({ ms, ...(await sample(frame)) });
-    if (keep.includes(index))
-      await writeFile(
-        `${dir}/${name}-${String(ms).padStart(4, "0")}ms.png`,
-        frame.png,
-      );
+    if (keep.includes(index)) {
+      const at = String(ms).padStart(4, "0");
+      await writeFile(`${dir}/${name}-${at}ms.png`, frame.png);
+      if (composited) {
+        await setCanvasOnly(page, false);
+        await page.screenshot({ path: `${dir}/${name}-${at}ms-page.png` });
+        await setCanvasOnly(page, true);
+      }
+    }
     if (ms >= duration) return frames;
     await step(page);
   }
@@ -304,7 +347,8 @@ async function feel(name, { mobile = false, reducedMotion = false } = {}) {
       return created.length === 1 && created[0] <= playClickedAt + 1;
     });
     const radius = mobile ? 110 : 150;
-    await page.addStyleTag({ content: CANVAS_ONLY });
+    const canvasOnly = await page.addStyleTag({ content: CANVAS_ONLY });
+    await canvasOnly.evaluate((style, id) => (style.id = id), CANVAS_ONLY_ID);
     // From here on game time only moves in 50 ms steps.
     await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 100);
     await step(page, 200);
@@ -359,17 +403,25 @@ async function feel(name, { mobile = false, reducedMotion = false } = {}) {
       if (win) {
         await page.keyboard.up("w");
         const base = previous;
-        const before = confettiAround(base, win.screen, radius * 2.5);
         const frames = await follow(
           page,
           win.atMs,
           1400,
           async (current) => {
-            const after = confettiAround(current, win.screen, radius * 2.5);
+            const card = await winCardRect(page);
+            const before = confettiAround(base, win.screen, radius * 2.5, card);
+            const after = confettiAround(
+              current,
+              win.screen,
+              radius * 2.5,
+              card,
+            );
             return {
-              card: await winCardRect(page),
+              card,
               confetti:
                 after.colored + after.white - before.colored - before.white,
+              // The part of that burst the win card does not cover.
+              visible: after.uncovered - before.uncovered,
               colored: after.colored - before.colored,
               ...brightAround(current, win.screen, radius, base),
             };
@@ -377,6 +429,7 @@ async function feel(name, { mobile = false, reducedMotion = false } = {}) {
           [0, 1, 2, 4, 8, 16, 28],
           dir,
           "win",
+          true,
         );
         run.win = { cue: win, frames };
         break;
@@ -431,6 +484,24 @@ async function feel(name, { mobile = false, reducedMotion = false } = {}) {
       within(run.win.frames, 0, 300),
       "colored",
     );
+    run.summary.winVisibleConfettiPeakBy300msPx = peak(
+      within(run.win.frames, 0, 300),
+      "visible",
+    );
+    // How much of the burst the card hides, at the burst's fullest frame.
+    const fullest = within(run.win.frames, 0, 300).reduce(
+      (best, frame) => (frame.confetti > (best?.confetti ?? 0) ? frame : best),
+      undefined,
+    );
+    run.summary.winConfettiCoveredShare = fullest
+      ? Number((1 - Math.max(0, fullest.visible) / fullest.confetti).toFixed(2))
+      : null;
+    // The burst a player sees before any card is on screen.
+    const cardAt = run.summary.winCardAppearsAtMs ?? Infinity;
+    run.summary.winConfettiBeforeCardPx = peak(
+      run.win.frames.filter(({ ms }) => ms < cardAt),
+      "confetti",
+    );
     if (reducedMotion) {
       // One held glint: once shown, its near-white box neither moves nor
       // grows, and no confetti appears.
@@ -468,8 +539,6 @@ async function feel(name, { mobile = false, reducedMotion = false } = {}) {
           Math.max(30, run.summary.pickupPeakPx * 0.03),
         `pickup burst still visible at 900 ms (${run.summary.pickupAfter900msPx}px²)`,
       );
-      // The win card mounts in the same frame as the win (see
-      // winCardAppearsAtMs and winPointUnderCard in the report).
       assert(
         run.summary.winConfettiPeakBy100msPx >= 400,
         `no win burst within 100 ms (${run.summary.winConfettiPeakBy100msPx}px²)`,
@@ -494,6 +563,16 @@ async function feel(name, { mobile = false, reducedMotion = false } = {}) {
     assert.equal(run.audioEnd.starts, mutedStarts, "muted win still played");
     assert.deepEqual(run.pageErrors, []);
     assert.deepEqual(run.external, []);
+    if (!reducedMotion)
+      // Last, so a covered burst never hides the other results: a player
+      // must see the celebration, so the win card may hide at most a fifth
+      // of it at its fullest in the first 300 ms. A card that enters after
+      // the burst, or away from the avatar, hides none of it.
+      assert(
+        run.summary.winVisibleConfettiPeakBy300msPx >= 400 &&
+          run.summary.winConfettiCoveredShare <= 0.2,
+        `the win card hides the win burst (visible ${run.summary.winVisibleConfettiPeakBy300msPx}px², covered share ${run.summary.winConfettiCoveredShare})`,
+      );
     run.passed = true;
   } catch (error) {
     run.passed = false;
