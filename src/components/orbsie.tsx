@@ -993,6 +993,9 @@ export default function Orbsie() {
   const playingProject = useOrb((state) =>
     state.playing ? state.project : undefined,
   );
+  // useCampaignPlayback reads the project only while playing (and plays from
+  // the store's project), so the project from mount stands in when idle. If
+  // the hook starts reading it while idle, pass the store's project instead.
   const [idlePlaybackProject] = useState(() => useOrb.getState().project);
   const campaign = useCampaignPlayback(
     playingProject ?? idlePlaybackProject,
@@ -2866,12 +2869,12 @@ export default function Orbsie() {
   );
   // A catalog draft belongs to the world revision and selection it was made
   // for; streamed operations change the revision without rendering the shell.
+  // There is rarely a draft, so most store changes return at once.
   useLayoutEffect(() => {
-    let scopeKey = catalogScopeKeyOf(useOrb.getState());
-    const check = () => {
+    const check = (state: OrbState) => {
       const draft = catalogDraft.current;
       if (!draft) return;
-      if (draft.scopeKey === scopeKey) {
+      if (draft.scopeKey === catalogScopeKeyOf(state)) {
         if (!promptStore.get().includes(draft.text.trimStart()))
           catalogDraft.current = null;
         return;
@@ -2879,13 +2882,8 @@ export default function Orbsie() {
       catalogDraft.current = null;
       setPrompt((current) => removeCatalogDraft(current, draft.text));
     };
-    check();
-    return useOrb.subscribe((state) => {
-      const next = catalogScopeKeyOf(state);
-      if (next === scopeKey) return;
-      scopeKey = next;
-      check();
-    });
+    check(useOrb.getState());
+    return useOrb.subscribe(check);
   }, [promptStore, setPrompt]);
   // Editing the catalog instruction out of the draft forgets it.
   useEffect(
