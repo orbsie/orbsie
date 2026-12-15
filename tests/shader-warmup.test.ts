@@ -233,7 +233,43 @@ describe("shader warm-up variant inventory", () => {
       "selection-outline",
       "selection-halo",
       "standard",
+      "avatar",
+      "avatar-shadow-depth",
     ]);
+  });
+
+  it("warms the portal swirl and the posed avatar with their own shaders", () => {
+    const portal = material("portal") as THREE.ShaderMaterial;
+    const live = SHADER_WARMUP_MATERIALS.portal() as THREE.ShaderMaterial;
+    expect(portal).toBeInstanceOf(THREE.ShaderMaterial);
+    expect(portal).not.toBe(live);
+    expect(portal.fragmentShader).toBe(live.fragmentShader);
+    expect(portal.customProgramCacheKey()).toBe("orbsie-portal-swirl-v1");
+    expect([portal.transparent, portal.depthWrite, portal.side]).toEqual([
+      true,
+      false,
+      THREE.DoubleSide,
+    ]);
+    expect(byId.get("portal")!.workspaceOnly).toBeFalsy();
+
+    const avatar = byId.get("avatar")!;
+    expect(avatar.workspaceOnly).toBe(true);
+    const standard = avatar.object.material as THREE.MeshStandardMaterial;
+    expect(standard).toBeInstanceOf(THREE.MeshStandardMaterial);
+    expect(standard.vertexColors).toBe(true);
+    expect(standard.customProgramCacheKey()).toBe("orbsie-avatar-v1");
+    expect(Object.keys(avatar.object.geometry.attributes).sort()).toEqual([
+      "aLimb",
+      "color",
+      "normal",
+      "position",
+    ]);
+    const depth = byId.get("avatar-shadow-depth")!;
+    expect(depth.shadowPass).toBe(true);
+    expect(
+      (depth.object.material as THREE.Material).customProgramCacheKey(),
+    ).toBe("orbsie-avatar-depth-v1");
+    expect(depth.object.geometry).toBe(avatar.object.geometry);
   });
 
   it("warms the parcel beacon the descent shows, which the landing hides", () => {
@@ -304,6 +340,7 @@ describe("shader warm-up variant inventory", () => {
       "catalog-shadow-depth",
       "catalog-batch-shadow-depth",
       "catalog-batch-untextured-shadow-depth",
+      "avatar-shadow-depth",
     ]);
     for (const { object } of depth) {
       expect(object.material).toBeInstanceOf(THREE.MeshDepthMaterial);
@@ -341,6 +378,7 @@ describe("shader warm-up variant inventory", () => {
       "selection-outline",
       "selection-halo",
       "standard",
+      "avatar",
     ]);
     // A copy of World's shared halo: the same shaders, so the same program,
     // without tying the shared one to a renderer a context loss replaces.
@@ -432,14 +470,14 @@ describe("shader warm-up session", () => {
     expect(statuses[0]).toBe("waiting");
     expect(statuses.at(-1)).toBe("idle");
     // Every variant under every stage it is drawn in: the desktop workspace
-    // (16), its fog (12: depth is drawn without fog), the light pool (16)
-    // and the pool with fog (12).
-    expect(session.compiled.size).toBe(56);
+    // (18), its fog (13: depth is drawn without fog), the light pool (18)
+    // and the pool with fog (13).
+    expect(session.compiled.size).toBe(62);
     for (const stage of shaderWarmupStages(desktopRig, 8))
       expect(session.compiled).toContain(
         `formation@${shaderWarmupRigKey(stage.rig)}`,
       );
-    expect(programs.length).toBeGreaterThan(56);
+    expect(programs.length).toBeGreaterThan(62);
     // Every program got its first use in an idle step, exactly once.
     for (const program of programs)
       expect(program.getUniforms).toHaveBeenCalledTimes(1);

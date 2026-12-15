@@ -186,6 +186,9 @@ describe("shared world navigation", () => {
     expect(east.target).toEqual(north.target);
   });
 
+  // These pin framing model 1 (PLAY_FRAMING_MODEL's revert value), which
+  // keeps a wider editor zoom in Play; tests/play-framing.test.ts covers the
+  // default model 2.
   it("follows far player travel for camera and terrain, then restores saved navigation", () => {
     const savedNavigation = createWorldNavigationState({
       target: [12_000, 4, -8_000],
@@ -194,7 +197,12 @@ describe("shared world navigation", () => {
     });
     const savedSnapshot = JSON.stringify(savedNavigation);
     const farPlayer: WorldNavigationVec3 = [65_430, 9, -72_190];
-    const playView = worldNavigationFollowState(savedNavigation, farPlayer);
+    const playView = worldNavigationFollowState(
+      savedNavigation,
+      farPlayer,
+      undefined,
+      1,
+    );
 
     expect(playView.target).toEqual(farPlayer);
     expect(worldNavigationCameraPose(playView).target).toEqual(farPlayer);
@@ -213,7 +221,12 @@ describe("shared world navigation", () => {
       worldTerrainChunkKeyAt(farPlayer[0], farPlayer[2], terrainCenter.lod),
     );
 
-    const resetView = worldNavigationFollowState(savedNavigation, [0, 0.5, 5]);
+    const resetView = worldNavigationFollowState(
+      savedNavigation,
+      [0, 0.5, 5],
+      undefined,
+      1,
+    );
     expect(resetView.target).toEqual([0, 0.5, 5]);
     expect(resetView.heading).toBe(savedNavigation.heading);
     expect(resetView.distance).toBe(savedNavigation.distance);
@@ -231,7 +244,12 @@ describe("shared world navigation", () => {
     });
     const savedSnapshot = JSON.stringify(savedNavigation);
     const farPlayer: WorldNavigationVec3 = [12_000, 0.5, 5.5];
-    const playView = worldNavigationFollowState(savedNavigation, farPlayer);
+    const playView = worldNavigationFollowState(
+      savedNavigation,
+      farPlayer,
+      undefined,
+      1,
+    );
 
     expect(playView.target).toEqual(farPlayer);
     expect(playView.heading).toBe(savedNavigation.heading);
@@ -259,17 +277,26 @@ describe("shared world navigation", () => {
       portraitMinimum,
     );
     expect(
-      worldNavigationFollowState(savedNavigation, [0, 0.5, 5], portraitViewport)
-        .distance,
+      worldNavigationFollowState(
+        savedNavigation,
+        [0, 0.5, 5],
+        portraitViewport,
+        1,
+      ).distance,
     ).toBeCloseTo(portraitMinimum);
     expect(
       worldNavigationPlayMinimumDistance({ width: 844, height: 390 }),
     ).toBe(WORLD_NAVIGATION_PLAY_MIN_DISTANCE);
     expect(
-      worldNavigationFollowState(savedNavigation, [0, 0.5, 5], {
-        width: 844,
-        height: 390,
-      }).distance,
+      worldNavigationFollowState(
+        savedNavigation,
+        [0, 0.5, 5],
+        {
+          width: 844,
+          height: 390,
+        },
+        1,
+      ).distance,
     ).toBe(WORLD_NAVIGATION_PLAY_MIN_DISTANCE);
   });
 
@@ -292,7 +319,12 @@ describe("shared world navigation", () => {
       distance: 55,
     });
     expect(
-      worldNavigationFollowState(savedNavigation, [Number.NaN, 0, 0]),
+      worldNavigationFollowState(
+        savedNavigation,
+        [Number.NaN, 0, 0],
+        undefined,
+        1,
+      ),
     ).toEqual(savedNavigation);
     expect(
       worldNavigationFollowState(savedNavigation, [

@@ -1,0 +1,189 @@
+{
+  "note": "Gameplay entities and spawns of the worlds the play-framing acceptance names, extracted from docs/evidence/solid-wall-browser/world.zip, docs/evidence/moving-bounce-browser-ready/world.zip and the gateway-flagship-20260929-r5 provider evidence project.json. spawn is game.spawn, or gameplay.ts DEFAULT_PLAYER_START when the game sets none.",
+  "worlds": [
+    {
+      "name": "solid-wall-browser",
+      "spawn": [
+        0,
+        0.5,
+        5
+      ],
+      "entities": [
+        {
+          "id": "fixture-behind-wall",
+          "behavior": "collect",
+          "position": [
+            2,
+            0.5,
+            8.6
+          ],
+          "scale": [
+            0.6,
+            0.6,
+            0.6
+          ]
+        }
+      ]
+    },
+    {
+      "name": "moving-bounce-browser-ready",
+      "spawn": [
+        0,
+        0.5,
+        5
+      ],
+      "entities": [
+        {
+          "id": "moving-bounce-platform",
+          "behavior": "bounce",
+          "position": [
+            -0.85,
+            0.35,
+            3.2
+          ],
+          "scale": [
+            3,
+            3,
+            3
+          ]
+        }
+      ]
+    },
+    {
+      "name": "gateway-flagship-20260929-r5",
+      "spawn": [
+        0,
+        0.42,
+        5
+      ],
+      "entities": [
+        {
+          "id": "platform-a",
+          "behavior": "bounce",
+          "position": [
+            0,
+            0.1,
+            1
+          ],
+          "scale": [
+            2,
+            0.35,
+            1.3
+          ]
+        },
+        {
+          "id": "platform-b",
+          "behavior": "bounce",
+          "position": [
+            0,
+            0.1,
+            -2
+          ],
+          "scale": [
+            2,
+            0.35,
+            1.3
+          ]
+        },
+        {
+          "id": "platform-c",
+          "behavior": "bounce",
+          "position": [
+            0,
+            0.1,
+            -5
+          ],
+          "scale": [
+            2,
+            0.35,
+            1.3
+          ]
+        },
+        {
+          "id": "crystal-1",
+          "behavior": "collect",
+          "position": [
+            -1,
+            0.65,
+            4
+          ],
+          "scale": [
+            0.6,
+            0.8,
+            0.6
+          ]
+        },
+        {
+          "id": "crystal-2",
+          "behavior": "collect",
+          "position": [
+            1,
+            0.65,
+            2
+          ],
+          "scale": [
+            0.6,
+            0.8,
+            0.6
+          ]
+        },
+        {
+          "id": "crystal-3",
+          "behavior": "collect",
+          "position": [
+            -1,
+            0.65,
+            0
+          ],
+          "scale": [
+            0.6,
+            0.8,
+            0.6
+          ]
+        },
+        {
+          "id": "crystal-4",
+          "behavior": "collect",
+          "position": [
+            1,
+            0.65,
+            -3
+          ],
+          "scale": [
+            0.6,
+            0.8,
+            0.6
+          ]
+        },
+        {
+          "id": "crystal-5",
+          "behavior": "collect",
+          "position": [
+            0,
+            0.65,
+            -6
+          ],
+          "scale": [
+            0.6,
+            0.8,
+            0.6
+          ]
+        },
+        {
+          "id": "portal",
+          "behavior": "portal",
+          "position": [
+            0,
+            1,
+            -8
+          ],
+          "scale": [
+            2,
+            2,
+            0.5
+          ]
+        }
+      ]
+    }
+  ]
+}

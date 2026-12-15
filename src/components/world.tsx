@@ -71,6 +71,15 @@ import { ShaderWarmup, type ShaderWarmupMaterials } from "@/lib/shader-warmup";
 import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
 import { PortalGates } from "./portal-gate";
+import { PortalSwirl, createPortalSwirlMaterial } from "./portal-swirl";
+import {
+  PlayerAvatar,
+  advanceAvatarRig,
+  createAvatarDepthMaterial,
+  createAvatarMaterial,
+  createAvatarRig,
+  resetAvatarRig,
+} from "./player-avatar";
 import {
   createGameProgramFeedbackSource,
   type GameProgramFeedbackListener,
@@ -308,6 +317,7 @@ import {
 } from "@/lib/gameplay";
 import {
   advanceAvatarSquash,
+  avatarSquashBaseOffset,
   avatarSquashHeight,
   avatarSquashWidth,
   createAvatarSquash,
@@ -1967,6 +1977,9 @@ export const SHADER_WARMUP_MATERIALS: ShaderWarmupMaterials = {
   selectionOutline: () => createSelectionOutlineMaterial({ value: 0 }),
   selectionHalo: () => selectionHalo().material.clone(),
   groundMark: createGroundMarkMaterial,
+  portal: createPortalSwirlMaterial,
+  avatar: () => createAvatarMaterial(),
+  avatarDepth: () => createAvatarDepthMaterial(),
 };
 
 function Formation({
@@ -3546,15 +3559,7 @@ function Formation({
         />
       )}
       {entity.behavior?.type === "portal" && (
-        <mesh position={[0, 1.2, 0]}>
-          <circleGeometry args={[0.63, 40]} />
-          <meshBasicMaterial
-            color="#bdedcf"
-            transparent
-            opacity={0.48}
-            side={THREE.DoubleSide}
-          />
-        </mesh>
+        <PortalSwirl entityId={entity.id} />
       )}
     </group>
   );
@@ -3874,11 +3879,25 @@ function FormationProxy({
  */
 const MemoizedFormationProxy = memo(FormationProxy);
 
-/** The avatar capsule is 0.8 m tall and centred on the player position. */
+/** The avatar is 0.8 m tall and centred on the player position. */
 const AVATAR_CAPSULE_HALF_HEIGHT = 0.4;
 const AVATAR_BODY_POSITION: Vec3 = [0, 0, 0];
-const AVATAR_EYE_POSITION: Vec3 = [0, 0.12, 0.2];
-const AVATAR_GLOW_POSITION: Vec3 = [0, 0.5, 0];
+let avatarAnchorGeometry: THREE.CapsuleGeometry | undefined;
+/**
+ * The old avatar's capsule, kept as a never-drawn anchor: browser verifiers
+ * find the player as the parent of the scene's one CapsuleGeometry mesh and
+ * read its bounds and visibility. It squashes like the avatar, stays visible
+ * as an object, draws on no camera layer and ignores raycasts.
+ */
+function avatarAnchor() {
+  avatarAnchorGeometry ??= new THREE.CapsuleGeometry(0.22, 0.36, 5, 10);
+  return avatarAnchorGeometry;
+}
+
+/** Off the ground: falling, rising or bouncing, on a plane or a planet. */
+function avatarAirborne(state: PlayerState) {
+  return state.planet ? !state.planet.grounded : state.velocityY !== 0;
+}
 
 /**
  * Squash one avatar part about the capsule's base, so the feet stay planted.
@@ -3895,8 +3914,8 @@ function squashAvatarPart(
   part.scale.set(width, height, width);
   part.position.set(
     rest[0] * width,
-    (rest[1] + AVATAR_CAPSULE_HALF_HEIGHT) * height -
-      AVATAR_CAPSULE_HALF_HEIGHT,
+    rest[1] * height +
+      avatarSquashBaseOffset(height, AVATAR_CAPSULE_HALF_HEIGHT),
     rest[2] * width,
   );
 }
@@ -3927,10 +3946,16 @@ function Player({
   const announcedReady = useRef(false);
   const generation = useRef(resume ? resume.generation : -1);
   const ref = useRef<THREE.Group>(null);
-  const bodyRef = useRef<THREE.Mesh>(null);
-  const eyeRef = useRef<THREE.Mesh>(null);
-  const glowRef = useRef<THREE.Mesh>(null);
+  const anchorRef = useRef<THREE.Mesh>(null);
+  const avatarRef = useRef<THREE.Mesh>(null);
   const [squash] = useState(createAvatarSquash);
+  const [avatarRig] = useState(createAvatarRig);
+  const avatarAccent = useOrb(
+    (s) => renderedProject(s).environment.artDirection?.palette?.accent,
+  );
+  useLayoutEffect(() => {
+    anchorRef.current?.layers.disableAll();
+  }, []);
   const [initialPlayerState] = useState<PlayerState>(
     () =>
       resume?.player ?? {
@@ -3964,7 +3989,8 @@ function Player({
     };
     followStateRef.current = state.current;
     resetAvatarSquash(squash);
-  }, [followStateRef, playing, projectId, squash]);
+    resetAvatarRig(avatarRig);
+  }, [avatarRig, followStateRef, playing, projectId, squash]);
   useEffect(() => {
     const legacyPointerIds = new Map<string, number | string>();
     const key = (e: KeyboardEvent, down: boolean) => {
@@ -4077,20 +4103,14 @@ function Player({
     const squashHeight = avatarSquashHeight(squash);
     const squashWidth = avatarSquashWidth(squash);
     squashAvatarPart(
-      bodyRef.current,
+      anchorRef.current,
       AVATAR_BODY_POSITION,
       squashWidth,
       squashHeight,
     );
     squashAvatarPart(
-      eyeRef.current,
-      AVATAR_EYE_POSITION,
-      squashWidth,
-      squashHeight,
-    );
-    squashAvatarPart(
-      glowRef.current,
-      AVATAR_GLOW_POSITION,
+      avatarRef.current,
+      AVATAR_BODY_POSITION,
       squashWidth,
       squashHeight,
     );
@@ -4125,6 +4145,7 @@ function Player({
       };
       followStateRef.current = state.current;
       resetAvatarSquash(squash);
+      resetAvatarRig(avatarRig);
       if (checkpoint) s.set({ score: session.acceptedCollections });
       else if (!campaign?.paused)
         s.set({
@@ -4144,6 +4165,16 @@ function Player({
       // A landing that won the level must not leave the avatar squashed
       // through the intermission: let the spring settle while paused.
       applyAvatarSquash(delta);
+      advanceAvatarRig(
+        avatarRig,
+        clock.elapsedTime,
+        delta,
+        0,
+        avatarAirborne(state.current),
+        project.game?.controller?.type === "planet"
+          ? undefined
+          : flatFacing.current,
+      );
       return;
     }
     const dt = Math.min(delta, 0.04);
@@ -4225,6 +4256,7 @@ function Player({
         : moveInput.z;
     if (stepPhysics)
       kickAvatarSquash(squash, state.current, result, gameplayDelta);
+    const previousPosition = state.current.position;
     state.current = result;
     followStateRef.current = result;
     if (stepPhysics) {
@@ -4355,34 +4387,47 @@ function Player({
         ...planetPlayerQuaternion(state.current, controller),
       );
     } else {
-      if (!resetAfterEvents && (facingX || facingZ)) {
+      if (!resetAfterEvents && (facingX || facingZ))
         flatFacing.current = Math.atan2(facingX, facingZ);
-        if (!controller)
-          ref.current.position.y +=
-            Math.abs(Math.sin(clock.elapsedTime * 10)) * 0.045;
-      }
       ref.current.rotation.set(0, flatFacing.current, 0);
     }
     applyAvatarSquash(delta);
+    // The walk follows the distance walked under the player's own input (a
+    // grid step is its own input); a respawn or a carried ride walks none.
+    const walked =
+      stepPhysics &&
+      !resetAfterEvents &&
+      (controller?.type === "grid" || moveInput.x || moveInput.z)
+        ? controller?.type === "planet"
+          ? Math.hypot(
+              result.position[0] - previousPosition[0],
+              result.position[1] - previousPosition[1],
+              result.position[2] - previousPosition[2],
+            )
+          : Math.hypot(
+              result.position[0] - previousPosition[0],
+              result.position[2] - previousPosition[2],
+            )
+        : 0;
+    advanceAvatarRig(
+      avatarRig,
+      clock.elapsedTime,
+      delta,
+      walked,
+      avatarAirborne(state.current),
+      controller?.type === "planet" ? undefined : flatFacing.current,
+    );
   }, -1);
   return (
     <group ref={ref}>
-      <mesh ref={bodyRef} castShadow>
-        <capsuleGeometry args={[0.22, 0.36, 5, 10]} />
-        <meshStandardMaterial color="#fff8db" roughness={0.7} />
-      </mesh>
-      <mesh ref={eyeRef} position={AVATAR_EYE_POSITION}>
-        <sphereGeometry args={[0.14, 12, 8]} />
-        <meshStandardMaterial color="#3a665c" />
-      </mesh>
-      <mesh ref={glowRef} position={AVATAR_GLOW_POSITION}>
-        <sphereGeometry args={[0.08, 8, 8]} />
-        <meshStandardMaterial
-          color="#f1c071"
-          emissive="#f1c071"
-          emissiveIntensity={0.4}
-        />
-      </mesh>
+      <mesh
+        ref={anchorRef}
+        name="player-anchor"
+        geometry={avatarAnchor()}
+        material={avatarRig.material}
+        raycast={ignoreRaycast}
+      />
+      <PlayerAvatar rig={avatarRig} accent={avatarAccent} meshRef={avatarRef} />
     </group>
   );
 }

@@ -1452,68 +1452,139 @@ function drawPlayer(
   height: number,
   controller?: PlanetPlayerController,
 ) {
-  if (controller) {
-    drawPlanetPlayer(ctx, state, camera, width, height, controller);
-    return;
-  }
-  const matrix = new THREE.Matrix4().makeTranslation(...state.position);
-  const point = projectPoint(
+  const matrix = controller
+    ? new THREE.Matrix4().compose(
+        new THREE.Vector3(...state.position),
+        new THREE.Quaternion(...planetPlayerQuaternion(state, controller)),
+        new THREE.Vector3(1, 1, 1),
+      )
+    : new THREE.Matrix4().makeTranslation(...state.position);
+  // The WebGL avatar is 0.8 m tall, centred on the player position.
+  const foot = projectPoint(
+    new THREE.Vector3(0, -0.4, 0),
+    matrix,
+    camera,
+    width,
+    height,
+  );
+  const top = projectPoint(
     new THREE.Vector3(0, 0.4, 0),
     matrix,
     camera,
     width,
     height,
   );
-  ctx.beginPath();
-  ctx.arc(point.x, point.y, 10, 0, Math.PI * 2);
-  ctx.fillStyle = "#fff8db";
-  ctx.fill();
-  ctx.strokeStyle = "#3a665c";
-  ctx.lineWidth = 3;
-  ctx.stroke();
-  ctx.beginPath();
-  ctx.arc(point.x + 3, point.y - 2, 3, 0, Math.PI * 2);
-  ctx.fillStyle = "#3a665c";
-  ctx.fill();
+  drawAvatarSilhouette(ctx, foot, top);
 }
 
-function drawPlanetPlayer(
-  ctx: CanvasRenderingContext2D,
-  state: PlayerState,
-  camera: THREE.PerspectiveCamera,
-  width: number,
-  height: number,
-  controller: PlanetPlayerController,
-) {
-  const matrix = new THREE.Matrix4().compose(
-    new THREE.Vector3(...state.position),
-    new THREE.Quaternion(...planetPlayerQuaternion(state, controller)),
-    new THREE.Vector3(1, 1, 1),
-  );
-  const project = (x: number, y: number, z = 0) =>
-    projectPoint(new THREE.Vector3(x, y, z), matrix, camera, width, height);
-  const foot = project(0, -0.18);
-  const head = project(0, 0.18);
-  const center = project(0, 0);
-  const edge = project(0.22, 0);
-  const radius = Math.max(2, Math.hypot(edge.x - center.x, edge.y - center.y));
+const SOFTWARE_AVATAR = {
+  body: "#fff8db",
+  accent: "#3a665c",
+  trim: "#294a42",
+  boot: "#1f302c",
+  ink: "#16201d",
+  cheek: "#f2a196",
+  glow: "#f1c071",
+} as const;
+/** The silhouette never draws smaller than this, so it stays findable. */
+const SOFTWARE_AVATAR_MIN_PIXELS = 24;
 
+/**
+ * The avatar's flat silhouette between its projected feet and antenna tip,
+ * in the WebGL avatar's colours: boots, legs, coat with hem and belt, arms
+ * with mitts, scarf, head with cap, two eyes with catchlights, cheeks and
+ * the glowing antenna. Drawn in metres above the feet, the up axis along
+ * the projected body (so it stands on a planet too).
+ */
+function drawAvatarSilhouette(
+  ctx: CanvasRenderingContext2D,
+  foot: ProjectedPoint,
+  top: ProjectedPoint,
+) {
+  const dx = top.x - foot.x;
+  const dy = top.y - foot.y;
+  const span = Math.hypot(dx, dy);
+  // Behind the camera (or past the far plane) the projection mirrors.
+  if (!Number.isFinite(span) || foot.z > 1 || top.z > 1) return;
+  const scale = Math.max(span, SOFTWARE_AVATAR_MIN_PIXELS) / 0.8;
+  const c = SOFTWARE_AVATAR;
+  const ellipse = (
+    x: number,
+    y: number,
+    rx: number,
+    ry: number,
+    fill: string,
+    stroke?: string,
+  ) => {
+    ctx.beginPath();
+    ctx.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
+    ctx.fillStyle = fill;
+    ctx.fill();
+    if (stroke) {
+      ctx.strokeStyle = stroke;
+      ctx.stroke();
+    }
+  };
   ctx.save();
+  ctx.translate(foot.x, foot.y);
+  ctx.rotate(span > 1e-6 ? Math.atan2(dx, -dy) : 0);
+  // Metres above the feet, y up.
+  ctx.scale(scale, -scale);
+  ctx.lineWidth = 0.016;
+  ctx.lineJoin = "round";
   ctx.lineCap = "round";
+  for (const side of [-1, 1]) {
+    ctx.fillStyle = c.trim;
+    ctx.fillRect(side * 0.058 - 0.042, 0.03, 0.084, 0.14);
+    ellipse(side * 0.058, 0.03, 0.058, 0.034, c.boot);
+  }
+  // Coat: a flared hem up to rounded shoulders.
   ctx.beginPath();
-  ctx.moveTo(foot.x, foot.y);
-  ctx.lineTo(head.x, head.y);
-  ctx.strokeStyle = "#3a665c";
-  ctx.lineWidth = radius * 2 + 2;
-  ctx.stroke();
-  ctx.strokeStyle = "#fff8db";
-  ctx.lineWidth = radius * 2;
-  ctx.stroke();
-  const crest = project(0, 0.5);
-  ctx.beginPath();
-  ctx.arc(crest.x, crest.y, radius * 0.38, 0, Math.PI * 2);
-  ctx.fillStyle = "#f1c071";
+  ctx.moveTo(-0.16, 0.14);
+  ctx.lineTo(0.16, 0.14);
+  ctx.quadraticCurveTo(0.14, 0.3, 0.12, 0.37);
+  ctx.quadraticCurveTo(0, 0.44, -0.12, 0.37);
+  ctx.quadraticCurveTo(-0.14, 0.3, -0.16, 0.14);
+  ctx.closePath();
+  ctx.fillStyle = c.body;
   ctx.fill();
+  ctx.strokeStyle = c.accent;
+  ctx.stroke();
+  ctx.fillStyle = c.trim;
+  ctx.fillRect(-0.158, 0.14, 0.316, 0.045);
+  ctx.fillRect(-0.132, 0.235, 0.264, 0.03);
+  ctx.fillStyle = c.glow;
+  ctx.fillRect(-0.019, 0.237, 0.038, 0.026);
+  for (const side of [-1, 1]) {
+    ctx.beginPath();
+    ctx.moveTo(side * 0.12, 0.37);
+    ctx.lineTo(side * 0.152, 0.215);
+    ctx.lineWidth = 0.066;
+    ctx.strokeStyle = c.body;
+    ctx.stroke();
+    ellipse(side * 0.153, 0.2, 0.04, 0.045, c.accent);
+  }
+  ctx.lineWidth = 0.016;
+  ellipse(0, 0.41, 0.115, 0.04, c.accent);
+  // Head and cap.
+  ellipse(0, 0.542, 0.155, 0.142, c.body, c.accent);
+  ctx.beginPath();
+  ctx.ellipse(0, 0.56, 0.163, 0.15, 0, 0, Math.PI);
+  ctx.closePath();
+  ctx.fillStyle = c.accent;
+  ctx.fill();
+  for (const side of [-1, 1]) {
+    ellipse(side * 0.058, 0.527, 0.026, 0.034, c.ink);
+    ellipse(side * 0.058 + 0.009, 0.539, 0.009, 0.009, "#ffffff");
+    ellipse(side * 0.097, 0.488, 0.024, 0.014, c.cheek);
+  }
+  ctx.beginPath();
+  ctx.moveTo(0, 0.7);
+  ctx.lineTo(0, 0.76);
+  ctx.lineWidth = 0.018;
+  ctx.strokeStyle = c.trim;
+  ctx.stroke();
+  ellipse(0, 0.77, 0.032, 0.032, c.glow);
   ctx.restore();
 }
 

@@ -161,6 +161,39 @@ export function worldNavigationPlayMinimumDistance(
   );
 }
 
+/**
+ * Play framing, an owner sign-off item: 2 (the default) starts and keeps
+ * Play close enough for the avatar and the nearby objects to read; 1 is the
+ * earlier framing, at least the editor's distance (often 24 m or more).
+ */
+export const PLAY_FRAMING_MODEL: 1 | 2 = 2;
+/** Model 2's play distance in a landscape or square view, in metres. */
+export const PLAY_FRAMING_DISTANCE = 11;
+/** Model 2 widens a portrait view by the root of its aspect, to this far. */
+export const PLAY_FRAMING_MAX_PORTRAIT_DISTANCE = 15;
+
+/**
+ * Model 2's play distance for a viewport: 11 m, or in portrait
+ * min(11·√(h/w), 15) m, so a phone keeps a usable width of the world.
+ */
+export function worldNavigationPlayFramingDistance(
+  viewport?: WorldNavigationViewportSize,
+): number {
+  if (
+    !viewport ||
+    !Number.isFinite(viewport.width) ||
+    viewport.width <= 0 ||
+    !Number.isFinite(viewport.height) ||
+    viewport.height <= 0
+  )
+    return PLAY_FRAMING_DISTANCE;
+  const portraitScale = Math.max(1, viewport.height / viewport.width);
+  return Math.min(
+    PLAY_FRAMING_MAX_PORTRAIT_DISTANCE,
+    PLAY_FRAMING_DISTANCE * Math.sqrt(portraitScale),
+  );
+}
+
 function clamp(value: number, low: number, high: number) {
   return Math.max(low, Math.min(high, value));
 }
@@ -259,27 +292,34 @@ export function worldNavigationCameraPose(
 
 /**
  * Derive a temporary play camera target from the authoritative player world
- * position while retaining the editor's heading and any zoom wider than the
- * comfortable play minimum. The saved state is never changed, so ending play
- * restores the authored view automatically.
+ * position while retaining the editor's heading and elevation. Framing
+ * model 1 keeps any editor zoom wider than the comfortable play minimum;
+ * model 2 frames at worldNavigationPlayFramingDistance, never farther than
+ * model 1 would. The saved state is never changed, so ending play restores
+ * the authored view automatically.
  */
 export function worldNavigationFollowState(
   savedNavigation: WorldNavigationState,
   playerPosition: WorldNavigationVec3,
   viewport?: WorldNavigationViewportSize,
+  model: 1 | 2 = PLAY_FRAMING_MODEL,
 ): WorldNavigationState {
   const saved = createWorldNavigationState(savedNavigation);
   const positionIsFinite =
     Array.isArray(playerPosition) &&
     playerPosition.length === 3 &&
     playerPosition.every(Number.isFinite);
+  const earlier = Math.max(
+    saved.distance,
+    worldNavigationPlayMinimumDistance(viewport),
+  );
   return {
     ...saved,
     target: positionIsFinite ? boundedTarget(playerPosition) : saved.target,
-    distance: Math.max(
-      saved.distance,
-      worldNavigationPlayMinimumDistance(viewport),
-    ),
+    distance:
+      model === 2
+        ? Math.min(earlier, worldNavigationPlayFramingDistance(viewport))
+        : earlier,
   };
 }
 
