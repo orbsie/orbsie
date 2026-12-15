@@ -322,7 +322,7 @@ function authoringPlanInstructionForFormat(
     outputFormat === "ndjson"
       ? "New games and multi-step worlds or detailed models must begin with one compact authoring_plan object as the first non-note NDJSON line. Follow it with ordinary scene commands in dependency order."
       : "New games and multi-step worlds or detailed models must begin with one compact authoring_plan object inside the root commands array as its first non-note entry, never as a bare top-level object or extra root key. Follow it with ordinary scene commands in dependency order inside commands.";
-  return `${placement} A plan is optional for small edits. Describe the core object, world or game with concrete editable targets, compact step summaries and observable requirements. Declare must-have object IDs in ready-entities requirements. Mark discretionary polish optional:true. Persist the design purpose, named parts and constraints in design. Use entity-dimensions, entity-material and ready-entity-count requirements for measurable user requests, with ready-entities for required IDs. A mandatory visual criterion remains unverified until an independent visual check; do not claim completion from a ready mesh alone. Record explicit unmeasurable requested appearance as visual, and mark discretionary visual polish optional:true. Prioritize the first valid reservation and functional core. For objects, plan the dominant silhouette, named editable parts and their attachment order. Capture requested sizes, clearances and finishes as observable requirements. Reserve independent parts before sending their geometry so the browser can build adjacent parts together. Use a cheap coarse shape when it shows the intended form sooner, then refine with stable entity and recipe node IDs. For a game or an interactive world, attach one bounded verification suite to a gameplay requirement. Use the same checks and 60 Hz segments as GAME VERIFICATION. Cover the requested interactions, input-response, and restart. Cover any requested objective and authored win or loss. Open-ended worlds can verify observable state changes while the outcome stays playing. The final commit may omit a duplicate suite and include new checks for mechanics added after the core. Only one gameplay requirement may carry a proof. A legacy playtest is an alternative to verification. Plan schema: ${authoringPlanSchemaJSON}`;
+  return `${placement} A plan is optional for small edits. Describe the core object, world or game with concrete editable targets, compact step summaries and observable requirements. Declare must-have object IDs in ready-entities requirements. Mark discretionary polish optional:true. Persist the design purpose, named parts and constraints in design. Use entity-dimensions, entity-material and ready-entity-count requirements for measurable user requests, with ready-entities for required IDs. A mandatory visual criterion remains unverified until an independent visual check; do not claim completion from a ready mesh alone. Record explicit unmeasurable requested appearance as visual, and mark discretionary visual polish optional:true. Prioritize the first valid reservation and functional core. For static non-interactive objects, use intent:"object" (with NO verification or playtest proof), and plan the dominant silhouette, named editable parts and their attachment order. For any interactive or clickable object, mechanism, or world that attaches a gameplay verification suite, use intent:"world" (or "game" when win/loss rules apply). Capture requested sizes, clearances and finishes as observable requirements. Reserve independent parts before sending their geometry so the browser can build adjacent parts together. Use a cheap coarse shape when it shows the intended form sooner, then refine with stable entity and recipe node IDs. For a game or an interactive world, attach one bounded verification suite to a gameplay requirement. Use the same checks and 60 Hz segments as GAME VERIFICATION. Cover the requested interactions, input-response, and restart. Cover any requested objective and authored win or loss. Open-ended worlds can verify observable state changes while the outcome stays playing. The final commit may omit a duplicate suite and include new checks for mechanics added after the core. Only one gameplay requirement may carry a proof. A legacy playtest is an alternative to verification. Plan schema: ${authoringPlanSchemaJSON}`;
 }
 
 function authoringCheckpointInstructionForFormat(
@@ -1779,10 +1779,26 @@ export async function generateCommands({
               protocolSubreason: "invalid-authoring-plan",
             });
           try {
-            acceptedPlan = compileAuthoringPlan(
-              input,
-              project.entities.map(({ id }) => id),
-            );
+            const existingIds = project.entities.map(({ id }) => id);
+            try {
+              acceptedPlan = compileAuthoringPlan(input, existingIds);
+            } catch (firstError) {
+              // Interactive isolated objects (e.g., clickable mechanisms) that
+              // include a valid verification proof belong under intent:"world".
+              if (
+                input &&
+                typeof input === "object" &&
+                "intent" in input &&
+                (input as { intent?: unknown }).intent === "object"
+              ) {
+                acceptedPlan = compileAuthoringPlan(
+                  { ...(input as Record<string, unknown>), intent: "world" },
+                  existingIds,
+                );
+              } else {
+                throw firstError;
+              }
+            }
           } catch {
             throw new SceneProtocolError(finishReason, {
               message: "The build plan is invalid.",

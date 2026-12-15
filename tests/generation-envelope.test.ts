@@ -522,6 +522,33 @@ describe("structured generation envelopes", () => {
     expect(fetcher).toHaveBeenCalledOnce();
   });
 
+  it("normalizes an interactive object plan with a valid verification suite to world intent", async () => {
+    const interactiveObjectPlan = {
+      ...lanternWorldPlan,
+      intent: "object" as const,
+    };
+    const fetcher = vi.fn(async () =>
+      responseFor(
+        JSON.stringify({
+          commands: [interactiveObjectPlan, reservation, commit],
+        }),
+      ),
+    );
+    vi.stubGlobal("fetch", fetcher);
+    const records = await recordsOf(
+      await generateCommands({
+        ...generationOptions("json-object"),
+        authoringPlan: true,
+      }),
+    );
+    expect(records).toEqual([
+      compileAuthoringPlan(lanternWorldPlan, []),
+      reservation,
+      commit,
+    ]);
+    expect(fetcher).toHaveBeenCalledOnce();
+  });
+
   const tolerantLayout = {
     type: "build_grid_layout",
     id: "layout",
