@@ -4608,6 +4608,12 @@ function WorkspaceTerrain({
       // Ground takes less image-based fill than objects, so key-lit grass,
       // shade and contact shadows separate.
       envMapIntensity: 0.2,
+      // A floor whose top sits at y = 0 is coplanar with the ground: push
+      // the ground back in depth so it loses every tie instead of striping
+      // through the floor. Render state only; the program is unchanged.
+      polygonOffset: true,
+      polygonOffsetFactor: 1,
+      polygonOffsetUnits: 2,
     });
     // Fade the distant plane into the sky while the camera approaches its
     // editing pose. The opaque terrain shader needs no extra fragment math.
