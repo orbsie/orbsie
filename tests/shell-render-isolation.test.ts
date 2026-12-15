@@ -2,7 +2,13 @@ import { fileURLToPath } from "node:url";
 import { build, type Plugin } from "esbuild";
 import { chromium, type Page } from "@playwright/test";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createElementSlot } from "../src/components/shell/element-slot";
 import { createPromptStore } from "../src/components/shell/prompt-store";
+import {
+  keepUnchanged,
+  savedWhenIdleOf,
+  type OrbState,
+} from "../src/components/shell/shell-state";
 
 declare global {
   interface Window {
@@ -14,8 +20,10 @@ declare global {
       openWorkspace: () => void;
       startBuild: (text: string, entityId?: string) => void;
       operation: (index: number) => void;
+      saveDuringBuild: () => void;
       finishBuild: () => void;
     };
+    cameraControlsHost?: Element | null;
   }
 }
 
@@ -185,6 +193,13 @@ window.shellFixture = {
       ],
     });
   },
+  /** A build saves as it ends, before it stops building. */
+  saveDuringBuild() {
+    const state = useOrb.getState();
+    useOrb.setState({ saved: true, recovered: state.project, drafts: [state.project] });
+    useOrb.setState({ saved: false });
+    useOrb.setState({ saved: true, recovered: { ...state.project }, drafts: [{ ...state.project }] });
+  },
   finishBuild() {
     const state = useOrb.getState();
     useOrb.setState({
@@ -211,8 +226,11 @@ const worldStub: Plugin = {
     builder.onLoad({ filter: /.*/, namespace: "world-stub" }, () => ({
       contents: `
         import { memo, useEffect } from "react";
-        function World({ onRendererReady }) {
+        function World({ onRendererReady, cameraControlsHost }) {
           useEffect(() => onRendererReady?.("webgl"), [onRendererReady]);
+          useEffect(() => {
+            window.cameraControlsHost = cameraControlsHost;
+          }, [cameraControlsHost]);
           return <canvas />;
         }
         export default memo(World);
@@ -241,6 +259,38 @@ async function bundleFixture() {
     "";
   return { js: output(".js"), css: output(".css") };
 }
+
+describe("shell state helpers", () => {
+  it("keeps the current object when nothing changed", () => {
+    const current = { enabled: true, remaining: 3, limit: 3 };
+    expect(keepUnchanged(current, { ...current })).toBe(current);
+    const fewer = { enabled: true, remaining: 2, limit: 3 };
+    expect(keepUnchanged(current, fewer)).toBe(fewer);
+    const more = { ...current, offline: false };
+    expect(keepUnchanged(current, more)).toBe(more);
+  });
+
+  it("reports a world saved only once its build has ended", () => {
+    const state = (saved: boolean, building: boolean) =>
+      ({ saved, building }) as OrbState;
+    expect(savedWhenIdleOf(state(true, false))).toBe(true);
+    expect(savedWhenIdleOf(state(true, true))).toBe(false);
+    expect(savedWhenIdleOf(state(false, false))).toBe(false);
+  });
+
+  it("notifies an element slot's listeners only when the element changes", () => {
+    const slot = createElementSlot<Element>();
+    const element = {} as Element;
+    let notified = 0;
+    slot.subscribe(() => notified++);
+    slot.set(element);
+    slot.set(element);
+    expect(slot.get()).toBe(element);
+    slot.set(null);
+    expect(slot.get()).toBeNull();
+    expect(notified).toBe(2);
+  });
+});
 
 describe("editor shell render isolation in a browser", () => {
   let close: () => Promise<void>;
@@ -325,6 +375,24 @@ describe("editor shell render isolation in a browser", () => {
         .isEnabled(),
     ).toBe(false);
   });
+  it("opens the workspace in one shell render and gives the world its camera controls", async () => {
+    expect(await page.evaluate(() => window.cameraControlsHost)).toBeNull();
+    const opened = await renders(() =>
+      page.evaluate(() => window.shellFixture.openWorkspace()),
+    );
+    expect(opened.Orbsie).toBe(1);
+    expect(opened.World).toBe(1);
+    await expect
+      .poll(() =>
+        page.evaluate(
+          () =>
+            window.cameraControlsHost instanceof HTMLElement &&
+            window.cameraControlsHost ===
+              document.querySelector(".editor-camera-slot"),
+        ),
+      )
+      .toBe(true);
+  });
   it("streams a build into the chat, object list and chips without rendering the shell", async () => {
     await page.evaluate(() => window.shellFixture.openWorkspace());
     await page
@@ -359,6 +427,14 @@ describe("editor shell render isolation in a browser", () => {
     expect(
       await page.locator(".message.user .entity-chip").last().textContent(),
     ).toBe("Friendly tree 11");
+    // Saving as the build ends updates the save label, not the shell.
+    const saved = page.locator(".header-actions .saved");
+    expect(await saved.textContent()).toBe("Local draft");
+    const saves = await renders(() =>
+      page.evaluate(() => window.shellFixture.saveDuringBuild()),
+    );
+    expect(saves.Orbsie ?? 0).toBe(0);
+    expect(await saved.textContent()).toBe("Saved on this device");
     // The end of a build renders the shell, which shows its result.
     const finished = await renders(() =>
       page.evaluate(() => window.shellFixture.finishBuild()),

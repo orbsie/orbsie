@@ -15,6 +15,7 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentProps,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
@@ -45,6 +46,11 @@ import {
 } from "lucide-react";
 import { ChatFollowLatest } from "./shell/chat-follow-latest";
 import { ComposerPrompt } from "./shell/composer-prompt";
+import {
+  createElementSlot,
+  useElementSlot,
+  type ElementSlot,
+} from "./shell/element-slot";
 import { OrbSlice } from "./shell/orb-slice";
 import {
   createPromptStore,
@@ -52,17 +58,21 @@ import {
   PromptText,
 } from "./shell/prompt-store";
 import {
+  authoringActivityOf,
   catalogScopeKeyOf,
   editProjectOf,
   editScopeOf,
   hasCampaignResumePrefix,
   isTerminalActivity,
+  keepUnchanged,
   latestTerminalActivityOf,
+  savedWhenIdleOf,
   scopeEntities,
   selectedEntityOf,
   selectShellState,
   settledActivityOf,
   type EditScope,
+  type OrbState,
 } from "./shell/shell-state";
 import {
   authoringEntityLabel,
@@ -942,6 +952,26 @@ function CampaignBuildProgress({
   );
 }
 
+/**
+ * The world, given the editor toolbar's camera controls host. The toolbar
+ * mounts the host when the workspace opens, which re-renders only this.
+ */
+function ShellWorld({
+  cameraControls,
+  ...props
+}: Omit<
+  NonNullable<ComponentProps<(typeof import("./world"))["default"]>>,
+  "cameraControlsHost"
+> & {
+  cameraControls?: ElementSlot<HTMLDivElement>;
+}) {
+  const host = useElementSlot(cameraControls ?? noCameraControls);
+  return (
+    <World {...props} cameraControlsHost={cameraControls ? host : undefined} />
+  );
+}
+const noCameraControls = createElementSlot<HTMLDivElement>();
+
 export default function Orbsie() {
   // Streamed scene operations re-render the world and the sections that show
   // them, not this shell. Read anything else from the store when it is used.
@@ -950,8 +980,7 @@ export default function Orbsie() {
     readGenerationDiagnostics();
   }, []);
   const [countdownHud] = useState(createGameCountdownHud);
-  const [cameraControlsHost, setCameraControlsHost] =
-    useState<HTMLDivElement | null>(null);
+  const [cameraControlsSlot] = useState(createElementSlot<HTMLDivElement>);
   // Play HUD values; they are shown only while playing or after a result.
   const playProject = useOrb((state) =>
     state.playing || state.won || state.lost
@@ -1495,7 +1524,9 @@ export default function Orbsie() {
         offline: false,
       };
       trialChecked.current = true;
-      setTrial(next);
+      // A build checks the allowance as it starts and ends; an unchanged
+      // allowance does not re-render the shell.
+      setTrial((current) => keepUnchanged(current, next));
       return next;
     } catch {
       const offline =
@@ -1510,7 +1541,7 @@ export default function Orbsie() {
       // A cancelled or timed-out check says nothing about the allowance.
       if (signal?.aborted) return { ...unavailable, aborted: true };
       trialChecked.current = true;
-      setTrial(unavailable);
+      setTrial((current) => keepUnchanged(current, unavailable));
       return unavailable;
     }
   };
@@ -3113,12 +3144,12 @@ export default function Orbsie() {
     (state) =>
       state.interruptedReviewContinuation?.revision === state.project.revision,
   );
+  const savedWhenIdle = useOrb(savedWhenIdleOf);
   const interruptedReviewContinuation =
     s.interruptedReviewContinuation?.projectId === s.projectId &&
     interruptedRevisionCurrent &&
     s.interruptedReviewContinuation.expiresAt > Date.now() &&
-    s.saved &&
-    !s.building &&
+    savedWhenIdle &&
     interruptedReviewCanResume
       ? s.interruptedReviewContinuation
       : undefined;
@@ -3244,10 +3275,10 @@ export default function Orbsie() {
   const renderAuthoringActivity = (
     activity: AuthoringActivity,
     latest: boolean,
+    wait?: OrbState["initialAuthoringWait"],
   ) => {
     if (activity === buildingLevel?.activity || activity === resumePlanning)
       return null;
-    const wait = s.initialAuthoringWait;
     return (
       <div
         key={activity.id}
@@ -4011,7 +4042,13 @@ export default function Orbsie() {
   useEffect(() => {
     const current = followUpRef.current;
     if (current && current.accountId !== followUpAccountId) setFollowUp(null);
-    if (landing || !s.saved || s.readOnly || s.building || followUpRef.current)
+    if (
+      landing ||
+      !savedWhenIdle ||
+      s.readOnly ||
+      s.building ||
+      followUpRef.current
+    )
       return;
     const draft = readFollowUpDraft({
       projectId: s.projectId,
@@ -4034,7 +4071,7 @@ export default function Orbsie() {
     s.projectId,
     idleRevision,
     s.readOnly,
-    s.saved,
+    savedWhenIdle,
     setFollowUp,
   ]);
   useEffect(
@@ -5207,7 +5244,7 @@ export default function Orbsie() {
       s.building ||
       submission.current.checking ||
       s.readOnly ||
-      !s.saved ||
+      !savedWhenIdle ||
       rendererAvailability !== "ready",
     onClick: () => void resumeInterruptedReview(),
   };
@@ -5860,10 +5897,10 @@ export default function Orbsie() {
         data-playing={s.playing && !landing ? "" : undefined}
         tabIndex={-1}
       >
-        <World
+        <ShellWorld
           key={rendererRetryToken}
           countdownHud={countdownHud}
-          cameraControlsHost={publicView ? undefined : cameraControlsHost}
+          cameraControls={publicView ? undefined : cameraControlsSlot}
           rendererRetryToken={rendererRetryToken}
           onRendererReady={handleRendererReady}
           onRendererFallback={handleRendererFallback}
@@ -5913,11 +5950,16 @@ export default function Orbsie() {
             <>
               <span className={`saved${s.readOnly ? " is-read-only" : ""}`}>
                 <span />
-                {s.readOnly
-                  ? "Open in another tab"
-                  : s.saved
-                    ? "Saved on this device"
-                    : "Local draft"}
+                {s.readOnly ? (
+                  "Open in another tab"
+                ) : (
+                  // A build saves several times as it ends; only this follows.
+                  <OrbSlice select={(state) => state.saved}>
+                    {(saved) =>
+                      saved ? "Saved on this device" : "Local draft"
+                    }
+                  </OrbSlice>
+                )}
               </span>
               <button
                 className="icon-button"
@@ -6069,7 +6111,7 @@ export default function Orbsie() {
             >
               <Redo2 size={16} />
             </button>
-            <div className="editor-camera-slot" ref={setCameraControlsHost} />
+            <div className="editor-camera-slot" ref={cameraControlsSlot.set} />
           </div>
         </>
       )}
@@ -6172,8 +6214,8 @@ export default function Orbsie() {
                     messagesBeforeActivity.length,
                     true,
                   )}
-                <OrbSlice select={(state) => state.authoringActivity}>
-                  {(activity) => {
+                <OrbSlice select={authoringActivityOf}>
+                  {({ activity, wait }) => {
                     const nonterminalActivity = activity.filter(
                       (entry) => !isTerminalActivity(entry),
                     );
@@ -6184,6 +6226,7 @@ export default function Orbsie() {
                         entry,
                         terminalCount === 0 &&
                           index === nonterminalActivity.length - 1,
+                        wait,
                       ),
                     );
                   }}
@@ -6771,29 +6814,33 @@ export default function Orbsie() {
       )}
       {landing && (
         <>
-          {s.recovered && (
-            <button
-              className="resume-pill"
-              aria-label="Continue your saved world"
-              onClick={() => {
-                const draft = s.recovered;
-                if (!draft) return;
-                parcelTransitionController.refreshUi();
-                parcelTransitionController.requestArrival();
-                void s.load(draft).catch((error: unknown) => {
-                  s.set({
-                    error:
-                      error instanceof Error
-                        ? error.message
-                        : "Could not open the saved world.",
-                  });
-                });
-              }}
-            >
-              <RotateCcw size={14} />
-              Resume <ArrowUpRight size={14} />
-            </button>
-          )}
+          <OrbSlice select={(state) => Boolean(state.recovered)}>
+            {(recovered) =>
+              recovered && (
+                <button
+                  className="resume-pill"
+                  aria-label="Continue your saved world"
+                  onClick={() => {
+                    const draft = useOrb.getState().recovered;
+                    if (!draft) return;
+                    parcelTransitionController.refreshUi();
+                    parcelTransitionController.requestArrival();
+                    void s.load(draft).catch((error: unknown) => {
+                      s.set({
+                        error:
+                          error instanceof Error
+                            ? error.message
+                            : "Could not open the saved world.",
+                      });
+                    });
+                  }}
+                >
+                  <RotateCcw size={14} />
+                  Resume <ArrowUpRight size={14} />
+                </button>
+              )
+            }
+          </OrbSlice>
         </>
       )}
       {!landing && (
@@ -7890,38 +7937,42 @@ export default function Orbsie() {
                 </div>
                 <ArrowUpRight size={18} />
               </button>
-              {s.drafts.map((draft) => (
-                <button
-                  key={draft.id}
-                  className="share-option"
-                  onClick={() => {
-                    const isCurrent = captureCloudRequest();
-                    parcelTransitionController.requestArrival();
-                    void s
-                      .load(draft, false, isCurrent)
-                      .then((opened) => {
-                        if (opened) setModal(null);
-                      })
-                      .catch((error: unknown) => {
-                        if (isCurrent())
-                          setModalError(
-                            error instanceof Error
-                              ? error.message
-                              : "Could not open the saved world.",
-                          );
-                      });
-                  }}
-                >
-                  <Sun />
-                  <div>
-                    <strong>{draft.title}</strong>
-                    <span>
-                      {draft.entities.length} objects · On this device
-                    </span>
-                  </div>
-                  <ArrowUpRight size={18} />
-                </button>
-              ))}
+              <OrbSlice select={(state) => state.drafts}>
+                {(drafts) =>
+                  drafts.map((draft) => (
+                    <button
+                      key={draft.id}
+                      className="share-option"
+                      onClick={() => {
+                        const isCurrent = captureCloudRequest();
+                        parcelTransitionController.requestArrival();
+                        void s
+                          .load(draft, false, isCurrent)
+                          .then((opened) => {
+                            if (opened) setModal(null);
+                          })
+                          .catch((error: unknown) => {
+                            if (isCurrent())
+                              setModalError(
+                                error instanceof Error
+                                  ? error.message
+                                  : "Could not open the saved world.",
+                              );
+                          });
+                      }}
+                    >
+                      <Sun />
+                      <div>
+                        <strong>{draft.title}</strong>
+                        <span>
+                          {draft.entities.length} objects · On this device
+                        </span>
+                      </div>
+                      <ArrowUpRight size={18} />
+                    </button>
+                  ))
+                }
+              </OrbSlice>
               {user && cloudProjects.length > 0 && (
                 <>
                   <p className="fine-print">Saved to your account</p>
