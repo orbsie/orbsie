@@ -1,12 +1,12 @@
 import { MathUtils, Vector3, type PerspectiveCamera } from "three";
 import {
   globeScale,
+  parcelDescentPose,
   parcelPlanetTurn,
   smoothTransition,
   type Vec3,
 } from "./parcel-transition";
 import { ORB_DAYLIGHT } from "./landing-orb-visuals";
-import { worldNavigationLandingLookTarget } from "./world-navigation";
 
 export const ORB_PLANET_RADIUS = 3;
 export const ORB_LANDING_FOV = 43;
@@ -231,11 +231,11 @@ const PARCEL_CAMERA_RELEASE = 0.62;
 /**
  * Both renderers ease from the front-on art pose into the same parcel descent.
  *
- * With `parcel`, the descent pose's parcel position, the camera glides onto
- * the parcel: it keeps the parcel on its sight line while the planet turns,
- * swinging from the opening view (straight down onto the parcel) to the
- * destination's viewing direction, and closes to the destination distance.
- * Both ends are unchanged: the opening frame at 0 and the destination at 1.
+ * The camera glides onto the parcel, the descent pose's parcel position: it
+ * keeps the parcel on its sight line while the planet turns, swinging from
+ * the opening view (straight down onto the parcel) to the destination's
+ * viewing direction, and closes to the destination distance. Both ends are
+ * fixed: the opening frame at 0 and the destination at 1.
  */
 export function applyLandingOrbCamera(
   camera: PerspectiveCamera,
@@ -244,7 +244,7 @@ export function applyLandingOrbCamera(
   hasRings: boolean | undefined,
   progress: number,
   destination: { position: Vec3; target: Vec3 },
-  parcel?: Vec3,
+  parcel: Vec3 = parcelDescentPose(progress).islandPosition,
 ) {
   const opening = landingOrbOpeningFrame(width, height, hasRings);
   const ease = smoothTransition(progress, 0, 0.32);
@@ -254,51 +254,31 @@ export function applyLandingOrbCamera(
     .set(...destination.position)
     .sub(lookScratch.set(...destination.target));
   const viewLength = view.length();
-  if (parcel && viewLength > 0) {
-    // The sight line turns with the planet, so the parcel is always seen at
-    // the same height above its own horizon as at the matching point of the
-    // turn, never edge-on.
-    const sight = sightScratch
-      .copy(OPENING_SIGHT)
-      .lerp(view.divideScalar(viewLength), parcelPlanetTurn(progress));
-    // Only a destination looking straight back along +Z could cancel out.
-    if (sight.lengthSq() < 1e-12) sight.set(0, 1, 0);
-    sight.normalize();
-    const settle = smoothTransition(progress, 0, 1);
-    const approach = MathUtils.lerp(opening.distance, original, ease);
-    // At rest the camera is on +Z at the opening distance from the planet
-    // centre, which is the parcel's distance plus its height on that axis.
-    const distance = MathUtils.lerp(approach - parcel[2], viewLength, settle);
-    const anchor = lookScratch
-      .set(...parcel)
-      .lerp(
-        viewScratch.set(...destination.target),
-        smoothTransition(progress, PARCEL_CAMERA_RELEASE, 1),
-      );
-    camera.position.copy(anchor).addScaledVector(sight, distance);
-    camera.up.set(0, 1, 0);
-    camera.lookAt(anchor);
-  } else {
-    const previous = worldNavigationLandingLookTarget(
-      progress,
-      destination.target,
+  if (viewLength > 0) view.divideScalar(viewLength);
+  else view.set(0, 0, 1);
+  // The sight line turns with the planet, so the parcel is always seen at
+  // the same height above its own horizon as at the matching point of the
+  // turn, never edge-on.
+  const sight = sightScratch
+    .copy(OPENING_SIGHT)
+    .lerp(view, parcelPlanetTurn(progress));
+  // Only a destination looking straight back along +Z could cancel out.
+  if (sight.lengthSq() < 1e-12) sight.set(0, 1, 0);
+  sight.normalize();
+  const settle = smoothTransition(progress, 0, 1);
+  const approach = MathUtils.lerp(opening.distance, original, ease);
+  // At rest the camera is on +Z at the opening distance from the planet
+  // centre, which is the parcel's distance plus its height on that axis.
+  const distance = MathUtils.lerp(approach - parcel[2], viewLength, settle);
+  const anchor = lookScratch
+    .set(...parcel)
+    .lerp(
+      viewScratch.set(...destination.target),
+      smoothTransition(progress, PARCEL_CAMERA_RELEASE, 1),
     );
-    camera.position.set(
-      destination.position[0] * progress,
-      MathUtils.lerp(1.8 * ease, destination.position[1], progress),
-      MathUtils.lerp(
-        MathUtils.lerp(opening.distance, original, ease),
-        destination.position[2],
-        progress,
-      ),
-    );
-    camera.up.set(0, 1, 0);
-    camera.lookAt(
-      previous[0],
-      previous[1] - 0.35 * (1 - progress) * openingAmount,
-      previous[2],
-    );
-  }
+  camera.position.copy(anchor).addScaledVector(sight, distance);
+  camera.up.set(0, 1, 0);
+  camera.lookAt(anchor);
   if (openingAmount > 0 && width > 0 && height > 0) {
     camera.setViewOffset(
       width,
