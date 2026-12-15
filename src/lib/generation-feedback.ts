@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { unrequestedBehaviorCopy } from "./authoring-edit-scope";
 import {
   chatGPTGenerationDiagnosticCode,
   chatGPTGenerationReasons,
@@ -95,7 +96,9 @@ export function generationFailureCopy(
       if (sceneFailure?.protocolSubreason === "invalid-authoring-plan")
         return "The model sent a plan that could not be used for this build. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "edit-scope-rejected")
-        return "The model tried to change something outside this edit. Your last working scene is safe.";
+        return sceneFailure.commandType === "set_behavior"
+          ? unrequestedBehaviorCopy()
+          : "The model tried to change something outside this edit. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "invalid-authoring-step")
         return "The model reported a build checkpoint before changing the scene. Your last working scene is safe.";
       if (sceneFailure?.protocolSubreason === "generated-asset-size-budget")

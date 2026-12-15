@@ -23,6 +23,7 @@ import {
   assertAuthoringEditCommand,
   assertAuthoringEditResult,
   AuthoringEditScopeError,
+  UnrequestedBehaviorError,
   type AuthoringEditScope,
 } from "./authoring-edit-scope";
 
@@ -1157,6 +1158,8 @@ export type GenerationRecovery = {
   pausedAtOutputLimit?: true;
   /** The run failed after finishing this many objects, which were kept. */
   keptFinished?: number;
+  /** The same request cannot succeed again; it needs rewording. */
+  editRequest?: true;
 };
 /**
  * Why run() refused a prompt before adding it to the conversation, so the
@@ -6717,10 +6720,18 @@ export const useOrb = create<State>((setState, getState) => ({
                   checkpoint,
                   ...(failureFeedback ? { feedback: failureFeedback } : {}),
                 })));
+        // A movement change the request never asked for fails the same way
+        // on every retry, so the request needs rewording instead.
+        const unrequestedBehavior =
+          error instanceof UnrequestedBehaviorError ||
+          (sceneFailure?.protocolSubreason === "edit-scope-rejected" &&
+            sceneFailure.commandType === "set_behavior");
         const recovery =
           pausedAtOutputLimit && savedRecovery
             ? { ...savedRecovery, pausedAtOutputLimit: true as const }
-            : savedRecovery;
+            : savedRecovery && unrequestedBehavior && !kept
+              ? { ...savedRecovery, editRequest: true as const }
+              : savedRecovery;
         // A prompt the server refused before any update returns to the planet.
         const rejectedFromLanding =
           initial &&

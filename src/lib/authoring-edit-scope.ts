@@ -18,6 +18,24 @@ export class AuthoringEditScopeError extends Error {
 }
 
 type Intent = "material" | "geometry" | "general";
+
+/** Why an edit that did not ask to change movement left it alone. */
+export function unrequestedBehaviorCopy(intent?: Intent) {
+  return intent === "material"
+    ? "This edit was limited to the object’s look, so I didn’t change how it moves."
+    : "This edit didn’t ask to change how the object moves, so I left its movement as it was.";
+}
+
+/**
+ * The model changed how a selected object moves when the request did not
+ * ask for that. Sending the same request again cannot help; rewording it can.
+ */
+export class UnrequestedBehaviorError extends AuthoringEditScopeError {
+  constructor(intent: Intent) {
+    super("outside-scope", unrequestedBehaviorCopy(intent));
+    this.name = "UnrequestedBehaviorError";
+  }
+}
 type SceneNode = Entity | Group;
 type GameRule = GameProgram["rules"][number];
 type ScopedGameAction = GameRule["actions"][number]["type"];
@@ -1181,7 +1199,8 @@ export function assertAuthoringEditCommand(
       command.type !== "set_material" &&
       command.type !== "set_surface" &&
       command.type !== "make_instance_unique" &&
-      !(command.type === "set_behavior" && scope.allowBehavior)
+      // Checked below with its own explanation.
+      command.type !== "set_behavior"
     )
       outsideScope(
         "This material edit tried to change the selected object’s shape or behavior.",
@@ -1218,7 +1237,7 @@ export function assertAuthoringEditCommand(
     !scope.allowBehavior &&
     !sameValue(command.behavior, owned.baselineEntities.get(id)?.behavior)
   )
-    outsideScope("This selected edit tried to change gameplay behavior.");
+    throw new UnrequestedBehaviorError(scope.intent);
 }
 
 export function assertAuthoringEditResult(
@@ -1261,6 +1280,8 @@ export function assertAuthoringEditResult(
     )
       continue;
     if (!entity || !owned.writableEntity(previous.id)) outsideScope();
+    if (!scope.allowBehavior && !sameValue(previous.behavior, entity.behavior))
+      throw new UnrequestedBehaviorError(scope.intent);
     if (
       scope.intent === "material" &&
       !sameValue(
@@ -1284,8 +1305,6 @@ export function assertAuthoringEditResult(
       );
     if (receiver && receiver !== decalTarget(entity))
       outsideScope("This edit tried to move a decal to a different receiver.");
-    if (!scope.allowBehavior && !sameValue(previous.behavior, entity.behavior))
-      outsideScope("This selected edit tried to change gameplay behavior.");
     if (
       scope.sharedGeometryIds.has(previous.id) &&
       !sameValue(previous.geometry, entity.geometry)

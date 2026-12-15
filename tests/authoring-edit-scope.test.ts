@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   AuthoringEditScopeError,
+  UnrequestedBehaviorError,
   assertAuthoringEditBase,
   assertAuthoringEditCommand,
   assertAuthoringEditResult,
@@ -1021,10 +1022,40 @@ describe("requests about how the selected object moves", () => {
   ])("keeps “%s” from changing behavior", (prompt) => {
     const scope = deriveAuthoringEditScope(prompt, "platform-1", island());
     expect(scope).toMatchObject({ kind: "selected", allowBehavior: false });
-    const run = transaction(island(), prompt, "platform-1");
-    expect(() => run.apply(slower)).toThrow(
-      /gameplay behavior|shape or behavior/,
+    const baseline = island();
+    const run = transaction(baseline, prompt, "platform-1");
+    expect(() => run.apply(slower)).toThrow(UnrequestedBehaviorError);
+    // The result check refuses the same change if a command slips through.
+    expect(() =>
+      assertAuthoringEditResult(run.scope, {
+        ...baseline,
+        revision: 4,
+        entities: baseline.entities.map((entity) =>
+          entity.id === "platform-1"
+            ? { ...entity, behavior: slower.behavior }
+            : entity,
+        ),
+      }),
+    ).toThrow(UnrequestedBehaviorError);
+  });
+
+  it("explains a refused movement change in plain words", () => {
+    const look = transaction(island(), "make it pink", "platform-1");
+    expect(() => look.apply(slower)).toThrow(
+      "This edit was limited to the object’s look, so I didn’t change how it moves.",
     );
+    const size = transaction(island(), "make it bigger", "platform-1");
+    expect(() => size.apply(slower)).toThrow(
+      "This edit didn’t ask to change how the object moves, so I left its movement as it was.",
+    );
+    // An unchanged behavior is not a movement change.
+    expect(() =>
+      look.apply({
+        type: "set_behavior",
+        id: "platform-1",
+        behavior: island().entities[4].behavior!,
+      }),
+    ).not.toThrow();
   });
 
   it("slows the named middle platform and adds two crystals with nothing selected", () => {

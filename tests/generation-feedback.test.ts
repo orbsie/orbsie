@@ -44,6 +44,25 @@ describe("generation retry feedback", () => {
     ).toContain("tile with no definition");
   });
 
+  it("explains an unrequested movement change in plain words", () => {
+    expect(
+      generationFailureCopy("parser-failure", undefined, {
+        protocolSubreason: "edit-scope-rejected",
+        commandType: "set_behavior",
+        issues: [],
+      }),
+    ).toBe(
+      "This edit didn’t ask to change how the object moves, so I left its movement as it was.",
+    );
+    expect(
+      generationFailureCopy("parser-failure", undefined, {
+        protocolSubreason: "edit-scope-rejected",
+        commandType: "set_material",
+        issues: [],
+      }),
+    ).toContain("outside this edit");
+  });
+
   it("extracts only bounded diagnostic fields and builds a safe correction instruction", () => {
     const feedback = generationFeedbackForFailure(
       "project-a",

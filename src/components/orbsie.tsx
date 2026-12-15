@@ -1015,10 +1015,7 @@ export default function Orbsie() {
     (state) => state.lossCountdownName,
   );
   const playResultOpen =
-    intermission ||
-    campaignComplete ||
-    s.lost ||
-    (s.won && !campaignProgress);
+    intermission || campaignComplete || s.lost || (s.won && !campaignProgress);
   const playResultAction = useRef<HTMLButtonElement>(null);
   // Move focus to the result's primary action unless someone is typing.
   useEffect(() => {
@@ -2785,10 +2782,7 @@ export default function Orbsie() {
   const [publicView, setPublicView] = useState(false);
   // Read-only play cannot build the missing level, so it ends the campaign.
   const campaignEndsEarly = Boolean(
-    intermission &&
-    nextLevel &&
-    !nextLevel.ready &&
-    (publicView || s.readOnly),
+    intermission && nextLevel && !nextLevel.ready && (publicView || s.readOnly),
   );
   const chat = useRef<HTMLDivElement>(null);
   const chatFollowsLatest = useRef(true);
@@ -4808,7 +4802,8 @@ export default function Orbsie() {
       selectedOverride: pending.selected,
       retrying: Boolean(pending.retrying),
       queued,
-      campaignResume: pending.kind === "campaign" ? pending.campaignResume : undefined,
+      campaignResume:
+        pending.kind === "campaign" ? pending.campaignResume : undefined,
       useFreeAccess: true,
     });
   };
@@ -5080,6 +5075,27 @@ export default function Orbsie() {
       selectedOverride: selectedId ?? null,
       retrying: true,
     });
+  };
+  // A request that cannot succeed as written goes back to the composer.
+  const editFailedRequest = () => {
+    const current = useOrb.getState();
+    const recovery = current.generationRecovery;
+    if (!recovery || recovery.projectId !== current.project.id) return;
+    const selectedId =
+      recovery.selected &&
+      current.project.entities.some((entity) => entity.id === recovery.selected)
+        ? recovery.selected
+        : undefined;
+    setToastHeld("");
+    current.set({
+      selected: selectedId,
+      error: "",
+      notice: "",
+      generationErrorCode: undefined,
+      generationRecovery: undefined,
+    });
+    setPrompt(recovery.prompt);
+    window.requestAnimationFrame(() => textarea.current?.focus());
   };
   const draftReviewContinuation = () => {
     const current = useOrb.getState();
@@ -7078,6 +7094,15 @@ export default function Orbsie() {
                   {...interruptedReviewResumeButton}
                 >
                   {interruptedReviewResumeLabel}
+                </button>
+              ) : generationRecovery?.editRequest ? (
+                <button
+                  type="button"
+                  className="toast-action retry"
+                  disabled={s.building}
+                  onClick={editFailedRequest}
+                >
+                  Edit request
                 </button>
               ) : generationRecovery ? (
                 <>
