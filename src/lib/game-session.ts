@@ -6,6 +6,11 @@ import type {
 } from "./game-feedback";
 import { GameAgentMotion } from "./game-agent-motion";
 import {
+  createGameBloomResponse,
+  gameBloomProgramForClick,
+  type GameBloomResponse,
+} from "./game-bloom";
+import {
   GameSessionRigidBody,
   loadGameRigidBody,
   type GameRigidBodyFactory,
@@ -258,6 +263,11 @@ export class GameSession {
     objects: ReadonlyMap<string, ObjectSample>;
   };
   private objectEvents = NO_OBJECT_CONTACTS;
+  private bloom?: Readonly<{
+    program: GameProgram | undefined;
+    entities: readonly Entity[];
+    response: GameBloomResponse | undefined;
+  }>;
 
   constructor(
     private readonly loadPhysics: GameRigidBodyFactory = loadGameRigidBody,
@@ -692,8 +702,36 @@ export class GameSession {
       if (allowQueuedClick?.(entityId) === false) continue;
       this.applyEvent({ type: "click", entityId });
       if (this.stopped || this.generation !== generationBeforeTick) break;
+      // Authored rules run first; a bloom target then opens or pulses.
+      const bloom = gameBloomProgramForClick(
+        this.bloom?.response,
+        this.currentState,
+        entityId,
+      );
+      if (bloom) this.applyEvent({ type: "click", entityId }, undefined, bloom);
+      if (this.stopped || this.generation !== generationBeforeTick) break;
     }
     return this.currentState;
+  }
+
+  /**
+   * Install the runtime bloom responses for the rendered entities. They follow
+   * the parsed program and entity list, and never change the authored program.
+   */
+  private syncBloom(entities: readonly Entity[]): void {
+    if (
+      this.bloom &&
+      this.bloom.program === this.program &&
+      this.bloom.entities === entities
+    )
+      return;
+    this.bloom = {
+      program: this.program,
+      entities,
+      response: this.program
+        ? createGameBloomResponse(this.program, entities)
+        : undefined,
+    };
   }
 
   /** Advance the scene. A terminal outcome or reset ends this frame. */
@@ -704,6 +742,7 @@ export class GameSession {
     time: number,
     collected: readonly string[] = [],
   ): boolean {
+    this.syncBloom(project.entities);
     this.objectEvents = NO_OBJECT_CONTACTS;
     if (this.physicsLoading) return false;
     if (!this.currentState || !this.started)
@@ -921,15 +960,16 @@ export class GameSession {
   private applyEvent(
     event: GameProgramEvent,
     frameClock?: GameProgramFrameClock,
+    program = this.program,
   ): void {
-    if (this.stopped || !this.program || !this.currentState) return;
+    if (this.stopped || !program || !this.currentState) return;
     const previous = this.currentState;
     const impulses: GameProgramImpulse[] | undefined = this.physics
       ? []
       : undefined;
     try {
       const next = stepGameProgram(
-        this.program,
+        program,
         previous,
         event,
         frameClock,
