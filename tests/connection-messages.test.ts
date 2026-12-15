@@ -39,6 +39,24 @@ describe("connection message catalog", () => {
     );
   });
 
+  it("does not mention a draft or chat before anything is built", () => {
+    for (const notice of [
+      "free-exhausted",
+      "free-capacity",
+      "free-unavailable",
+      "offline",
+    ] as const) {
+      const text = connectionNoticeCopy(notice, {
+        signedIn: false,
+        hasWorld: false,
+      });
+      expect(text).not.toMatch(/draft is saved|back in the chat/i);
+    }
+    expect(connectionNoticeCopy("offline", { hasWorld: false })).toMatch(
+      /prompt is ready to send again/,
+    );
+  });
+
   it("maps generation error codes to notices", () => {
     expect(noticeForGenerationCode("FREE_LIMIT_REACHED")).toBe(
       "free-exhausted",

@@ -11,6 +11,7 @@ vi.mock("idb-keyval", () => ({
 
 import { blankProject, type Command, type Project } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
+import { OPENAI_ASTRA_MODEL } from "../src/lib/model-modes";
 
 let orb: typeof import("../src/lib/store").useOrb;
 
@@ -120,4 +121,126 @@ it("keeps Try again for other refused edits", async () => {
   expect(orb.getState().error).toMatch(/outside the selection/);
   expect(orb.getState().generationRecovery).toBeDefined();
   expect(orb.getState().generationRecovery?.editRequest).toBeUndefined();
+});
+
+function landing() {
+  orb.setState({
+    project: blankProject(),
+    phase: "landing",
+    saved: false,
+    building: false,
+    error: "",
+  });
+}
+
+it("says an Orbsie server error happened on our side", async () => {
+  const project = island();
+  await orb.getState().load(project);
+  await orb.getState().save();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json(
+        {
+          error:
+            "The request could not be completed. Your saved world is safe.",
+        },
+        { status: 500 },
+      ),
+    ),
+  );
+
+  await orb.getState().run("Add a lighthouse");
+
+  const failed = orb.getState();
+  expect(failed.project).toEqual(project);
+  expect(failed.error).toBe(
+    "Orbsie hit a snag on our side. Your last working scene is safe.",
+  );
+  expect(failed.error).not.toMatch(/AI provider/);
+  expect(failed.generationRecovery).toMatchObject({
+    prompt: "Add a lighthouse",
+  });
+  expect(failed.generationRecovery?.retryAt).toBeUndefined();
+});
+
+it("waits for Retry-After before offering the retry", async () => {
+  const project = island();
+  await orb.getState().load(project);
+  await orb.getState().save();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response("Too many requests", {
+          status: 429,
+          headers: { "Retry-After": "20" },
+        }),
+    ),
+  );
+  const started = Date.now();
+
+  await orb.getState().run("Add a lighthouse");
+
+  const failed = orb.getState();
+  expect(failed.error).toBe(
+    "Orbsie is busy right now. Your last working scene is safe.",
+  );
+  const retryAt = failed.generationRecovery?.retryAt ?? 0;
+  expect(retryAt - started).toBeGreaterThanOrEqual(20_000);
+  expect(retryAt - Date.now()).toBeLessThanOrEqual(20_000);
+});
+
+it("returns a busy free first build to the planet with the server's words", async () => {
+  landing();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () =>
+      Response.json(
+        {
+          error:
+            "The free AI provider is busy and didn't start your build. Your prompt wasn't counted; try again in a moment or connect a provider.",
+          code: "FREE_PROVIDER_UNAVAILABLE",
+        },
+        { status: 503 },
+      ),
+    ),
+  );
+
+  await orb.getState().run("Make a sunny island");
+
+  const failed = orb.getState();
+  expect(failed.phase).toBe("landing");
+  expect(failed.generationErrorCode).toBe("FREE_PROVIDER_UNAVAILABLE");
+  expect(failed.error).toBe(
+    "The free AI provider is busy and didn't start your build. Your prompt wasn't counted; try again in a moment or connect a provider. Your prompt is ready to send again.",
+  );
+  expect(failed.generationRecovery?.prompt).toBe("Make a sunny island");
+});
+
+it("returns a first build that never reached Orbsie to the planet", async () => {
+  landing();
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async () => {
+      throw new TypeError("Failed to fetch");
+    }),
+  );
+
+  await orb.getState().run("Make a sunny island", {
+    provider: "openai",
+    model: OPENAI_ASTRA_MODEL,
+    key: "sk-test-connection-key",
+  });
+
+  const failed = orb.getState();
+  expect(failed.phase).toBe("landing");
+  expect(failed.project.entities).toEqual([]);
+  expect(failed.error).toBe(
+    "Orbsie couldn't be reached. Check your connection and try again. Your prompt is ready to send again.",
+  );
+  expect(failed.generationRecovery).toMatchObject({
+    prompt: "Make a sunny island",
+    unreachable: true,
+  });
 });

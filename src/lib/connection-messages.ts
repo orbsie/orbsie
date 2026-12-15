@@ -34,13 +34,31 @@ const copy = {
   "provider-rate-limited": "Your provider is busy. Wait a moment and retry.",
 } as const;
 
+// Before anything is built there is no draft or chat yet: the prompt waits
+// in the box it was typed in.
+const withoutWorld: Partial<Record<ConnectionNotice, string>> = {
+  "free-exhausted":
+    "No free prompts are available right now. Connect a provider to keep creating.",
+  "free-capacity":
+    "Free building is at capacity today and resets at 00:00 UTC. Your prompt is ready to send again; connect a provider to keep building now.",
+  "free-unavailable":
+    "The free provider couldn't complete this request. Your prompt is ready to send again; try again in a moment or connect a provider.",
+  offline:
+    "You're offline. Your prompt is ready to send again when you reconnect.",
+};
+
 export function connectionNoticeCopy(
   notice: ConnectionNotice,
-  options: { signedIn: boolean } = { signedIn: false },
+  {
+    signedIn = false,
+    hasWorld = true,
+  }: { signedIn?: boolean; hasWorld?: boolean } = {},
 ): string {
+  const empty = hasWorld ? undefined : withoutWorld[notice];
+  if (empty) return empty;
   const entry = copy[notice];
   if (typeof entry === "string") return entry;
-  return options.signedIn ? entry.signedIn : entry.signedOut;
+  return signedIn ? entry.signedIn : entry.signedOut;
 }
 
 export function noticeForGenerationCode(

@@ -175,6 +175,12 @@ import {
   type GenerationFeedback,
 } from "./generation-feedback";
 import {
+  GenerationHttpError,
+  generationHttpFailureCopy,
+  generationNetworkFailureCopy,
+  parseGenerationHttpFailure,
+} from "./generation-http-failure";
+import {
   appendAuthoringActivity,
   authoringActivityEntity,
   AUTHORING_NOTE_LIMIT,
@@ -1160,6 +1166,10 @@ export type GenerationRecovery = {
   keptFinished?: number;
   /** The same request cannot succeed again; it needs rewording. */
   editRequest?: true;
+  /** The server asked to wait until this time (epoch ms) before retrying. */
+  retryAt?: number;
+  /** The request never reached Orbsie; retry once the browser is online. */
+  unreachable?: true;
 };
 /**
  * Why run() refused a prompt before adding it to the conversation, so the
@@ -4326,6 +4336,8 @@ export const useOrb = create<State>((setState, getState) => ({
     let applyFailure = false;
     let journalFailure = false;
     let providerRejected = false;
+    // The request never reached Orbsie (offline or a dropped connection).
+    let requestUnreachable = false;
     let providerTimeout = false;
     let providerFinishReason:
       | "stop"
@@ -5655,7 +5667,13 @@ export const useOrb = create<State>((setState, getState) => ({
             encoder.encode(request.init.body).byteLength,
           );
         const requestStartedAt = Date.now();
-        const response = await fetch(request.url, { ...request.init, signal });
+        const response = await fetch(request.url, {
+          ...request.init,
+          signal,
+        }).catch((error: unknown) => {
+          if (!signal.aborted) requestUnreachable = true;
+          throw error;
+        });
         diagnostic.requestId(response.headers.get("X-Orbsie-Request-Id"));
         if (reviewEnabled) {
           authoringRunId = validatedClientRunId(
@@ -5726,7 +5744,9 @@ export const useOrb = create<State>((setState, getState) => ({
             });
           if (response.status === 409 && body.code === EDITOR_UPDATE_REQUIRED)
             throw new EditorUpdateRequiredError();
-          throw Error("Generation request failed.");
+          throw new GenerationHttpError(
+            parseGenerationHttpFailure(response.status, response.headers, body),
+          );
         }
         if (signal.aborted || active !== controller) return;
         if (!response.body) {
@@ -6726,17 +6746,25 @@ export const useOrb = create<State>((setState, getState) => ({
           error instanceof UnrequestedBehaviorError ||
           (sceneFailure?.protocolSubreason === "edit-scope-rejected" &&
             sceneFailure.commandType === "set_behavior");
+        const retryAfter =
+          error instanceof GenerationHttpError
+            ? error.failure.retryAfterSeconds
+            : undefined;
         const recovery =
           pausedAtOutputLimit && savedRecovery
             ? { ...savedRecovery, pausedAtOutputLimit: true as const }
             : savedRecovery && unrequestedBehavior && !kept
               ? { ...savedRecovery, editRequest: true as const }
-              : savedRecovery;
+              : savedRecovery && retryAfter !== undefined
+                ? { ...savedRecovery, retryAt: Date.now() + retryAfter * 1000 }
+                : savedRecovery && requestUnreachable
+                  ? { ...savedRecovery, unreachable: true as const }
+                  : savedRecovery;
         // A prompt the server refused before any update returns to the planet.
         const rejectedFromLanding =
           initial &&
           !kept &&
-          providerRejected &&
+          (providerRejected || requestUnreachable) &&
           cursor.sequence === 0 &&
           preservedUiState.phase === "landing";
         const failureCopy =
@@ -6763,11 +6791,27 @@ export const useOrb = create<State>((setState, getState) => ({
                           ? "Generation stopped after the account changed. Your last working scene is safe."
                           : catalogMissing
                             ? "A catalog model could not be loaded. Your last working scene is safe."
-                            : generationFailureCopy(
-                                failureReason ?? "parser-failure",
-                                sceneFailure?.application?.reason,
-                                sceneFailure,
-                              );
+                            : error instanceof GenerationHttpError
+                              ? generationHttpFailureCopy(error.failure, {
+                                  freeAccess: connection.provider === "free",
+                                  landing: rejectedFromLanding,
+                                })
+                              : requestUnreachable
+                                ? generationNetworkFailureCopy({
+                                    online:
+                                      typeof navigator === "undefined" ||
+                                      navigator.onLine !== false,
+                                    landing: rejectedFromLanding,
+                                  })
+                                : generationFailureCopy(
+                                    failureReason ?? "parser-failure",
+                                    sceneFailure?.application?.reason,
+                                    sceneFailure,
+                                    {
+                                      freeAccess:
+                                        connection.provider === "free",
+                                    },
+                                  );
         setState({
           phase: rejectedFromLanding
             ? "landing"

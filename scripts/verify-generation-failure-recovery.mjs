@@ -887,8 +887,9 @@ try {
     prompt: "Polish the selected tree",
     failureRequest: 9,
     successRequest: 10,
+    // Free access has no provider of its own to check.
     failureCopy:
-      "Your AI provider could not complete this request. Check its connection or try again.",
+      "The free AI service couldn't finish this request. Try again in a moment. Your last working scene is safe.",
     terminalClass: {
       reason: "provider-error",
       failureCode: "provider-rejected",

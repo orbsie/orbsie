@@ -44,6 +44,17 @@ describe("generation retry feedback", () => {
     ).toContain("tile with no definition");
   });
 
+  it("never blames a free user's own provider", () => {
+    expect(generationFailureCopy("provider-error")).toMatch(
+      /^Your AI provider could not complete this request\./,
+    );
+    const free = generationFailureCopy("provider-error", undefined, undefined, {
+      freeAccess: true,
+    });
+    expect(free).not.toMatch(/your (?:ai )?provider/i);
+    expect(free).toMatch(/Your last working scene is safe\.$/);
+  });
+
   it("explains an unrequested movement change in plain words", () => {
     expect(
       generationFailureCopy("parser-failure", undefined, {

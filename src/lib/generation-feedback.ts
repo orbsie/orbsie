@@ -80,6 +80,7 @@ export function generationFailureCopy(
     SceneFailureDetails,
     "commandType" | "issues" | "protocolSubreason"
   >,
+  { freeAccess = false }: { freeAccess?: boolean } = {},
 ) {
   switch (reason) {
     case "clean-eof-without-commit":
@@ -175,7 +176,10 @@ export function generationFailureCopy(
       }
       return "The model returned a scene change that could not be applied. Your last working scene is safe.";
     case "provider-error":
-      return "Your AI provider could not complete this request. Check its connection or try again.";
+      // Free access has no provider of its own to check.
+      return freeAccess
+        ? "The free AI service couldn't finish this request. Try again in a moment. Your last working scene is safe."
+        : "Your AI provider could not complete this request. Check its connection or try again.";
     case "stream-error":
     case "transport-error":
       return "The provider response was interrupted. Your last working scene is safe.";
