@@ -9,7 +9,12 @@ import {
 } from "../src/lib/asset-geometry-core";
 import { reconstructAssetGeometry } from "../src/lib/asset-geometry-queue";
 import { AssetGeometryLoader } from "../src/lib/asset-geometry";
-import { catalogAssetMaterialSide } from "../src/lib/asset-texture";
+import {
+  catalogAssetMaterialSide,
+  createAssetDataTexture,
+  createCatalogSurface,
+  shareAssetDataTexture,
+} from "../src/lib/asset-texture";
 import {
   assetFilePathFor,
   requireCatalogAsset,
@@ -417,6 +422,71 @@ describe("embedded catalog texture decoder contract", () => {
       if (previousCanvas)
         Object.defineProperty(globalThis, "OffscreenCanvas", previousCanvas);
       else Reflect.deleteProperty(globalThis, "OffscreenCanvas");
+    }
+  });
+});
+
+describe("shared catalog texture uploads", () => {
+  function transfer(seed: number) {
+    return {
+      pixels: new Uint8Array(4 * 4 * 4).fill(seed),
+      width: 4,
+      height: 4,
+      colorSpace: THREE.SRGBColorSpace,
+      wrapS: THREE.RepeatWrapping,
+      wrapT: THREE.MirroredRepeatWrapping,
+      magFilter: THREE.LinearFilter,
+      minFilter: THREE.LinearMipmapLinearFilter,
+      generateMipmaps: true,
+      channel: 0,
+    } as const;
+  }
+
+  it("gives every instance of one decoded payload the same GPU source", () => {
+    const base = transfer(7);
+    // Thirty placed copies of one textured asset: hook texture plus the
+    // Formation's own texture object for each entity.
+    const textures = Array.from({ length: 30 }, () => {
+      const hook = createAssetDataTexture(base);
+      return [hook, shareAssetDataTexture(hook)];
+    }).flat();
+    expect(new Set(textures).size).toBe(60);
+    expect(new Set(textures.map(({ source }) => source)).size).toBe(1);
+    const source = textures[0].source;
+    // Only the first texture marks the pixels for upload.
+    expect(source.version).toBe(1);
+    for (const texture of textures) {
+      expect(texture.version).toBeGreaterThan(0);
+      expect(texture.image.data).toBe(base.pixels);
+      expect(texture.colorSpace).toBe(THREE.SRGBColorSpace);
+      expect(texture.wrapT).toBe(THREE.MirroredRepeatWrapping);
+      expect(texture.minFilter).toBe(THREE.LinearMipmapLinearFilter);
+      expect(texture.flipY).toBe(false);
+      expect(texture.unpackAlignment).toBe(1);
+    }
+    // Disposing one owner releases only that texture object.
+    let disposed = 0;
+    textures[1].addEventListener("dispose", () => disposed++);
+    textures[0].dispose();
+    expect(disposed).toBe(0);
+    expect(createAssetDataTexture(transfer(7)).source).not.toBe(source);
+    for (const texture of textures) texture.dispose();
+  });
+
+  it("shares surface map sources across catalog instances", () => {
+    const surface = {
+      normalTexture: transfer(1),
+      packedTexture: transfer(2),
+      emissiveTexture: transfer(3),
+      roughness: 0.6,
+      metalness: 0.1,
+      normalScale: 1,
+    };
+    const first = createCatalogSurface(surface);
+    const second = createCatalogSurface(surface);
+    for (const key of ["normal", "packed", "emissive"] as const) {
+      expect(second[key]).not.toBe(first[key]);
+      expect(second[key]!.source).toBe(first[key]!.source);
     }
   });
 });

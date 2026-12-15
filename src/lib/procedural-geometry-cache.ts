@@ -1,0 +1,298 @@
+import * as THREE from "three";
+import { formationRecipeIdentity } from "./formation-completion";
+import { formationParticles } from "./formation-particles";
+import { entityGeometry, type ProceduralColorSlot } from "./geometry";
+import type { Entity } from "./protocol";
+import type { LocalBounds } from "./scene-transform";
+
+/**
+ * Procedural meshes depend only on their recipe, apart from per-part colors.
+ * Build each distinct recipe once, keep the result immutable, and give every
+ * entity an owned copy with its own colors. Navigation bounds, Formation and
+ * particle preparation all share one build instead of rebuilding per command.
+ */
+export interface ProceduralGeometrySource {
+  readonly key: string;
+  /** Immutable template; never render or mutate it. */
+  readonly geometry: THREE.BufferGeometry;
+  readonly slots: readonly ProceduralColorSlot[];
+  readonly bounds: LocalBounds | undefined;
+  /** Total local triangle area, for callers that size particles by area. */
+  readonly area: number;
+  /** Immutable particle template; `color` holds slot indices, not colors. */
+  readonly particles: THREE.BufferGeometry;
+  readonly particleSlots: Uint16Array;
+  readonly bytes: number;
+}
+
+export type ProceduralRecipe = Entity["geometry"] | undefined;
+
+export const PROCEDURAL_GEOMETRY_CACHE_MAX_ENTRIES = 64;
+export const PROCEDURAL_GEOMETRY_CACHE_MAX_BYTES = 24 * 1024 * 1024;
+
+const REFERENCE_COLOR = "#ffffff";
+const sources = new Map<string, ProceduralGeometrySource>();
+const keysByRecipe = new WeakMap<object, string>();
+let cachedBytes = 0;
+
+/** The colors an instance applies on top of the shared, color-free build. */
+export interface ProceduralAppearance {
+  readonly color: string;
+  readonly tint?: string;
+}
+
+function shapeRecipe(recipe: ProceduralRecipe) {
+  // entityGeometry draws the shared placeholder for catalog and generated
+  // recipes whose model is unavailable; key them as that placeholder. A tint
+  // only recolors vertices, so recolors share one build.
+  if (!recipe || recipe.kind === "asset" || recipe.kind === "generated")
+    return undefined;
+  if (recipe.tint === undefined) return recipe;
+  const { tint: _tint, ...shape } = recipe;
+  return shape as typeof recipe;
+}
+
+/** The appearance an entity's recipe and color produce. */
+export function proceduralAppearance(
+  recipe: ProceduralRecipe,
+  color: string,
+): ProceduralAppearance {
+  const tint =
+    recipe && recipe.kind !== "asset" && recipe.kind !== "generated"
+      ? recipe.tint
+      : undefined;
+  return tint === undefined ? { color } : { color, tint };
+}
+
+/** Geometry-only recipe identity: color and tint are applied per instance. */
+export function proceduralRecipeKey(recipe: ProceduralRecipe): string {
+  if (!recipe) return "placeholder";
+  const known = keysByRecipe.get(recipe);
+  if (known) return known;
+  const shape = shapeRecipe(recipe);
+  const key = shape
+    ? formationRecipeIdentity({ geometry: shape, color: "" })
+    : "placeholder";
+  keysByRecipe.set(recipe, key);
+  return key;
+}
+
+function attributeBytes(geometry: THREE.BufferGeometry): number {
+  let bytes = geometry.index?.array.byteLength ?? 0;
+  for (const attribute of Object.values(geometry.attributes))
+    bytes += (attribute.array as ArrayLike<number> & ArrayBufferView)
+      .byteLength;
+  return bytes;
+}
+
+function triangleArea(position: THREE.BufferAttribute): number {
+  const a = new THREE.Vector3();
+  const b = new THREE.Vector3();
+  const c = new THREE.Vector3();
+  let area = 0;
+  for (let index = 0; index + 2 < position.count; index += 3) {
+    a.fromBufferAttribute(position, index);
+    b.fromBufferAttribute(position, index + 1).sub(a);
+    c.fromBufferAttribute(position, index + 2).sub(a);
+    area += b.cross(c).length() / 2;
+  }
+  return Number.isFinite(area) ? area : 0;
+}
+
+function sourceBounds(geometry: THREE.BufferGeometry): LocalBounds | undefined {
+  geometry.computeBoundingBox();
+  const box = geometry.boundingBox;
+  if (!box) return undefined;
+  const min = box.min.toArray();
+  const max = box.max.toArray();
+  if (
+    !min.every(Number.isFinite) ||
+    !max.every(Number.isFinite) ||
+    min.some((value, axis) => value > max[axis])
+  )
+    return undefined;
+  return { min, max };
+}
+
+/**
+ * Sample particles once per shape. Every procedural part is a run of
+ * same-colored vertices, so a sampled point's color is its part's color.
+ * Encode the part index as the color, then resolve indices per instance.
+ */
+function sampleParticleSlots(
+  geometry: THREE.BufferGeometry,
+  slots: readonly ProceduralColorSlot[],
+) {
+  const position = geometry.getAttribute("position");
+  const encoded = new Float32Array(position.count * 3);
+  slots.forEach(({ start, count }, slot) => {
+    for (let vertex = start; vertex < start + count; vertex++)
+      encoded[vertex * 3] = slot;
+  });
+  const sampling = new THREE.BufferGeometry();
+  sampling.setAttribute("position", position);
+  sampling.setAttribute("color", new THREE.BufferAttribute(encoded, 3));
+  const particles = formationParticles(sampling);
+  const slotColors = particles.getAttribute("color");
+  const particleSlots = new Uint16Array(slotColors?.count ?? 0);
+  const lastSlot = Math.max(0, slots.length - 1);
+  for (let point = 0; point < particleSlots.length; point++) {
+    const slot = Math.round(slotColors.getX(point));
+    particleSlots[point] = Number.isFinite(slot)
+      ? Math.min(lastSlot, Math.max(0, slot))
+      : 0;
+  }
+  return { particles, particleSlots };
+}
+
+function buildSource(key: string, recipe: ProceduralRecipe) {
+  const slots: ProceduralColorSlot[] = [];
+  const geometry = entityGeometry(
+    { geometry: shapeRecipe(recipe), color: REFERENCE_COLOR } as Entity,
+    undefined,
+    slots,
+  );
+  const bounds = sourceBounds(geometry);
+  const area = triangleArea(
+    geometry.getAttribute("position") as THREE.BufferAttribute,
+  );
+  const { particles, particleSlots } = sampleParticleSlots(geometry, slots);
+  const bytes =
+    attributeBytes(geometry) +
+    attributeBytes(particles) +
+    particleSlots.byteLength;
+  return {
+    key,
+    geometry,
+    slots,
+    bounds,
+    area,
+    particles,
+    particleSlots,
+    bytes,
+  } satisfies ProceduralGeometrySource;
+}
+
+function evictOlderThan(newest: string) {
+  for (const [key, source] of sources) {
+    if (
+      key === newest ||
+      (sources.size <= PROCEDURAL_GEOMETRY_CACHE_MAX_ENTRIES &&
+        cachedBytes <= PROCEDURAL_GEOMETRY_CACHE_MAX_BYTES)
+    )
+      return;
+    // Instances own their copies, so dropping a template never affects
+    // anything already displayed.
+    sources.delete(key);
+    cachedBytes -= source.bytes;
+    source.geometry.dispose();
+    source.particles.dispose();
+  }
+}
+
+/** Return the shared immutable build for a procedural or placeholder recipe. */
+export function proceduralGeometrySource(
+  recipe: ProceduralRecipe,
+): ProceduralGeometrySource {
+  const key = proceduralRecipeKey(recipe);
+  const cached = sources.get(key);
+  if (cached) {
+    sources.delete(key);
+    sources.set(key, cached);
+    return cached;
+  }
+  const source = buildSource(key, recipe);
+  sources.set(key, source);
+  cachedBytes += source.bytes;
+  // The newest entry stays even if it alone exceeds the byte budget; the
+  // caller is about to use it.
+  evictOlderThan(key);
+  return source;
+}
+
+/** Local bounds of a procedural or placeholder recipe, from the shared build. */
+export function proceduralLocalBounds(
+  recipe: ProceduralRecipe,
+): LocalBounds | undefined {
+  return proceduralGeometrySource(recipe).bounds;
+}
+
+/** Linear vertex colors per slot, matching entityGeometry's own colors. */
+function slotPalette(
+  source: ProceduralGeometrySource,
+  { color, tint }: ProceduralAppearance,
+) {
+  const shared = new Map<string, THREE.Color>();
+  return source.slots.map(({ color: fixed }) => {
+    const hex = tint ?? fixed ?? color;
+    let value = shared.get(hex);
+    if (!value) {
+      value = new THREE.Color(hex);
+      shared.set(hex, value);
+    }
+    return value;
+  });
+}
+
+/** An owned, mutable copy of the shared build colored for one entity. */
+export function instantiateProceduralGeometry(
+  source: ProceduralGeometrySource,
+  appearance: ProceduralAppearance,
+): THREE.BufferGeometry {
+  const geometry = source.geometry.clone();
+  const target = (geometry.getAttribute("color") as THREE.BufferAttribute)
+    .array as Float32Array;
+  const palette = slotPalette(source, appearance);
+  source.slots.forEach(({ start, count, color: fixed }, slot) => {
+    // The template already holds fixed part colors unless a tint covers them.
+    if (fixed !== undefined && appearance.tint === undefined) return;
+    const value = palette[slot];
+    for (let vertex = start; vertex < start + count; vertex++) {
+      target[vertex * 3] = value.r;
+      target[vertex * 3 + 1] = value.g;
+      target[vertex * 3 + 2] = value.b;
+    }
+  });
+  return geometry;
+}
+
+/** Owned formation particles for one entity, without resampling the mesh. */
+export function instantiateProceduralParticles(
+  source: ProceduralGeometrySource,
+  appearance: ProceduralAppearance,
+): THREE.BufferGeometry {
+  const particles = source.particles.clone();
+  const palette = slotPalette(source, appearance);
+  for (const name of ["color", "aFromColor"]) {
+    const attribute = particles.getAttribute(name);
+    if (!attribute) continue;
+    const values = attribute.array as Float32Array;
+    for (let point = 0; point < source.particleSlots.length; point++) {
+      const value = palette[source.particleSlots[point]] ?? palette[0];
+      if (!value) break;
+      values[point * 3] = value.r;
+      values[point * 3 + 1] = value.g;
+      values[point * 3 + 2] = value.b;
+    }
+  }
+  return particles;
+}
+
+export function proceduralGeometryCacheStats() {
+  return {
+    entries: sources.size,
+    bytes: cachedBytes,
+    maxEntries: PROCEDURAL_GEOMETRY_CACHE_MAX_ENTRIES,
+    maxBytes: PROCEDURAL_GEOMETRY_CACHE_MAX_BYTES,
+  };
+}
+
+/** Test hook: forget every cached build. */
+export function clearProceduralGeometryCache(): void {
+  for (const source of sources.values()) {
+    source.geometry.dispose();
+    source.particles.dispose();
+  }
+  sources.clear();
+  cachedBytes = 0;
+}

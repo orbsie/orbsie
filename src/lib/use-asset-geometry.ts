@@ -10,8 +10,9 @@ import type { AssetSurfaceTransfer } from "./asset-geometry-core";
 import type { GeneratedRenderLOD } from "./generated-render-lod";
 import type { CatalogPartEdit } from "./catalog-part-edits";
 
-// Retain a bounded shared cache across scene revisions. Each scene receives
-// its own clone before adding mutable formation attributes or material tint.
+// Retain a bounded shared cache across scene revisions. Consumers copy the
+// returned geometry before adding mutable formation attributes or tint; only
+// part edits, which rewrite this geometry, need a private copy here.
 const loaderOptions = {
   maxCacheEntries: 32,
   maxCacheBytes: 48 * 1024 * 1024,
@@ -50,6 +51,7 @@ export function useAssetGeometry(
     if (!assetId) return;
     const controller = new AbortController();
     let owned: BufferGeometry | undefined;
+    let ready = false;
     let texture: DataTexture | undefined;
     let articulation: CatalogArticulationInstance | undefined;
     let lease: Awaited<ReturnType<AssetGeometryLoader["load"]>> | undefined;
@@ -93,14 +95,17 @@ export function useAssetGeometry(
           articulation = loaded.articulation?.createInstance(
             partsApplied ? { partEdits, tint } : undefined,
           );
-          owned = loaded.geometry.clone();
-          if (partsApplied)
+          if (partsApplied) {
+            owned = loaded.geometry.clone();
             articulation?.applyPartEdits(owned, loaded.baseColorTexture);
+          }
+          // Shares the decoded GPU upload with every other instance.
           texture =
             loaded.baseColorTexture && !(partsApplied && tint)
               ? createAssetDataTexture(loaded.baseColorTexture)
               : undefined;
           readyAssets.set(assetId, (readyAssets.get(assetId) ?? 0) + 1);
+          ready = true;
           setResult({
             id: assetId,
             animationClip,
@@ -108,7 +113,7 @@ export function useAssetGeometry(
             tint,
             partsApplied,
             articulation,
-            geometry: owned,
+            geometry: owned ?? loaded.geometry,
             sharedGeometry: loaded.articulation ? undefined : loaded.geometry,
             renderLOD: tint || partsApplied ? undefined : loaded.renderLOD,
             texture,
@@ -150,7 +155,7 @@ export function useAssetGeometry(
       controller.abort();
       articulation?.dispose();
       if (retainedAppearanceCount === 0) releaseLease();
-      if (owned) {
+      if (ready) {
         const remaining = (readyAssets.get(assetId) ?? 1) - 1;
         if (remaining > 0) readyAssets.set(assetId, remaining);
         else readyAssets.delete(assetId);

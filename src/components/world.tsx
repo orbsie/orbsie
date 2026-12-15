@@ -79,6 +79,7 @@ import {
   catalogAssetMaterialSide,
   createAssetDataTexture,
   createCatalogSurface,
+  shareAssetDataTexture,
   type CatalogSurfaceTextures,
 } from "@/lib/asset-texture";
 import { useGeneratedGeometry } from "@/lib/use-generated-geometry";
@@ -166,10 +167,15 @@ import {
   type WorldTerrainChunkKey,
 } from "@/lib/world-terrain";
 import {
-  entityGeometry,
   addFormationSource,
   captureFormationSnapshot,
 } from "@/lib/geometry";
+import {
+  instantiateProceduralGeometry,
+  instantiateProceduralParticles,
+  proceduralAppearance,
+  proceduralGeometrySource,
+} from "@/lib/procedural-geometry-cache";
 import {
   DEFAULT_LANDING_ORB_THEME,
   selectRandomLandingOrbTheme,
@@ -852,10 +858,33 @@ const EMPTY_FORMATION_PARTICLES = (() => {
   return geometry;
 })();
 
-function cloneFormationTexture(texture: THREE.DataTexture): THREE.DataTexture {
-  const clone = texture.clone() as THREE.DataTexture;
-  clone.needsUpdate = true;
-  return clone;
+const formationIndexHashes = new WeakMap<ArrayLike<number>, number>();
+
+function formationIndexHash(index: THREE.BufferAttribute): number {
+  const values = index.array;
+  let hash = formationIndexHashes.get(values);
+  if (hash !== undefined) return hash;
+  // FNV-1a over the index values, computed once per index array.
+  hash = 0x811c9dc5;
+  for (let offset = 0; offset < values.length; offset++) {
+    hash ^= values[offset];
+    hash = Math.imul(hash, 0x01000193);
+  }
+  formationIndexHashes.set(values, hash);
+  return hash;
+}
+
+/** Topology match for the vertex-correspondence morph, without copying indices. */
+function sameFormationIndex(
+  prior: THREE.BufferAttribute,
+  next: THREE.BufferAttribute,
+): boolean {
+  if (prior === next || prior.array === next.array) return true;
+  return (
+    prior.count === next.count &&
+    prior.array.length === next.array.length &&
+    formationIndexHash(prior) === formationIndexHash(next)
+  );
 }
 
 function disposeFormationAppearance(
@@ -995,7 +1024,8 @@ function Formation({
   const group = useRef<THREE.Group>(null);
   const previous = useRef<THREE.BufferGeometry>(undefined);
   const previousParticles = useRef<THREE.BufferGeometry>(undefined);
-  const previousAppearance = useRef<FormationAppearance>(undefined);
+  // Release for the decoded asset lease behind the last committed appearance.
+  const retainedAppearance = useRef<(() => void) | undefined>(undefined);
   const displayedSurface = useRef<
     THREE.DataTexture | THREE.MeshStandardMaterial[] | undefined
   >(undefined);
@@ -1158,15 +1188,24 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     let source: THREE.BufferGeometry;
     let sourceTexture: THREE.DataTexture | undefined;
     let sourceSurface: CatalogSurfaceTextures | undefined;
+    let proceduralParticles: THREE.BufferGeometry | undefined;
     if (assetRecipe && asset?.geometry) {
       source = asset.geometry.clone();
       if (!assetRecipe.tint && assetTexture)
-        sourceTexture = cloneFormationTexture(assetTexture);
+        sourceTexture = shareAssetDataTexture(assetTexture);
       if (assetSurface) sourceSurface = createCatalogSurface(assetSurface);
     } else {
-      source = assetRecipe
-        ? entityGeometry({ ...entity, geometry: undefined })
-        : entityGeometry(entity);
+      // Identical recipes share one immutable build and particle sample. A
+      // recolor only rewrites this owned copy's colors.
+      const recipe = assetRecipe ? undefined : entity.geometry;
+      const shared = proceduralGeometrySource(recipe);
+      const appearance = proceduralAppearance(recipe, entity.color);
+      source = instantiateProceduralGeometry(shared, appearance);
+      if (!(wholeMaps && wholeSurface))
+        proceduralParticles = instantiateProceduralParticles(
+          shared,
+          appearance,
+        );
     }
     if (wholeMaps && wholeSurface) {
       source = prepareAssignedSurfaceMaterialGeometry(source, wholeSurface);
@@ -1218,7 +1257,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
     } satisfies FormationAppearance;
     let nextParticles: THREE.BufferGeometry;
     try {
-      nextParticles = formationParticles(source);
+      nextParticles = proceduralParticles ?? formationParticles(source);
     } catch (error) {
       disposeFormationAppearance(nextAppearance);
       throw error;
@@ -1420,14 +1459,12 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       geometry === EMPTY_FORMATION_GEOMETRY
     )
       return;
-    const retained: FormationAppearance = {
-      geometry: geometry.clone(),
-      texture: texture ? cloneFormationTexture(texture) : undefined,
-      release: texture || surface ? retainAssetAppearance?.() : undefined,
-    };
-    const prior = previousAppearance.current;
-    previousAppearance.current = retained;
-    disposeFormationAppearance(prior);
+    // Keep the loader lease alive for what is on screen. The displayed
+    // resource already owns its geometry and textures, so no copies are kept.
+    const release = texture || surface ? retainAssetAppearance?.() : undefined;
+    const prior = retainedAppearance.current;
+    retainedAppearance.current = release;
+    prior?.();
   }, [
     commitsAppearance,
     geometry,
@@ -1501,10 +1538,7 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
       ((!prior.index && !geometry.index) ||
         (prior.index &&
           geometry.index &&
-          prior.index.count === geometry.index.count &&
-          Array.from(prior.index.array).every(
-            (value, index) => value === geometry.index!.array[index],
-          )));
+          sameFormationIndex(prior.index, geometry.index)));
     geometry.userData.particleBridge = hydrateComplete
       ? false
       : !prior ||
@@ -1540,8 +1574,8 @@ else if (uGameTintEnabled > 0.5) diffuseColor.rgb = uGameTint;`,
   }, [resource]);
   useEffect(
     () => () => {
-      disposeFormationAppearance(previousAppearance.current);
-      previousAppearance.current = undefined;
+      retainedAppearance.current?.();
+      retainedAppearance.current = undefined;
       displayedSurface.current = undefined;
     },
     [],
