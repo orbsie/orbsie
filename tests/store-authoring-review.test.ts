@@ -2357,7 +2357,7 @@ describe("store browser authoring review loop", () => {
     );
   });
 
-  it("keeps transient continuation when review notes reach the message limit", async () => {
+  it("keeps transient continuation and every review note in a long transcript", async () => {
     const messages = Array.from({ length: 494 }, (_, index) => ({
       role: "user" as const,
       text: `Conversation ${index}`,
@@ -2371,7 +2371,14 @@ describe("store browser authoring review loop", () => {
 
     await useOrb.getState().run("Recolor the tree", connection, journal());
 
-    expect(useOrb.getState().project.messages).toHaveLength(500);
+    // The run compacts the oldest messages into one summary first, so review
+    // notes are no longer dropped at the schema cap.
+    const transcript = useOrb.getState().project.messages;
+    expect(transcript.length).toBeLessThanOrEqual(500);
+    expect(transcript[0].text).toMatch(
+      /^Earlier conversation \(94 messages\) summarized\./,
+    );
+    expect(transcript.slice(1, 401)).toEqual(messages.slice(-400));
     expect(useOrb.getState().error).toBe("");
     expect(
       useOrb
@@ -2382,6 +2389,10 @@ describe("store browser authoring review loop", () => {
     ).toEqual([
       { role: "assistant", text: "The review found: Sky mismatch." },
       { role: "assistant", text: "The review found: Sky mismatch." },
+      {
+        role: "assistant",
+        text: "The final review still found: Sky mismatch.",
+      },
     ]);
     expect(useOrb.getState().reviewContinuation?.issue).toBe("Sky mismatch.");
     expect(useOrb.getState().authoringActivity.at(-1)?.message).toContain(

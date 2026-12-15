@@ -473,9 +473,22 @@ it.each([
         right.resolve(browserMetadata);
       await run;
 
-      expect(useOrb.getState().project).toEqual(
-        ending === "world change" ? next : baseline,
-      );
+      if (ending === "later failure") {
+        // The acknowledged, finished left piece is kept as one undoable
+        // revision; the unfinished right reservation is dropped.
+        const kept = useOrb.getState().project;
+        expect(kept.revision).toBeGreaterThan(baseline.revision);
+        expect(kept.entities.map(({ id }) => id)).toEqual([
+          ...baseline.entities.map(({ id }) => id),
+          "left",
+        ]);
+        expect(kept.entities.at(-1)?.stage).toBe("ready");
+        expect(useOrb.getState().history.at(-1)).toEqual(baseline);
+        expect(useOrb.getState().generationRecovery?.keptFinished).toBe(1);
+      } else
+        expect(useOrb.getState().project).toEqual(
+          ending === "world change" ? next : baseline,
+        );
       expect(
         mocks.browserBuild.mock.calls.map(
           ([, options]) => options.signal.aborted,

@@ -103,11 +103,32 @@ function recordMilestone(run: Run, milestone: ExperienceMilestone) {
     run.milestones[milestone] = elapsed(run);
 }
 
-export function beginExperience(projectId: string): string {
+/**
+ * Start measuring a creation. `submittedAt` is the performance.now() time of
+ * the user's submit, so preflight work before generation counts as waiting.
+ */
+export function beginExperience(
+  projectId: string,
+  submittedAt?: number,
+): string {
+  const current = now();
+  const startedAt =
+    submittedAt !== undefined &&
+    Number.isFinite(submittedAt) &&
+    submittedAt <= current
+      ? submittedAt
+      : current;
+  try {
+    // Browser acceptance checks compare this mark with the submit event.
+    globalThis.performance?.mark?.("orbsie-experience-submission", {
+      startTime: startedAt,
+      detail: { projectId },
+    });
+  } catch {}
   const run: Run = {
     projectId,
     token: newToken(),
-    startedAt: now(),
+    startedAt,
     lastElapsed: 0,
     milestones: emptyMilestones(),
     reservations: new Map(),

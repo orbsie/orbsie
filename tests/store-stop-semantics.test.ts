@@ -1,0 +1,238 @@
+import { beforeEach, expect, it, vi } from "vitest";
+
+const db = vi.hoisted(() => ({ values: new Map<string, any>() }));
+vi.mock("idb-keyval", () => ({
+  get: async (key: string) => structuredClone(db.values.get(key)),
+  update: async (key: string, change: (value: unknown) => unknown) => {
+    db.values.set(key, structuredClone(change(db.values.get(key))));
+  },
+  clear: async () => db.values.clear(),
+}));
+
+import { blankProject, type Project } from "../src/lib/protocol";
+import { fixtureEntities } from "../src/lib/fixtures";
+
+let orb: typeof import("../src/lib/store").useOrb;
+const encoder = new TextEncoder();
+
+function reserve(id: string) {
+  return {
+    type: "reserve_entity",
+    entity: {
+      id,
+      label: `Stall ${id}`,
+      position: [Number(id.replace(/\D/g, "")) * 1.5 - 6, 0, -2],
+      scale: [1, 1, 1],
+      color: "#c98d5a",
+      assetPolicy: "new-only",
+    },
+  };
+}
+function shape(id: string) {
+  return {
+    type: "set_geometry",
+    id,
+    geometry: { kind: "rock", detail: "refined" },
+  };
+}
+function finished(count: number) {
+  return Array.from({ length: count }, (_, index) => [
+    reserve(`stall-${index}`),
+    shape(`stall-${index}`),
+  ]).flat();
+}
+
+/** Relay records, then hold the stream open until the client stops it. */
+function heldRelay(records: unknown[]) {
+  const fetcher = vi.fn(
+    async (_url: string, init?: RequestInit) =>
+      new Response(
+        new ReadableStream<Uint8Array>({
+          start(controller) {
+            for (const record of records)
+              controller.enqueue(encoder.encode(`${JSON.stringify(record)}\n`));
+            init?.signal?.addEventListener("abort", () =>
+              controller.error(new DOMException("Aborted", "AbortError")),
+            );
+          },
+        }),
+      ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+
+function existingWorld(): Project {
+  return {
+    ...blankProject(),
+    title: "Harbor",
+    revision: 4,
+    entities: [{ ...fixtureEntities()[0], stage: "ready" }],
+    messages: [
+      { role: "user", text: "Plant a friendly tree" },
+      { role: "assistant", text: "A friendly tree is ready." },
+    ],
+  };
+}
+
+const nonterminal = (kind: string) =>
+  kind !== "cancelled" &&
+  kind !== "completed" &&
+  kind !== "failed" &&
+  kind !== "paused";
+
+beforeEach(async () => {
+  db.values.clear();
+  vi.unstubAllGlobals();
+  vi.resetModules();
+  orb = (await import("../src/lib/store")).useOrb;
+}, 60_000);
+
+it("keeps five finished objects when the user stops mid-build", async () => {
+  expect(await orb.getState().load(existingWorld())).toBe(true);
+  const before = orb.getState().project;
+  heldRelay([...finished(5), reserve("stall-5")]);
+
+  const generation = orb.getState().run("Build a harbor market");
+  await vi.waitFor(
+    () =>
+      expect(
+        orb
+          .getState()
+          .project.entities.filter(
+            ({ id, stage }) => id.startsWith("stall-") && stage === "ready",
+          ),
+      ).toHaveLength(5),
+    { timeout: 10_000 },
+  );
+  await vi.waitFor(
+    () =>
+      expect(
+        orb.getState().project.entities.some(({ id }) => id === "stall-5"),
+      ).toBe(true),
+    { timeout: 10_000 },
+  );
+  orb.getState().stop();
+  await generation;
+
+  const state = orb.getState();
+  expect(state.building).toBe(false);
+  expect(
+    state.project.entities
+      .filter(({ id }) => id.startsWith("stall-"))
+      .map(({ id }) => id),
+  ).toEqual(["stall-0", "stall-1", "stall-2", "stall-3", "stall-4"]);
+  expect(state.project.entities.every(({ stage }) => stage === "ready")).toBe(
+    true,
+  );
+  expect(state.project.revision).toBeGreaterThan(before.revision);
+  expect(state.history.at(-1)).toEqual(before);
+  expect(state.notice).toBe("Stopped. Kept 5 finished objects.");
+  expect(state.project.messages.slice(-2)).toEqual([
+    { role: "user", text: "Build a harbor market" },
+    { role: "assistant", text: "Stopped. Kept 5 finished objects." },
+  ]);
+
+  // The stopped prompt is marked in chat, in order, and its progress folds
+  // into the final message.
+  expect(state.stoppedAttempt).toEqual(
+    expect.objectContaining({
+      prompt: "Build a harbor market",
+      projectId: before.id,
+      messageIndex: state.project.messages.length - 2,
+      project: state.project,
+    }),
+  );
+  expect(
+    state.authoringActivity.filter(({ kind }) => nonterminal(kind)),
+  ).toEqual([]);
+  expect(
+    state.authoringActivity.map(({ kind, message }) => [kind, message]),
+  ).toEqual([["cancelled", "Stopped. Kept 5 finished objects."]]);
+  await vi.waitFor(() => expect(orb.getState().saved).toBe(true));
+  expect(db.values.get("orbsie-library")[before.id]).toEqual(state.project);
+
+  orb.getState().undo();
+  expect(orb.getState().project.entities).toEqual(before.entities);
+});
+
+it("says nothing was finished, restores the world, and keeps the prompt out of saved messages", async () => {
+  expect(await orb.getState().load(existingWorld())).toBe(true);
+  const before = orb.getState().project;
+  orb.getState().set({ selected: before.entities[0].id });
+  heldRelay([reserve("stall-0")]);
+
+  const generation = orb.getState().run("Paint the friendly tree gold");
+  await vi.waitFor(
+    () =>
+      expect(
+        orb
+          .getState()
+          .authoringActivity.some(
+            ({ message }) => message === "Waiting for a response…",
+          ),
+      ).toBe(true),
+    { timeout: 10_000 },
+  );
+  orb.getState().stop();
+  await generation;
+
+  const state = orb.getState();
+  expect(state.project).toEqual(before);
+  expect(state.notice).toBe("Stopped before anything was finished.");
+  expect(state.stoppedAttempt).toEqual(
+    expect.objectContaining({
+      prompt: "Paint the friendly tree gold",
+      selected: before.entities[0].id,
+      project: state.project,
+    }),
+  );
+  expect(state.stoppedAttempt?.messageIndex).toBeUndefined();
+  // Only the final message remains, so no progress line can render between
+  // the earlier prompt and its reply.
+  expect(
+    state.authoringActivity.map(({ kind, message }) => [kind, message]),
+  ).toEqual([["cancelled", "Stopped before anything was finished."]]);
+  expect(
+    state.project.messages.some(
+      ({ text }) =>
+        text === "Paint the friendly tree gold" || /^Stopped/.test(text),
+    ),
+  ).toBe(false);
+  await orb.getState().save();
+  const saved = db.values.get("orbsie-library")[before.id];
+  expect(JSON.stringify(saved)).not.toContain("stoppedAttempt");
+  expect(saved.messages).toEqual(before.messages);
+});
+
+it("says nothing was finished for a stopped first prompt and lands in editing", async () => {
+  heldRelay([]);
+  const generation = orb.getState().run("A lighthouse on a cliff");
+  await vi.waitFor(() => expect(orb.getState().phase).toBe("descending"));
+  orb.getState().stop();
+  await generation;
+
+  const state = orb.getState();
+  expect(state.phase).toBe("editing");
+  expect(state.project.entities).toEqual([]);
+  expect(state.project.messages).toEqual([]);
+  expect(state.notice).toBe("Stopped before anything was finished.");
+  expect(state.stoppedAttempt?.prompt).toBe("A lighthouse on a cliff");
+  expect(state.stoppedAttempt?.project).toBe(state.project);
+});
+
+it("clears the stopped marker when the next run starts", async () => {
+  expect(await orb.getState().load(existingWorld())).toBe(true);
+  heldRelay([]);
+  const generation = orb.getState().run("Add a pier");
+  await vi.waitFor(() => expect(orb.getState().building).toBe(true));
+  orb.getState().stop();
+  await generation;
+  expect(orb.getState().stoppedAttempt).toBeDefined();
+
+  heldRelay([]);
+  const next = orb.getState().run("Add a pier");
+  expect(orb.getState().stoppedAttempt).toBeUndefined();
+  orb.getState().stop();
+  await next;
+});

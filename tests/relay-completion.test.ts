@@ -76,8 +76,12 @@ it.each([false, true])(
     relay(earlierCommit ? [finish, ...partial] : partial);
     await useOrb.getState().run("Change this world");
     const state = useOrb.getState();
+    // Without an earlier commit, the finished object is kept as a new
+    // undoable revision; after a commit the committed scene is restored.
     expect(state.error).toBe(
-      "The model stopped before finishing this scene update. Your last working scene is safe.",
+      earlierCommit
+        ? "The model stopped before finishing this scene update. Your last working scene is safe."
+        : "Kept 1 finished object. The model stopped before finishing this scene update.",
     );
     expect(state.building).toBe(false);
     expect(state.notice).not.toContain("Your world is saved");
@@ -85,8 +89,9 @@ it.each([false, true])(
       state.project.entities.find((entity) => entity.id === original.id),
     ).toEqual(original);
     expect(
-      state.project.entities.find((entity) => entity.id === "finished-new"),
-    ).toBeUndefined();
+      state.project.entities.find((entity) => entity.id === "finished-new")
+        ?.stage,
+    ).toBe(earlierCommit ? undefined : "ready");
     expect(
       state.project.entities.some((entity) => entity.id === "unfinished-new"),
     ).toBe(false);
