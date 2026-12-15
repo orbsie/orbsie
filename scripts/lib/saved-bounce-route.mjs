@@ -1,7 +1,12 @@
 // Read-only acceptance calculations for the saved moving-bounce route.
 // Gameplay contact stays bound to the source catalog proxy and the runtime
 // Formation matrix. This module contains no renderer, store, or input code.
-import { sourceLandingEvidence } from "./flagship-platforms-verifier.mjs";
+import {
+  GRAVITY,
+  JUMP_SPEED,
+  PLAYER_MOVE_SPEED,
+  sourceLandingEvidence,
+} from "./flagship-platforms-verifier.mjs";
 
 export const BOUNCE_ASCENT_DELTA = 0.015;
 export const BOUNCE_ASCENT_RISE = 0.08;
@@ -9,6 +14,140 @@ export const BOUNCE_CONTACT_SETTLE_DELTA = 0.012;
 export const BOUNCE_CONTACT_MAX_DEPTH = 0.18;
 export const GROUND_CENTER_Y = 0.5;
 export const PLATFORM_INTERCEPT_MARGIN = 0.01;
+// src/lib/gameplay.ts launches a bounce at JUMP_SPEED * 1.18.
+export const BOUNCE_LAUNCH_SPEED = JUMP_SPEED * 1.18;
+// Keyboard steering has eight directions and acts a sample late, so a
+// handoff counts on only part of the ideal straight-line air reach.
+export const HANDOFF_REACH_EFFICIENCY = 0.85;
+export const HANDOFF_FOOTPRINT_INSET = 0.18;
+export const HANDOFF_MIN_REMAINING_SECONDS = 0.2;
+
+/**
+ * Seconds until a player at height `y`, moving vertically at `velocityY`,
+ * falls back through `targetY`; null when it never gets there.
+ */
+export function secondsUntilDescendingTo(y, velocityY, targetY) {
+  if (![y, velocityY, targetY].every(Number.isFinite)) return null;
+  const discriminant = velocityY ** 2 + 2 * GRAVITY * (y - targetY);
+  if (discriminant < 0) return null;
+  return Math.max(0, (velocityY + Math.sqrt(discriminant)) / GRAVITY);
+}
+
+/**
+ * How a looping two-point path returns to its start, from rendered path
+ * fractions in time order: "wrap" after a jump back (older exported
+ * runtimes), "pingpong" after a reversal (current runtime), else null.
+ */
+export function observedLoopMode(fractions) {
+  let previousStep = 0;
+  for (let index = 1; index < (fractions?.length ?? 0); index++) {
+    const step = fractions[index] - fractions[index - 1];
+    if (!Number.isFinite(step)) continue;
+    if (Math.abs(step) > 0.5) return "wrap";
+    if (step === 0) continue;
+    if (previousStep && Math.sign(step) !== Math.sign(previousStep))
+      return "pingpong";
+    previousStep = step;
+  }
+  return null;
+}
+
+/**
+ * Predict a looping two-point path's rendered center `seconds` ahead. The
+ * fraction along start→end advances at the observed velocity and then wraps
+ * or reflects at the ends; with an unknown mode it stops at the end.
+ */
+export function predictTwoPointLoopCenter({
+  start,
+  end,
+  center,
+  velocity,
+  mode,
+  seconds,
+}) {
+  const axis = end.map((value, index) => value - start[index]);
+  const lengthSquared = axis.reduce((sum, value) => sum + value * value, 0);
+  if (!(lengthSquared > 0) || !(seconds > 0)) return [...center];
+  const fraction =
+    axis.reduce(
+      (sum, value, index) => sum + value * (center[index] - start[index]),
+      0,
+    ) / lengthSquared;
+  const rate =
+    axis.reduce((sum, value, index) => sum + value * velocity[index], 0) /
+    lengthSquared;
+  let next = fraction + rate * seconds;
+  if (mode === "wrap") next = ((next % 1) + 1) % 1;
+  else if (mode === "pingpong")
+    for (let bounce = 0; bounce < 8 && (next > 1 || next < 0); bounce++)
+      next = next > 1 ? 2 - next : -next;
+  else next = Math.max(0, Math.min(1, next));
+  return center.map((value, index) => value + axis[index] * (next - fraction));
+}
+
+/**
+ * Decide whether a bounce that launched from `launchContactY` can still reach
+ * a moving target platform. `predictTargetCenter(seconds)` places the target
+ * when the falling player crosses its contact height; the player must be able
+ * to walk to the inset footprint around that point in the remaining airtime.
+ * Before this holds, the route keeps bouncing on its current platform instead
+ * of jumping toward a platform that is out of reach.
+ */
+export function bounceHandoffReady({
+  playerCenter,
+  launchContactY,
+  targetContactY,
+  secondsSinceLaunch,
+  predictTargetCenter,
+  halfX,
+  halfZ,
+} = {}) {
+  const values = [
+    ...(playerCenter ?? []),
+    launchContactY,
+    targetContactY,
+    secondsSinceLaunch,
+    halfX,
+    halfZ,
+  ];
+  if (
+    playerCenter?.length !== 3 ||
+    typeof predictTargetCenter !== "function" ||
+    !values.every(Number.isFinite)
+  )
+    return { ready: false, reason: "incomplete" };
+  const rise = targetContactY - launchContactY;
+  const discriminant = BOUNCE_LAUNCH_SPEED ** 2 - 2 * GRAVITY * rise;
+  if (discriminant < 0) return { ready: false, reason: "too-high" };
+  const airtime = (BOUNCE_LAUNCH_SPEED + Math.sqrt(discriminant)) / GRAVITY;
+  const remaining = airtime - secondsSinceLaunch;
+  if (remaining < HANDOFF_MIN_REMAINING_SECONDS)
+    return { ready: false, reason: "late", airtime, remaining };
+  const predicted = predictTargetCenter(remaining);
+  if (predicted?.length !== 3 || !predicted.every(Number.isFinite))
+    return { ready: false, reason: "incomplete", airtime, remaining };
+  const clampAxis = (axis, half) => {
+    const limit = Math.max(0, half - HANDOFF_FOOTPRINT_INSET);
+    const offset = playerCenter[axis] - predicted[axis];
+    return predicted[axis] + Math.max(-limit, Math.min(limit, offset));
+  };
+  const landing = [clampAxis(0, halfX), targetContactY, clampAxis(2, halfZ)];
+  const distance = Math.hypot(
+    landing[0] - playerCenter[0],
+    landing[2] - playerCenter[2],
+  );
+  const reach = PLAYER_MOVE_SPEED * remaining * HANDOFF_REACH_EFFICIENCY;
+  return {
+    ready: distance <= reach,
+    reason: distance <= reach ? "reachable" : "out-of-reach",
+    airtime,
+    remaining,
+    predictedCenter: predicted,
+    landing,
+    distance,
+    reach,
+  };
+}
 
 export function runtimePlayerCenter(sample) {
   return sample?.player?.runtimeCenter ?? sample?.player?.center ?? null;
