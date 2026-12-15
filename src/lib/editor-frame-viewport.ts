@@ -13,8 +13,10 @@ export type EditorFrameViewport = Readonly<{
 }>;
 
 const editorSelector = ".app.is-workspace:not(.is-public)";
+// The camera slot sits inside the toolbar, except on narrow phones where it
+// floats beneath it.
 const overlaySelector =
-  ".chat-panel, .world-navigation-controls, .workspace-heading, .play-toolbar, .topbar > *";
+  ".chat-panel, .world-navigation-controls, .workspace-heading, .play-toolbar, .editor-camera-slot, .topbar > *";
 const geometrySelector = `${overlaySelector}, canvas`;
 
 function intersect(a: FrameRect, b: FrameRect): FrameRect | null {
