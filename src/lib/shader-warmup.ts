@@ -38,7 +38,11 @@ export type ShaderWarmupMaterials = Readonly<{
   ) => THREE.PointsMaterial;
   formationGlow: () => THREE.Material;
   selectionOutline: () => THREE.Material;
-  /** Shared by every selection: compiled, never owned or disposed. */
+  /**
+   * A copy of the ground halo every selection shares: same shaders, so the
+   * same program. Compiling the shared one would tie it to this renderer,
+   * and it outlives a renderer lost with its context.
+   */
   selectionHalo: () => THREE.Material;
 }>;
 
@@ -73,8 +77,6 @@ export type ShaderWarmupVariant = Readonly<{
   shadowPass?: boolean;
   /** Drawn only in the workspace, never while the planet still lights it. */
   workspaceOnly?: boolean;
-  /** A material the caller owns and shares; never disposed here. */
-  shared?: boolean;
 }>;
 
 /** The parts of WebGLRenderer the warm-up uses. */
@@ -124,6 +126,14 @@ export const SHADER_WARMUP_MIN_IDLE_MS = 6;
  * still stops after the first compile that links one.
  */
 export const SHADER_WARMUP_MAX_JOBS_PER_STEP = 64;
+/**
+ * An idle callback that fires on its timeout found no idle period for a
+ * whole second, as on a busy low-end phone: its step takes this long at most
+ * on the clock...
+ */
+export const SHADER_WARMUP_FORCED_STEP_MS = 4;
+/** ...and this many compiles, should the clock be coarse. */
+export const SHADER_WARMUP_MAX_FORCED_JOBS = 4;
 /** How often the planet's live materials are checked for new arrivals. */
 export const SHADER_WARMUP_SWEEP_INTERVAL_MS = 1200;
 /**
@@ -269,7 +279,6 @@ export function createShaderWarmupVariants(
       id: "selection-halo",
       object: new THREE.Mesh(planeGeometry, materials.selectionHalo()),
       workspaceOnly: true,
-      shared: true,
     },
     {
       // The Play avatar's and the loading proxies' meshStandardMaterial.
@@ -429,6 +438,29 @@ function objectMaterials(object: Renderable): THREE.Material[] {
   return Array.isArray(material) ? material : [material];
 }
 
+/**
+ * The drawn object's part of a program key: a material shared by a plain
+ * mesh and an instanced, batched or skinned one has a program for each.
+ */
+export function objectProgramKind(object: THREE.Object3D): string {
+  const { isInstancedMesh, isBatchedMesh, isSkinnedMesh, instanceColor } =
+    object as unknown as Partial<{
+      isInstancedMesh: boolean;
+      isBatchedMesh: boolean;
+      isSkinnedMesh: boolean;
+      instanceColor: unknown;
+    }>;
+  if (isInstancedMesh) return instanceColor ? "instanced+color" : "instanced";
+  if (isBatchedMesh) return "batched";
+  return isSkinnedMesh ? "skinned" : "plain";
+}
+
+/** A live material's compiled passes, at the version they were made for. */
+export type ShaderWarmupSwept = {
+  version: number;
+  readonly passes: Set<string>;
+};
+
 export type ShaderWarmupJob = Readonly<{ key: string; run: () => void }>;
 
 /**
@@ -438,8 +470,12 @@ export type ShaderWarmupJob = Readonly<{ key: string; run: () => void }>;
 export class ShaderWarmupSession {
   /** Synthetic variant and rig pairs already compiled. */
   readonly compiled = new Set<string>();
-  /** Live materials already compiled, with the passes they had. */
-  readonly swept = new WeakMap<THREE.Material, Set<string>>();
+  /**
+   * Live materials already compiled, with the passes they had. A change of
+   * the material's own since (a map, its side, any needsUpdate) may change
+   * its programs, so it is swept again.
+   */
+  readonly swept = new WeakMap<THREE.Material, ShaderWarmupSwept>();
   private variants: ShaderWarmupVariant[] | undefined;
   private readonly rigScenes = new Map<string, THREE.Scene>();
   private readonly environment = createEnvironmentStandIn();
@@ -556,14 +592,17 @@ export class ShaderWarmupSession {
                 : visible && !materialNeedsLights(material)
             )
               continue;
-            const pass = `${twin ? "twin" : "as-is"}@${rigKey}`;
-            const passes = this.swept.get(material) ?? new Set<string>();
-            if (passes.has(pass)) continue;
+            const pass = `${objectProgramKind(object)}:${twin ? "twin" : "as-is"}@${rigKey}`;
+            if (this.sweptPasses(material)?.has(pass)) continue;
             return {
               key: `${material.uuid}:${pass}`,
               run: () => {
+                const passes = this.sweptPasses(material) ?? new Set<string>();
                 passes.add(pass);
-                this.swept.set(material, passes);
+                this.swept.set(material, {
+                  version: material.version,
+                  passes,
+                });
                 this.compileLive(object, material, twin, rig, camera);
               },
             };
@@ -597,10 +636,6 @@ export class ShaderWarmupSession {
         this.renderer.setRenderTarget(previous);
       }
     }
-    // A shared material resolves its program again on first real use, in
-    // the real scene; the program compiled here is then found, not linked.
-    if (variant.shared)
-      (variant.object.material as THREE.Material).needsUpdate = true;
   }
 
   private compileLive(
@@ -619,9 +654,20 @@ export class ShaderWarmupSession {
       material.transparent = transparent;
       // Each live material goes back to its own program, for its own scene,
       // at its next draw: three finds it among the programs it already has.
-      material.needsUpdate = true;
-      for (const other of compiled ?? []) other.needsUpdate = true;
+      // That is no change of the material's own: its passes still count.
+      for (const other of new Set([material, ...(compiled ?? [])])) {
+        const swept = this.swept.get(other);
+        const current = swept?.version === other.version;
+        other.needsUpdate = true;
+        if (swept && current) swept.version = other.version;
+      }
     }
+  }
+
+  /** The passes a live material has had since it last changed. */
+  private sweptPasses(material: THREE.Material): Set<string> | undefined {
+    const swept = this.swept.get(material);
+    return swept?.version === material.version ? swept.passes : undefined;
   }
 
   /** Link time already given to a newly created program. */
@@ -717,7 +763,9 @@ export type ShaderWarmupStatus =
 
 /**
  * Run one idle step: settle linked programs, then compile while idle time
- * lasts, stopping after the first compile that created a program.
+ * lasts, stopping after the first compile that created a program. A step
+ * forced by the idle callback's timeout has no idle time: it keeps to a
+ * small budget of its own instead.
  */
 export function runShaderWarmupStep(
   session: ShaderWarmupSession,
@@ -729,23 +777,23 @@ export function runShaderWarmupStep(
   now: () => number,
 ): ShaderWarmupStatus {
   const programs = () => renderer.info.programs ?? [];
-  if (session.observe(programs().length, now())) return "waiting";
-  const hasTime = () =>
-    deadline.didTimeout ||
-    deadline.timeRemaining() >= SHADER_WARMUP_MIN_IDLE_MS;
+  const start = now();
+  if (session.observe(programs().length, start)) return "waiting";
+  const hasTime = deadline.didTimeout
+    ? () => now() - start < SHADER_WARMUP_FORCED_STEP_MS
+    : () => deadline.timeRemaining() >= SHADER_WARMUP_MIN_IDLE_MS;
+  const maxJobs = deadline.didTimeout
+    ? SHADER_WARMUP_MAX_FORCED_JOBS
+    : SHADER_WARMUP_MAX_JOBS_PER_STEP;
   // Without parallel compile a first use may still wait: one per step.
-  let used = false;
+  let used = 0;
   session.settle(now(), () => {
-    if (!hasTime() || (!session.parallel && used)) return false;
-    used = true;
+    if (!hasTime() || used >= (session.parallel ? maxJobs : 1)) return false;
+    used += 1;
     return true;
   });
   let linked = false;
-  for (
-    let jobs = 0;
-    !linked && jobs < SHADER_WARMUP_MAX_JOBS_PER_STEP && hasTime();
-    jobs++
-  ) {
+  for (let jobs = 0; !linked && jobs < maxJobs && hasTime(); jobs++) {
     const job = session.nextJob(scene, camera, landing);
     if (!job) break;
     session.mark("orbsie-shader-warmup-start");
@@ -813,6 +861,81 @@ function scheduleIdle(
   };
 }
 
+export type ShaderWarmupOptions = Readonly<{
+  renderer: ShaderWarmupRenderer;
+  scene: THREE.Object3D;
+  camera: THREE.Camera;
+  materials: ShaderWarmupMaterials;
+  /** The planet is shown: sweep its live materials too. */
+  landing: boolean;
+  /** False while context-loss recovery is active. */
+  enabled: boolean;
+}>;
+
+/**
+ * Schedules the warm-up's idle steps for one renderer, scene and phase, and
+ * returns what cancels the pending step. Nothing runs while it is disabled,
+ * in the standalone player, which has no landing to warm up during, or on a
+ * software renderer; a lost context stops the steps, and the renderer
+ * rebuilt after it warms up again in a session of its own.
+ */
+export function startShaderWarmup({
+  renderer,
+  scene,
+  camera,
+  materials,
+  landing,
+  enabled,
+}: ShaderWarmupOptions): () => void {
+  if (
+    !enabled ||
+    (typeof ORBSIE_STANDALONE_PLAYER !== "undefined" &&
+      ORBSIE_STANDALONE_PLAYER)
+  )
+    return () => {};
+  // The same pool size World mounts with its first lit entity.
+  const session = shaderWarmupSession(
+    renderer,
+    materials,
+    entityLightPoolSize(
+      typeof matchMedia === "function" &&
+        matchMedia("(pointer: coarse)").matches,
+    ),
+  );
+  if (session.skipped) return () => {};
+  let cancel = () => {};
+  const step = (deadline: ShaderWarmupDeadline) => {
+    if (renderer.getContext().isContextLost()) return;
+    const status = runShaderWarmupStep(
+      session,
+      renderer,
+      scene,
+      camera,
+      landing,
+      deadline,
+      () => performance.now(),
+    );
+    if (status === "done") {
+      session.release();
+      return;
+    }
+    cancel = scheduleIdle(
+      step,
+      status === "busy"
+        ? 0
+        : status === "waiting"
+          ? SHADER_WARMUP_QUIET_MS
+          : status === "settling"
+            ? session.parallel
+              ? 16
+              : SHADER_WARMUP_LINK_SETTLE_MS
+            : SHADER_WARMUP_SWEEP_INTERVAL_MS,
+    );
+  };
+  cancel = scheduleIdle(step, SHADER_WARMUP_START_DELAY_MS);
+  return () => cancel();
+}
+
 /**
  * Mounted inside the Canvas. Warms up once per renderer, so a renderer
  * rebuilt after a context loss warms up again; a lost context pauses it.
@@ -830,55 +953,17 @@ export function ShaderWarmup({
   const gl = useThree((state) => state.gl);
   const scene = useThree((state) => state.scene);
   const camera = useThree((state) => state.camera);
-  useEffect(() => {
-    if (
-      !enabled ||
-      (typeof ORBSIE_STANDALONE_PLAYER !== "undefined" &&
-        ORBSIE_STANDALONE_PLAYER)
-    )
-      return;
-    const renderer = gl as unknown as ShaderWarmupRenderer;
-    // The same pool size World mounts with its first lit entity.
-    const session = shaderWarmupSession(
-      renderer,
-      materials,
-      entityLightPoolSize(
-        typeof matchMedia === "function" &&
-          matchMedia("(pointer: coarse)").matches,
-      ),
-    );
-    if (session.skipped) return;
-    let cancel = () => {};
-    const step = (deadline: ShaderWarmupDeadline) => {
-      if (renderer.getContext().isContextLost()) return;
-      const status = runShaderWarmupStep(
-        session,
-        renderer,
+  useEffect(
+    () =>
+      startShaderWarmup({
+        renderer: gl as unknown as ShaderWarmupRenderer,
         scene,
         camera,
+        materials,
         landing,
-        deadline,
-        () => performance.now(),
-      );
-      if (status === "done") {
-        session.release();
-        return;
-      }
-      cancel = scheduleIdle(
-        step,
-        status === "busy"
-          ? 0
-          : status === "waiting"
-            ? SHADER_WARMUP_QUIET_MS
-            : status === "settling"
-              ? session.parallel
-                ? 16
-                : SHADER_WARMUP_LINK_SETTLE_MS
-              : SHADER_WARMUP_SWEEP_INTERVAL_MS,
-      );
-    };
-    cancel = scheduleIdle(step, SHADER_WARMUP_START_DELAY_MS);
-    return () => cancel();
-  }, [camera, enabled, gl, landing, materials, scene]);
+        enabled,
+      }),
+    [camera, enabled, gl, landing, materials, scene],
+  );
   return null;
 }

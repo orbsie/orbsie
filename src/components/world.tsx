@@ -1736,7 +1736,7 @@ export const SHADER_WARMUP_MATERIALS: ShaderWarmupMaterials = {
   formationGlow: () =>
     createFormationGlowMaterial({ value: 0 }, { value: 0 }, { value: 0 }),
   selectionOutline: () => createSelectionOutlineMaterial({ value: 0 }),
-  selectionHalo: () => selectionHalo().material,
+  selectionHalo: () => selectionHalo().material.clone(),
 };
 
 function Formation({
