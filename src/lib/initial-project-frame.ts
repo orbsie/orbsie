@@ -61,6 +61,18 @@ export function isExistingProjectFrameOpen(
   );
 }
 
+/**
+ * The editor mounts showing a populated world that is already open, as on a
+ * reload that restores the saved world before the canvas loads. It frames
+ * that world once, like a world opened from the planet.
+ */
+export function isExistingProjectFrameMount(
+  current: InitialProjectFrameLifecycle,
+  playing: boolean,
+) {
+  return current.phase === "editing" && !playing && current.entityCount > 0;
+}
+
 export function initialProjectFrameSettlement(
   attempt: InitialProjectFrameAttempt,
   current: InitialProjectFrameSettlement,
@@ -189,6 +201,9 @@ export function followConstructionCommand(
       verticalFovRadians: input.verticalFovRadians,
       frameViewport: input.frameViewport,
       minimumDistance,
+      // Only re-center and zoom out as far as the new objects need, however
+      // small they are.
+      minimumFramedSize: 0,
     };
     // Content that cannot fit within the zoom limits is left alone rather
     // than reported: following is a courtesy, not a user request.
@@ -270,6 +285,7 @@ export function planFollowConstruction(
           committedEntityBounds: [PARCEL_CENTER],
           ...projection,
           minimumDistance: basis.distance,
+          minimumFramedSize: 0,
         };
         basis = applyWorldNavigationCommand(basis, command);
         centering = command;

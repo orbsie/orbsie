@@ -1,4 +1,7 @@
-import type { WorldNavigationFrameViewport } from "./world-navigation";
+import {
+  WORLD_NAVIGATION_FRAME_MARGIN,
+  type WorldNavigationFrameViewport,
+} from "./world-navigation";
 
 type FrameRect = Readonly<{
   left: number;
@@ -10,6 +13,16 @@ type FrameRect = Readonly<{
 export type EditorFrameViewport = Readonly<{
   viewportAspect: number;
   frameViewport: WorldNavigationFrameViewport;
+}>;
+
+export type EditorFrameLayout = Readonly<{
+  viewport: EditorFrameViewport;
+  /**
+   * Framed content keeps out of every notice band. False when that would
+   * cost more than NOTICE_BAND_MAX_COST, so passing notices would rest over
+   * the world.
+   */
+  noticesClear: boolean;
 }>;
 
 const editorSelector = ".app.is-workspace:not(.is-public)";
@@ -27,17 +40,60 @@ function intersect(a: FrameRect, b: FrameRect): FrameRect | null {
   return left < right && top < bottom ? { left, right, top, bottom } : null;
 }
 
-export function editorFrameViewport(
-  canvas: FrameRect,
-  visible: FrameRect,
-  overlays: readonly FrameRect[],
-): EditorFrameViewport | null {
-  const usable = intersect(canvas, visible);
-  if (!usable) return null;
-  const blocked = overlays.flatMap((overlay) => {
-    const overlap = intersect(overlay, usable);
-    return overlap ? [overlap] : [];
-  });
+/**
+ * Width over height of a typical framed world: a three-quarter view of a
+ * plot with trees and buildings on it. The free rectangle that shows such a
+ * world largest becomes the frame, so on a landscape phone the column
+ * beside the sheet wins over a wide but very short band above it.
+ */
+const TYPICAL_CONTENT_ASPECT = 1.4;
+/**
+ * Most of a typical world's size that keeping it clear of notice bands may
+ * cost. Smaller screens let passing notices overlap the world instead.
+ */
+const NOTICE_BAND_MAX_COST = 0.2;
+
+/** Size at which a frame shows a typical world. */
+function frameScore({ left, right, top, bottom }: FrameRect) {
+  return Math.min((right - left) / TYPICAL_CONTENT_ASPECT, bottom - top);
+}
+
+/**
+ * Shrink a candidate frame so framed content stays out of notice bands at
+ * its top or bottom edge. Content keeps WORLD_NAVIGATION_FRAME_MARGIN of the
+ * frame clear on each side, so only the part of a band beyond that margin
+ * is given up. A band inside the candidate, away from both edges, rules the
+ * candidate out.
+ */
+function clearOfNotices(
+  candidate: FrameRect,
+  notices: readonly FrameRect[],
+): FrameRect | null {
+  let frame = candidate;
+  for (const notice of notices) {
+    const band = intersect(notice, frame);
+    if (!band) continue;
+    const height = frame.bottom - frame.top;
+    const reserve = Math.max(
+      0,
+      (band.bottom - band.top - WORLD_NAVIGATION_FRAME_MARGIN * height) /
+        (1 - WORLD_NAVIGATION_FRAME_MARGIN),
+    );
+    if (band.bottom === frame.bottom)
+      frame = { ...frame, bottom: frame.bottom - reserve };
+    else if (band.top === frame.top)
+      frame = { ...frame, top: frame.top + reserve };
+    else return null;
+    if (frame.bottom <= frame.top) return null;
+  }
+  return frame;
+}
+
+function largestFreeFrame(
+  usable: FrameRect,
+  blocked: readonly FrameRect[],
+  notices: readonly FrameRect[],
+): FrameRect | undefined {
   const xs = new Set([usable.left, usable.right]);
   const ys = new Set([usable.top, usable.bottom]);
   for (const { left, right, top, bottom } of blocked) {
@@ -45,50 +101,149 @@ export function editorFrameViewport(
     ys.add(top).add(bottom);
   }
   // A maximal free rectangle has each side against the canvas or an overlay.
+  // Prefer the one that fits the largest typical world, then the larger one.
   let best: FrameRect | undefined;
+  let bestScore = 0;
   let bestArea = 0;
   for (const left of xs)
     for (const right of xs) {
       if (right <= left) continue;
       for (const top of ys)
         for (const bottom of ys) {
-          const area = (right - left) * (bottom - top);
-          if (area <= bestArea) continue;
+          if (bottom <= top) continue;
           const candidate = { left, right, top, bottom };
           if (blocked.some((overlay) => intersect(candidate, overlay)))
             continue;
-          best = candidate;
+          const frame = clearOfNotices(candidate, notices);
+          if (!frame) continue;
+          const score = frameScore(frame);
+          const area = (frame.right - frame.left) * (frame.bottom - frame.top);
+          if (score < bestScore || (score === bestScore && area <= bestArea))
+            continue;
+          best = frame;
+          bestScore = score;
           bestArea = area;
         }
     }
-  if (!best) return null;
+  return best;
+}
+
+/**
+ * The unobscured part of the canvas that framed content fills. `notices`
+ * are bands where passing notices rest; content keeps out of them unless
+ * that would cost more than NOTICE_BAND_MAX_COST of its size.
+ */
+export function editorFrameViewport(
+  canvas: FrameRect,
+  visible: FrameRect,
+  overlays: readonly FrameRect[],
+  notices: readonly FrameRect[] = [],
+): EditorFrameViewport | null {
+  return (
+    editorFrameLayout(canvas, visible, overlays, notices)?.viewport ?? null
+  );
+}
+
+/**
+ * editorFrameViewport, and whether the framed content it gives keeps out of
+ * the notice bands.
+ */
+export function editorFrameLayout(
+  canvas: FrameRect,
+  visible: FrameRect,
+  overlays: readonly FrameRect[],
+  notices: readonly FrameRect[] = [],
+): EditorFrameLayout | null {
+  const usable = intersect(canvas, visible);
+  if (!usable) return null;
+  const blocked = overlays.flatMap((overlay) => {
+    const overlap = intersect(overlay, usable);
+    return overlap ? [overlap] : [];
+  });
+  const clear = largestFreeFrame(usable, blocked, []);
+  if (!clear) return null;
+  const clearOfBands = notices.length
+    ? largestFreeFrame(usable, blocked, notices)
+    : undefined;
+  const keepsBands =
+    clearOfBands !== undefined &&
+    frameScore(clearOfBands) >= (1 - NOTICE_BAND_MAX_COST) * frameScore(clear);
+  const best = keepsBands ? clearOfBands : clear;
+  // The clear frame may still keep out of the bands when its margin covers
+  // them.
+  const kept = keepsBands ? best : clearOfNotices(best, notices);
   const width = canvas.right - canvas.left;
   const height = canvas.bottom - canvas.top;
   const x = (edge: number) => (2 * (edge - canvas.left)) / width - 1;
   const y = (edge: number) => 1 - (2 * (edge - canvas.top)) / height;
   return {
-    viewportAspect: width / height,
-    frameViewport: {
-      left: x(best.left),
-      right: x(best.right),
-      top: y(best.top),
-      bottom: y(best.bottom),
+    viewport: {
+      viewportAspect: width / height,
+      frameViewport: {
+        left: x(best.left),
+        right: x(best.right),
+        top: y(best.top),
+        bottom: y(best.bottom),
+      },
     },
+    noticesClear: kept?.top === best.top && kept.bottom === best.bottom,
   };
+}
+
+/**
+ * Height in CSS pixels of the band where passing notices rest, as the CSS
+ * that places them declares it on `element`.
+ */
+function noticeBand(element: Element, property: string): number {
+  const height = Number.parseFloat(
+    getComputedStyle(element).getPropertyValue(property),
+  );
+  return Number.isFinite(height) && height > 0 ? height : 0;
 }
 
 /**
  * Measure the unobscured canvas. `restingRect` may report where a moving
  * overlay will come to rest (such as the composer during the descent), so
  * the result does not depend on how far that move has progressed.
+ *
+ * Passing notices rest along the workspace's bottom edge
+ * (`--workspace-notice-band` on the workspace) or, on phones, just above
+ * the chat sheet (`--sheet-notice-band` on the sheet); framed content keeps
+ * out of those bands.
  */
 export function measureEditorFrameViewport(
   host: HTMLElement,
   restingRect?: (element: Element) => FrameRect | undefined,
-) {
+): EditorFrameViewport | null {
+  return measureEditorFrameLayout(host, restingRect)?.viewport ?? null;
+}
+
+/**
+ * Mark the editor with `data-notice-band="over-world"` while framed content
+ * at its current layout cannot keep out of the notice bands, so CSS rests
+ * passing notices somewhere else. `clear` removes the mark.
+ */
+export function markEditorNoticeBand(host: HTMLElement, clear = false) {
+  const editor = host.closest<HTMLElement>(editorSelector);
+  if (!editor) return;
+  const layout = clear ? null : measureEditorFrameLayout(host);
+  const overWorld = layout !== null && !layout.noticesClear;
+  if (overWorld === (editor.dataset.noticeBand === "over-world")) return;
+  if (overWorld) editor.dataset.noticeBand = "over-world";
+  else delete editor.dataset.noticeBand;
+}
+
+/**
+ * measureEditorFrameViewport, and whether framed content keeps out of the
+ * notice bands.
+ */
+function measureEditorFrameLayout(
+  host: HTMLElement,
+  restingRect?: (element: Element) => FrameRect | undefined,
+): EditorFrameLayout | null {
   const canvas = (host.querySelector("canvas") ?? host).getBoundingClientRect();
   const editor = host.closest(editorSelector);
-  if (!editor) return editorFrameViewport(canvas, canvas, []);
+  if (!editor) return editorFrameLayout(canvas, canvas, []);
 
   const viewport = window.visualViewport;
   const left = viewport?.offsetLeft ?? 0;
@@ -101,15 +256,32 @@ export function measureEditorFrameViewport(
   });
   if (!visible) return null;
 
+  const notices: FrameRect[] = [];
+  const workspaceBand = noticeBand(editor, "--workspace-notice-band");
+  if (workspaceBand) {
+    const { left, right, bottom } = editor.getBoundingClientRect();
+    notices.push({ left, right, top: bottom - workspaceBand, bottom });
+  }
   const overlays = Array.from(editor.querySelectorAll(overlaySelector)).flatMap(
     (element) => {
       const style = getComputedStyle(element);
-      return style.visibility === "visible" && Number(style.opacity) > 0
-        ? [restingRect?.(element) ?? element.getBoundingClientRect()]
-        : [];
+      if (style.visibility !== "visible" || !(Number(style.opacity) > 0))
+        return [];
+      const rect = restingRect?.(element) ?? element.getBoundingClientRect();
+      const sheetBand = element.matches(".chat-panel")
+        ? noticeBand(element, "--sheet-notice-band")
+        : 0;
+      if (sheetBand)
+        notices.push({
+          left: rect.left,
+          right: rect.right,
+          top: rect.top - sheetBand,
+          bottom: rect.top,
+        });
+      return [rect];
     },
   );
-  return editorFrameViewport(canvas, visible, overlays);
+  return editorFrameLayout(canvas, visible, overlays, notices);
 }
 
 export function sameEditorFrameViewport(

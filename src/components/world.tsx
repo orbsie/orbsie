@@ -135,6 +135,7 @@ import {
   worldNavigationFarPlane,
   worldNavigationFollowState,
   worldNavigationHeadingDelta,
+  worldNavigationMinimumFramedSize,
   WorldNavigationMotion,
   type WorldNavigationMotionMode,
   type WorldNavigationProjectState,
@@ -147,6 +148,7 @@ import {
   WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
 } from "@/lib/world-navigation";
 import {
+  markEditorNoticeBand,
   measureEditorFrameViewport,
   observeEditorFrameViewport,
   sameEditorFrameViewport,
@@ -154,6 +156,7 @@ import {
 } from "@/lib/editor-frame-viewport";
 import {
   initialProjectFrameSettlement,
+  isExistingProjectFrameMount,
   isExistingProjectFrameOpen,
   isInitialProjectFrameBuildStart,
   planFollowConstruction,
@@ -6733,10 +6736,10 @@ function World({
   const error = useOrb((state) => state.error);
   const generationRecovery = useOrb((state) => state.generationRecovery);
   const pendingInitialFrameRef = useRef<InitialProjectFrameAttempt | null>(
-    (authoredCamera || objectInspection) &&
-      phase === "editing" &&
-      !playing &&
-      project.entities.length > 0
+    isExistingProjectFrameMount(
+      { projectId, phase, building, entityCount: project.entities.length },
+      playing,
+    )
       ? { projectId, userNavigated: false }
       : null,
   );
@@ -7123,6 +7126,13 @@ function World({
             : (bounds ?? committedWorldNavigationBounds(currentScene)),
           verticalFovRadians: (43 * Math.PI) / 180,
           ...viewport,
+          minimumFramedSize: worldNavigationMinimumFramedSize(
+            usesObjectInspection(currentScene)
+              ? "inspection"
+              : selectedBounds
+                ? "selection"
+                : "world",
+          ),
         },
         { userInitiated, framesSelection: Boolean(selectedId) },
       );
@@ -7140,9 +7150,14 @@ function World({
     if (phase !== "editing" || playing) return;
     const host = frameAnchorRef.current?.parentElement;
     if (!host) return;
-    return observeEditorFrameViewport(host, () =>
-      frameContent({ refit: true }),
-    );
+    const stop = observeEditorFrameViewport(host, () => {
+      markEditorNoticeBand(host);
+      frameContent({ refit: true });
+    });
+    return () => {
+      stop();
+      markEditorNoticeBand(host, true);
+    };
   }, [frameContent, phase, playing]);
   useEffect(() => {
     const previous = previousInitialFrameLifecycleRef.current;

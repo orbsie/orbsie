@@ -20,6 +20,7 @@ import {
   worldNavigationSafeViewportTarget,
   WorldNavigationMotion,
   WORLD_NAVIGATION_LIMITS,
+  WORLD_NAVIGATION_MIN_FRAMED_SIZE,
   WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
   type WorldNavigationBounds,
   type WorldNavigationState,
@@ -63,6 +64,32 @@ const landscapeProjection = {
   viewportAspect: 844 / 390,
   verticalFovRadians: (43 * Math.PI) / 180,
 };
+
+/** Where framed bounds land on screen, and the middle of that rectangle. */
+function framedOnScreen(
+  navigation: WorldNavigationState,
+  bounds: readonly WorldNavigationBounds[],
+  projection: { viewportAspect: number; verticalFovRadians: number },
+) {
+  const rects = bounds.map((box) =>
+    worldNavigationProjectBounds(
+      navigation,
+      box,
+      projection.viewportAspect,
+      projection.verticalFovRadians,
+    )!,
+  );
+  const rect = {
+    left: Math.min(...rects.map((r) => r.left)),
+    right: Math.max(...rects.map((r) => r.right)),
+    bottom: Math.min(...rects.map((r) => r.bottom)),
+    top: Math.max(...rects.map((r) => r.top)),
+  };
+  return {
+    ...rect,
+    middle: [(rect.left + rect.right) / 2, (rect.bottom + rect.top) / 2],
+  };
+}
 
 describe("object inspection", () => {
   const model = {
@@ -498,7 +525,19 @@ describe("shared world navigation", () => {
       ...portraitProjection,
     });
 
-    expect(framed.target).toEqual([26_100.5, 0, -15]);
+    // The framed content is centered on screen, inside the frame margin.
+    const onScreen = framedOnScreen(
+      framed,
+      committedEntityBounds,
+      portraitProjection,
+    );
+    expect(onScreen.middle[0]).toBeCloseTo(0, 6);
+    expect(onScreen.middle[1]).toBeCloseTo(0, 6);
+    expect(onScreen.left).toBeGreaterThanOrEqual(-0.86 - 1e-9);
+    expect(onScreen.right).toBeLessThanOrEqual(0.86 + 1e-9);
+    expect(
+      Math.hypot(framed.target[0] - 26_100.5, framed.target[2] + 15),
+    ).toBeLessThan(framed.distance);
     expect(framed.heading).toBeCloseTo(1.2);
     expect(framed.distance).toBeGreaterThan(
       WORLD_NAVIGATION_LIMITS.minDistance,
@@ -590,7 +629,15 @@ describe("shared world navigation", () => {
         verticalFovRadians: (43 * Math.PI) / 180,
       },
     );
-    expect(framed.target).toEqual([27_200, 0, -30_000]);
+    // At heading zero the view looks along -Z, straight at the far cube.
+    expect(framed.target[0]).toBeCloseTo(27_200, 6);
+    expect(Math.abs(framed.target[2] + 30_000)).toBeLessThan(framed.distance);
+    const onScreen = framedOnScreen(framed, bounds, {
+      viewportAspect: 1.6,
+      verticalFovRadians: (43 * Math.PI) / 180,
+    });
+    expect(onScreen.middle[0]).toBeCloseTo(0, 6);
+    expect(onScreen.middle[1]).toBeCloseTo(0, 6);
     expect(framed.distance).toBeGreaterThan(
       WORLD_NAVIGATION_LIMITS.minDistance,
     );
@@ -714,14 +761,33 @@ describe("shared world navigation", () => {
     expect(invalidFrame).toEqual(emptyFrame);
   });
 
-  it("keeps a degenerate point frame finite and zoomable", () => {
+  it("keeps a degenerate point frame finite, centered and zoomable", () => {
     const framed = applyWorldNavigationCommand(createWorldNavigationState(), {
       type: "frame_content",
       committedEntityBounds: [{ min: [17, 4, -5], max: [17, 4, -5] }],
       ...portraitProjection,
     });
-    expect(framed.target).toEqual([17, 4, -5]);
-    expect(framed.distance).toBe(WORLD_NAVIGATION_LIMITS.minDistance);
+    framed.target.forEach((axis, index) =>
+      expect(axis).toBeCloseTo([17, 4, -5][index], 9),
+    );
+    // A point is framed with the minimum framed size around it.
+    const half = WORLD_NAVIGATION_MIN_FRAMED_SIZE / 2;
+    expect(framed.distance).toBeCloseTo(
+      applyWorldNavigationCommand(createWorldNavigationState(), {
+        type: "frame_content",
+        committedEntityBounds: [
+          {
+            min: [17 - half, 4 - half, -5 - half],
+            max: [17 + half, 4 + half, -5 + half],
+          },
+        ],
+        ...portraitProjection,
+      }).distance,
+      9,
+    );
+    expect(framed.distance).toBeGreaterThan(
+      WORLD_NAVIGATION_LIMITS.minDistance,
+    );
     expect(
       [...framed.target, framed.heading, framed.distance].every(
         Number.isFinite,
@@ -729,7 +795,7 @@ describe("shared world navigation", () => {
     ).toBe(true);
   });
 
-  it("frames a sphere in portrait and landscape using the narrower FOV", () => {
+  it("frames content in portrait and landscape by its limiting direction", () => {
     const bounds: WorldNavigationBounds = {
       min: [-150, -50, -250],
       max: [150, 50, 250],
@@ -745,21 +811,26 @@ describe("shared world navigation", () => {
       committedEntityBounds: [bounds],
       ...landscapeProjection,
     });
-    const radius = Math.hypot(150, 50, 250);
-    const fitsProjection = (distance: number, aspect: number) => {
-      const verticalHalf = portraitProjection.verticalFovRadians / 2;
-      const horizontalHalf = Math.atan(Math.tan(verticalHalf) * aspect);
-      const narrowHalf = Math.min(verticalHalf, horizontalHalf);
-      return distance * Math.sin(narrowHalf);
-    };
-
     expect(portrait.distance).toBeGreaterThan(landscape.distance);
-    expect(
-      fitsProjection(portrait.distance, portraitProjection.viewportAspect),
-    ).toBeGreaterThanOrEqual(radius * 1.1 - 1e-8);
-    expect(
-      fitsProjection(landscape.distance, landscapeProjection.viewportAspect),
-    ).toBeGreaterThanOrEqual(radius * 1.1 - 1e-8);
+    for (const [framed, projection] of [
+      [portrait, portraitProjection],
+      [landscape, landscapeProjection],
+    ] as const) {
+      // Every corner fits inside the 7% margin, and the limiting direction
+      // spans the frame up to it.
+      const onScreen = framedOnScreen(framed, [bounds], projection);
+      const spans = [
+        onScreen.right - onScreen.left,
+        onScreen.top - onScreen.bottom,
+      ];
+      expect(Math.max(...spans)).toBeCloseTo(2 * 0.86, 6);
+      expect(Math.min(onScreen.left, onScreen.bottom)).toBeGreaterThanOrEqual(
+        -0.86 - 1e-9,
+      );
+      expect(Math.max(onScreen.right, onScreen.top)).toBeLessThanOrEqual(
+        0.86 + 1e-9,
+      );
+    }
     expect(portrait.heading).toBeCloseTo(initial.heading);
     expect(landscape.heading).toBeCloseTo(initial.heading);
   });
@@ -812,9 +883,12 @@ describe("shared world navigation", () => {
       };
 
       expect(framed.heading).toBeCloseTo(heading);
-      const center = projectToCanvas(0, 0.5, 0);
-      expect(center.x).toBeCloseTo((safeArea.left + safeArea.right) / 2);
-      expect(center.y).toBeCloseTo((safeArea.top + safeArea.bottom) / 2);
+      const span = {
+        left: Infinity,
+        right: -Infinity,
+        top: Infinity,
+        bottom: -Infinity,
+      };
       for (const { min, max } of committedEntityBounds)
         for (const x of [min[0], max[0]])
           for (const y of [min[1], max[1]])
@@ -824,11 +898,22 @@ describe("shared world navigation", () => {
               expect(point.x).toBeLessThan(safeArea.right);
               expect(point.y).toBeGreaterThan(safeArea.top);
               expect(point.y).toBeLessThan(safeArea.bottom);
+              span.left = Math.min(span.left, point.x);
+              span.right = Math.max(span.right, point.x);
+              span.top = Math.min(span.top, point.y);
+              span.bottom = Math.max(span.bottom, point.y);
             }
+      // The projected content, not its center point, is centered.
+      expect((span.left + span.right) / 2).toBeCloseTo(
+        (safeArea.left + safeArea.right) / 2,
+      );
+      expect((span.top + span.bottom) / 2).toBeCloseTo(
+        (safeArea.top + safeArea.bottom) / 2,
+      );
     },
   );
 
-  it("keeps framing centered for symmetric insets and the legacy fit for a clear canvas", () => {
+  it("keeps framing centered for symmetric insets and unchanged for a clear canvas", () => {
     const canvas = { left: 120, right: 920, top: 80, bottom: 880 };
     const initial = createWorldNavigationState({
       heading: 2,
@@ -850,15 +935,17 @@ describe("shared world navigation", () => {
       ...command,
       ...insetViewport,
     });
+    // A centered 75% frame is a clear canvas seen with a narrower lens.
     const effectiveFov =
       2 * Math.atan(Math.tan(command.verticalFovRadians / 2) * 0.75);
-    expect(inset.target).toEqual([1, 4, -1]);
-    expect(inset.distance).toBeCloseTo(
-      applyWorldNavigationCommand(initial, {
-        ...command,
-        verticalFovRadians: effectiveFov,
-      }).distance,
+    const narrower = applyWorldNavigationCommand(initial, {
+      ...command,
+      verticalFovRadians: effectiveFov,
+    });
+    inset.target.forEach((axis, index) =>
+      expect(axis).toBeCloseTo(narrower.target[index], 9),
     );
+    expect(inset.distance).toBeCloseTo(narrower.distance, 9);
     expect(editorFrameViewport(canvas, visible, [canvas])).toBeNull();
   });
 

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import {
   followConstructionCommand,
+  isExistingProjectFrameMount,
   isExistingProjectFrameOpen,
   initialProjectFrameSettlement,
   isInitialProjectFrameBuildStart,
@@ -111,6 +112,31 @@ describe("initial project camera framing", () => {
         ...openedSavedProject,
         phase: "descending",
       }),
+    ).toBe(false);
+  });
+
+  it("arms when the editor mounts on an open populated world", () => {
+    expect(isExistingProjectFrameMount(openedSavedProject, false)).toBe(true);
+    // A build in progress frames when it settles, like a new build.
+    expect(
+      isExistingProjectFrameMount(
+        { ...openedSavedProject, building: true },
+        false,
+      ),
+    ).toBe(true);
+    expect(isExistingProjectFrameMount(openedSavedProject, true)).toBe(false);
+    expect(isExistingProjectFrameMount(landing, false)).toBe(false);
+    expect(
+      isExistingProjectFrameMount(
+        { ...openedSavedProject, entityCount: 0 },
+        false,
+      ),
+    ).toBe(false);
+    expect(
+      isExistingProjectFrameMount(
+        { ...openedSavedProject, phase: "descending" },
+        false,
+      ),
     ).toBe(false);
   });
 
@@ -373,6 +399,59 @@ describe("following construction", () => {
         frameViewport: desktopSafe,
       }),
     ).toBeUndefined();
+  });
+
+  it("centers and re-centers without the whole-world minimum framed size", () => {
+    // A narrow frame where a 2 m cube would need the camera further back
+    // than the closest zoom: centering stays a pure image-plane shift and
+    // re-centering on a small new object zooms out no further than needed.
+    const sliver: WorldNavigationFrameViewport = {
+      left: 0.8,
+      right: 1,
+      bottom: -1,
+      top: 1,
+    };
+    const close = createWorldNavigationState({ distance: 4 });
+    const { centering } = planFollowConstruction({
+      navigation: close,
+      userNavigated: false,
+      newWorld: true,
+      recentered: false,
+      bounds: [],
+      ...projection,
+      frameViewport: sliver,
+    });
+    const centered = applyWorldNavigationCommand(close, centering!);
+    expect(centered.distance).toBe(4);
+    const ndc = worldNavigationProjectBounds(
+      centered,
+      { min: [0, 0, 0], max: [0, 0, 0] },
+      projection.viewportAspect,
+      projection.verticalFovRadians,
+    )!;
+    expect(ndc.left).toBeCloseTo(0.9, 6);
+    const pebble: WorldNavigationBounds = {
+      min: [39.95, 0, -0.05],
+      max: [40.05, 0.1, 0.05],
+    };
+    const follow = followConstructionCommand({
+      navigation: close,
+      bounds: [pebble],
+      ...projection,
+      frameViewport: sliver,
+    });
+    expect(follow?.type).toBe("frame_content");
+    const followed = applyWorldNavigationCommand(close, follow!);
+    expect(followed.distance).toBe(4);
+    expect(
+      worldNavigationBoundsInsideFrame(
+        followed,
+        pebble,
+        projection.viewportAspect,
+        projection.verticalFovRadians,
+        sliver,
+      ),
+    ).toBe(true);
   });
 
   it("keeps a user-navigated view during a follow-up build", () => {

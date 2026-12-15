@@ -76,6 +76,13 @@ export type WorldNavigationCommand =
       verticalFovRadians: number;
       frameViewport?: WorldNavigationFrameViewport;
       minimumDistance?: number;
+      /**
+       * Content smaller than a cube this many world units across is framed
+       * as that cube. Defaults to WORLD_NAVIGATION_MIN_FRAMED_SIZE; 0 lets
+       * a small selected object or inspected model fill the view (see
+       * worldNavigationMinimumFramedSize).
+       */
+      minimumFramedSize?: number;
     }>;
 
 export const WORLD_NAVIGATION_LIMITS = Object.freeze({
@@ -101,7 +108,33 @@ export function usesObjectInspection(
   );
 }
 
-const FRAME_MARGIN = 1.1;
+/** Share of the frame viewport kept clear on each side of framed content. */
+export const WORLD_NAVIGATION_FRAME_MARGIN = 0.07;
+/**
+ * Framing never zooms closer than it would for a cube this many world units
+ * across at the content's center (its silhouette spans about 1.4 times that
+ * at the editor's elevations), so one small object is shown in a few meters
+ * of its surroundings instead of filling the view.
+ */
+export const WORLD_NAVIGATION_MIN_FRAMED_SIZE = 2;
+
+/**
+ * What a frame_content shows: the whole world, the selected object, or a
+ * model under object inspection.
+ */
+export type WorldNavigationFrameSubject = "world" | "selection" | "inspection";
+
+/**
+ * Minimum framed size for a frame_content of `subject`. Only a whole-world
+ * frame keeps a lone small object in a few meters of its surroundings. A
+ * selected object or a model under inspection is what the user asked to see,
+ * so it fills the view, down to WORLD_NAVIGATION_LIMITS.minDistance.
+ */
+export function worldNavigationMinimumFramedSize(
+  subject: WorldNavigationFrameSubject,
+): number {
+  return subject === "world" ? WORLD_NAVIGATION_MIN_FRAMED_SIZE : 0;
+}
 const FULL_FRAME_VIEWPORT = { left: -1, right: 1, bottom: -1, top: 1 };
 
 /** Keep the play camera's horizontal framing at least as wide as a square view. */
@@ -328,6 +361,136 @@ function unionBounds(
   return min && max ? { min, max } : undefined;
 }
 
+/** Camera basis of worldNavigationCameraPose (the camera.lookAt basis). */
+type FrameAxes = Readonly<{
+  right: WorldNavigationVec3;
+  up: WorldNavigationVec3;
+  forward: WorldNavigationVec3;
+}>;
+
+function frameAxes(heading: number, elevation: number): FrameAxes {
+  const sinHeading = Math.sin(heading);
+  const cosHeading = Math.cos(heading);
+  const sinElevation = Math.sin(elevation);
+  const cosElevation = Math.cos(elevation);
+  return {
+    right: [cosHeading, 0, -sinHeading],
+    up: [-sinHeading * sinElevation, cosElevation, -cosHeading * sinElevation],
+    forward: [
+      -sinHeading * cosElevation,
+      -sinElevation,
+      -cosHeading * cosElevation,
+    ],
+  };
+}
+
+function dot(a: WorldNavigationVec3, b: WorldNavigationVec3) {
+  return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+}
+
+/** Box corners in camera-aligned coordinates (right, up, forward). */
+type FramePoints = Readonly<{ x: number[]; y: number[]; z: number[] }>;
+
+function framePoints(
+  boxes: readonly WorldNavigationBounds[],
+  axes: FrameAxes,
+): FramePoints {
+  const points: FramePoints = { x: [], y: [], z: [] };
+  for (const { min, max } of boxes)
+    for (let corner = 0; corner < 8; corner++) {
+      const point: WorldNavigationVec3 = [
+        corner & 1 ? max[0] : min[0],
+        corner & 2 ? max[1] : min[1],
+        corner & 4 ? max[2] : min[2],
+      ];
+      points.x.push(dot(point, axes.right));
+      points.y.push(dot(point, axes.up));
+      points.z.push(dot(point, axes.forward));
+    }
+  return points;
+}
+
+/**
+ * Forward coordinate of the nearest camera whose image spans the points
+ * exactly from `low` to `high` (normalized device coordinates) along one
+ * image direction. With the camera at offset c and forward coordinate d,
+ * a point (a, z) lands at (a - c) / ((z - d) · tangent); requiring every
+ * point to lie between the two side planes is linear in (c, d), and both
+ * planes touch the points where those two constraints meet. Any camera
+ * further back can still fit them.
+ */
+function fittedCameraDepth(
+  across: readonly number[],
+  along: readonly number[],
+  low: number,
+  high: number,
+  tangent: number,
+): number {
+  let lowSupport = Infinity;
+  let highSupport = -Infinity;
+  for (let index = 0; index < across.length; index++) {
+    lowSupport = Math.min(
+      lowSupport,
+      across[index] - low * tangent * along[index],
+    );
+    highSupport = Math.max(
+      highSupport,
+      across[index] - high * tangent * along[index],
+    );
+  }
+  return (lowSupport - highSupport) / ((high - low) * tangent);
+}
+
+/**
+ * Camera offset along one image direction that centers the points'
+ * projected span on `middle` for a camera at forward coordinate `depth`.
+ * Every projection falls as the camera moves along that direction, so the
+ * span's midpoint does too, and bisection between the offsets that put all
+ * points on one side of `middle` finds it.
+ */
+function centeredCameraOffset(
+  across: readonly number[],
+  along: readonly number[],
+  depth: number,
+  middle: number,
+  tangent: number,
+): number {
+  let low = Infinity;
+  let high = -Infinity;
+  for (let index = 0; index < across.length; index++) {
+    const offset = across[index] - middle * tangent * (along[index] - depth);
+    low = Math.min(low, offset);
+    high = Math.max(high, offset);
+  }
+  for (let step = 0; step < 100; step++) {
+    const offset = low + (high - low) / 2;
+    if (offset <= low || offset >= high) break;
+    let first = Infinity;
+    let last = -Infinity;
+    for (let index = 0; index < across.length; index++) {
+      const projected =
+        (across[index] - offset) / ((along[index] - depth) * tangent);
+      first = Math.min(first, projected);
+      last = Math.max(last, projected);
+    }
+    if ((first + last) / 2 > middle) low = offset;
+    else high = offset;
+  }
+  return low + (high - low) / 2;
+}
+
+/** Closest a framing camera comes to any framed corner, in world units. */
+const FRAME_NEAR_CLEARANCE = 1;
+
+/**
+ * Fit the projected corners of every entity box into the frame viewport,
+ * less WORLD_NAVIGATION_FRAME_MARGIN on each side, at the current heading
+ * and elevation. The camera comes as close as the limiting image direction
+ * allows (never closer than content of the minimum framed size would),
+ * the projected content is centered in the frame viewport in both
+ * directions, and the target lies on the view axis at the depth of the
+ * content's center.
+ */
 function frameContent(
   entityBounds: readonly WorldNavigationBounds[],
   viewportAspect: number,
@@ -336,6 +499,7 @@ function frameContent(
   elevation: number,
   { left, right, bottom, top } = FULL_FRAME_VIEWPORT,
   minimumDistance: number = WORLD_NAVIGATION_LIMITS.minDistance,
+  minimumFramedSize: number = WORLD_NAVIGATION_MIN_FRAMED_SIZE,
 ): Pick<WorldNavigationState, "target" | "distance"> {
   if (!Number.isFinite(viewportAspect) || viewportAspect <= 0)
     throw new RangeError("Viewport aspect must be finite and positive.");
@@ -359,44 +523,67 @@ function frameContent(
     throw new RangeError(
       "Frame viewport must be a usable rectangle in the canvas.",
     );
-  const bounds = Array.isArray(entityBounds)
-    ? unionBounds(entityBounds)
-    : undefined;
+  if (!Number.isFinite(minimumFramedSize) || minimumFramedSize < 0)
+    throw new RangeError(
+      "Minimum framed size must be finite and non-negative.",
+    );
+  const boxes = Array.isArray(entityBounds)
+    ? entityBounds.flatMap((candidate) => {
+        const bounds = normalizedEntityBounds(candidate);
+        return bounds ? [bounds] : [];
+      })
+    : [];
+  const bounds = unionBounds(boxes);
   if (!bounds)
     return {
       target: [0, 0, 0],
       distance: WORLD_NAVIGATION_DEFAULT_DISTANCE,
     };
-  const target: WorldNavigationVec3 = [
+  const center: WorldNavigationVec3 = [
     bounds.min[0] + (bounds.max[0] - bounds.min[0]) / 2,
     bounds.min[1] + (bounds.max[1] - bounds.min[1]) / 2,
     bounds.min[2] + (bounds.max[2] - bounds.min[2]) / 2,
   ];
-  const halfX = (bounds.max[0] - bounds.min[0]) / 2;
-  const halfY = (bounds.max[1] - bounds.min[1]) / 2;
-  const halfZ = (bounds.max[2] - bounds.min[2]) / 2;
-  const radius = Math.hypot(halfX, halfY, halfZ);
+  const axes = frameAxes(heading, elevation);
   const verticalTangent = Math.tan(verticalFovRadians / 2);
   const horizontalTangent = verticalTangent * viewportAspect;
-  const halfWidth = ((right - left) / 2) * horizontalTangent;
-  const halfHeight = ((top - bottom) / 2) * verticalTangent;
-  // Each side plane must clear the padded bounding sphere. Its unit normal
-  // divides the center-to-edge span by hypot(1, edge slope).
+  const marginX = (right - left) * WORLD_NAVIGATION_FRAME_MARGIN;
+  const marginY = (top - bottom) * WORLD_NAVIGATION_FRAME_MARGIN;
+  // The limiting image direction needs the camera furthest back.
+  const fittedDepth = ({ x, y, z }: FramePoints) =>
+    Math.min(
+      fittedCameraDepth(
+        x,
+        z,
+        left + marginX,
+        right - marginX,
+        horizontalTangent,
+      ),
+      fittedCameraDepth(y, z, bottom + marginY, top - marginY, verticalTangent),
+    );
+  const content = framePoints(boxes, axes);
+  const half = minimumFramedSize / 2;
+  const smallest = framePoints(
+    [
+      {
+        min: [center[0] - half, center[1] - half, center[2] - half],
+        max: [center[0] + half, center[1] + half, center[2] + half],
+      },
+    ],
+    axes,
+  );
+  const centerDepth = dot(center, axes.forward);
+  const nearestDepth = content.z.reduce(
+    (nearest, depth) => Math.min(nearest, depth),
+    Infinity,
+  );
   const requiredDistance =
-    radius === 0
-      ? WORLD_NAVIGATION_LIMITS.minDistance
-      : radius *
-        FRAME_MARGIN *
-        Math.max(
-          Math.hypot(
-            1,
-            Math.max(Math.abs(left), Math.abs(right)) * horizontalTangent,
-          ) / halfWidth,
-          Math.hypot(
-            1,
-            Math.max(Math.abs(bottom), Math.abs(top)) * verticalTangent,
-          ) / halfHeight,
-        );
+    centerDepth -
+    Math.min(
+      fittedDepth(content),
+      fittedDepth(smallest),
+      nearestDepth - FRAME_NEAR_CLEARANCE,
+    );
   if (
     !Number.isFinite(requiredDistance) ||
     requiredDistance > WORLD_NAVIGATION_LIMITS.maxDistance
@@ -405,24 +592,41 @@ function frameContent(
       "Content cannot be framed within the navigation distance limit for this viewport.",
     );
   const distance = boundedDistance(Math.max(requiredDistance, minimumDistance));
-  const shiftedTarget = safeViewportShift(
-    target,
-    distance,
-    heading,
-    elevation,
-    { left, right, bottom, top },
+  const cameraDepth = centerDepth - distance;
+  const cameraRight = centeredCameraOffset(
+    content.x,
+    content.z,
+    cameraDepth,
+    (left + right) / 2,
     horizontalTangent,
+  );
+  const cameraUp = centeredCameraOffset(
+    content.y,
+    content.z,
+    cameraDepth,
+    (bottom + top) / 2,
     verticalTangent,
   );
+  const targetAxis = (axis: 0 | 1 | 2) =>
+    cameraRight * axes.right[axis] +
+    cameraUp * axes.up[axis] +
+    centerDepth * axes.forward[axis];
+  const target: WorldNavigationVec3 = [
+    targetAxis(0),
+    targetAxis(1),
+    targetAxis(2),
+  ];
   if (
-    !shiftedTarget.every(
-      (axis) => Math.abs(axis) <= WORLD_NAVIGATION_LIMITS.maxTargetCoordinate,
+    !target.every(
+      (axis) =>
+        Number.isFinite(axis) &&
+        Math.abs(axis) <= WORLD_NAVIGATION_LIMITS.maxTargetCoordinate,
     )
   )
     throw new RangeError(
       "Content cannot be framed within the navigation target limits.",
     );
-  return { target: shiftedTarget, distance };
+  return { target, distance };
 }
 
 function requireFinitePair(value: WorldNavigationVec2, label: string) {
@@ -561,8 +765,8 @@ export function worldNavigationHeadingDelta(from: number, to: number): number {
 
 /**
  * Target that places `point` at the center of the unobscured frame viewport
- * while distance, heading, and elevation stay fixed. This is the same image-
- * plane shift frame_content applies after fitting bounds.
+ * while distance, heading, and elevation stay fixed: an image-plane shift.
+ * frame_content centers a single point (zero-size bounds) the same way.
  */
 export function worldNavigationSafeViewportTarget(
   state: WorldNavigationState,
@@ -809,6 +1013,7 @@ export function applyWorldNavigationCommand(
           current.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
           command.frameViewport,
           command.minimumDistance,
+          command.minimumFramedSize,
         ),
       };
   }
