@@ -1,0 +1,468 @@
+{
+  "version": 1,
+  "note": "Detail bench corpus. Regenerate with node scripts/detail-bench/build-fixtures.mjs; verify with --check.",
+  "worlds": [
+    {
+      "name": "astra",
+      "corpus": "A",
+      "source": "docs/evidence/oneshot-integration-20261213/astra-public-replay/world.zip",
+      "sourceSha256": "037477659f7c4797662ecfada93662f4c9b1e46152f87c3b4a5d591b346f15e7",
+      "project": {
+        "path": "worlds/astra/project.json",
+        "sha256": "28afa0b80c5a48b26b06f1f67da6c52f381dc9258a65fe7c3f3256f0baf65257",
+        "rewritten": false
+      },
+      "models": [
+        {
+          "sha256": "3566ce2df65f99edf43ac5a5f37786afe7151b4a642be6ac27308358248fac74",
+          "bytes": 1856
+        },
+        {
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088
+        },
+        {
+          "sha256": "64611665fd637e9a1bc2dbd744a419d7159174412be53cadfef90993eb84062f",
+          "bytes": 1864
+        },
+        {
+          "sha256": "4eeb8a81d616561f8c9681e538bc08ba63f8291cd13b76db269f25438f0bcf10",
+          "bytes": 11280
+        },
+        {
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112
+        }
+      ]
+    },
+    {
+      "name": "courier",
+      "corpus": "A",
+      "source": "docs/evidence/game-delight-20261213/live/courier-model-world.zip",
+      "sourceSha256": "3dac74ba82c9139587a3def42cf762f01d89b64c2f8581b649b80d3be4cb090f",
+      "project": {
+        "path": "worlds/courier/project.json",
+        "sha256": "170849e5832dd76b4743fd5a87d98efecfe9c27c74c200726ebb07e2f2246b4a",
+        "rewritten": false
+      },
+      "models": [
+        {
+          "sha256": "db43536dc7616a244bdfadb522b1845aaa42b48629f62ac8c29138190dd6dbc6",
+          "bytes": 183772
+        },
+        {
+          "sha256": "133b94bd9def9cb69bb1a8e37e54482d564afa09eacdcf283bd34353d9ed2e05",
+          "bytes": 121840
+        },
+        {
+          "sha256": "c1eef13eeae282eb09a8f95fb70269c5e0afdcc2ed487d9ad194954136abb3a9",
+          "bytes": 55224
+        },
+        {
+          "sha256": "e13603f4a83f12fb0abfe85c382c3271bdaba6e5f19e81baf555f25da4ed4fce",
+          "bytes": 22036
+        }
+      ]
+    },
+    {
+      "name": "clockwork-theatre",
+      "corpus": "A",
+      "source": "docs/evidence/game-delight-20261213/live/clockwork-theatre-world.zip",
+      "sourceSha256": "b805d6922da9646b93eadbd90d6d34f1b40837cf0c07c64b5cfc6a1571b7f127",
+      "project": {
+        "path": "worlds/clockwork-theatre/project.json",
+        "sha256": "a1710ec9b164a6ab0f4fbfc15bb4d4c9486919dfa3ee75674abe94597cd6becb",
+        "rewritten": false
+      },
+      "models": [
+        {
+          "sha256": "ba268eaedd31bd3e542d1a42173b580c96ec955afcba210a9a05eb7879e68c50",
+          "bytes": 6748
+        },
+        {
+          "sha256": "31742477f835dc7d471766a85c03c1fd6aa5348bf9e458c20d7be66223061552",
+          "bytes": 99156
+        },
+        {
+          "sha256": "9b47850c99bbcce2fed1dfc31bfbccf5217721f463ee87162ccc283d2bba8581",
+          "bytes": 14640
+        },
+        {
+          "sha256": "4e63c761f60c84f3cdcb66ad3ad6fa32353a7b560d61dc47838dc7e975d2bb8d",
+          "bytes": 25064
+        },
+        {
+          "sha256": "3577c652548d0fd69027d1607cfa186294fec5d475b4cf35da23888e92a7756e",
+          "bytes": 48636
+        },
+        {
+          "sha256": "6ddf05045b3d23b561b393e47f8484a37acc1d487b8c49429d02bdbea94a6ff1",
+          "bytes": 30420
+        },
+        {
+          "sha256": "f465e2b83a22a39be5ca11f09b0a12b26c1f531937d01d059e11d062ba5b970e",
+          "bytes": 16664
+        },
+        {
+          "sha256": "551086592c7963b36d68441842c68b085bd04e0e7a9875eacdd363501d50411e",
+          "bytes": 38508
+        }
+      ]
+    },
+    {
+      "name": "lantern",
+      "corpus": "A",
+      "source": "docs/evidence/game-delight-20261213/live/lantern-appearance-world.zip",
+      "sourceSha256": "f91eeaf2ea8e33b60b1accd989ada3b3726c8b4e8a940d292f6733d340131dac",
+      "project": {
+        "path": "worlds/lantern/project.json",
+        "sha256": "48f9bb33c547aa9a8a3487ad8b1ecc6550770f2cc8948b7bc97f12f81f42aa64",
+        "rewritten": false
+      },
+      "models": [
+        {
+          "sha256": "db43536dc7616a244bdfadb522b1845aaa42b48629f62ac8c29138190dd6dbc6",
+          "bytes": 183772
+        },
+        {
+          "sha256": "133b94bd9def9cb69bb1a8e37e54482d564afa09eacdcf283bd34353d9ed2e05",
+          "bytes": 121840
+        },
+        {
+          "sha256": "c1eef13eeae282eb09a8f95fb70269c5e0afdcc2ed487d9ad194954136abb3a9",
+          "bytes": 55224
+        },
+        {
+          "sha256": "e13603f4a83f12fb0abfe85c382c3271bdaba6e5f19e81baf555f25da4ed4fce",
+          "bytes": 22036
+        }
+      ]
+    },
+    {
+      "name": "tidepool",
+      "corpus": "A",
+      "source": "docs/evidence/game-delight-20261213/live/tidepool-tea-scene.json",
+      "sourceSha256": "604e8375a5548bd2ae9d235efea2d6403ec8bd8fed26c7ae2443f3447fbe5453",
+      "project": {
+        "path": "worlds/tidepool/project.json",
+        "sha256": "ea57bb7ff672f680e03af4256c30c89dcfd6f68f239cc8e4d6968bdf899a4cf1",
+        "rewritten": true
+      },
+      "models": [
+        {
+          "sha256": "c04426ad4aae56ad67a1bbb0dbfafce86f7b0eaf871600d956c493ebf1bd4b98",
+          "bytes": 39592,
+          "entity": "stove",
+          "rebuilt": true,
+          "recorded": "c04426ad4aae56ad67a1bbb0dbfafce86f7b0eaf871600d956c493ebf1bd4b98",
+          "exact": true
+        },
+        {
+          "sha256": "550f9c1294271d21f53f98482c5a2ce03836982b9997f0425826387ddce8fe10",
+          "bytes": 33104,
+          "entity": "mint",
+          "rebuilt": true,
+          "recorded": "550f9c1294271d21f53f98482c5a2ce03836982b9997f0425826387ddce8fe10",
+          "exact": true
+        },
+        {
+          "sha256": "8ecd59bddc2204b61799fffa34d056d6256b5f21b19c985bac7c4198d66c43e7",
+          "bytes": 39464,
+          "entity": "lavender",
+          "rebuilt": true,
+          "recorded": "8ecd59bddc2204b61799fffa34d056d6256b5f21b19c985bac7c4198d66c43e7",
+          "exact": true
+        },
+        {
+          "sha256": "e4fe38aa03711ef16fefe88da2d5496ad2b40e28506cc989661d8980d9dc5cdc",
+          "bytes": 68036,
+          "entity": "gull",
+          "rebuilt": true,
+          "recorded": "e4fe38aa03711ef16fefe88da2d5496ad2b40e28506cc989661d8980d9dc5cdc",
+          "exact": true
+        },
+        {
+          "sha256": "2ec6b48f2528cd3313cfdf9f60afb46deafbb75344fb19efd743e5b35c9843c5",
+          "bytes": 150568,
+          "entity": "crab",
+          "rebuilt": true,
+          "recorded": "2ec6b48f2528cd3313cfdf9f60afb46deafbb75344fb19efd743e5b35c9843c5",
+          "exact": true
+        },
+        {
+          "sha256": "665f735a89dc24437ba8c61ed3f995f59f40efe376d0dfd502af1b2e03eeced7",
+          "bytes": 16660,
+          "entity": "pool",
+          "rebuilt": true,
+          "recorded": "665f735a89dc24437ba8c61ed3f995f59f40efe376d0dfd502af1b2e03eeced7",
+          "exact": true
+        }
+      ],
+      "substitutions": [
+        {
+          "entity": "canopy",
+          "from": "kaykit.hexagon.market-canopy",
+          "assetId": "kaykit.space-base.roof-solar",
+          "position": [
+            0,
+            2.3,
+            -1.2
+          ],
+          "scale": [
+            3,
+            1,
+            2.6
+          ]
+        },
+        {
+          "entity": "table",
+          "from": "polyhaven.realistic.chinese-tea-table",
+          "assetId": "kaykit.dungeon.long-table",
+          "scale": [
+            0.6,
+            0.648,
+            0.3
+          ]
+        }
+      ]
+    },
+    {
+      "name": "gateway-r5",
+      "corpus": "A",
+      "source": "docs/evidence/provider-e2e/gateway-flagship-20260929-r5/gateway/world.zip",
+      "sourceSha256": "cce3ecd2d637c3f3f785d1f023bd246fc9131b39c9a6d5adaece6c809fa71b57",
+      "project": {
+        "path": "worlds/gateway-r5/project.json",
+        "sha256": "3fb1e267a13d602e09880aa59425ed4b7a45564a195f4d827eb3474f70944c71",
+        "rewritten": false
+      },
+      "models": []
+    },
+    {
+      "name": "flagship-openrouter",
+      "corpus": "A",
+      "source": "docs/evidence/provider-e2e/flagship-openrouter/openrouter/world.zip",
+      "sourceSha256": "4675d2a0eed88f143cbc718a8c9178be554e21989841dbb6b11d89c42bbc36da",
+      "project": {
+        "path": "worlds/flagship-openrouter/project.json",
+        "sha256": "fdaabbd42a80478b3395e9220d5385706d646f457e523e2a7010ece3d47837a0",
+        "rewritten": false
+      },
+      "models": [
+        {
+          "sha256": "fa442027b21c5b62796ecc8b12b6a3c2c98d6adcbc595f155ce6ebbb71b50666",
+          "bytes": 6288
+        },
+        {
+          "sha256": "5e644323088e8bcd47fe227e0acd3beafada787bd61cc2d7bcb13d36ec8ac210",
+          "bytes": 6308
+        },
+        {
+          "sha256": "34af330e88a7239b618bba915d1186b8df53765be5afe14a850997656f9ed944",
+          "bytes": 6304
+        },
+        {
+          "sha256": "af2c7c3b269af48cdc2692e29e1b12b22f0a42d777325089acb2ed461f921f02",
+          "bytes": 6304
+        },
+        {
+          "sha256": "e6bfbfc97910b5bc562ac0bfead31f6d6063156d55dbedcee1d24deb82fb89bc",
+          "bytes": 6304
+        }
+      ]
+    },
+    {
+      "name": "garden",
+      "corpus": "A",
+      "source": "docs/evidence/provider-e2e/garden-openrouter/openrouter/world.zip",
+      "sourceSha256": "832c26880e69b35f69a99497eab8c505ed52dd8cd34bbb85e34c1054ee9cfd1f",
+      "project": {
+        "path": "worlds/garden/project.json",
+        "sha256": "b1192cea5eea65c3a77f2a79d1def8206b62335b6ff06dd84047bef75c591a78",
+        "rewritten": false
+      },
+      "models": []
+    },
+    {
+      "name": "strawberry",
+      "corpus": "A",
+      "source": "docs/evidence/provider-e2e/free-strawberry-current/free/world.zip",
+      "sourceSha256": "baaae47ddd407d9612efbb8696e49fc0d8ec0149c9dc61e828a4481d07aed133",
+      "project": {
+        "path": "worlds/strawberry/project.json",
+        "sha256": "845db59cb6d479ed9c0c808c68b3a6ff8ece7a3adcfa7664c16f86014ff997b8",
+        "rewritten": false
+      },
+      "models": [
+        {
+          "sha256": "7abe4b5566b68d29624d21119b2792821b874017248df80eaf9f02fb98fa68c2",
+          "bytes": 13032
+        }
+      ]
+    },
+    {
+      "name": "chatgpt-input-game",
+      "corpus": "A",
+      "source": "docs/evidence/provider-e2e/chatgpt-authored-input-game/chatgpt-local/world.zip",
+      "sourceSha256": "01943c742c9ebeeada186d84ceb69bb2eb7093ca663ed1ca01ea2d6d87947f6d",
+      "project": {
+        "path": "worlds/chatgpt-input-game/project.json",
+        "sha256": "9966ae036a5c2e278b6ccc36d443f4e4d1f0fb6a1ec04110f1f7c6b8550fe544",
+        "rewritten": false
+      },
+      "models": []
+    },
+    {
+      "name": "post-residency",
+      "corpus": "A",
+      "source": "docs/evidence/provider-e2e/openrouter-post-residency/openrouter/world.zip",
+      "sourceSha256": "a48b3a3948c6eea8d3470dedca541ed1e4fdef31cdaeb4c1e37814c5f58d033e",
+      "project": {
+        "path": "worlds/post-residency/project.json",
+        "sha256": "584652525e61a23c899082a0cfa70dd0ce45421818778a0e8ef8fc3338714319",
+        "rewritten": false
+      },
+      "models": []
+    },
+    {
+      "name": "seven-export",
+      "corpus": "A",
+      "source": "docs/evidence/provider-e2e/gateway-flagship-seven-export/gateway/world.zip",
+      "sourceSha256": "c57f153d3b1ecccacd783915ae7040d2ed257765fede562c34d08d019becf846",
+      "project": {
+        "path": "worlds/seven-export/project.json",
+        "sha256": "eb9f54790d563f4529462ba59fa98d9e6c6782599e06fc0acceae2713176bb48",
+        "rewritten": false
+      },
+      "models": [
+        {
+          "sha256": "d2c064d1bf549c67501e963bd9296847a019ee094c546058703c47fdca53a099",
+          "bytes": 3616
+        },
+        {
+          "sha256": "848eff75537d9290dff2ea29de224065a17b741f749d8288f268485117a98517",
+          "bytes": 3620
+        },
+        {
+          "sha256": "283d1416ddf017f33f1a9e48e76a32fe627b601dd7119010231b4660bc25b110",
+          "bytes": 3612
+        },
+        {
+          "sha256": "31f35214e102963f202bdb9d6141a83ac36a26ad58ee986e9c2a79c901efebe4",
+          "bytes": 3620
+        },
+        {
+          "sha256": "358c4178bedf12c41d66295e8e67f9248fbc2d0bfbb3c142058f097c9410e51b",
+          "bytes": 3612
+        }
+      ]
+    },
+    {
+      "name": "solid-wall",
+      "corpus": "A",
+      "source": "docs/evidence/solid-wall-browser/world.zip",
+      "sourceSha256": "93b16bd69d64288ec6385f702d90d6b6549bd96284c6abadbe3ecc068808caa0",
+      "project": {
+        "path": "worlds/solid-wall/project.json",
+        "sha256": "e81e44ce54470c0b12b466de84b7e278dda122349df89d54ea7db7a124f0d092",
+        "rewritten": false
+      },
+      "models": []
+    },
+    {
+      "name": "moving-bounce",
+      "corpus": "A",
+      "source": "docs/evidence/moving-bounce-browser-ready/world.zip",
+      "sourceSha256": "f0afd299edf7ca7284fc95619bb7e1af0454a6953a5c52aa033fbd43709a2036",
+      "project": {
+        "path": "worlds/moving-bounce/project.json",
+        "sha256": "b198a9cdf7982924166bb8e506485def1ba2b658c67605d741dd6efa7d9e3981",
+        "rewritten": false
+      },
+      "models": []
+    },
+    {
+      "name": "kind-gallery",
+      "corpus": "synthetic",
+      "source": "scripts/detail-bench/synthetic.mjs",
+      "project": {
+        "path": "worlds/kind-gallery/project.json",
+        "sha256": "64dcdf6ded435a439f38dee23286ba0ce6b79343570075bea79f53b3782d87ce"
+      },
+      "models": [
+        {
+          "sha256": "db43536dc7616a244bdfadb522b1845aaa42b48629f62ac8c29138190dd6dbc6",
+          "bytes": 183772
+        },
+        {
+          "sha256": "31742477f835dc7d471766a85c03c1fd6aa5348bf9e458c20d7be66223061552",
+          "bytes": 99156
+        },
+        {
+          "sha256": "e4fe38aa03711ef16fefe88da2d5496ad2b40e28506cc989661d8980d9dc5cdc",
+          "bytes": 68036
+        }
+      ]
+    },
+    {
+      "name": "stress-96",
+      "corpus": "synthetic",
+      "source": "scripts/detail-bench/synthetic.mjs",
+      "project": {
+        "path": "worlds/stress-96/project.json",
+        "sha256": "edc9308e856d2a0d3eee1ade9c38493b0326027155a6f7186f7799d8c216e5e4"
+      },
+      "models": [
+        {
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088
+        },
+        {
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112
+        }
+      ]
+    }
+  ],
+  "glbs": {
+    "133b94bd9def9cb69bb1a8e37e54482d564afa09eacdcf283bd34353d9ed2e05": 121840,
+    "283d1416ddf017f33f1a9e48e76a32fe627b601dd7119010231b4660bc25b110": 3612,
+    "2ec6b48f2528cd3313cfdf9f60afb46deafbb75344fb19efd743e5b35c9843c5": 150568,
+    "31742477f835dc7d471766a85c03c1fd6aa5348bf9e458c20d7be66223061552": 99156,
+    "31f35214e102963f202bdb9d6141a83ac36a26ad58ee986e9c2a79c901efebe4": 3620,
+    "34af330e88a7239b618bba915d1186b8df53765be5afe14a850997656f9ed944": 6304,
+    "3566ce2df65f99edf43ac5a5f37786afe7151b4a642be6ac27308358248fac74": 1856,
+    "3577c652548d0fd69027d1607cfa186294fec5d475b4cf35da23888e92a7756e": 48636,
+    "358c4178bedf12c41d66295e8e67f9248fbc2d0bfbb3c142058f097c9410e51b": 3612,
+    "4e63c761f60c84f3cdcb66ad3ad6fa32353a7b560d61dc47838dc7e975d2bb8d": 25064,
+    "4eeb8a81d616561f8c9681e538bc08ba63f8291cd13b76db269f25438f0bcf10": 11280,
+    "550f9c1294271d21f53f98482c5a2ce03836982b9997f0425826387ddce8fe10": 33104,
+    "551086592c7963b36d68441842c68b085bd04e0e7a9875eacdd363501d50411e": 38508,
+    "5e644323088e8bcd47fe227e0acd3beafada787bd61cc2d7bcb13d36ec8ac210": 6308,
+    "64611665fd637e9a1bc2dbd744a419d7159174412be53cadfef90993eb84062f": 1864,
+    "665f735a89dc24437ba8c61ed3f995f59f40efe376d0dfd502af1b2e03eeced7": 16660,
+    "6ddf05045b3d23b561b393e47f8484a37acc1d487b8c49429d02bdbea94a6ff1": 30420,
+    "7abe4b5566b68d29624d21119b2792821b874017248df80eaf9f02fb98fa68c2": 13032,
+    "848eff75537d9290dff2ea29de224065a17b741f749d8288f268485117a98517": 3620,
+    "8ecd59bddc2204b61799fffa34d056d6256b5f21b19c985bac7c4198d66c43e7": 39464,
+    "9b47850c99bbcce2fed1dfc31bfbccf5217721f463ee87162ccc283d2bba8581": 14640,
+    "af2c7c3b269af48cdc2692e29e1b12b22f0a42d777325089acb2ed461f921f02": 6304,
+    "ba268eaedd31bd3e542d1a42173b580c96ec955afcba210a9a05eb7879e68c50": 6748,
+    "c04426ad4aae56ad67a1bbb0dbfafce86f7b0eaf871600d956c493ebf1bd4b98": 39592,
+    "c1eef13eeae282eb09a8f95fb70269c5e0afdcc2ed487d9ad194954136abb3a9": 55224,
+    "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2": 25088,
+    "d2c064d1bf549c67501e963bd9296847a019ee094c546058703c47fdca53a099": 3616,
+    "db43536dc7616a244bdfadb522b1845aaa42b48629f62ac8c29138190dd6dbc6": 183772,
+    "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5": 25112,
+    "e13603f4a83f12fb0abfe85c382c3271bdaba6e5f19e81baf555f25da4ed4fce": 22036,
+    "e4fe38aa03711ef16fefe88da2d5496ad2b40e28506cc989661d8980d9dc5cdc": 68036,
+    "e6bfbfc97910b5bc562ac0bfead31f6d6063156d55dbedcee1d24deb82fb89bc": 6304,
+    "f465e2b83a22a39be5ca11f09b0a12b26c1f531937d01d059e11d062ba5b970e": 16664,
+    "fa442027b21c5b62796ecc8b12b6a3c2c98d6adcbc595f155ce6ebbb71b50666": 6288
+  },
+  "liveStructural": {
+    "path": "live-structural.json",
+    "sha256": "937bc0e79604c4d4667e1f10d84f4229898ffd54aa6b131fcab4e76976fb94ef",
+    "worlds": 46
+  }
+}

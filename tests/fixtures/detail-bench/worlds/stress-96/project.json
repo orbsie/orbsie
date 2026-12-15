@@ -1,0 +1,6063 @@
+{
+  "version": 1,
+  "id": "detail-bench-stress-96",
+  "title": "Detail bench stress 96",
+  "seed": 42,
+  "revision": 1,
+  "entities": [
+    {
+      "stage": "ready",
+      "id": "stress-00",
+      "position": [
+        -16.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 0"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-01",
+      "position": [
+        -13.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 1"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-02",
+      "position": [
+        -10.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 2"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-03",
+      "position": [
+        -7.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 3"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-04",
+      "position": [
+        -4.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 4"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-05",
+      "position": [
+        -1.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "blue-key",
+            "nodes": [
+              {
+                "id": "ring-stock",
+                "kind": "cylinder",
+                "radius": 0.27,
+                "depth": 0.14,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring-hole",
+                "kind": "cylinder",
+                "radius": 0.14,
+                "depth": 0.3,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "ring-stock",
+                  "ring-hole"
+                ]
+              },
+              {
+                "id": "shaft",
+                "kind": "box",
+                "size": [
+                  0.16,
+                  0.14,
+                  0.55
+                ]
+              },
+              {
+                "id": "shaft-placed",
+                "kind": "transform",
+                "input": "shaft",
+                "position": [
+                  0,
+                  0,
+                  0.42
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "tooth",
+                "kind": "box",
+                "size": [
+                  0.3,
+                  0.14,
+                  0.14
+                ]
+              },
+              {
+                "id": "tooth-placed",
+                "kind": "transform",
+                "input": "tooth",
+                "position": [
+                  0.08,
+                  0,
+                  0.62
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "joined",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ring",
+                  "shaft-placed",
+                  "tooth-placed"
+                ]
+              },
+              {
+                "id": "blue-key",
+                "kind": "transform",
+                "input": "joined",
+                "position": [
+                  0,
+                  0.4,
+                  -0.2
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088,
+          "bounds": {
+            "min": [
+              -0.27,
+              0.33,
+              -0.47000000000000003
+            ],
+            "max": [
+              0.27,
+              0.47000000000000003,
+              0.49500000000000005
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.437Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#348cff",
+      "label": "Blue courier key 5"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-06",
+      "position": [
+        1.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 6"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-07",
+      "position": [
+        4.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 7"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-08",
+      "position": [
+        7.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 8"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-09",
+      "position": [
+        10.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 9"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-10",
+      "position": [
+        13.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 10"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-11",
+      "position": [
+        16.5,
+        0,
+        -10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gear",
+            "nodes": [
+              {
+                "id": "teeth",
+                "kind": "extrude",
+                "profile": [
+                  [
+                    0.49,
+                    0
+                  ],
+                  [
+                    0.6146958140517624,
+                    0.08092623917643198
+                  ],
+                  [
+                    0.5988740122992223,
+                    0.16046780796356286
+                  ],
+                  [
+                    0.45270097093053047,
+                    0.18751488185889398
+                  ],
+                  [
+                    0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    0.4918790709805658,
+                    0.3774320859854068
+                  ],
+                  [
+                    0.43840620433565947,
+                    0.4384062043356594
+                  ],
+                  [
+                    0.29829310021427313,
+                    0.3887431367427052
+                  ],
+                  [
+                    0.24500000000000005,
+                    0.4243524478543749
+                  ],
+                  [
+                    0.2372637280663557,
+                    0.5728053101569978
+                  ],
+                  [
+                    0.16046780796356286,
+                    0.5988740122992223
+                  ],
+                  [
+                    0.06395783418782534,
+                    0.48580798207316706
+                  ],
+                  [
+                    3.0003846579110155e-17,
+                    0.49
+                  ],
+                  [
+                    -0.08092623917643199,
+                    0.6146958140517624
+                  ],
+                  [
+                    -0.16046780796356278,
+                    0.5988740122992223
+                  ],
+                  [
+                    -0.18751488185889387,
+                    0.4527009709305305
+                  ],
+                  [
+                    -0.24499999999999988,
+                    0.424352447854375
+                  ],
+                  [
+                    -0.3774320859854068,
+                    0.4918790709805658
+                  ],
+                  [
+                    -0.4384062043356594,
+                    0.43840620433565947
+                  ],
+                  [
+                    -0.38874313674270516,
+                    0.29829310021427324
+                  ],
+                  [
+                    -0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    -0.5728053101569978,
+                    0.23726372806635573
+                  ],
+                  [
+                    -0.5988740122992223,
+                    0.16046780796356303
+                  ],
+                  [
+                    -0.48580798207316706,
+                    0.06395783418782547
+                  ],
+                  [
+                    -0.49,
+                    6.000769315822031e-17
+                  ],
+                  [
+                    -0.6146958140517624,
+                    -0.0809262391764321
+                  ],
+                  [
+                    -0.5988740122992223,
+                    -0.1604678079635629
+                  ],
+                  [
+                    -0.4527009709305305,
+                    -0.18751488185889392
+                  ],
+                  [
+                    -0.42435244785437504,
+                    -0.24499999999999986
+                  ],
+                  [
+                    -0.4918790709805658,
+                    -0.3774320859854068
+                  ],
+                  [
+                    -0.4384062043356597,
+                    -0.43840620433565924
+                  ],
+                  [
+                    -0.29829310021427324,
+                    -0.3887431367427051
+                  ],
+                  [
+                    -0.24500000000000022,
+                    -0.42435244785437487
+                  ],
+                  [
+                    -0.23726372806635548,
+                    -0.5728053101569979
+                  ],
+                  [
+                    -0.16046780796356278,
+                    -0.5988740122992223
+                  ],
+                  [
+                    -0.0639578341878253,
+                    -0.48580798207316706
+                  ],
+                  [
+                    -9.001153973733046e-17,
+                    -0.49
+                  ],
+                  [
+                    0.08092623917643178,
+                    -0.6146958140517625
+                  ],
+                  [
+                    0.16046780796356258,
+                    -0.5988740122992224
+                  ],
+                  [
+                    0.1875148818588937,
+                    -0.4527009709305306
+                  ],
+                  [
+                    0.24500000000000005,
+                    -0.4243524478543749
+                  ],
+                  [
+                    0.37743208598540634,
+                    -0.49187907098056616
+                  ],
+                  [
+                    0.43840620433565936,
+                    -0.4384062043356596
+                  ],
+                  [
+                    0.3887431367427051,
+                    -0.29829310021427324
+                  ],
+                  [
+                    0.4243524478543748,
+                    -0.24500000000000022
+                  ],
+                  [
+                    0.5728053101569979,
+                    -0.2372637280663555
+                  ],
+                  [
+                    0.5988740122992222,
+                    -0.16046780796356339
+                  ],
+                  [
+                    0.48580798207316706,
+                    -0.06395783418782533
+                  ]
+                ],
+                "depth": 0.18
+              },
+              {
+                "id": "bore",
+                "kind": "cylinder",
+                "radius": 0.18,
+                "depth": 0.4,
+                "axis": "z",
+                "segments": 24
+              },
+              {
+                "id": "cut-gear",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "teeth",
+                  "bore"
+                ]
+              },
+              {
+                "id": "gear",
+                "kind": "transform",
+                "input": "cut-gear",
+                "position": [
+                  0,
+                  0.09,
+                  0
+                ],
+                "rotation": [
+                  -1.5707963267948966,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          "authoring": {
+            "source": {
+              "version": 1,
+              "language": "quickjs",
+              "code": "(()=>{const p=[];for(let i=0;i<48;i++){const a=i*Math.PI/24;const r=(i%4===1||i%4===2)?0.62:0.49;p.push([r*Math.cos(a),r*Math.sin(a)]);}return {version:1,revision:0,output:'gear',nodes:[{id:'teeth',kind:'extrude',profile:p,depth:0.18},{id:'bore',kind:'cylinder',radius:0.18,depth:0.4,axis:'z',segments:24},{id:'cut-gear',kind:'boolean',operation:'subtract',operands:['teeth','bore']},{id:'gear',kind:'transform',input:'cut-gear',position:[0,0.09,0],rotation:[-1.5707963267948966,0,0],scale:[1,1,1]}]};})()",
+              "seed": 42
+            },
+            "sourceHash": "27846ac77a6a16be979f3ee4c82b82b75ce15dcbadb7868f35ae69214f784d15"
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112,
+          "bounds": {
+            "min": [
+              -0.614695817232132,
+              0,
+              -0.614695817232132
+            ],
+            "max": [
+              0.614695817232132,
+              0.18,
+              0.614695817232132
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:19.489Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#a87543",
+      "label": "Decorative Gear 11"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-12",
+      "position": [
+        -16.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 12"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-13",
+      "position": [
+        -13.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 13"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-14",
+      "position": [
+        -10.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 14"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-15",
+      "position": [
+        -7.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 15"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-16",
+      "position": [
+        -4.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 16"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-17",
+      "position": [
+        -1.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "blue-key",
+            "nodes": [
+              {
+                "id": "ring-stock",
+                "kind": "cylinder",
+                "radius": 0.27,
+                "depth": 0.14,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring-hole",
+                "kind": "cylinder",
+                "radius": 0.14,
+                "depth": 0.3,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "ring-stock",
+                  "ring-hole"
+                ]
+              },
+              {
+                "id": "shaft",
+                "kind": "box",
+                "size": [
+                  0.16,
+                  0.14,
+                  0.55
+                ]
+              },
+              {
+                "id": "shaft-placed",
+                "kind": "transform",
+                "input": "shaft",
+                "position": [
+                  0,
+                  0,
+                  0.42
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "tooth",
+                "kind": "box",
+                "size": [
+                  0.3,
+                  0.14,
+                  0.14
+                ]
+              },
+              {
+                "id": "tooth-placed",
+                "kind": "transform",
+                "input": "tooth",
+                "position": [
+                  0.08,
+                  0,
+                  0.62
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "joined",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ring",
+                  "shaft-placed",
+                  "tooth-placed"
+                ]
+              },
+              {
+                "id": "blue-key",
+                "kind": "transform",
+                "input": "joined",
+                "position": [
+                  0,
+                  0.4,
+                  -0.2
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088,
+          "bounds": {
+            "min": [
+              -0.27,
+              0.33,
+              -0.47000000000000003
+            ],
+            "max": [
+              0.27,
+              0.47000000000000003,
+              0.49500000000000005
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.437Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#348cff",
+      "label": "Blue courier key 17"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-18",
+      "position": [
+        1.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 18"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-19",
+      "position": [
+        4.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 19"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-20",
+      "position": [
+        7.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 20"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-21",
+      "position": [
+        10.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 21"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-22",
+      "position": [
+        13.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 22"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-23",
+      "position": [
+        16.5,
+        0,
+        -7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gear",
+            "nodes": [
+              {
+                "id": "teeth",
+                "kind": "extrude",
+                "profile": [
+                  [
+                    0.49,
+                    0
+                  ],
+                  [
+                    0.6146958140517624,
+                    0.08092623917643198
+                  ],
+                  [
+                    0.5988740122992223,
+                    0.16046780796356286
+                  ],
+                  [
+                    0.45270097093053047,
+                    0.18751488185889398
+                  ],
+                  [
+                    0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    0.4918790709805658,
+                    0.3774320859854068
+                  ],
+                  [
+                    0.43840620433565947,
+                    0.4384062043356594
+                  ],
+                  [
+                    0.29829310021427313,
+                    0.3887431367427052
+                  ],
+                  [
+                    0.24500000000000005,
+                    0.4243524478543749
+                  ],
+                  [
+                    0.2372637280663557,
+                    0.5728053101569978
+                  ],
+                  [
+                    0.16046780796356286,
+                    0.5988740122992223
+                  ],
+                  [
+                    0.06395783418782534,
+                    0.48580798207316706
+                  ],
+                  [
+                    3.0003846579110155e-17,
+                    0.49
+                  ],
+                  [
+                    -0.08092623917643199,
+                    0.6146958140517624
+                  ],
+                  [
+                    -0.16046780796356278,
+                    0.5988740122992223
+                  ],
+                  [
+                    -0.18751488185889387,
+                    0.4527009709305305
+                  ],
+                  [
+                    -0.24499999999999988,
+                    0.424352447854375
+                  ],
+                  [
+                    -0.3774320859854068,
+                    0.4918790709805658
+                  ],
+                  [
+                    -0.4384062043356594,
+                    0.43840620433565947
+                  ],
+                  [
+                    -0.38874313674270516,
+                    0.29829310021427324
+                  ],
+                  [
+                    -0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    -0.5728053101569978,
+                    0.23726372806635573
+                  ],
+                  [
+                    -0.5988740122992223,
+                    0.16046780796356303
+                  ],
+                  [
+                    -0.48580798207316706,
+                    0.06395783418782547
+                  ],
+                  [
+                    -0.49,
+                    6.000769315822031e-17
+                  ],
+                  [
+                    -0.6146958140517624,
+                    -0.0809262391764321
+                  ],
+                  [
+                    -0.5988740122992223,
+                    -0.1604678079635629
+                  ],
+                  [
+                    -0.4527009709305305,
+                    -0.18751488185889392
+                  ],
+                  [
+                    -0.42435244785437504,
+                    -0.24499999999999986
+                  ],
+                  [
+                    -0.4918790709805658,
+                    -0.3774320859854068
+                  ],
+                  [
+                    -0.4384062043356597,
+                    -0.43840620433565924
+                  ],
+                  [
+                    -0.29829310021427324,
+                    -0.3887431367427051
+                  ],
+                  [
+                    -0.24500000000000022,
+                    -0.42435244785437487
+                  ],
+                  [
+                    -0.23726372806635548,
+                    -0.5728053101569979
+                  ],
+                  [
+                    -0.16046780796356278,
+                    -0.5988740122992223
+                  ],
+                  [
+                    -0.0639578341878253,
+                    -0.48580798207316706
+                  ],
+                  [
+                    -9.001153973733046e-17,
+                    -0.49
+                  ],
+                  [
+                    0.08092623917643178,
+                    -0.6146958140517625
+                  ],
+                  [
+                    0.16046780796356258,
+                    -0.5988740122992224
+                  ],
+                  [
+                    0.1875148818588937,
+                    -0.4527009709305306
+                  ],
+                  [
+                    0.24500000000000005,
+                    -0.4243524478543749
+                  ],
+                  [
+                    0.37743208598540634,
+                    -0.49187907098056616
+                  ],
+                  [
+                    0.43840620433565936,
+                    -0.4384062043356596
+                  ],
+                  [
+                    0.3887431367427051,
+                    -0.29829310021427324
+                  ],
+                  [
+                    0.4243524478543748,
+                    -0.24500000000000022
+                  ],
+                  [
+                    0.5728053101569979,
+                    -0.2372637280663555
+                  ],
+                  [
+                    0.5988740122992222,
+                    -0.16046780796356339
+                  ],
+                  [
+                    0.48580798207316706,
+                    -0.06395783418782533
+                  ]
+                ],
+                "depth": 0.18
+              },
+              {
+                "id": "bore",
+                "kind": "cylinder",
+                "radius": 0.18,
+                "depth": 0.4,
+                "axis": "z",
+                "segments": 24
+              },
+              {
+                "id": "cut-gear",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "teeth",
+                  "bore"
+                ]
+              },
+              {
+                "id": "gear",
+                "kind": "transform",
+                "input": "cut-gear",
+                "position": [
+                  0,
+                  0.09,
+                  0
+                ],
+                "rotation": [
+                  -1.5707963267948966,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          "authoring": {
+            "source": {
+              "version": 1,
+              "language": "quickjs",
+              "code": "(()=>{const p=[];for(let i=0;i<48;i++){const a=i*Math.PI/24;const r=(i%4===1||i%4===2)?0.62:0.49;p.push([r*Math.cos(a),r*Math.sin(a)]);}return {version:1,revision:0,output:'gear',nodes:[{id:'teeth',kind:'extrude',profile:p,depth:0.18},{id:'bore',kind:'cylinder',radius:0.18,depth:0.4,axis:'z',segments:24},{id:'cut-gear',kind:'boolean',operation:'subtract',operands:['teeth','bore']},{id:'gear',kind:'transform',input:'cut-gear',position:[0,0.09,0],rotation:[-1.5707963267948966,0,0],scale:[1,1,1]}]};})()",
+              "seed": 42
+            },
+            "sourceHash": "27846ac77a6a16be979f3ee4c82b82b75ce15dcbadb7868f35ae69214f784d15"
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112,
+          "bounds": {
+            "min": [
+              -0.614695817232132,
+              0,
+              -0.614695817232132
+            ],
+            "max": [
+              0.614695817232132,
+              0.18,
+              0.614695817232132
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:19.489Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#a87543",
+      "label": "Decorative Gear 23"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-24",
+      "position": [
+        -16.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 24"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-25",
+      "position": [
+        -13.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 25"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-26",
+      "position": [
+        -10.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 26"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-27",
+      "position": [
+        -7.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 27"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-28",
+      "position": [
+        -4.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 28"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-29",
+      "position": [
+        -1.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "blue-key",
+            "nodes": [
+              {
+                "id": "ring-stock",
+                "kind": "cylinder",
+                "radius": 0.27,
+                "depth": 0.14,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring-hole",
+                "kind": "cylinder",
+                "radius": 0.14,
+                "depth": 0.3,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "ring-stock",
+                  "ring-hole"
+                ]
+              },
+              {
+                "id": "shaft",
+                "kind": "box",
+                "size": [
+                  0.16,
+                  0.14,
+                  0.55
+                ]
+              },
+              {
+                "id": "shaft-placed",
+                "kind": "transform",
+                "input": "shaft",
+                "position": [
+                  0,
+                  0,
+                  0.42
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "tooth",
+                "kind": "box",
+                "size": [
+                  0.3,
+                  0.14,
+                  0.14
+                ]
+              },
+              {
+                "id": "tooth-placed",
+                "kind": "transform",
+                "input": "tooth",
+                "position": [
+                  0.08,
+                  0,
+                  0.62
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "joined",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ring",
+                  "shaft-placed",
+                  "tooth-placed"
+                ]
+              },
+              {
+                "id": "blue-key",
+                "kind": "transform",
+                "input": "joined",
+                "position": [
+                  0,
+                  0.4,
+                  -0.2
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088,
+          "bounds": {
+            "min": [
+              -0.27,
+              0.33,
+              -0.47000000000000003
+            ],
+            "max": [
+              0.27,
+              0.47000000000000003,
+              0.49500000000000005
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.437Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#348cff",
+      "label": "Blue courier key 29"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-30",
+      "position": [
+        1.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 30"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-31",
+      "position": [
+        4.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 31"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-32",
+      "position": [
+        7.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 32"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-33",
+      "position": [
+        10.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 33"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-34",
+      "position": [
+        13.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 34"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-35",
+      "position": [
+        16.5,
+        0,
+        -4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gear",
+            "nodes": [
+              {
+                "id": "teeth",
+                "kind": "extrude",
+                "profile": [
+                  [
+                    0.49,
+                    0
+                  ],
+                  [
+                    0.6146958140517624,
+                    0.08092623917643198
+                  ],
+                  [
+                    0.5988740122992223,
+                    0.16046780796356286
+                  ],
+                  [
+                    0.45270097093053047,
+                    0.18751488185889398
+                  ],
+                  [
+                    0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    0.4918790709805658,
+                    0.3774320859854068
+                  ],
+                  [
+                    0.43840620433565947,
+                    0.4384062043356594
+                  ],
+                  [
+                    0.29829310021427313,
+                    0.3887431367427052
+                  ],
+                  [
+                    0.24500000000000005,
+                    0.4243524478543749
+                  ],
+                  [
+                    0.2372637280663557,
+                    0.5728053101569978
+                  ],
+                  [
+                    0.16046780796356286,
+                    0.5988740122992223
+                  ],
+                  [
+                    0.06395783418782534,
+                    0.48580798207316706
+                  ],
+                  [
+                    3.0003846579110155e-17,
+                    0.49
+                  ],
+                  [
+                    -0.08092623917643199,
+                    0.6146958140517624
+                  ],
+                  [
+                    -0.16046780796356278,
+                    0.5988740122992223
+                  ],
+                  [
+                    -0.18751488185889387,
+                    0.4527009709305305
+                  ],
+                  [
+                    -0.24499999999999988,
+                    0.424352447854375
+                  ],
+                  [
+                    -0.3774320859854068,
+                    0.4918790709805658
+                  ],
+                  [
+                    -0.4384062043356594,
+                    0.43840620433565947
+                  ],
+                  [
+                    -0.38874313674270516,
+                    0.29829310021427324
+                  ],
+                  [
+                    -0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    -0.5728053101569978,
+                    0.23726372806635573
+                  ],
+                  [
+                    -0.5988740122992223,
+                    0.16046780796356303
+                  ],
+                  [
+                    -0.48580798207316706,
+                    0.06395783418782547
+                  ],
+                  [
+                    -0.49,
+                    6.000769315822031e-17
+                  ],
+                  [
+                    -0.6146958140517624,
+                    -0.0809262391764321
+                  ],
+                  [
+                    -0.5988740122992223,
+                    -0.1604678079635629
+                  ],
+                  [
+                    -0.4527009709305305,
+                    -0.18751488185889392
+                  ],
+                  [
+                    -0.42435244785437504,
+                    -0.24499999999999986
+                  ],
+                  [
+                    -0.4918790709805658,
+                    -0.3774320859854068
+                  ],
+                  [
+                    -0.4384062043356597,
+                    -0.43840620433565924
+                  ],
+                  [
+                    -0.29829310021427324,
+                    -0.3887431367427051
+                  ],
+                  [
+                    -0.24500000000000022,
+                    -0.42435244785437487
+                  ],
+                  [
+                    -0.23726372806635548,
+                    -0.5728053101569979
+                  ],
+                  [
+                    -0.16046780796356278,
+                    -0.5988740122992223
+                  ],
+                  [
+                    -0.0639578341878253,
+                    -0.48580798207316706
+                  ],
+                  [
+                    -9.001153973733046e-17,
+                    -0.49
+                  ],
+                  [
+                    0.08092623917643178,
+                    -0.6146958140517625
+                  ],
+                  [
+                    0.16046780796356258,
+                    -0.5988740122992224
+                  ],
+                  [
+                    0.1875148818588937,
+                    -0.4527009709305306
+                  ],
+                  [
+                    0.24500000000000005,
+                    -0.4243524478543749
+                  ],
+                  [
+                    0.37743208598540634,
+                    -0.49187907098056616
+                  ],
+                  [
+                    0.43840620433565936,
+                    -0.4384062043356596
+                  ],
+                  [
+                    0.3887431367427051,
+                    -0.29829310021427324
+                  ],
+                  [
+                    0.4243524478543748,
+                    -0.24500000000000022
+                  ],
+                  [
+                    0.5728053101569979,
+                    -0.2372637280663555
+                  ],
+                  [
+                    0.5988740122992222,
+                    -0.16046780796356339
+                  ],
+                  [
+                    0.48580798207316706,
+                    -0.06395783418782533
+                  ]
+                ],
+                "depth": 0.18
+              },
+              {
+                "id": "bore",
+                "kind": "cylinder",
+                "radius": 0.18,
+                "depth": 0.4,
+                "axis": "z",
+                "segments": 24
+              },
+              {
+                "id": "cut-gear",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "teeth",
+                  "bore"
+                ]
+              },
+              {
+                "id": "gear",
+                "kind": "transform",
+                "input": "cut-gear",
+                "position": [
+                  0,
+                  0.09,
+                  0
+                ],
+                "rotation": [
+                  -1.5707963267948966,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          "authoring": {
+            "source": {
+              "version": 1,
+              "language": "quickjs",
+              "code": "(()=>{const p=[];for(let i=0;i<48;i++){const a=i*Math.PI/24;const r=(i%4===1||i%4===2)?0.62:0.49;p.push([r*Math.cos(a),r*Math.sin(a)]);}return {version:1,revision:0,output:'gear',nodes:[{id:'teeth',kind:'extrude',profile:p,depth:0.18},{id:'bore',kind:'cylinder',radius:0.18,depth:0.4,axis:'z',segments:24},{id:'cut-gear',kind:'boolean',operation:'subtract',operands:['teeth','bore']},{id:'gear',kind:'transform',input:'cut-gear',position:[0,0.09,0],rotation:[-1.5707963267948966,0,0],scale:[1,1,1]}]};})()",
+              "seed": 42
+            },
+            "sourceHash": "27846ac77a6a16be979f3ee4c82b82b75ce15dcbadb7868f35ae69214f784d15"
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112,
+          "bounds": {
+            "min": [
+              -0.614695817232132,
+              0,
+              -0.614695817232132
+            ],
+            "max": [
+              0.614695817232132,
+              0.18,
+              0.614695817232132
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:19.489Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#a87543",
+      "label": "Decorative Gear 35"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-36",
+      "position": [
+        -16.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 36"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-37",
+      "position": [
+        -13.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 37"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-38",
+      "position": [
+        -10.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 38"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-39",
+      "position": [
+        -7.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 39"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-40",
+      "position": [
+        -4.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 40"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-41",
+      "position": [
+        -1.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "blue-key",
+            "nodes": [
+              {
+                "id": "ring-stock",
+                "kind": "cylinder",
+                "radius": 0.27,
+                "depth": 0.14,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring-hole",
+                "kind": "cylinder",
+                "radius": 0.14,
+                "depth": 0.3,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "ring-stock",
+                  "ring-hole"
+                ]
+              },
+              {
+                "id": "shaft",
+                "kind": "box",
+                "size": [
+                  0.16,
+                  0.14,
+                  0.55
+                ]
+              },
+              {
+                "id": "shaft-placed",
+                "kind": "transform",
+                "input": "shaft",
+                "position": [
+                  0,
+                  0,
+                  0.42
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "tooth",
+                "kind": "box",
+                "size": [
+                  0.3,
+                  0.14,
+                  0.14
+                ]
+              },
+              {
+                "id": "tooth-placed",
+                "kind": "transform",
+                "input": "tooth",
+                "position": [
+                  0.08,
+                  0,
+                  0.62
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "joined",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ring",
+                  "shaft-placed",
+                  "tooth-placed"
+                ]
+              },
+              {
+                "id": "blue-key",
+                "kind": "transform",
+                "input": "joined",
+                "position": [
+                  0,
+                  0.4,
+                  -0.2
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088,
+          "bounds": {
+            "min": [
+              -0.27,
+              0.33,
+              -0.47000000000000003
+            ],
+            "max": [
+              0.27,
+              0.47000000000000003,
+              0.49500000000000005
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.437Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#348cff",
+      "label": "Blue courier key 41"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-42",
+      "position": [
+        1.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 42"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-43",
+      "position": [
+        4.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 43"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-44",
+      "position": [
+        7.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 44"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-45",
+      "position": [
+        10.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 45"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-46",
+      "position": [
+        13.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 46"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-47",
+      "position": [
+        16.5,
+        0,
+        -1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gear",
+            "nodes": [
+              {
+                "id": "teeth",
+                "kind": "extrude",
+                "profile": [
+                  [
+                    0.49,
+                    0
+                  ],
+                  [
+                    0.6146958140517624,
+                    0.08092623917643198
+                  ],
+                  [
+                    0.5988740122992223,
+                    0.16046780796356286
+                  ],
+                  [
+                    0.45270097093053047,
+                    0.18751488185889398
+                  ],
+                  [
+                    0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    0.4918790709805658,
+                    0.3774320859854068
+                  ],
+                  [
+                    0.43840620433565947,
+                    0.4384062043356594
+                  ],
+                  [
+                    0.29829310021427313,
+                    0.3887431367427052
+                  ],
+                  [
+                    0.24500000000000005,
+                    0.4243524478543749
+                  ],
+                  [
+                    0.2372637280663557,
+                    0.5728053101569978
+                  ],
+                  [
+                    0.16046780796356286,
+                    0.5988740122992223
+                  ],
+                  [
+                    0.06395783418782534,
+                    0.48580798207316706
+                  ],
+                  [
+                    3.0003846579110155e-17,
+                    0.49
+                  ],
+                  [
+                    -0.08092623917643199,
+                    0.6146958140517624
+                  ],
+                  [
+                    -0.16046780796356278,
+                    0.5988740122992223
+                  ],
+                  [
+                    -0.18751488185889387,
+                    0.4527009709305305
+                  ],
+                  [
+                    -0.24499999999999988,
+                    0.424352447854375
+                  ],
+                  [
+                    -0.3774320859854068,
+                    0.4918790709805658
+                  ],
+                  [
+                    -0.4384062043356594,
+                    0.43840620433565947
+                  ],
+                  [
+                    -0.38874313674270516,
+                    0.29829310021427324
+                  ],
+                  [
+                    -0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    -0.5728053101569978,
+                    0.23726372806635573
+                  ],
+                  [
+                    -0.5988740122992223,
+                    0.16046780796356303
+                  ],
+                  [
+                    -0.48580798207316706,
+                    0.06395783418782547
+                  ],
+                  [
+                    -0.49,
+                    6.000769315822031e-17
+                  ],
+                  [
+                    -0.6146958140517624,
+                    -0.0809262391764321
+                  ],
+                  [
+                    -0.5988740122992223,
+                    -0.1604678079635629
+                  ],
+                  [
+                    -0.4527009709305305,
+                    -0.18751488185889392
+                  ],
+                  [
+                    -0.42435244785437504,
+                    -0.24499999999999986
+                  ],
+                  [
+                    -0.4918790709805658,
+                    -0.3774320859854068
+                  ],
+                  [
+                    -0.4384062043356597,
+                    -0.43840620433565924
+                  ],
+                  [
+                    -0.29829310021427324,
+                    -0.3887431367427051
+                  ],
+                  [
+                    -0.24500000000000022,
+                    -0.42435244785437487
+                  ],
+                  [
+                    -0.23726372806635548,
+                    -0.5728053101569979
+                  ],
+                  [
+                    -0.16046780796356278,
+                    -0.5988740122992223
+                  ],
+                  [
+                    -0.0639578341878253,
+                    -0.48580798207316706
+                  ],
+                  [
+                    -9.001153973733046e-17,
+                    -0.49
+                  ],
+                  [
+                    0.08092623917643178,
+                    -0.6146958140517625
+                  ],
+                  [
+                    0.16046780796356258,
+                    -0.5988740122992224
+                  ],
+                  [
+                    0.1875148818588937,
+                    -0.4527009709305306
+                  ],
+                  [
+                    0.24500000000000005,
+                    -0.4243524478543749
+                  ],
+                  [
+                    0.37743208598540634,
+                    -0.49187907098056616
+                  ],
+                  [
+                    0.43840620433565936,
+                    -0.4384062043356596
+                  ],
+                  [
+                    0.3887431367427051,
+                    -0.29829310021427324
+                  ],
+                  [
+                    0.4243524478543748,
+                    -0.24500000000000022
+                  ],
+                  [
+                    0.5728053101569979,
+                    -0.2372637280663555
+                  ],
+                  [
+                    0.5988740122992222,
+                    -0.16046780796356339
+                  ],
+                  [
+                    0.48580798207316706,
+                    -0.06395783418782533
+                  ]
+                ],
+                "depth": 0.18
+              },
+              {
+                "id": "bore",
+                "kind": "cylinder",
+                "radius": 0.18,
+                "depth": 0.4,
+                "axis": "z",
+                "segments": 24
+              },
+              {
+                "id": "cut-gear",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "teeth",
+                  "bore"
+                ]
+              },
+              {
+                "id": "gear",
+                "kind": "transform",
+                "input": "cut-gear",
+                "position": [
+                  0,
+                  0.09,
+                  0
+                ],
+                "rotation": [
+                  -1.5707963267948966,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          "authoring": {
+            "source": {
+              "version": 1,
+              "language": "quickjs",
+              "code": "(()=>{const p=[];for(let i=0;i<48;i++){const a=i*Math.PI/24;const r=(i%4===1||i%4===2)?0.62:0.49;p.push([r*Math.cos(a),r*Math.sin(a)]);}return {version:1,revision:0,output:'gear',nodes:[{id:'teeth',kind:'extrude',profile:p,depth:0.18},{id:'bore',kind:'cylinder',radius:0.18,depth:0.4,axis:'z',segments:24},{id:'cut-gear',kind:'boolean',operation:'subtract',operands:['teeth','bore']},{id:'gear',kind:'transform',input:'cut-gear',position:[0,0.09,0],rotation:[-1.5707963267948966,0,0],scale:[1,1,1]}]};})()",
+              "seed": 42
+            },
+            "sourceHash": "27846ac77a6a16be979f3ee4c82b82b75ce15dcbadb7868f35ae69214f784d15"
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112,
+          "bounds": {
+            "min": [
+              -0.614695817232132,
+              0,
+              -0.614695817232132
+            ],
+            "max": [
+              0.614695817232132,
+              0.18,
+              0.614695817232132
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:19.489Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#a87543",
+      "label": "Decorative Gear 47"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-48",
+      "position": [
+        -16.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 48"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-49",
+      "position": [
+        -13.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 49"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-50",
+      "position": [
+        -10.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 50"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-51",
+      "position": [
+        -7.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 51"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-52",
+      "position": [
+        -4.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 52"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-53",
+      "position": [
+        -1.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "blue-key",
+            "nodes": [
+              {
+                "id": "ring-stock",
+                "kind": "cylinder",
+                "radius": 0.27,
+                "depth": 0.14,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring-hole",
+                "kind": "cylinder",
+                "radius": 0.14,
+                "depth": 0.3,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "ring-stock",
+                  "ring-hole"
+                ]
+              },
+              {
+                "id": "shaft",
+                "kind": "box",
+                "size": [
+                  0.16,
+                  0.14,
+                  0.55
+                ]
+              },
+              {
+                "id": "shaft-placed",
+                "kind": "transform",
+                "input": "shaft",
+                "position": [
+                  0,
+                  0,
+                  0.42
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "tooth",
+                "kind": "box",
+                "size": [
+                  0.3,
+                  0.14,
+                  0.14
+                ]
+              },
+              {
+                "id": "tooth-placed",
+                "kind": "transform",
+                "input": "tooth",
+                "position": [
+                  0.08,
+                  0,
+                  0.62
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "joined",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ring",
+                  "shaft-placed",
+                  "tooth-placed"
+                ]
+              },
+              {
+                "id": "blue-key",
+                "kind": "transform",
+                "input": "joined",
+                "position": [
+                  0,
+                  0.4,
+                  -0.2
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088,
+          "bounds": {
+            "min": [
+              -0.27,
+              0.33,
+              -0.47000000000000003
+            ],
+            "max": [
+              0.27,
+              0.47000000000000003,
+              0.49500000000000005
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.437Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#348cff",
+      "label": "Blue courier key 53"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-54",
+      "position": [
+        1.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 54"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-55",
+      "position": [
+        4.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 55"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-56",
+      "position": [
+        7.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 56"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-57",
+      "position": [
+        10.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 57"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-58",
+      "position": [
+        13.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 58"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-59",
+      "position": [
+        16.5,
+        0,
+        1.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gear",
+            "nodes": [
+              {
+                "id": "teeth",
+                "kind": "extrude",
+                "profile": [
+                  [
+                    0.49,
+                    0
+                  ],
+                  [
+                    0.6146958140517624,
+                    0.08092623917643198
+                  ],
+                  [
+                    0.5988740122992223,
+                    0.16046780796356286
+                  ],
+                  [
+                    0.45270097093053047,
+                    0.18751488185889398
+                  ],
+                  [
+                    0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    0.4918790709805658,
+                    0.3774320859854068
+                  ],
+                  [
+                    0.43840620433565947,
+                    0.4384062043356594
+                  ],
+                  [
+                    0.29829310021427313,
+                    0.3887431367427052
+                  ],
+                  [
+                    0.24500000000000005,
+                    0.4243524478543749
+                  ],
+                  [
+                    0.2372637280663557,
+                    0.5728053101569978
+                  ],
+                  [
+                    0.16046780796356286,
+                    0.5988740122992223
+                  ],
+                  [
+                    0.06395783418782534,
+                    0.48580798207316706
+                  ],
+                  [
+                    3.0003846579110155e-17,
+                    0.49
+                  ],
+                  [
+                    -0.08092623917643199,
+                    0.6146958140517624
+                  ],
+                  [
+                    -0.16046780796356278,
+                    0.5988740122992223
+                  ],
+                  [
+                    -0.18751488185889387,
+                    0.4527009709305305
+                  ],
+                  [
+                    -0.24499999999999988,
+                    0.424352447854375
+                  ],
+                  [
+                    -0.3774320859854068,
+                    0.4918790709805658
+                  ],
+                  [
+                    -0.4384062043356594,
+                    0.43840620433565947
+                  ],
+                  [
+                    -0.38874313674270516,
+                    0.29829310021427324
+                  ],
+                  [
+                    -0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    -0.5728053101569978,
+                    0.23726372806635573
+                  ],
+                  [
+                    -0.5988740122992223,
+                    0.16046780796356303
+                  ],
+                  [
+                    -0.48580798207316706,
+                    0.06395783418782547
+                  ],
+                  [
+                    -0.49,
+                    6.000769315822031e-17
+                  ],
+                  [
+                    -0.6146958140517624,
+                    -0.0809262391764321
+                  ],
+                  [
+                    -0.5988740122992223,
+                    -0.1604678079635629
+                  ],
+                  [
+                    -0.4527009709305305,
+                    -0.18751488185889392
+                  ],
+                  [
+                    -0.42435244785437504,
+                    -0.24499999999999986
+                  ],
+                  [
+                    -0.4918790709805658,
+                    -0.3774320859854068
+                  ],
+                  [
+                    -0.4384062043356597,
+                    -0.43840620433565924
+                  ],
+                  [
+                    -0.29829310021427324,
+                    -0.3887431367427051
+                  ],
+                  [
+                    -0.24500000000000022,
+                    -0.42435244785437487
+                  ],
+                  [
+                    -0.23726372806635548,
+                    -0.5728053101569979
+                  ],
+                  [
+                    -0.16046780796356278,
+                    -0.5988740122992223
+                  ],
+                  [
+                    -0.0639578341878253,
+                    -0.48580798207316706
+                  ],
+                  [
+                    -9.001153973733046e-17,
+                    -0.49
+                  ],
+                  [
+                    0.08092623917643178,
+                    -0.6146958140517625
+                  ],
+                  [
+                    0.16046780796356258,
+                    -0.5988740122992224
+                  ],
+                  [
+                    0.1875148818588937,
+                    -0.4527009709305306
+                  ],
+                  [
+                    0.24500000000000005,
+                    -0.4243524478543749
+                  ],
+                  [
+                    0.37743208598540634,
+                    -0.49187907098056616
+                  ],
+                  [
+                    0.43840620433565936,
+                    -0.4384062043356596
+                  ],
+                  [
+                    0.3887431367427051,
+                    -0.29829310021427324
+                  ],
+                  [
+                    0.4243524478543748,
+                    -0.24500000000000022
+                  ],
+                  [
+                    0.5728053101569979,
+                    -0.2372637280663555
+                  ],
+                  [
+                    0.5988740122992222,
+                    -0.16046780796356339
+                  ],
+                  [
+                    0.48580798207316706,
+                    -0.06395783418782533
+                  ]
+                ],
+                "depth": 0.18
+              },
+              {
+                "id": "bore",
+                "kind": "cylinder",
+                "radius": 0.18,
+                "depth": 0.4,
+                "axis": "z",
+                "segments": 24
+              },
+              {
+                "id": "cut-gear",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "teeth",
+                  "bore"
+                ]
+              },
+              {
+                "id": "gear",
+                "kind": "transform",
+                "input": "cut-gear",
+                "position": [
+                  0,
+                  0.09,
+                  0
+                ],
+                "rotation": [
+                  -1.5707963267948966,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          "authoring": {
+            "source": {
+              "version": 1,
+              "language": "quickjs",
+              "code": "(()=>{const p=[];for(let i=0;i<48;i++){const a=i*Math.PI/24;const r=(i%4===1||i%4===2)?0.62:0.49;p.push([r*Math.cos(a),r*Math.sin(a)]);}return {version:1,revision:0,output:'gear',nodes:[{id:'teeth',kind:'extrude',profile:p,depth:0.18},{id:'bore',kind:'cylinder',radius:0.18,depth:0.4,axis:'z',segments:24},{id:'cut-gear',kind:'boolean',operation:'subtract',operands:['teeth','bore']},{id:'gear',kind:'transform',input:'cut-gear',position:[0,0.09,0],rotation:[-1.5707963267948966,0,0],scale:[1,1,1]}]};})()",
+              "seed": 42
+            },
+            "sourceHash": "27846ac77a6a16be979f3ee4c82b82b75ce15dcbadb7868f35ae69214f784d15"
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112,
+          "bounds": {
+            "min": [
+              -0.614695817232132,
+              0,
+              -0.614695817232132
+            ],
+            "max": [
+              0.614695817232132,
+              0.18,
+              0.614695817232132
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:19.489Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#a87543",
+      "label": "Decorative Gear 59"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-60",
+      "position": [
+        -16.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 60"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-61",
+      "position": [
+        -13.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 61"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-62",
+      "position": [
+        -10.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 62"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-63",
+      "position": [
+        -7.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 63"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-64",
+      "position": [
+        -4.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 64"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-65",
+      "position": [
+        -1.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "blue-key",
+            "nodes": [
+              {
+                "id": "ring-stock",
+                "kind": "cylinder",
+                "radius": 0.27,
+                "depth": 0.14,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring-hole",
+                "kind": "cylinder",
+                "radius": 0.14,
+                "depth": 0.3,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "ring-stock",
+                  "ring-hole"
+                ]
+              },
+              {
+                "id": "shaft",
+                "kind": "box",
+                "size": [
+                  0.16,
+                  0.14,
+                  0.55
+                ]
+              },
+              {
+                "id": "shaft-placed",
+                "kind": "transform",
+                "input": "shaft",
+                "position": [
+                  0,
+                  0,
+                  0.42
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "tooth",
+                "kind": "box",
+                "size": [
+                  0.3,
+                  0.14,
+                  0.14
+                ]
+              },
+              {
+                "id": "tooth-placed",
+                "kind": "transform",
+                "input": "tooth",
+                "position": [
+                  0.08,
+                  0,
+                  0.62
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "joined",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ring",
+                  "shaft-placed",
+                  "tooth-placed"
+                ]
+              },
+              {
+                "id": "blue-key",
+                "kind": "transform",
+                "input": "joined",
+                "position": [
+                  0,
+                  0.4,
+                  -0.2
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088,
+          "bounds": {
+            "min": [
+              -0.27,
+              0.33,
+              -0.47000000000000003
+            ],
+            "max": [
+              0.27,
+              0.47000000000000003,
+              0.49500000000000005
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.437Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#348cff",
+      "label": "Blue courier key 65"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-66",
+      "position": [
+        1.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 66"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-67",
+      "position": [
+        4.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 67"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-68",
+      "position": [
+        7.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 68"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-69",
+      "position": [
+        10.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 69"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-70",
+      "position": [
+        13.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 70"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-71",
+      "position": [
+        16.5,
+        0,
+        4.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gear",
+            "nodes": [
+              {
+                "id": "teeth",
+                "kind": "extrude",
+                "profile": [
+                  [
+                    0.49,
+                    0
+                  ],
+                  [
+                    0.6146958140517624,
+                    0.08092623917643198
+                  ],
+                  [
+                    0.5988740122992223,
+                    0.16046780796356286
+                  ],
+                  [
+                    0.45270097093053047,
+                    0.18751488185889398
+                  ],
+                  [
+                    0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    0.4918790709805658,
+                    0.3774320859854068
+                  ],
+                  [
+                    0.43840620433565947,
+                    0.4384062043356594
+                  ],
+                  [
+                    0.29829310021427313,
+                    0.3887431367427052
+                  ],
+                  [
+                    0.24500000000000005,
+                    0.4243524478543749
+                  ],
+                  [
+                    0.2372637280663557,
+                    0.5728053101569978
+                  ],
+                  [
+                    0.16046780796356286,
+                    0.5988740122992223
+                  ],
+                  [
+                    0.06395783418782534,
+                    0.48580798207316706
+                  ],
+                  [
+                    3.0003846579110155e-17,
+                    0.49
+                  ],
+                  [
+                    -0.08092623917643199,
+                    0.6146958140517624
+                  ],
+                  [
+                    -0.16046780796356278,
+                    0.5988740122992223
+                  ],
+                  [
+                    -0.18751488185889387,
+                    0.4527009709305305
+                  ],
+                  [
+                    -0.24499999999999988,
+                    0.424352447854375
+                  ],
+                  [
+                    -0.3774320859854068,
+                    0.4918790709805658
+                  ],
+                  [
+                    -0.4384062043356594,
+                    0.43840620433565947
+                  ],
+                  [
+                    -0.38874313674270516,
+                    0.29829310021427324
+                  ],
+                  [
+                    -0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    -0.5728053101569978,
+                    0.23726372806635573
+                  ],
+                  [
+                    -0.5988740122992223,
+                    0.16046780796356303
+                  ],
+                  [
+                    -0.48580798207316706,
+                    0.06395783418782547
+                  ],
+                  [
+                    -0.49,
+                    6.000769315822031e-17
+                  ],
+                  [
+                    -0.6146958140517624,
+                    -0.0809262391764321
+                  ],
+                  [
+                    -0.5988740122992223,
+                    -0.1604678079635629
+                  ],
+                  [
+                    -0.4527009709305305,
+                    -0.18751488185889392
+                  ],
+                  [
+                    -0.42435244785437504,
+                    -0.24499999999999986
+                  ],
+                  [
+                    -0.4918790709805658,
+                    -0.3774320859854068
+                  ],
+                  [
+                    -0.4384062043356597,
+                    -0.43840620433565924
+                  ],
+                  [
+                    -0.29829310021427324,
+                    -0.3887431367427051
+                  ],
+                  [
+                    -0.24500000000000022,
+                    -0.42435244785437487
+                  ],
+                  [
+                    -0.23726372806635548,
+                    -0.5728053101569979
+                  ],
+                  [
+                    -0.16046780796356278,
+                    -0.5988740122992223
+                  ],
+                  [
+                    -0.0639578341878253,
+                    -0.48580798207316706
+                  ],
+                  [
+                    -9.001153973733046e-17,
+                    -0.49
+                  ],
+                  [
+                    0.08092623917643178,
+                    -0.6146958140517625
+                  ],
+                  [
+                    0.16046780796356258,
+                    -0.5988740122992224
+                  ],
+                  [
+                    0.1875148818588937,
+                    -0.4527009709305306
+                  ],
+                  [
+                    0.24500000000000005,
+                    -0.4243524478543749
+                  ],
+                  [
+                    0.37743208598540634,
+                    -0.49187907098056616
+                  ],
+                  [
+                    0.43840620433565936,
+                    -0.4384062043356596
+                  ],
+                  [
+                    0.3887431367427051,
+                    -0.29829310021427324
+                  ],
+                  [
+                    0.4243524478543748,
+                    -0.24500000000000022
+                  ],
+                  [
+                    0.5728053101569979,
+                    -0.2372637280663555
+                  ],
+                  [
+                    0.5988740122992222,
+                    -0.16046780796356339
+                  ],
+                  [
+                    0.48580798207316706,
+                    -0.06395783418782533
+                  ]
+                ],
+                "depth": 0.18
+              },
+              {
+                "id": "bore",
+                "kind": "cylinder",
+                "radius": 0.18,
+                "depth": 0.4,
+                "axis": "z",
+                "segments": 24
+              },
+              {
+                "id": "cut-gear",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "teeth",
+                  "bore"
+                ]
+              },
+              {
+                "id": "gear",
+                "kind": "transform",
+                "input": "cut-gear",
+                "position": [
+                  0,
+                  0.09,
+                  0
+                ],
+                "rotation": [
+                  -1.5707963267948966,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          "authoring": {
+            "source": {
+              "version": 1,
+              "language": "quickjs",
+              "code": "(()=>{const p=[];for(let i=0;i<48;i++){const a=i*Math.PI/24;const r=(i%4===1||i%4===2)?0.62:0.49;p.push([r*Math.cos(a),r*Math.sin(a)]);}return {version:1,revision:0,output:'gear',nodes:[{id:'teeth',kind:'extrude',profile:p,depth:0.18},{id:'bore',kind:'cylinder',radius:0.18,depth:0.4,axis:'z',segments:24},{id:'cut-gear',kind:'boolean',operation:'subtract',operands:['teeth','bore']},{id:'gear',kind:'transform',input:'cut-gear',position:[0,0.09,0],rotation:[-1.5707963267948966,0,0],scale:[1,1,1]}]};})()",
+              "seed": 42
+            },
+            "sourceHash": "27846ac77a6a16be979f3ee4c82b82b75ce15dcbadb7868f35ae69214f784d15"
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112,
+          "bounds": {
+            "min": [
+              -0.614695817232132,
+              0,
+              -0.614695817232132
+            ],
+            "max": [
+              0.614695817232132,
+              0.18,
+              0.614695817232132
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:19.489Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#a87543",
+      "label": "Decorative Gear 71"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-72",
+      "position": [
+        -16.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 72"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-73",
+      "position": [
+        -13.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 73"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-74",
+      "position": [
+        -10.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 74"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-75",
+      "position": [
+        -7.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 75"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-76",
+      "position": [
+        -4.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 76"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-77",
+      "position": [
+        -1.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "blue-key",
+            "nodes": [
+              {
+                "id": "ring-stock",
+                "kind": "cylinder",
+                "radius": 0.27,
+                "depth": 0.14,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring-hole",
+                "kind": "cylinder",
+                "radius": 0.14,
+                "depth": 0.3,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "ring-stock",
+                  "ring-hole"
+                ]
+              },
+              {
+                "id": "shaft",
+                "kind": "box",
+                "size": [
+                  0.16,
+                  0.14,
+                  0.55
+                ]
+              },
+              {
+                "id": "shaft-placed",
+                "kind": "transform",
+                "input": "shaft",
+                "position": [
+                  0,
+                  0,
+                  0.42
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "tooth",
+                "kind": "box",
+                "size": [
+                  0.3,
+                  0.14,
+                  0.14
+                ]
+              },
+              {
+                "id": "tooth-placed",
+                "kind": "transform",
+                "input": "tooth",
+                "position": [
+                  0.08,
+                  0,
+                  0.62
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "joined",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ring",
+                  "shaft-placed",
+                  "tooth-placed"
+                ]
+              },
+              {
+                "id": "blue-key",
+                "kind": "transform",
+                "input": "joined",
+                "position": [
+                  0,
+                  0.4,
+                  -0.2
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088,
+          "bounds": {
+            "min": [
+              -0.27,
+              0.33,
+              -0.47000000000000003
+            ],
+            "max": [
+              0.27,
+              0.47000000000000003,
+              0.49500000000000005
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.437Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#348cff",
+      "label": "Blue courier key 77"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-78",
+      "position": [
+        1.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 78"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-79",
+      "position": [
+        4.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 79"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-80",
+      "position": [
+        7.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 80"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-81",
+      "position": [
+        10.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 81"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-82",
+      "position": [
+        13.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 82"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-83",
+      "position": [
+        16.5,
+        0,
+        7.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gear",
+            "nodes": [
+              {
+                "id": "teeth",
+                "kind": "extrude",
+                "profile": [
+                  [
+                    0.49,
+                    0
+                  ],
+                  [
+                    0.6146958140517624,
+                    0.08092623917643198
+                  ],
+                  [
+                    0.5988740122992223,
+                    0.16046780796356286
+                  ],
+                  [
+                    0.45270097093053047,
+                    0.18751488185889398
+                  ],
+                  [
+                    0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    0.4918790709805658,
+                    0.3774320859854068
+                  ],
+                  [
+                    0.43840620433565947,
+                    0.4384062043356594
+                  ],
+                  [
+                    0.29829310021427313,
+                    0.3887431367427052
+                  ],
+                  [
+                    0.24500000000000005,
+                    0.4243524478543749
+                  ],
+                  [
+                    0.2372637280663557,
+                    0.5728053101569978
+                  ],
+                  [
+                    0.16046780796356286,
+                    0.5988740122992223
+                  ],
+                  [
+                    0.06395783418782534,
+                    0.48580798207316706
+                  ],
+                  [
+                    3.0003846579110155e-17,
+                    0.49
+                  ],
+                  [
+                    -0.08092623917643199,
+                    0.6146958140517624
+                  ],
+                  [
+                    -0.16046780796356278,
+                    0.5988740122992223
+                  ],
+                  [
+                    -0.18751488185889387,
+                    0.4527009709305305
+                  ],
+                  [
+                    -0.24499999999999988,
+                    0.424352447854375
+                  ],
+                  [
+                    -0.3774320859854068,
+                    0.4918790709805658
+                  ],
+                  [
+                    -0.4384062043356594,
+                    0.43840620433565947
+                  ],
+                  [
+                    -0.38874313674270516,
+                    0.29829310021427324
+                  ],
+                  [
+                    -0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    -0.5728053101569978,
+                    0.23726372806635573
+                  ],
+                  [
+                    -0.5988740122992223,
+                    0.16046780796356303
+                  ],
+                  [
+                    -0.48580798207316706,
+                    0.06395783418782547
+                  ],
+                  [
+                    -0.49,
+                    6.000769315822031e-17
+                  ],
+                  [
+                    -0.6146958140517624,
+                    -0.0809262391764321
+                  ],
+                  [
+                    -0.5988740122992223,
+                    -0.1604678079635629
+                  ],
+                  [
+                    -0.4527009709305305,
+                    -0.18751488185889392
+                  ],
+                  [
+                    -0.42435244785437504,
+                    -0.24499999999999986
+                  ],
+                  [
+                    -0.4918790709805658,
+                    -0.3774320859854068
+                  ],
+                  [
+                    -0.4384062043356597,
+                    -0.43840620433565924
+                  ],
+                  [
+                    -0.29829310021427324,
+                    -0.3887431367427051
+                  ],
+                  [
+                    -0.24500000000000022,
+                    -0.42435244785437487
+                  ],
+                  [
+                    -0.23726372806635548,
+                    -0.5728053101569979
+                  ],
+                  [
+                    -0.16046780796356278,
+                    -0.5988740122992223
+                  ],
+                  [
+                    -0.0639578341878253,
+                    -0.48580798207316706
+                  ],
+                  [
+                    -9.001153973733046e-17,
+                    -0.49
+                  ],
+                  [
+                    0.08092623917643178,
+                    -0.6146958140517625
+                  ],
+                  [
+                    0.16046780796356258,
+                    -0.5988740122992224
+                  ],
+                  [
+                    0.1875148818588937,
+                    -0.4527009709305306
+                  ],
+                  [
+                    0.24500000000000005,
+                    -0.4243524478543749
+                  ],
+                  [
+                    0.37743208598540634,
+                    -0.49187907098056616
+                  ],
+                  [
+                    0.43840620433565936,
+                    -0.4384062043356596
+                  ],
+                  [
+                    0.3887431367427051,
+                    -0.29829310021427324
+                  ],
+                  [
+                    0.4243524478543748,
+                    -0.24500000000000022
+                  ],
+                  [
+                    0.5728053101569979,
+                    -0.2372637280663555
+                  ],
+                  [
+                    0.5988740122992222,
+                    -0.16046780796356339
+                  ],
+                  [
+                    0.48580798207316706,
+                    -0.06395783418782533
+                  ]
+                ],
+                "depth": 0.18
+              },
+              {
+                "id": "bore",
+                "kind": "cylinder",
+                "radius": 0.18,
+                "depth": 0.4,
+                "axis": "z",
+                "segments": 24
+              },
+              {
+                "id": "cut-gear",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "teeth",
+                  "bore"
+                ]
+              },
+              {
+                "id": "gear",
+                "kind": "transform",
+                "input": "cut-gear",
+                "position": [
+                  0,
+                  0.09,
+                  0
+                ],
+                "rotation": [
+                  -1.5707963267948966,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          "authoring": {
+            "source": {
+              "version": 1,
+              "language": "quickjs",
+              "code": "(()=>{const p=[];for(let i=0;i<48;i++){const a=i*Math.PI/24;const r=(i%4===1||i%4===2)?0.62:0.49;p.push([r*Math.cos(a),r*Math.sin(a)]);}return {version:1,revision:0,output:'gear',nodes:[{id:'teeth',kind:'extrude',profile:p,depth:0.18},{id:'bore',kind:'cylinder',radius:0.18,depth:0.4,axis:'z',segments:24},{id:'cut-gear',kind:'boolean',operation:'subtract',operands:['teeth','bore']},{id:'gear',kind:'transform',input:'cut-gear',position:[0,0.09,0],rotation:[-1.5707963267948966,0,0],scale:[1,1,1]}]};})()",
+              "seed": 42
+            },
+            "sourceHash": "27846ac77a6a16be979f3ee4c82b82b75ce15dcbadb7868f35ae69214f784d15"
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112,
+          "bounds": {
+            "min": [
+              -0.614695817232132,
+              0,
+              -0.614695817232132
+            ],
+            "max": [
+              0.614695817232132,
+              0.18,
+              0.614695817232132
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:19.489Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#a87543",
+      "label": "Decorative Gear 83"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-84",
+      "position": [
+        -16.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 84"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-85",
+      "position": [
+        -13.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 85"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-86",
+      "position": [
+        -10.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 86"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-87",
+      "position": [
+        -7.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 87"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-88",
+      "position": [
+        -4.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 88"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-89",
+      "position": [
+        -1.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "blue-key",
+            "nodes": [
+              {
+                "id": "ring-stock",
+                "kind": "cylinder",
+                "radius": 0.27,
+                "depth": 0.14,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring-hole",
+                "kind": "cylinder",
+                "radius": 0.14,
+                "depth": 0.3,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "ring-stock",
+                  "ring-hole"
+                ]
+              },
+              {
+                "id": "shaft",
+                "kind": "box",
+                "size": [
+                  0.16,
+                  0.14,
+                  0.55
+                ]
+              },
+              {
+                "id": "shaft-placed",
+                "kind": "transform",
+                "input": "shaft",
+                "position": [
+                  0,
+                  0,
+                  0.42
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "tooth",
+                "kind": "box",
+                "size": [
+                  0.3,
+                  0.14,
+                  0.14
+                ]
+              },
+              {
+                "id": "tooth-placed",
+                "kind": "transform",
+                "input": "tooth",
+                "position": [
+                  0.08,
+                  0,
+                  0.62
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "joined",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ring",
+                  "shaft-placed",
+                  "tooth-placed"
+                ]
+              },
+              {
+                "id": "blue-key",
+                "kind": "transform",
+                "input": "joined",
+                "position": [
+                  0,
+                  0.4,
+                  -0.2
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088,
+          "bounds": {
+            "min": [
+              -0.27,
+              0.33,
+              -0.47000000000000003
+            ],
+            "max": [
+              0.27,
+              0.47000000000000003,
+              0.49500000000000005
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.437Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#348cff",
+      "label": "Blue courier key 89"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-90",
+      "position": [
+        1.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "tree",
+        "detail": "refined"
+      },
+      "color": "#6ead60",
+      "label": "Tree 90"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-91",
+      "position": [
+        4.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "rock",
+        "detail": "refined"
+      },
+      "color": "#9a958c",
+      "label": "Rock 91"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-92",
+      "position": [
+        7.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "collect"
+      },
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "color": "#7fd6f0",
+      "label": "Crystal 92"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-93",
+      "position": [
+        10.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "color": "#f2a7c4",
+      "label": "Flower 93"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-94",
+      "position": [
+        13.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "custom",
+        "detail": "refined",
+        "parts": [
+          {
+            "shape": "cylinder",
+            "position": [
+              0,
+              0.35,
+              0
+            ],
+            "scale": [
+              0.5,
+              0.7,
+              0.5
+            ],
+            "color": "#8a6a4a"
+          },
+          {
+            "shape": "sphere",
+            "position": [
+              0,
+              0.95,
+              0
+            ],
+            "scale": [
+              1,
+              0.7,
+              1
+            ],
+            "color": "#6ead60"
+          }
+        ]
+      },
+      "color": "#6ead60",
+      "label": "Shrub 94"
+    },
+    {
+      "stage": "ready",
+      "id": "stress-95",
+      "position": [
+        16.5,
+        0,
+        10.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "behavior": {
+        "type": "static"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gear",
+            "nodes": [
+              {
+                "id": "teeth",
+                "kind": "extrude",
+                "profile": [
+                  [
+                    0.49,
+                    0
+                  ],
+                  [
+                    0.6146958140517624,
+                    0.08092623917643198
+                  ],
+                  [
+                    0.5988740122992223,
+                    0.16046780796356286
+                  ],
+                  [
+                    0.45270097093053047,
+                    0.18751488185889398
+                  ],
+                  [
+                    0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    0.4918790709805658,
+                    0.3774320859854068
+                  ],
+                  [
+                    0.43840620433565947,
+                    0.4384062043356594
+                  ],
+                  [
+                    0.29829310021427313,
+                    0.3887431367427052
+                  ],
+                  [
+                    0.24500000000000005,
+                    0.4243524478543749
+                  ],
+                  [
+                    0.2372637280663557,
+                    0.5728053101569978
+                  ],
+                  [
+                    0.16046780796356286,
+                    0.5988740122992223
+                  ],
+                  [
+                    0.06395783418782534,
+                    0.48580798207316706
+                  ],
+                  [
+                    3.0003846579110155e-17,
+                    0.49
+                  ],
+                  [
+                    -0.08092623917643199,
+                    0.6146958140517624
+                  ],
+                  [
+                    -0.16046780796356278,
+                    0.5988740122992223
+                  ],
+                  [
+                    -0.18751488185889387,
+                    0.4527009709305305
+                  ],
+                  [
+                    -0.24499999999999988,
+                    0.424352447854375
+                  ],
+                  [
+                    -0.3774320859854068,
+                    0.4918790709805658
+                  ],
+                  [
+                    -0.4384062043356594,
+                    0.43840620433565947
+                  ],
+                  [
+                    -0.38874313674270516,
+                    0.29829310021427324
+                  ],
+                  [
+                    -0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    -0.5728053101569978,
+                    0.23726372806635573
+                  ],
+                  [
+                    -0.5988740122992223,
+                    0.16046780796356303
+                  ],
+                  [
+                    -0.48580798207316706,
+                    0.06395783418782547
+                  ],
+                  [
+                    -0.49,
+                    6.000769315822031e-17
+                  ],
+                  [
+                    -0.6146958140517624,
+                    -0.0809262391764321
+                  ],
+                  [
+                    -0.5988740122992223,
+                    -0.1604678079635629
+                  ],
+                  [
+                    -0.4527009709305305,
+                    -0.18751488185889392
+                  ],
+                  [
+                    -0.42435244785437504,
+                    -0.24499999999999986
+                  ],
+                  [
+                    -0.4918790709805658,
+                    -0.3774320859854068
+                  ],
+                  [
+                    -0.4384062043356597,
+                    -0.43840620433565924
+                  ],
+                  [
+                    -0.29829310021427324,
+                    -0.3887431367427051
+                  ],
+                  [
+                    -0.24500000000000022,
+                    -0.42435244785437487
+                  ],
+                  [
+                    -0.23726372806635548,
+                    -0.5728053101569979
+                  ],
+                  [
+                    -0.16046780796356278,
+                    -0.5988740122992223
+                  ],
+                  [
+                    -0.0639578341878253,
+                    -0.48580798207316706
+                  ],
+                  [
+                    -9.001153973733046e-17,
+                    -0.49
+                  ],
+                  [
+                    0.08092623917643178,
+                    -0.6146958140517625
+                  ],
+                  [
+                    0.16046780796356258,
+                    -0.5988740122992224
+                  ],
+                  [
+                    0.1875148818588937,
+                    -0.4527009709305306
+                  ],
+                  [
+                    0.24500000000000005,
+                    -0.4243524478543749
+                  ],
+                  [
+                    0.37743208598540634,
+                    -0.49187907098056616
+                  ],
+                  [
+                    0.43840620433565936,
+                    -0.4384062043356596
+                  ],
+                  [
+                    0.3887431367427051,
+                    -0.29829310021427324
+                  ],
+                  [
+                    0.4243524478543748,
+                    -0.24500000000000022
+                  ],
+                  [
+                    0.5728053101569979,
+                    -0.2372637280663555
+                  ],
+                  [
+                    0.5988740122992222,
+                    -0.16046780796356339
+                  ],
+                  [
+                    0.48580798207316706,
+                    -0.06395783418782533
+                  ]
+                ],
+                "depth": 0.18
+              },
+              {
+                "id": "bore",
+                "kind": "cylinder",
+                "radius": 0.18,
+                "depth": 0.4,
+                "axis": "z",
+                "segments": 24
+              },
+              {
+                "id": "cut-gear",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "teeth",
+                  "bore"
+                ]
+              },
+              {
+                "id": "gear",
+                "kind": "transform",
+                "input": "cut-gear",
+                "position": [
+                  0,
+                  0.09,
+                  0
+                ],
+                "rotation": [
+                  -1.5707963267948966,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          "authoring": {
+            "source": {
+              "version": 1,
+              "language": "quickjs",
+              "code": "(()=>{const p=[];for(let i=0;i<48;i++){const a=i*Math.PI/24;const r=(i%4===1||i%4===2)?0.62:0.49;p.push([r*Math.cos(a),r*Math.sin(a)]);}return {version:1,revision:0,output:'gear',nodes:[{id:'teeth',kind:'extrude',profile:p,depth:0.18},{id:'bore',kind:'cylinder',radius:0.18,depth:0.4,axis:'z',segments:24},{id:'cut-gear',kind:'boolean',operation:'subtract',operands:['teeth','bore']},{id:'gear',kind:'transform',input:'cut-gear',position:[0,0.09,0],rotation:[-1.5707963267948966,0,0],scale:[1,1,1]}]};})()",
+              "seed": 42
+            },
+            "sourceHash": "27846ac77a6a16be979f3ee4c82b82b75ce15dcbadb7868f35ae69214f784d15"
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112,
+          "bounds": {
+            "min": [
+              -0.614695817232132,
+              0,
+              -0.614695817232132
+            ],
+            "max": [
+              0.614695817232132,
+              0.18,
+              0.614695817232132
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:19.489Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "color": "#a87543",
+      "label": "Decorative Gear 95"
+    }
+  ],
+  "environment": {
+    "sky": "#dceee9",
+    "ground": "#91b977",
+    "water": "#59bdbb"
+  },
+  "messages": []
+}

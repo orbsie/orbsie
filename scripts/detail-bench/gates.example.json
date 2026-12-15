@@ -1,0 +1,12 @@
+{
+  "note": "Example gates for --gate. delta.* reads relative summary deltas against --baseline/--compare; summary.* absolute medians; perf.<profile>.<world>.<field> top-level perf numbers.",
+  "gates": [
+    { "name": "no forbidden requests", "metric": "guard.violations", "max": 0 },
+    { "name": "phone detail survives (play and zoom)", "metric": "delta.phone/play+zoom.E_half", "min": 0.1 },
+    { "name": "desktop detail (all cameras)", "metric": "delta.desktop/all.E_half", "min": 0.1 },
+    { "name": "phone band energy not lower", "metric": "delta.phone/all.HB", "min": -0.05 },
+    { "name": "blob index not worse", "metric": "delta.desktop/all.blobIndex", "max": 0.05 },
+    { "name": "flicker not worse", "metric": "delta.phone/all.F", "max": 0.15 },
+    { "name": "stress-96 phone restore", "metric": "perf.phone-emu-cpu4.stress-96.restoreToSettledMs", "max": 20000 }
+  ]
+}

@@ -1,0 +1,1953 @@
+{
+  "version": 1,
+  "id": "78757383-d827-496c-af6c-28067b3bce68",
+  "title": "Create a tiny tidepool tea stall. Gather…",
+  "seed": 42,
+  "revision": 22,
+  "entities": [
+    {
+      "id": "canopy",
+      "label": "Tiny canvas tea canopy",
+      "position": [
+        0,
+        2.3,
+        -1.2
+      ],
+      "scale": [
+        3,
+        1,
+        2.6
+      ],
+      "color": "#e9cf9f",
+      "geometry": {
+        "kind": "asset",
+        "assetId": "kaykit.space-base.roof-solar",
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "table",
+      "label": "Low tea serving table",
+      "position": [
+        0,
+        0,
+        -0.8
+      ],
+      "scale": [
+        0.6,
+        0.648,
+        0.3
+      ],
+      "color": "#936d4b",
+      "geometry": {
+        "kind": "asset",
+        "assetId": "kaykit.dungeon.long-table",
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "stove",
+      "label": "Sea-glass stove — tap to brew or improve",
+      "position": [
+        0,
+        0.648,
+        -0.8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#578b78",
+      "materialRole": "primary",
+      "surfaceSlots": [
+        {
+          "slot": "ceramic",
+          "surface": {
+            "id": "sea-glass-mosaic-tile",
+            "repeatMeters": 0.35
+          }
+        }
+      ],
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "stove-kettle",
+            "nodes": [
+              {
+                "id": "stove-body",
+                "kind": "box",
+                "size": [
+                  0.65,
+                  0.35,
+                  0.55
+                ]
+              },
+              {
+                "id": "stove-raised",
+                "kind": "transform",
+                "input": "stove-body",
+                "position": [
+                  0,
+                  0.175,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "ceramic",
+                "kind": "material",
+                "input": "stove-raised",
+                "color": "#578b78",
+                "roughness": 0.3,
+                "metalness": 0
+              },
+              {
+                "id": "pot",
+                "kind": "revolve",
+                "profile": [
+                  [
+                    0,
+                    0.34
+                  ],
+                  [
+                    0.19,
+                    0.34
+                  ],
+                  [
+                    0.23,
+                    0.42
+                  ],
+                  [
+                    0.23,
+                    0.55
+                  ],
+                  [
+                    0.17,
+                    0.63
+                  ],
+                  [
+                    0,
+                    0.63
+                  ]
+                ],
+                "segments": 32
+              },
+              {
+                "id": "spout",
+                "kind": "sweep",
+                "path": [
+                  [
+                    0.17,
+                    0.46,
+                    0
+                  ],
+                  [
+                    0.31,
+                    0.49,
+                    0
+                  ],
+                  [
+                    0.38,
+                    0.63,
+                    0
+                  ]
+                ],
+                "profiles": [
+                  [
+                    0.12,
+                    0.12
+                  ],
+                  [
+                    0.1,
+                    0.1
+                  ],
+                  [
+                    0.07,
+                    0.07
+                  ]
+                ],
+                "section": {
+                  "kind": "ellipse",
+                  "segments": 12
+                }
+              },
+              {
+                "id": "handle",
+                "kind": "tube",
+                "path": [
+                  [
+                    -0.14,
+                    0.55,
+                    0
+                  ],
+                  [
+                    -0.17,
+                    0.76,
+                    0
+                  ],
+                  [
+                    0.17,
+                    0.76,
+                    0
+                  ],
+                  [
+                    0.14,
+                    0.55,
+                    0
+                  ]
+                ],
+                "radius": 0.035,
+                "segments": 12
+              },
+              {
+                "id": "kettle-solid",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "pot",
+                  "spout",
+                  "handle"
+                ]
+              },
+              {
+                "id": "copper-kettle",
+                "kind": "material",
+                "input": "kettle-solid",
+                "color": "#cf9a58",
+                "roughness": 0.26,
+                "metalness": 0.7
+              },
+              {
+                "id": "stove-kettle",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ceramic",
+                  "copper-kettle"
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "c04426ad4aae56ad67a1bbb0dbfafce86f7b0eaf871600d956c493ebf1bd4b98",
+          "bytes": 39592,
+          "bounds": {
+            "min": [
+              -0.325,
+              0,
+              -0.275
+            ],
+            "max": [
+              0.41130495071411133,
+              0.7829320430755615,
+              0.275
+            ]
+          },
+          "createdAt": "2026-12-13T22:52:11.653Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "mint",
+      "label": "Sea mint — gather for Gull",
+      "position": [
+        -2,
+        0,
+        0.5
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#529e79",
+      "materialRole": "secondary",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "herb",
+            "nodes": [
+              {
+                "id": "root",
+                "kind": "revolve",
+                "profile": [
+                  [
+                    0,
+                    0
+                  ],
+                  [
+                    0.23,
+                    0
+                  ],
+                  [
+                    0.28,
+                    0.06
+                  ],
+                  [
+                    0.2,
+                    0.13
+                  ],
+                  [
+                    0,
+                    0.13
+                  ]
+                ],
+                "segments": 24
+              },
+              {
+                "id": "pebble",
+                "kind": "material",
+                "input": "root",
+                "color": "#b8b4a0",
+                "roughness": 0.88,
+                "metalness": 0
+              },
+              {
+                "id": "leaf-middle",
+                "kind": "sweep",
+                "path": [
+                  [
+                    0,
+                    0.09,
+                    0
+                  ],
+                  [
+                    0.03,
+                    0.35,
+                    0
+                  ],
+                  [
+                    0,
+                    0.75,
+                    0
+                  ]
+                ],
+                "profiles": [
+                  [
+                    0.07,
+                    0.06
+                  ],
+                  [
+                    0.22,
+                    0.07
+                  ],
+                  [
+                    0.025,
+                    0.025
+                  ]
+                ],
+                "section": {
+                  "kind": "ellipse",
+                  "segments": 12
+                }
+              },
+              {
+                "id": "leaf-left",
+                "kind": "sweep",
+                "path": [
+                  [
+                    0,
+                    0.1,
+                    0
+                  ],
+                  [
+                    -0.2,
+                    0.27,
+                    0.03
+                  ],
+                  [
+                    -0.29,
+                    0.55,
+                    0.03
+                  ]
+                ],
+                "profiles": [
+                  [
+                    0.07,
+                    0.06
+                  ],
+                  [
+                    0.18,
+                    0.07
+                  ],
+                  [
+                    0.025,
+                    0.025
+                  ]
+                ],
+                "section": {
+                  "kind": "ellipse",
+                  "segments": 12
+                }
+              },
+              {
+                "id": "leaf-right",
+                "kind": "sweep",
+                "path": [
+                  [
+                    0,
+                    0.1,
+                    0
+                  ],
+                  [
+                    0.21,
+                    0.27,
+                    0.06
+                  ],
+                  [
+                    0.3,
+                    0.58,
+                    0.06
+                  ]
+                ],
+                "profiles": [
+                  [
+                    0.07,
+                    0.06
+                  ],
+                  [
+                    0.19,
+                    0.07
+                  ],
+                  [
+                    0.025,
+                    0.025
+                  ]
+                ],
+                "section": {
+                  "kind": "ellipse",
+                  "segments": 12
+                }
+              },
+              {
+                "id": "leaves",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "leaf-middle",
+                  "leaf-left",
+                  "leaf-right"
+                ]
+              },
+              {
+                "id": "mint-green",
+                "kind": "material",
+                "input": "leaves",
+                "color": "#529e79",
+                "roughness": 0.55,
+                "metalness": 0
+              },
+              {
+                "id": "herb",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "pebble",
+                  "mint-green"
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "550f9c1294271d21f53f98482c5a2ce03836982b9997f0425826387ddce8fe10",
+          "bytes": 33104,
+          "bounds": {
+            "min": [
+              -0.30189406871795654,
+              0,
+              -0.2800000011920929
+            ],
+            "max": [
+              0.31197595596313477,
+              0.750934898853302,
+              0.2800000011920929
+            ]
+          },
+          "createdAt": "2026-12-13T22:52:15.978Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "lavender",
+      "label": "Sea lavender — gather in wave two",
+      "position": [
+        -2,
+        0,
+        -1.3
+      ],
+      "scale": [
+        0.85,
+        1.1,
+        0.85
+      ],
+      "color": "#a48bc6",
+      "materialRole": "accent",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "lavender-plant",
+            "nodes": [
+              {
+                "id": "stem",
+                "kind": "tube",
+                "path": [
+                  [
+                    0,
+                    0.02,
+                    0
+                  ],
+                  [
+                    0,
+                    0.4,
+                    0
+                  ],
+                  [
+                    0.08,
+                    0.72,
+                    0
+                  ]
+                ],
+                "radius": 0.045,
+                "segments": 12
+              },
+              {
+                "id": "branch",
+                "kind": "tube",
+                "path": [
+                  [
+                    0,
+                    0.2,
+                    0
+                  ],
+                  [
+                    -0.18,
+                    0.38,
+                    0
+                  ],
+                  [
+                    -0.2,
+                    0.55,
+                    0
+                  ]
+                ],
+                "radius": 0.035,
+                "segments": 12
+              },
+              {
+                "id": "green",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "stem",
+                  "branch"
+                ]
+              },
+              {
+                "id": "stems",
+                "kind": "material",
+                "input": "green",
+                "color": "#529e79",
+                "roughness": 0.7,
+                "metalness": 0
+              },
+              {
+                "id": "flower",
+                "kind": "sphere",
+                "radius": 0.12,
+                "segments": 16
+              },
+              {
+                "id": "top",
+                "kind": "transform",
+                "input": "flower",
+                "position": [
+                  0.08,
+                  0.7,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  0.8,
+                  1.5,
+                  0.8
+                ]
+              },
+              {
+                "id": "side",
+                "kind": "transform",
+                "input": "flower",
+                "position": [
+                  -0.2,
+                  0.55,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  0.75,
+                  1.2,
+                  0.75
+                ]
+              },
+              {
+                "id": "blooms",
+                "kind": "compose",
+                "inputs": [
+                  "top",
+                  "side"
+                ]
+              },
+              {
+                "id": "lavender-purple",
+                "kind": "material",
+                "input": "blooms",
+                "color": "#a48bc6",
+                "roughness": 0.65,
+                "metalness": 0
+              },
+              {
+                "id": "lavender-plant",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "stems",
+                  "lavender-purple"
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "8ecd59bddc2204b61799fffa34d056d6256b5f21b19c985bac7c4198d66c43e7",
+          "bytes": 39464,
+          "bounds": {
+            "min": [
+              -0.29000000000000004,
+              0.019999999552965164,
+              -0.096
+            ],
+            "max": [
+              0.176,
+              0.8799999999999999,
+              0.096
+            ]
+          },
+          "createdAt": "2026-12-13T22:52:18.495Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "gull",
+      "label": "Gull — waiting for sea mint tea",
+      "position": [
+        1.65,
+        0,
+        0.6
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#f2ebd9",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gull-figure",
+            "nodes": [
+              {
+                "id": "sphere",
+                "kind": "sphere",
+                "radius": 1,
+                "segments": 24
+              },
+              {
+                "id": "body",
+                "kind": "transform",
+                "input": "sphere",
+                "position": [
+                  0,
+                  0.43,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  0.3,
+                  0.29,
+                  0.36
+                ]
+              },
+              {
+                "id": "head",
+                "kind": "transform",
+                "input": "sphere",
+                "position": [
+                  0,
+                  0.77,
+                  0.1
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  0.22,
+                  0.22,
+                  0.22
+                ]
+              },
+              {
+                "id": "white-shape",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "body",
+                  "head"
+                ]
+              },
+              {
+                "id": "feathers",
+                "kind": "material",
+                "input": "white-shape",
+                "color": "#f3eedf",
+                "roughness": 0.8,
+                "metalness": 0
+              },
+              {
+                "id": "beak",
+                "kind": "extrude",
+                "profile": [
+                  [
+                    -0.09,
+                    0.74
+                  ],
+                  [
+                    0.09,
+                    0.74
+                  ],
+                  [
+                    0,
+                    0.65
+                  ]
+                ],
+                "depth": 0.28
+              },
+              {
+                "id": "beak-placed",
+                "kind": "transform",
+                "input": "beak",
+                "position": [
+                  0,
+                  0,
+                  0.31
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "bill",
+                "kind": "material",
+                "input": "beak-placed",
+                "color": "#e2ad50",
+                "roughness": 0.55,
+                "metalness": 0
+              },
+              {
+                "id": "leg",
+                "kind": "box",
+                "size": [
+                  0.07,
+                  0.22,
+                  0.16
+                ]
+              },
+              {
+                "id": "feet",
+                "kind": "instances",
+                "input": "leg",
+                "transforms": [
+                  {
+                    "position": [
+                      -0.12,
+                      0.11,
+                      0.06
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  {
+                    "position": [
+                      0.12,
+                      0.11,
+                      0.06
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "gold-feet",
+                "kind": "material",
+                "input": "feet",
+                "color": "#e2ad50",
+                "roughness": 0.65,
+                "metalness": 0
+              },
+              {
+                "id": "eye",
+                "kind": "sphere",
+                "radius": 0.035,
+                "segments": 12
+              },
+              {
+                "id": "eyes",
+                "kind": "instances",
+                "input": "eye",
+                "transforms": [
+                  {
+                    "position": [
+                      -0.11,
+                      0.81,
+                      0.285
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  {
+                    "position": [
+                      0.11,
+                      0.81,
+                      0.285
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "black-eyes",
+                "kind": "material",
+                "input": "eyes",
+                "color": "#263e44",
+                "roughness": 0.2,
+                "metalness": 0
+              },
+              {
+                "id": "gull-figure",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "feathers",
+                  "bill",
+                  "gold-feet",
+                  "black-eyes"
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "e4fe38aa03711ef16fefe88da2d5496ad2b40e28506cc989661d8980d9dc5cdc",
+          "bytes": 68036,
+          "bounds": {
+            "min": [
+              -0.3,
+              0,
+              -0.36
+            ],
+            "max": [
+              0.3,
+              0.99,
+              0.45
+            ]
+          },
+          "createdAt": "2026-12-13T22:52:22.870Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "crab",
+      "label": "Crab — waiting for sea lavender tea",
+      "position": [
+        1.7,
+        0,
+        -1.25
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#d97d63",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "crab-figure",
+            "nodes": [
+              {
+                "id": "sphere",
+                "kind": "sphere",
+                "radius": 1,
+                "segments": 24
+              },
+              {
+                "id": "shell",
+                "kind": "transform",
+                "input": "sphere",
+                "position": [
+                  0,
+                  0.28,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  0.37,
+                  0.2,
+                  0.27
+                ]
+              },
+              {
+                "id": "left-arm",
+                "kind": "tube",
+                "path": [
+                  [
+                    -0.24,
+                    0.28,
+                    0
+                  ],
+                  [
+                    -0.47,
+                    0.32,
+                    0.09
+                  ],
+                  [
+                    -0.5,
+                    0.49,
+                    0.14
+                  ]
+                ],
+                "radius": 0.06,
+                "segments": 12
+              },
+              {
+                "id": "right-arm",
+                "kind": "mirror",
+                "input": "left-arm",
+                "normal": [
+                  1,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "claw",
+                "kind": "transform",
+                "input": "sphere",
+                "position": [
+                  -0.5,
+                  0.52,
+                  0.14
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0.3
+                ],
+                "scale": [
+                  0.14,
+                  0.17,
+                  0.1
+                ]
+              },
+              {
+                "id": "claw-right",
+                "kind": "mirror",
+                "input": "claw",
+                "normal": [
+                  1,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "leg",
+                "kind": "tube",
+                "path": [
+                  [
+                    0.25,
+                    0.25,
+                    0
+                  ],
+                  [
+                    0.46,
+                    0.15,
+                    0
+                  ],
+                  [
+                    0.49,
+                    0.03,
+                    0
+                  ]
+                ],
+                "radius": 0.04,
+                "segments": 10
+              },
+              {
+                "id": "legs-right",
+                "kind": "linear-array",
+                "input": "leg",
+                "count": 3,
+                "offset": [
+                  0,
+                  0,
+                  -0.15
+                ]
+              },
+              {
+                "id": "legs-left",
+                "kind": "mirror",
+                "input": "legs-right",
+                "normal": [
+                  1,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "coral-body",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "shell",
+                  "left-arm",
+                  "right-arm",
+                  "claw",
+                  "claw-right",
+                  "legs-right",
+                  "legs-left"
+                ]
+              },
+              {
+                "id": "coral",
+                "kind": "material",
+                "input": "coral-body",
+                "color": "#d97d63",
+                "roughness": 0.45,
+                "metalness": 0
+              },
+              {
+                "id": "eye-stalk",
+                "kind": "tube",
+                "path": [
+                  [
+                    -0.13,
+                    0.39,
+                    0.12
+                  ],
+                  [
+                    -0.14,
+                    0.57,
+                    0.14
+                  ]
+                ],
+                "radius": 0.035,
+                "segments": 12
+              },
+              {
+                "id": "other-stalk",
+                "kind": "mirror",
+                "input": "eye-stalk",
+                "normal": [
+                  1,
+                  0,
+                  0
+                ]
+              },
+              {
+                "id": "eye",
+                "kind": "sphere",
+                "radius": 0.06,
+                "segments": 12
+              },
+              {
+                "id": "eyes",
+                "kind": "instances",
+                "input": "eye",
+                "transforms": [
+                  {
+                    "position": [
+                      -0.14,
+                      0.57,
+                      0.14
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  },
+                  {
+                    "position": [
+                      0.14,
+                      0.57,
+                      0.14
+                    ],
+                    "rotation": [
+                      0,
+                      0,
+                      0
+                    ],
+                    "scale": [
+                      1,
+                      1,
+                      1
+                    ]
+                  }
+                ]
+              },
+              {
+                "id": "dark-eyes",
+                "kind": "material",
+                "input": "eyes",
+                "color": "#263e44",
+                "roughness": 0.2,
+                "metalness": 0
+              },
+              {
+                "id": "crab-figure",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "coral",
+                  "eye-stalk",
+                  "other-stalk",
+                  "dark-eyes"
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "2ec6b48f2528cd3313cfdf9f60afb46deafbb75344fb19efd743e5b35c9843c5",
+          "bytes": 150568,
+          "bounds": {
+            "min": [
+              -0.6421924500784046,
+              0.020773395895957947,
+              -0.3399999991059303
+            ],
+            "max": [
+              0.6421924500784046,
+              0.6875813879767896,
+              0.27
+            ]
+          },
+          "createdAt": "2026-12-13T22:52:27.566Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "pool",
+      "label": "Shallow sea-herb tidepool",
+      "position": [
+        -2.25,
+        0.015,
+        -0.45
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#479289",
+      "materialRole": "secondary",
+      "surface": {
+        "id": "shallow-lagoon-ripples",
+        "repeatMeters": 1.25,
+        "projection": "xz"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "pool-shape",
+            "nodes": [
+              {
+                "id": "water",
+                "kind": "cylinder",
+                "radius": 1,
+                "depth": 0.035,
+                "axis": "y",
+                "segments": 48
+              },
+              {
+                "id": "pool-shape",
+                "kind": "transform",
+                "input": "water",
+                "position": [
+                  0,
+                  0,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  0.9,
+                  1,
+                  1.6
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "665f735a89dc24437ba8c61ed3f995f59f40efe376d0dfd502af1b2e03eeced7",
+          "bytes": 16660,
+          "bounds": {
+            "min": [
+              -0.9,
+              -0.0175,
+              -1.6
+            ],
+            "max": [
+              0.9,
+              0.0175,
+              1.6
+            ]
+          },
+          "createdAt": "2026-12-13T22:52:08.545Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "stove-fire",
+      "label": "Warm stove fire window",
+      "position": [
+        0,
+        0.18,
+        0.275
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "rotation": [
+        0,
+        0,
+        0
+      ],
+      "color": "#ffbc65",
+      "geometry": {
+        "kind": "decal",
+        "detail": "refined",
+        "targetId": "stove",
+        "shape": "rectangle",
+        "width": 0.26,
+        "height": 0.12
+      },
+      "stage": "ready"
+    }
+  ],
+  "environment": {
+    "sky": "#dceee9",
+    "ground": "#dccca8",
+    "water": "#479289",
+    "artDirection": {
+      "palette": {
+        "primary": "#578b78",
+        "secondary": "#479289",
+        "accent": "#a48bc6",
+        "neutral": "#dccca8",
+        "hazard": "#d97d63",
+        "goal": "#e2ad50"
+      },
+      "lighting": {
+        "keyColor": "#fff0d5",
+        "keyIntensity": 1.25,
+        "ambient": 0.8,
+        "horizon": "#dceee9"
+      },
+      "camera": "showcase",
+      "feedback": {
+        "score": {
+          "color": "#e2ad50",
+          "tone": "chime"
+        },
+        "win": {
+          "color": "#529e79",
+          "tone": "success"
+        }
+      }
+    }
+  },
+  "game": {
+    "instructions": "Tap sea mint, then the stove. Wait 3s; tap Gull to serve. Tap stove again to improve it between waves. Tap purple sea lavender, then stove. Wait 1s; tap Crab to serve. Gold means ready! Restart to run the stall again.",
+    "spawn": [
+      0,
+      0.42,
+      3
+    ],
+    "variables": [
+      {
+        "name": "stage",
+        "initial": 0
+      },
+      {
+        "name": "herbs",
+        "initial": 0
+      },
+      {
+        "name": "teas",
+        "initial": 0
+      },
+      {
+        "name": "stoveLevel",
+        "initial": 1
+      }
+    ],
+    "rules": [
+      {
+        "id": "open-stall",
+        "trigger": {
+          "type": "start"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "set_visibility",
+            "entityId": "lavender",
+            "visible": false
+          },
+          {
+            "type": "set_visibility",
+            "entityId": "crab",
+            "visible": false
+          }
+        ]
+      },
+      {
+        "id": "gather-mint",
+        "trigger": {
+          "type": "click",
+          "entityId": "mint"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "stage"
+            },
+            "comparison": "eq",
+            "value": 0
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "stage",
+            "value": 1
+          },
+          {
+            "type": "add_variable",
+            "name": "herbs",
+            "amount": 1
+          },
+          {
+            "type": "add_score",
+            "amount": 1
+          },
+          {
+            "type": "set_visibility",
+            "entityId": "mint",
+            "visible": false
+          }
+        ]
+      },
+      {
+        "id": "brew-mint",
+        "trigger": {
+          "type": "click",
+          "entityId": "stove"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "stage"
+            },
+            "comparison": "eq",
+            "value": 1
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "stage",
+            "value": 2
+          },
+          {
+            "type": "set_color",
+            "entityId": "stove",
+            "color": "#e19b66"
+          },
+          {
+            "type": "start_countdown",
+            "name": "mintBrew",
+            "seconds": 3
+          }
+        ]
+      },
+      {
+        "id": "mint-ready",
+        "trigger": {
+          "type": "countdown",
+          "name": "mintBrew"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "stage",
+            "value": 3
+          },
+          {
+            "type": "set_color",
+            "entityId": "stove",
+            "color": "#e2ad50"
+          },
+          {
+            "type": "set_color",
+            "entityId": "gull",
+            "color": "#e2ad50"
+          }
+        ]
+      },
+      {
+        "id": "serve-gull",
+        "trigger": {
+          "type": "click",
+          "entityId": "gull"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "stage"
+            },
+            "comparison": "eq",
+            "value": 3
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "stage",
+            "value": 4
+          },
+          {
+            "type": "add_variable",
+            "name": "teas",
+            "amount": 1
+          },
+          {
+            "type": "add_score",
+            "amount": 5
+          },
+          {
+            "type": "set_color",
+            "entityId": "gull",
+            "color": "#529e79"
+          },
+          {
+            "type": "set_color",
+            "entityId": "stove",
+            "color": "#a48bc6"
+          }
+        ]
+      },
+      {
+        "id": "improve-stove",
+        "trigger": {
+          "type": "click",
+          "entityId": "stove"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "stage"
+            },
+            "comparison": "eq",
+            "value": 4
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "stage",
+            "value": 5
+          },
+          {
+            "type": "set_variable",
+            "name": "stoveLevel",
+            "value": 2
+          },
+          {
+            "type": "set_color",
+            "entityId": "stove",
+            "color": "#479289"
+          },
+          {
+            "type": "set_visibility",
+            "entityId": "crab",
+            "visible": true
+          },
+          {
+            "type": "set_visibility",
+            "entityId": "lavender",
+            "visible": true
+          },
+          {
+            "type": "add_score",
+            "amount": 2
+          },
+          {
+            "type": "animate_transform",
+            "entityId": "stove",
+            "channel": "scale",
+            "mode": "once",
+            "keyframes": [
+              {
+                "seconds": 0,
+                "value": [
+                  1,
+                  1,
+                  1
+                ],
+                "easing": "ease-in-out"
+              },
+              {
+                "seconds": 0.4,
+                "value": [
+                  1.15,
+                  1,
+                  1.15
+                ],
+                "easing": "linear"
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "gather-lavender",
+        "trigger": {
+          "type": "click",
+          "entityId": "lavender"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "stage"
+            },
+            "comparison": "eq",
+            "value": 5
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "stage",
+            "value": 6
+          },
+          {
+            "type": "add_variable",
+            "name": "herbs",
+            "amount": 1
+          },
+          {
+            "type": "add_score",
+            "amount": 1
+          },
+          {
+            "type": "set_visibility",
+            "entityId": "lavender",
+            "visible": false
+          }
+        ]
+      },
+      {
+        "id": "brew-lavender",
+        "trigger": {
+          "type": "click",
+          "entityId": "stove"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "stage"
+            },
+            "comparison": "eq",
+            "value": 6
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "stage",
+            "value": 7
+          },
+          {
+            "type": "set_color",
+            "entityId": "stove",
+            "color": "#a48bc6"
+          },
+          {
+            "type": "start_countdown",
+            "name": "lavenderBrew",
+            "seconds": 1
+          }
+        ]
+      },
+      {
+        "id": "lavender-ready",
+        "trigger": {
+          "type": "countdown",
+          "name": "lavenderBrew"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "stage",
+            "value": 8
+          },
+          {
+            "type": "set_color",
+            "entityId": "stove",
+            "color": "#e2ad50"
+          },
+          {
+            "type": "set_color",
+            "entityId": "crab",
+            "color": "#e2ad50"
+          }
+        ]
+      },
+      {
+        "id": "serve-crab",
+        "trigger": {
+          "type": "click",
+          "entityId": "crab"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "stage"
+            },
+            "comparison": "eq",
+            "value": 8
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "stage",
+            "value": 9
+          },
+          {
+            "type": "add_variable",
+            "name": "teas",
+            "amount": 1
+          },
+          {
+            "type": "add_score",
+            "amount": 5
+          },
+          {
+            "type": "set_color",
+            "entityId": "crab",
+            "color": "#529e79"
+          },
+          {
+            "type": "win"
+          }
+        ]
+      }
+    ]
+  },
+  "authoring": {
+    "plan": {
+      "type": "authoring_plan",
+      "version": 1,
+      "intent": "game",
+      "design": {
+        "purpose": "Run a tiny tidepool tea stall through two visitor waves.",
+        "style": "Sea-glass ceramics, warm sand and a little canvas shade.",
+        "parts": [
+          "Canopy and low tea table",
+          "Upgradeable stove and kettle",
+          "Sea mint and sea lavender",
+          "Gull visitor and crab visitor",
+          "Shallow decorative tidepool"
+        ],
+        "controls": [
+          "Click or tap herbs to gather",
+          "Click or tap stove to brew or improve",
+          "Click or tap the waiting visitor to serve"
+        ],
+        "objective": "Serve mint tea to Gull, improve the stove, then serve lavender tea to Crab.",
+        "constraints": [
+          "First brew takes 3 seconds; improved stove takes 1 second.",
+          "Second wave begins only after the stove is improved."
+        ]
+      },
+      "requirements": [
+        {
+          "id": "stall-ready",
+          "kind": "ready-entities",
+          "targets": [
+            "canopy",
+            "table",
+            "stove",
+            "mint",
+            "lavender",
+            "gull",
+            "crab",
+            "pool"
+          ]
+        },
+        {
+          "id": "coastal-character",
+          "kind": "visual",
+          "summary": "A tiny shaded tea stall beside a tidepool, with recognizable gull and crab visitors."
+        },
+        {
+          "id": "tea-service",
+          "kind": "gameplay",
+          "summary": "Gather, brew, serve Gull, upgrade between waves, then brew and serve Crab."
+        }
+      ],
+      "steps": [
+        {
+          "id": "build-stall",
+          "summary": "Build the stall, herbs, pool and two distinct visitors.",
+          "targets": [
+            "canopy",
+            "table",
+            "stove",
+            "mint",
+            "lavender",
+            "gull",
+            "crab",
+            "pool"
+          ],
+          "dependsOn": [],
+          "requirements": [
+            "stall-ready",
+            "coastal-character"
+          ]
+        },
+        {
+          "id": "service",
+          "summary": "Add ordered tea service, timed brewing and the stove improvement.",
+          "targets": [
+            "stove",
+            "mint",
+            "lavender",
+            "gull",
+            "crab"
+          ],
+          "dependsOn": [
+            "build-stall"
+          ],
+          "requirements": [
+            "tea-service"
+          ]
+        }
+      ]
+    },
+    "progress": {
+      "projectId": "78757383-d827-496c-af6c-28067b3bce68",
+      "revision": 22,
+      "status": "partial",
+      "results": [
+        {
+          "requirementId": "stall-ready",
+          "status": "verified",
+          "observed": {
+            "count": 8
+          }
+        },
+        {
+          "requirementId": "coastal-character",
+          "status": "unverified"
+        },
+        {
+          "requirementId": "tea-service",
+          "status": "verified"
+        }
+      ]
+    }
+  },
+  "messages": [
+    {
+      "role": "user",
+      "text": "Create a tiny tidepool tea stall. Gather sea herbs, brew two teas for distinct visitors, and improve the stove between waves."
+    },
+    {
+      "role": "assistant",
+      "text": "Scene updated. Checking the build requirements."
+    },
+    {
+      "role": "assistant",
+      "text": "Game saved. Verified controls, win, score, game progress, countdown timing, input-driven win, second round, and round still in progress."
+    },
+    {
+      "role": "assistant",
+      "text": "Scene saved. Still to verify “A tiny shaded tea stall beside a tidepool, with…”."
+    }
+  ]
+}
