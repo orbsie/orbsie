@@ -109,7 +109,10 @@ export function globeScale(progress: number) {
 
 export type Quaternion = readonly [number, number, number, number];
 
-/** The landing globe's art radius (ORB_PLANET_RADIUS, which imports this). */
+/**
+ * The landing globe's art radius. Equal to ORB_PLANET_RADIUS, which lives in
+ * landing-orb-presentation (a module that imports this one).
+ */
 export const PARCEL_PLANET_RADIUS = 3;
 // The planet holds its authored landing pose through the opening ease, whose
 // framing budgets only the idle roll, then turns the parcel to its top.

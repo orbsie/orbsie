@@ -3,6 +3,7 @@ import { describe, expect, it } from "vitest";
 import {
   applyLandingOrbCamera,
   landingOrbOpacity,
+  ORB_PLANET_RADIUS,
 } from "../src/lib/landing-orb-presentation";
 import {
   createParcelArrival,
@@ -350,6 +351,6 @@ describe("parcel descent pose", () => {
       1 + 0.05 * Math.sin(0.18),
       9,
     );
-    expect(PARCEL_PLANET_RADIUS).toBe(3);
+    expect(PARCEL_PLANET_RADIUS).toBe(ORB_PLANET_RADIUS);
   });
 });

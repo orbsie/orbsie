@@ -10,14 +10,19 @@
  * Optional environment:
  *   ORBSIE_DESCENT_GPU=native         use the host GPU instead of SwiftShader
  *   ORBSIE_DESCENT_CAPTURE_ONLY=1     capture frames without geometry checks
- *   ORBSIE_DESCENT_BASELINE=DIRECTORY compare each frame with a baseline run
- *   ORBSIE_DESCENT_THEMES, ORBSIE_DESCENT_RENDERERS, ORBSIE_DESCENT_VIEWPORTS
- *     comma-separated subsets of the default matrix
+ *   ORBSIE_DESCENT_BASELINE=DIRECTORY compare each canvas capture with the
+ *                                     same frame of an earlier run
+ *   ORBSIE_DESCENT_THEMES             comma-separated theme ids (default: fern
+ *                                     archipelago, ringed gas giant, geode)
+ *   ORBSIE_DESCENT_RENDERERS, ORBSIE_DESCENT_VIEWPORTS
+ *     comma-separated subsets of webgl,software and desktop,phone
  *   ORBSIE_DESCENT_PROGRESS           comma-separated progress values
  *   ORBSIE_DESCENT_DEBUG=1            also save the comparison layers
  *
  * The generation route is a local stream of fixture seed reservations that
  * stays open, so every frame shows seed orbs and no provider is called.
+ * Each frame is saved twice: the whole page, and the scene canvas alone in
+ * canvas/, which the stability, baseline and layer checks compare.
  */
 import assert from "node:assert/strict";
 import { createServer } from "node:http";

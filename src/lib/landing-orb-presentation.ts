@@ -260,8 +260,10 @@ export function applyLandingOrbCamera(
     // turn, never edge-on.
     const sight = sightScratch
       .copy(OPENING_SIGHT)
-      .lerp(view.divideScalar(viewLength), parcelPlanetTurn(progress))
-      .normalize();
+      .lerp(view.divideScalar(viewLength), parcelPlanetTurn(progress));
+    // Only a destination looking straight back along +Z could cancel out.
+    if (sight.lengthSq() < 1e-12) sight.set(0, 1, 0);
+    sight.normalize();
     const settle = smoothTransition(progress, 0, 1);
     const approach = MathUtils.lerp(opening.distance, original, ease);
     // At rest the camera is on +Z at the opening distance from the planet
