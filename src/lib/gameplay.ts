@@ -41,6 +41,39 @@ export type GridPlayerState = {
   heldDirection?: GridDirection;
 };
 
+/**
+ * Interactive-only jump timing. Live play passes it; verification (level
+ * connectivity, the authoring playtest, traversal witnesses and review
+ * observations) never does, so a verified route never depends on it.
+ */
+export type JumpForgiveness = {
+  /** Seconds after walking off a support in which a jump still launches. */
+  coyoteTime: number;
+  /** Seconds an airborne jump press waits for the next support. */
+  jumpBuffer: number;
+};
+
+/** Timers carried between interactive frames. */
+export type JumpForgivenessState = {
+  /** Coyote seconds left; refilled whenever a step ends supported. */
+  coyote: number;
+  /** Seconds left on a jump pressed in the air. */
+  buffer: number;
+  /** Jump input of the previous step, so only a new press is buffered. */
+  held: boolean;
+};
+
+export type GameplayStepOptions = {
+  jumpForgiveness?: JumpForgiveness;
+};
+
+export const INTERACTIVE_JUMP_FORGIVENESS: Readonly<JumpForgiveness> =
+  Object.freeze({ coyoteTime: 0.1, jumpBuffer: 0.12 });
+
+/** Step options for a person playing: the editor and the standalone player. */
+export const INTERACTIVE_GAMEPLAY_OPTIONS: Readonly<GameplayStepOptions> =
+  Object.freeze({ jumpForgiveness: INTERACTIVE_JUMP_FORGIVENESS });
+
 export type PlayerState = {
   position: Vec3;
   velocityY: number;
@@ -50,6 +83,8 @@ export type PlayerState = {
   supportMatrix?: number[];
   grid?: GridPlayerState;
   planet?: PlanetPlayerState;
+  /** Present only while stepping with jump forgiveness. */
+  jumpForgiveness?: JumpForgivenessState;
 };
 
 export type PlayerInput = {
@@ -165,6 +200,58 @@ export function movingEntityPosition(entity: Entity, time: number): Vec3 {
       (entity.behavior.amplitude ?? 0.5);
   }
   return position;
+}
+
+/** Forgiveness time within float noise of zero counts as spent. */
+const FORGIVENESS_EPSILON = 1e-6;
+
+/**
+ * Which forgiving launches this step allows. Neither ever replaces a strict
+ * jump: coyote time applies only off support, a buffer only on support.
+ */
+function jumpForgivenessFrame(
+  forgiveness: JumpForgiveness | undefined,
+  timers: JumpForgivenessState | undefined,
+  input: PlayerInput,
+  verticalVelocity: number,
+  dt: number,
+) {
+  if (!forgiveness || !(dt > 0)) return undefined;
+  return {
+    // Only after walking or being carried off a support: a jump or a spring
+    // spends the coyote time, and a rising player is never relaunched.
+    coyote:
+      input.jump &&
+      verticalVelocity <= 0 &&
+      (timers?.coyote ?? 0) > FORGIVENESS_EPSILON,
+    buffered: (timers?.buffer ?? 0) > FORGIVENESS_EPSILON,
+  };
+}
+
+function nextJumpForgiveness(
+  forgiveness: JumpForgiveness,
+  timers: JumpForgivenessState | undefined,
+  jumpDown: boolean,
+  dt: number,
+  launched: boolean,
+  supported: boolean,
+): JumpForgivenessState {
+  const previous = timers ?? { coyote: 0, buffer: 0, held: false };
+  if (!(dt > 0)) return { ...previous };
+  // Only a new press is buffered. A held jump keeps today's behaviour: it
+  // launches again on each landing through the strict path.
+  const pressed = jumpDown && !previous.held;
+  return {
+    coyote: launched
+      ? 0
+      : supported
+        ? forgiveness.coyoteTime
+        : Math.max(0, previous.coyote - dt),
+    buffer: launched
+      ? 0
+      : Math.max(0, (pressed ? forgiveness.jumpBuffer : previous.buffer) - dt),
+    held: jumpDown,
+  };
 }
 
 export function isTextEntryTarget(target: EventTarget | null) {
@@ -1039,6 +1126,7 @@ function stepPlanetGameplay(
   collisionTargets: ReadonlySet<string> | undefined,
   worldMatrices: ReadonlyMap<string, Matrix4> | undefined,
   controller: PlanetPlayerController,
+  options: GameplayStepOptions | undefined,
 ): GameplayStep {
   const dt = Math.min(Math.max(delta, 0), 0.04);
   const center = new Vector3(...controller.center);
@@ -1091,7 +1179,18 @@ function stepPlanetGameplay(
     (radius <= floor + 1e-7 && radialVelocity <= 0) ||
     (support !== undefined &&
       planetCapsuleTouches(support, radialPose(radius - 0.002)));
-  const jumped = dt > 0 && input.jump && grounded;
+  const forgiveness = options?.jumpForgiveness;
+  const forgivenessTimers = forgiveness ? state.jumpForgiveness : undefined;
+  const forgiven = jumpForgivenessFrame(
+    forgiveness,
+    forgivenessTimers,
+    input,
+    radialVelocity,
+    dt,
+  );
+  const jumped =
+    (dt > 0 && (input.jump || Boolean(forgiven?.buffered)) && grounded) ||
+    Boolean(forgiven?.coyote);
   radialVelocity = Math.max(
     -MAX_PLANET_RADIAL_SPEED,
     (jumped ? JUMP_SPEED : radialVelocity) - GRAVITY * dt,
@@ -1178,6 +1277,18 @@ function stepPlanetGameplay(
     collected: [...collected],
     contacts: [...contacts],
     ...(jumped ? { jumped: true } : {}),
+    ...(forgiveness
+      ? {
+          jumpForgiveness: nextJumpForgiveness(
+            forgiveness,
+            forgivenessTimers,
+            input.jump,
+            dt,
+            jumped,
+            onSurface || standingOn !== undefined,
+          ),
+        }
+      : {}),
     won: touchingPortal && collect.every(({ id }) => collected.has(id)),
   };
 }
@@ -1194,6 +1305,8 @@ export function stepGameplay(
   collisionTargets?: ReadonlySet<string>,
   worldMatrices?: ReadonlyMap<string, Matrix4>,
   controller?: PlayerController,
+  /** Interactive play only; verification steps the strict rules. */
+  options?: GameplayStepOptions,
 ): GameplayStep {
   if (controller?.type === "planet")
     return stepPlanetGameplay(
@@ -1206,6 +1319,7 @@ export function stepGameplay(
       collisionTargets,
       worldMatrices,
       controller,
+      options,
     );
   if (controller?.type === "grid")
     return stepGridGameplay(
@@ -1303,10 +1417,21 @@ export function stepGameplay(
     position[2] += (input.z / magnitude) * MOVE_SPEED * dt;
   }
 
+  const forgiveness = options?.jumpForgiveness;
+  const forgivenessTimers = forgiveness ? state.jumpForgiveness : undefined;
+  const forgiven = jumpForgivenessFrame(
+    forgiveness,
+    forgivenessTimers,
+    input,
+    state.velocityY,
+    dt,
+  );
+  const jumpRequested = input.jump || Boolean(forgiven?.buffered);
   const jumpForSweep = Boolean(
-    input.jump &&
-    ((support && supportedBeforeDisplacement) ||
-      position[1] <= GROUND_CENTER_Y + GROUND_SUPPORT_TOLERANCE),
+    (jumpRequested &&
+      ((support && supportedBeforeDisplacement) ||
+        position[1] <= GROUND_CENTER_Y + GROUND_SUPPORT_TOLERANCE)) ||
+    forgiven?.coyote,
   );
   let sweepVelocityY = jumpForSweep ? JUMP_SPEED : state.velocityY;
   sweepVelocityY -= GRAVITY * dt;
@@ -1345,7 +1470,9 @@ export function stepGameplay(
     supportedAfterDisplacement ||
     (supportRamp && supportedBeforeDisplacement) ||
     position[1] <= GROUND_CENTER_Y + GROUND_SUPPORT_TOLERANCE;
-  const jumped = input.jump && wasSupported;
+  // A coyote jump starts from the air: like any jump after leaving a moving
+  // support, it keeps no platform motion beyond the carry already applied.
+  const jumped = (jumpRequested && wasSupported) || Boolean(forgiven?.coyote);
   if (jumped) {
     velocityY = JUMP_SPEED;
     groundedOn = undefined;
@@ -1356,12 +1483,7 @@ export function stepGameplay(
   if (!jumped && supportRamp && supportedBeforeDisplacement) {
     const path = supportRamp.surface?.trace(walkStart, position);
     if (path) position[1] = path.exitHeight + PLAYER_HALF_HEIGHT;
-  } else if (
-    supportedAfterDisplacement &&
-    supportPose &&
-    support &&
-    !input.jump
-  ) {
+  } else if (supportedAfterDisplacement && supportPose && support && !jumped) {
     position[1] = platformTop(
       support,
       time,
@@ -1451,7 +1573,9 @@ export function stepGameplay(
       bounce = platform.bounce;
     }
   }
+  let supportedAtEnd = false;
   if (floorIsRamp || position[1] <= floor) {
+    supportedAtEnd = !bounce;
     position[1] = floor;
     velocityY = bounce ? JUMP_SPEED * 1.18 : 0;
     groundedOn = bounce ? undefined : floorId;
@@ -1514,6 +1638,18 @@ export function stepGameplay(
     ...(floorId ? { platformContactId: floorId } : {}),
     ...(floorId && bounce ? { bounceContactId: floorId } : {}),
     ...(jumped ? { jumped: true as const } : {}),
+    ...(forgiveness
+      ? {
+          jumpForgiveness: nextJumpForgiveness(
+            forgiveness,
+            forgivenessTimers,
+            input.jump,
+            dt,
+            jumped || bounce,
+            supportedAtEnd,
+          ),
+        }
+      : {}),
     won,
   };
 }

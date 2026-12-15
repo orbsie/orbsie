@@ -252,6 +252,7 @@ import {
 } from "@/lib/catalog-detail-selection";
 import { GENERATED_SURFACE_ATTRIBUTE } from "@/lib/generated-materials";
 import {
+  INTERACTIVE_GAMEPLAY_OPTIONS,
   clearGridPressBuffer,
   isTextEntryTarget,
   movingEntityPosition,
@@ -260,7 +261,16 @@ import {
   settledGameplayFrame,
   stepGameplay,
   type PlayerState,
+  type Vec3,
 } from "@/lib/gameplay";
+import {
+  advanceAvatarSquash,
+  avatarSquashHeight,
+  avatarSquashWidth,
+  createAvatarSquash,
+  kickAvatarSquash,
+  resetAvatarSquash,
+} from "@/lib/avatar-squash";
 import {
   displayedGameplayRecipeMatchesCurrent,
   displayedGameplayRecipeScopeForProject,
@@ -3314,6 +3324,33 @@ function FormationProxy({
  */
 const MemoizedFormationProxy = memo(FormationProxy);
 
+/** The avatar capsule is 0.8 m tall and centred on the player position. */
+const AVATAR_CAPSULE_HALF_HEIGHT = 0.4;
+const AVATAR_BODY_POSITION: Vec3 = [0, 0, 0];
+const AVATAR_EYE_POSITION: Vec3 = [0, 0.12, 0.2];
+const AVATAR_GLOW_POSITION: Vec3 = [0, 0.5, 0];
+
+/**
+ * Squash one avatar part about the capsule's base, so the feet stay planted.
+ * Each part keeps the player group as its parent: browser verifiers read the
+ * capsule's parent as the player.
+ */
+function squashAvatarPart(
+  part: THREE.Object3D | null,
+  rest: Vec3,
+  width: number,
+  height: number,
+) {
+  if (!part) return;
+  part.scale.set(width, height, width);
+  part.position.set(
+    rest[0] * width,
+    (rest[1] + AVATAR_CAPSULE_HALF_HEIGHT) * height -
+      AVATAR_CAPSULE_HALF_HEIGHT,
+    rest[2] * width,
+  );
+}
+
 function Player({
   session,
   resume,
@@ -3340,6 +3377,10 @@ function Player({
   const announcedReady = useRef(false);
   const generation = useRef(resume ? resume.generation : -1);
   const ref = useRef<THREE.Group>(null);
+  const bodyRef = useRef<THREE.Mesh>(null);
+  const eyeRef = useRef<THREE.Mesh>(null);
+  const glowRef = useRef<THREE.Mesh>(null);
+  const [squash] = useState(createAvatarSquash);
   const [initialPlayerState] = useState<PlayerState>(
     () =>
       resume?.player ?? {
@@ -3372,7 +3413,8 @@ function Player({
       velocityY: 0,
     };
     followStateRef.current = state.current;
-  }, [followStateRef, playing, projectId]);
+    resetAvatarSquash(squash);
+  }, [followStateRef, playing, projectId, squash]);
   useEffect(() => {
     const legacyPointerIds = new Map<string, number | string>();
     const key = (e: KeyboardEvent, down: boolean) => {
@@ -3508,6 +3550,7 @@ function Player({
         velocityY: 0,
       };
       followStateRef.current = state.current;
+      resetAvatarSquash(squash);
       if (checkpoint) s.set({ score: session.acceptedCollections });
       else if (!campaign?.paused)
         s.set({
@@ -3570,6 +3613,8 @@ function Player({
         )
       : undefined;
     const collected = useOrb.getState().score;
+    const gameplayDelta =
+      session.state && session.state.status !== "playing" ? 0 : dt;
     const result = stepPhysics
       ? stepGameplay(
           state.current,
@@ -3586,10 +3631,11 @@ function Player({
             .filter((entity): entity is Entity => entity !== null),
           collected,
           clock.elapsedTime,
-          session.state && session.state.status !== "playing" ? 0 : dt,
+          gameplayDelta,
           session.collisionTargets,
           worldMatrices,
           controller,
+          INTERACTIVE_GAMEPLAY_OPTIONS,
         )
       : settledGameplayFrame(state.current, collected);
     const facingX =
@@ -3600,6 +3646,8 @@ function Player({
       controller?.type === "grid"
         ? result.position[2] - state.current.position[2]
         : moveInput.z;
+    if (stepPhysics)
+      kickAvatarSquash(squash, state.current, result, gameplayDelta);
     state.current = result;
     followStateRef.current = result;
     if (stepPhysics) {
@@ -3738,18 +3786,39 @@ function Player({
       }
       ref.current.rotation.set(0, flatFacing.current, 0);
     }
+    advanceAvatarSquash(squash, delta);
+    const squashHeight = avatarSquashHeight(squash);
+    const squashWidth = avatarSquashWidth(squash);
+    squashAvatarPart(
+      bodyRef.current,
+      AVATAR_BODY_POSITION,
+      squashWidth,
+      squashHeight,
+    );
+    squashAvatarPart(
+      eyeRef.current,
+      AVATAR_EYE_POSITION,
+      squashWidth,
+      squashHeight,
+    );
+    squashAvatarPart(
+      glowRef.current,
+      AVATAR_GLOW_POSITION,
+      squashWidth,
+      squashHeight,
+    );
   }, -1);
   return (
     <group ref={ref}>
-      <mesh castShadow>
+      <mesh ref={bodyRef} castShadow>
         <capsuleGeometry args={[0.22, 0.36, 5, 10]} />
         <meshStandardMaterial color="#fff8db" roughness={0.7} />
       </mesh>
-      <mesh position={[0, 0.12, 0.2]}>
+      <mesh ref={eyeRef} position={AVATAR_EYE_POSITION}>
         <sphereGeometry args={[0.14, 12, 8]} />
         <meshStandardMaterial color="#3a665c" />
       </mesh>
-      <mesh position={[0, 0.5, 0]}>
+      <mesh ref={glowRef} position={AVATAR_GLOW_POSITION}>
         <sphereGeometry args={[0.08, 8, 8]} />
         <meshStandardMaterial
           color="#f1c071"
