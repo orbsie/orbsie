@@ -3615,6 +3615,9 @@ export async function generateCommands({
       } catch (error) {
         // Provider-side failures before the first accepted command produced
         // nothing for the visitor. Deadlines and model output never qualify.
+        const catalogBudgetRefused =
+          error instanceof SceneProtocolError &&
+          error.protocolSubreason === "catalog-tool-budget-unavailable";
         const providerFailedBeforeOutput =
           !streamSignal.aborted &&
           !lifecycleController.completionFailed() &&
@@ -3623,9 +3626,14 @@ export async function generateCommands({
           (error instanceof ProviderStreamError ||
             error instanceof GenerationProviderError ||
             providerTransportFailed ||
-            (error instanceof SceneProtocolError &&
-              error.protocolSubreason === "catalog-tool-budget-unavailable"));
-        await lifecycleController.fail(error, { providerFailedBeforeOutput });
+            catalogBudgetRefused);
+        // The legacy path also refunds a refused catalog lookup. An authoring
+        // run's lookups draw on its own reservation and output budget, which
+        // its own model calls used up, so that refusal keeps the prompt.
+        await lifecycleController.fail(error, {
+          providerFailedBeforeOutput:
+            providerFailedBeforeOutput && !catalogBudgetRefused,
+        });
         const aborted = streamSignal.aborted;
         const completionFailed = lifecycleController.completionFailed();
         const diagnostic = generationDiagnostic(error, count, finishReason);
