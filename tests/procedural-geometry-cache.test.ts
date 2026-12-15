@@ -2,17 +2,24 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import * as geometryModule from "../src/lib/geometry";
 import * as particleModule from "../src/lib/formation-particles";
-import { formationParticles } from "../src/lib/formation-particles";
+import {
+  formationParticles,
+  formationPointBudget,
+  formationWorldArea,
+} from "../src/lib/formation-particles";
 import {
   clearProceduralGeometryCache,
   instantiateProceduralGeometry,
   instantiateProceduralParticles,
+  prepareProceduralParticles,
+  prepareSeedPlaceholder,
   PROCEDURAL_GEOMETRY_CACHE_MAX_BYTES,
   PROCEDURAL_GEOMETRY_CACHE_MAX_ENTRIES,
   proceduralAppearance,
   proceduralGeometryCacheStats,
   proceduralGeometrySource,
 } from "../src/lib/procedural-geometry-cache";
+import type { FormationPreparationStep } from "../src/lib/formation-preparation";
 import { entitySchema, type Entity } from "../src/lib/protocol";
 
 function procedural(
@@ -275,5 +282,54 @@ describe("procedural geometry cache", () => {
     expect(
       instantiateProceduralParticles(shared, appearance, 256).userData,
     ).toEqual(sampled);
+  });
+});
+
+describe("preparing particles ahead of a formation", () => {
+  it("samples a budget once, so instancing it later samples nothing", () => {
+    const flower = procedural("flower", { kind: "flower" }, "#f2a7c3");
+    const source = proceduralGeometrySource(flower.geometry);
+    const sample = vi.spyOn(particleModule, "formationParticles");
+    prepareProceduralParticles(source, 1024);
+    prepareProceduralParticles(source, 1024);
+    expect(sample).toHaveBeenCalledTimes(1);
+    const particles = instantiateProceduralParticles(
+      source,
+      proceduralAppearance(flower.geometry, flower.color),
+      1024,
+    );
+    expect(sample).toHaveBeenCalledTimes(1);
+    expect(particles.getAttribute("position").count).toBe(1024);
+    particles.dispose();
+  });
+
+  it("prepares the seed placeholder one step at a time for everyday seed sizes", () => {
+    const build = vi.spyOn(geometryModule, "entityGeometry");
+    const sample = vi.spyOn(particleModule, "formationParticles");
+    const steps: string[] = [];
+    // Queued as a job: its first step builds, each later step samples.
+    let step: FormationPreparationStep | undefined = prepareSeedPlaceholder;
+    while (step) {
+      const builds = build.mock.calls.length;
+      const samples = sample.mock.calls.length;
+      step = step() ?? undefined;
+      steps.push(
+        `${build.mock.calls.length - builds}:${sample.mock.calls.length - samples}`,
+      );
+    }
+    // One build, then one sample per step.
+    expect(steps).toEqual(["1:0", "0:1", "0:1", "0:1"]);
+    const placeholder = proceduralGeometrySource(undefined);
+    const appearance = proceduralAppearance(undefined, "#ffffff");
+    for (const scale of [0.4, 0.6, 1, 1.25, 1.6, 1.8]) {
+      const particles = instantiateProceduralParticles(
+        placeholder,
+        appearance,
+        formationPointBudget(formationWorldArea(placeholder.area, scale)),
+      );
+      particles.dispose();
+    }
+    expect(sample).toHaveBeenCalledTimes(3);
+    expect(build).toHaveBeenCalledTimes(1);
   });
 });

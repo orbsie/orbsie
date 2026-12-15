@@ -204,6 +204,7 @@ import { validatedClientRunId } from "./generation-observability";
 import type { GenerationStreamFailureReason } from "./generation-observability";
 import { CHATGPT_STALE_CONNECTION_CODE } from "./chatgpt-connection-errors";
 import { beginAuthoringDraws } from "./authoring-progress";
+import { RECORD_APPLY_SLICE_MS, yieldToNextFrame } from "./main-thread-yield";
 import {
   evaluateAuthoringContract,
   outstandingAuthoringRequirements,
@@ -6097,8 +6098,15 @@ export const useOrb = create<State>((setState, getState) => ({
               });
               throw Error("The provider sent an oversized scene update.");
             }
+            // A buffered, resumed or replayed stream delivers its records at
+            // once: apply them in slices so frames and input keep up.
+            let sliceStartedAt = performance.now();
             for (const line of lines) {
               if (!line.trim()) continue;
+              if (performance.now() - sliceStartedAt >= RECORD_APPLY_SLICE_MS) {
+                await yieldToNextFrame();
+                sliceStartedAt = performance.now();
+              }
               let record: unknown;
               try {
                 record = JSON.parse(line);

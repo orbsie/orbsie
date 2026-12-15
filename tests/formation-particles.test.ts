@@ -10,6 +10,13 @@ import {
   sampleTexture,
   type FormationTextureSample,
 } from "../src/lib/formation-particles";
+import { fixtureEntities } from "../src/lib/fixtures";
+import { proceduralGeometrySource } from "../src/lib/procedural-geometry-cache";
+import { entitySchema } from "../src/lib/protocol";
+import {
+  referenceSurfaceArea,
+  referenceSurfaceParticles,
+} from "./fixtures/formation-particles-reference";
 
 function triangleGeometry(): THREE.BufferGeometry {
   const geometry = new THREE.BufferGeometry();
@@ -376,5 +383,223 @@ describe("area-sized formation bridges", () => {
     sampled.dispose();
     prepared.dispose();
     source.dispose();
+  });
+});
+
+describe("allocation-free surface sampling", () => {
+  const ATTRIBUTES = ["position", "color", "aFrom", "aFromColor", "normal"];
+  const bytes = (geometry: THREE.BufferGeometry, name: string) =>
+    Array.from(
+      new Uint8Array(
+        (geometry.getAttribute(name).array as Float32Array).buffer,
+      ),
+    );
+  const expectSameAsReference = (
+    geometry: THREE.BufferGeometry,
+    count: number,
+    texture?: FormationTextureSample,
+  ) => {
+    const reference = referenceSurfaceParticles(geometry, count, texture);
+    const sampled = formationParticles(geometry, count, texture);
+    if (!reference) {
+      expect(sampled.getAttribute("position").count).toBe(0);
+      return;
+    }
+    for (const name of ATTRIBUTES)
+      expect(bytes(sampled, name), name).toEqual(bytes(reference, name));
+    expect(formationSurfaceArea(geometry)).toBe(referenceSurfaceArea(geometry));
+    reference.dispose();
+    sampled.dispose();
+  };
+
+  /** A small indexed fan with every optional attribute. */
+  function fan(): THREE.BufferGeometry {
+    const geometry = new THREE.BufferGeometry();
+    const positions: number[] = [0, 0, 0];
+    for (let index = 0; index < 8; index++) {
+      const angle = (index / 8) * Math.PI * 2;
+      positions.push(Math.cos(angle), 0.3 * Math.sin(index), Math.sin(angle));
+    }
+    const count = positions.length / 3;
+    const values = (seed: number, size = 3) =>
+      Array.from(
+        { length: count * size },
+        (_, index) => ((index * 7919 + seed * 104729) % 1000) / 997,
+      );
+    geometry.setAttribute(
+      "position",
+      new THREE.Float32BufferAttribute(positions, 3),
+    );
+    geometry.setAttribute(
+      "color",
+      new THREE.Float32BufferAttribute(values(1), 3),
+    );
+    geometry.setAttribute(
+      "uv",
+      new THREE.Float32BufferAttribute(values(2, 2), 2),
+    );
+    geometry.setAttribute(
+      "aFrom",
+      new THREE.Float32BufferAttribute(values(3), 3),
+    );
+    geometry.setAttribute(
+      "aFromColor",
+      new THREE.Float32BufferAttribute(values(4), 3),
+    );
+    geometry.setAttribute(
+      "normal",
+      new THREE.Float32BufferAttribute(
+        values(5).map((value) => value - 0.5),
+        3,
+      ),
+    );
+    const index: number[] = [];
+    for (let corner = 1; corner <= 8; corner++)
+      index.push(0, corner, (corner % 8) + 1);
+    geometry.setIndex(index);
+    return geometry;
+  }
+
+  it("matches the per-triangle sampler bit for bit on every procedural shape", () => {
+    const recipes: unknown[] = fixtureEntities().map(
+      ({ geometry }) => geometry,
+    );
+    for (const kind of [
+      "tree",
+      "mushroom",
+      "platform",
+      "arch",
+      "crystal",
+      "pond",
+      "flower",
+      "rock",
+      "ramp",
+    ])
+      for (const detail of ["coarse", "refined"])
+        recipes.push({ kind, detail });
+    const geometries = [
+      proceduralGeometrySource(undefined).geometry,
+      ...recipes.map(
+        (recipe) =>
+          proceduralGeometrySource(
+            entitySchema.parse({
+              id: "shape",
+              label: "Shape",
+              stage: "ready",
+              position: [0, 0, 0],
+              scale: [1, 1, 1],
+              color: "#83a66d",
+              geometry: recipe,
+            }).geometry,
+          ).geometry,
+      ),
+    ];
+    for (const geometry of geometries)
+      for (const count of [1, 256, 1024, 4096])
+        expectSameAsReference(geometry, count);
+  });
+
+  it("matches it with every optional attribute, texture and filter", () => {
+    const geometry = fan();
+    expectSameAsReference(geometry, 777);
+    for (const [magFilter, colorSpace, wrap] of [
+      [THREE.LinearFilter, "srgb", THREE.RepeatWrapping],
+      [THREE.NearestFilter, "srgb-linear", THREE.MirroredRepeatWrapping],
+      [THREE.LinearFilter, "", THREE.ClampToEdgeWrapping],
+    ] as const)
+      expectSameAsReference(geometry, 333, {
+        pixels: Uint8Array.from(
+          { length: 3 * 2 * 4 },
+          (_, i) => (i * 37) % 256,
+        ),
+        width: 3,
+        height: 2,
+        colorSpace,
+        wrapS: wrap,
+        wrapT: wrap,
+        magFilter,
+        minFilter: THREE.NearestFilter,
+      });
+    // Without the optional attributes it falls back to white, the target
+    // shape and the face normal, as before.
+    for (const name of ["color", "uv", "aFrom", "aFromColor", "normal"])
+      geometry.deleteAttribute(name);
+    expectSameAsReference(geometry, 512);
+    expectSameAsReference(triangleGeometry(), 64);
+  });
+
+  it("skips the same unreadable and degenerate triangles", () => {
+    const geometry = fan();
+    const index = geometry.index!;
+    index.setX(1, 99); // out of range
+    index.setX(5, -1); // negative
+    index.setX(9, 2.5); // not an integer
+    index.setX(12, 0); // degenerate: corner repeated
+    index.setX(13, 0);
+    const color = geometry.getAttribute("color") as THREE.BufferAttribute;
+    color.setY(6, Number.NaN);
+    const normal = geometry.getAttribute("normal") as THREE.BufferAttribute;
+    normal.setXYZ(7, 0, 0, 0); // zero length: face normal
+    normal.setX(8, Number.POSITIVE_INFINITY); // unreadable: face normal
+    expectSameAsReference(geometry, 1024);
+    const position = geometry.getAttribute("position") as THREE.BufferAttribute;
+    position.setZ(3, Number.NaN);
+    expectSameAsReference(geometry, 1024);
+    // A color without three components makes every triangle unreadable.
+    geometry.setAttribute(
+      "color",
+      new THREE.Float32BufferAttribute(new Float32Array(9 * 2), 2),
+    );
+    expectSameAsReference(geometry, 64);
+  });
+
+  it("reads interleaved, normalized and non-indexed attributes like three does", () => {
+    const source = fan().toNonIndexed();
+    const count = source.getAttribute("position").count;
+    // Interleave position and normal with padding in one buffer.
+    const stride = 8;
+    const interleaved = new THREE.InterleavedBuffer(
+      new Float32Array(count * stride),
+      stride,
+    );
+    const position = new THREE.InterleavedBufferAttribute(interleaved, 3, 1);
+    const normal = new THREE.InterleavedBufferAttribute(interleaved, 3, 4);
+    for (let vertex = 0; vertex < count; vertex++) {
+      position.setXYZ(
+        vertex,
+        source.getAttribute("position").getX(vertex),
+        source.getAttribute("position").getY(vertex),
+        source.getAttribute("position").getZ(vertex),
+      );
+      normal.setXYZ(
+        vertex,
+        source.getAttribute("normal").getX(vertex),
+        source.getAttribute("normal").getY(vertex),
+        source.getAttribute("normal").getZ(vertex),
+      );
+    }
+    source.setAttribute("position", position);
+    source.setAttribute("normal", normal);
+    // RGBA bytes, read as normalized colors.
+    source.setAttribute(
+      "color",
+      new THREE.Uint8BufferAttribute(
+        Uint8Array.from({ length: count * 4 }, (_, i) => (i * 53) % 256),
+        4,
+        true,
+      ),
+    );
+    source.setAttribute(
+      "aFromColor",
+      new THREE.Int16BufferAttribute(
+        Int16Array.from(
+          { length: count * 3 },
+          (_, i) => ((i * 977) % 65536) - 32768,
+        ),
+        3,
+        true,
+      ),
+    );
+    expectSameAsReference(source, 2048);
   });
 });

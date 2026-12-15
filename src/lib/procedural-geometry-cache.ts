@@ -1,6 +1,7 @@
 import * as THREE from "three";
 import { formationRecipeIdentity } from "./formation-completion";
 import { formationParticles } from "./formation-particles";
+import type { FormationPreparationStep } from "./formation-preparation";
 import { entityGeometry, type ProceduralColorSlot } from "./geometry";
 import { cloneOwnedGeometry } from "./owned-geometry";
 import type { Entity } from "./protocol";
@@ -259,6 +260,39 @@ function particleSample(
     sources.set(source.key, cached);
     evictOlderThan(source.key);
   }
+  return sample;
+}
+
+/**
+ * Samples and caches the particles for one point budget without making an
+ * instance, so a caller can spread sampling and instantiation over frames.
+ */
+export function prepareProceduralParticles(
+  source: ProceduralGeometrySource,
+  maxPoints?: number,
+): void {
+  particleSample(source, maxPoints);
+}
+
+/**
+ * The placeholder's point budgets for seeds up to about 1.3x scale, then up
+ * to about 0.9x and 1.8x (see formationPointBudget), most common first.
+ */
+const SEED_PLACEHOLDER_BUDGETS = [512, 256, 1024];
+
+/**
+ * Builds the shared seed placeholder, then samples its particles at the
+ * budgets everyday seeds use, one budget per step, so a build's first seed
+ * only copies them instead of preparing them inside its streamed record.
+ */
+export function prepareSeedPlaceholder(): FormationPreparationStep {
+  const source = proceduralGeometrySource(undefined);
+  let next = 0;
+  const sample: FormationPreparationStep = () => {
+    prepareProceduralParticles(source, SEED_PLACEHOLDER_BUDGETS[next]);
+    next += 1;
+    if (next < SEED_PLACEHOLDER_BUDGETS.length) return sample;
+  };
   return sample;
 }
 

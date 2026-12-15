@@ -987,9 +987,6 @@ export default function Orbsie() {
       ? renderedProject(state)
       : undefined,
   );
-  // Campaign playback publishes its progress through the store and reads it
-  // when the shell renders, so play re-renders on every store change.
-  useOrb((state) => (state.playing ? state : null));
   const playingProject = useOrb((state) =>
     state.playing ? state.project : undefined,
   );
