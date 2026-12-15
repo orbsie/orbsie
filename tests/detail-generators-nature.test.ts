@@ -1,0 +1,217 @@
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { describe, expect, it } from "vitest";
+import { browserModelRecipeLimits } from "../src/lib/browser-modeling";
+import { expandDetailSpec } from "../src/lib/detail-generators/expand";
+import { generators as natureGenerators } from "../src/lib/detail-generators/nature";
+import { validateGeneratedGLB } from "../src/lib/generated-glb";
+import {
+  GLB_BUDGET_BYTES,
+  TRIANGLE_BUDGETS,
+  bakeDetailRecipe,
+  facetedPairFraction,
+  fuzzSpecs,
+} from "./fixtures/detail-generators/bake";
+import { loadManifold } from "./fixtures/detail-generators/glb-corpus";
+import {
+  FRONT_VIEW,
+  decodePng,
+  encodePng,
+  rasterize,
+  readGlbPrimitives,
+} from "./fixtures/detail-generators/raster";
+
+const writeGoldens = process.env.DETAIL_GOLDEN_WRITE === "1";
+const GOLDEN_DIRECTORY = new URL(
+  "./fixtures/detail-generators/silhouettes/",
+  import.meta.url,
+);
+const MAX_TRIANGLES = 33_333;
+
+function percentile(values: number[], fraction: number) {
+  const sorted = [...values].sort((a, b) => a - b);
+  return sorted[
+    Math.min(sorted.length - 1, Math.floor(fraction * sorted.length))
+  ];
+}
+
+describe("nature generators", () => {
+  it("registers the seven planned generators with their budgets", () => {
+    expect(natureGenerators.map((generator) => generator.id)).toEqual([
+      "conifer",
+      "broadleaf",
+      "bush",
+      "rock",
+      "crystal-cluster",
+      "mushroom",
+      "plant",
+    ]);
+    for (const generator of natureGenerators)
+      expect(TRIANGLE_BUDGETS[generator.id], generator.id).toBeGreaterThan(0);
+  });
+
+  for (const generator of natureGenerators)
+    it(`${generator.id}: 64 fuzzed specs stay within caps, budgets and their box`, async () => {
+      const manifold = await loadManifold();
+      const budget = TRIANGLE_BUDGETS[generator.id];
+      const timings: number[] = [];
+      const failures: string[] = [];
+      for (const spec of fuzzSpecs(generator)) {
+        const label = JSON.stringify(spec);
+        let build;
+        try {
+          build = expandDetailSpec(spec).build;
+        } catch (error) {
+          failures.push(`${label}: ${(error as Error).message.slice(0, 300)}`);
+          continue;
+        }
+        const { stats } = build;
+        if (stats.nodes > browserModelRecipeLimits.maxNodes)
+          failures.push(`${label}: ${stats.nodes} nodes`);
+        if (stats.leaves > 64)
+          failures.push(`${label}: ${stats.leaves} leaves`);
+        if (stats.slots > 16) failures.push(`${label}: ${stats.slots} slots`);
+        if (stats.maxComposeInputs > 32)
+          failures.push(`${label}: ${stats.maxComposeInputs} compose inputs`);
+        let baked;
+        try {
+          baked = bakeDetailRecipe(manifold, build.recipe);
+          validateGeneratedGLB(baked.glb);
+        } catch (error) {
+          failures.push(`${label}: ${(error as Error).message}`);
+          continue;
+        }
+        timings.push(baked.milliseconds);
+        if (baked.triangles > Math.min(budget, MAX_TRIANGLES))
+          failures.push(`${label}: ${baked.triangles} triangles`);
+        if (baked.glb.byteLength > GLB_BUDGET_BYTES)
+          failures.push(`${label}: ${baked.glb.byteLength} GLB bytes`);
+        for (let axis = 0; axis < 3; axis += 1) {
+          const extent = baked.bounds.max[axis] - baked.bounds.min[axis];
+          if (Math.abs(extent - spec.size[axis]) > spec.size[axis] * 0.02)
+            failures.push(
+              `${label}: axis ${axis} spans ${extent}, not ${spec.size[axis]}`,
+            );
+        }
+        if (Math.abs(baked.bounds.min[1]) > 0.001)
+          failures.push(`${label}: base at ${baked.bounds.min[1]}`);
+        if (
+          Math.abs(baked.bounds.max[0] + baked.bounds.min[0]) >
+            spec.size[0] * 0.02 ||
+          Math.abs(baked.bounds.max[2] + baked.bounds.min[2]) >
+            spec.size[2] * 0.02
+        )
+          failures.push(`${label}: not centred on its footprint`);
+      }
+      expect(failures).toEqual([]);
+      const p50 = percentile(timings, 0.5);
+      const p95 = percentile(timings, 0.95);
+      console.info(
+        `${generator.id} bake p50 ${p50.toFixed(1)} ms, p95 ${p95.toFixed(1)} ms over ${timings.length} specs`,
+      );
+      expect(p95).toBeLessThanOrEqual(250);
+    }, 180_000);
+
+  it("replays every style to the same recipe and GLB bytes", async () => {
+    const manifold = await loadManifold();
+    for (const generator of natureGenerators)
+      for (const style of generator.styles) {
+        const spec = {
+          kind: "detail" as const,
+          generator: generator.id,
+          seed: 321,
+          size: generator.defaultSize,
+          params: { style },
+        };
+        const first = expandDetailSpec(spec);
+        const second = expandDetailSpec(structuredClone(spec));
+        expect(second.provenance.specHash).toBe(first.provenance.specHash);
+        expect(JSON.stringify(second.build.recipe)).toBe(
+          JSON.stringify(first.build.recipe),
+        );
+        const a = bakeDetailRecipe(manifold, first.build.recipe).glb;
+        const b = bakeDetailRecipe(manifold, second.build.recipe).glb;
+        expect(Buffer.from(a).equals(Buffer.from(b)), spec.generator).toBe(
+          true,
+        );
+      }
+  }, 120_000);
+
+  it("keeps rocks and crystals faceted", async () => {
+    const manifold = await loadManifold();
+    for (const id of ["rock", "crystal-cluster"]) {
+      const generator = natureGenerators.find((entry) => entry.id === id)!;
+      for (const style of generator.styles)
+        for (const seed of [3, 99, 512]) {
+          const { build } = expandDetailSpec({
+            kind: "detail",
+            generator: id,
+            seed,
+            size: generator.defaultSize,
+            params: { style },
+          });
+          const [primitive, ...rest] = readGlbPrimitives(
+            bakeDetailRecipe(manifold, build.recipe).glb,
+          );
+          let pairs = facetedPairFraction(
+            primitive.positions,
+            primitive.normals,
+            primitive.indices,
+          );
+          for (const other of rest)
+            pairs = Math.min(
+              pairs,
+              facetedPairFraction(
+                other.positions,
+                other.normals,
+                other.indices,
+              ),
+            );
+          expect(pairs, `${id}/${style}/${seed}`).toBeGreaterThanOrEqual(0.9);
+        }
+    }
+  }, 60_000);
+
+  it("matches the golden silhouettes", async () => {
+    const manifold = await loadManifold();
+    if (writeGoldens) mkdirSync(GOLDEN_DIRECTORY, { recursive: true });
+    const mismatched: string[] = [];
+    for (const generator of natureGenerators)
+      for (const style of generator.styles) {
+        const { build } = expandDetailSpec({
+          kind: "detail",
+          generator: generator.id,
+          seed: 7,
+          size: generator.defaultSize,
+          params: { style },
+        });
+        const glb = bakeDetailRecipe(manifold, build.recipe).glb;
+        const image = rasterize(readGlbPrimitives(glb), {
+          width: 128,
+          height: 128,
+          view: FRONT_VIEW,
+          mode: "silhouette",
+        });
+        const file = new URL(`${generator.id}-${style}.png`, GOLDEN_DIRECTORY);
+        if (writeGoldens)
+          writeFileSync(
+            file,
+            encodePng(
+              128,
+              128,
+              image.mask.map((v) => (v ? 0 : 255)),
+              1,
+            ),
+          );
+        const golden = decodePng(new Uint8Array(readFileSync(file)));
+        let different = 0;
+        for (let index = 0; index < image.mask.length; index += 1)
+          if ((golden.data[index] === 0) !== (image.mask[index] === 1))
+            different += 1;
+        // Rasterization is pure float math; allow edge pixels to flip on
+        // hosts with a different libm.
+        if (different > image.mask.length * 0.005)
+          mismatched.push(`${generator.id}-${style}: ${different} pixels`);
+      }
+    expect(mismatched).toEqual([]);
+  }, 60_000);
+});

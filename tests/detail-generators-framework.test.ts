@@ -29,7 +29,13 @@ describe("flag-off identity with the base", () => {
         JSON.stringify(digests, null, 1) + "\n",
       );
     const golden = JSON.parse(readFileSync(PROMPT_GOLDEN_PATH, "utf8"));
-    const widened = new Set(["canonical-command-schema", "project-schema"]);
+    // Stored shapes widen to carry generator provenance and recipe shading;
+    // none of them is sent to a model (commandJSONSchema is exported only).
+    const widened = new Set([
+      "canonical-command-schema",
+      "command-json-schema",
+      "project-schema",
+    ]);
     const changed = Object.keys(golden).filter(
       (name) =>
         !widened.has(name) &&

@@ -64,6 +64,7 @@ import {
   canonicalBrowserProceduralSource,
   hashBrowserProceduralSource,
 } from "./browser-procedural";
+import type { DetailGeneratorProvenance } from "./detail-generators/schema";
 import { evaluateBrowserProceduralInWorker } from "./browser-procedural-queue";
 import type { BrowserModelRecipe } from "./browser-modeling";
 import {
@@ -603,6 +604,7 @@ async function bakeAuthoringGeometry(
         source: ReturnType<typeof canonicalBrowserProceduralSource>;
         sourceHash: string;
       }
+    | DetailGeneratorProvenance
     | undefined;
   if (job.backend === "browser-procedural") {
     const source = canonicalBrowserProceduralSource(job.source);
@@ -616,7 +618,12 @@ async function bakeAuthoringGeometry(
     );
     recipe = await evaluateBrowserProceduralInWorker(source, { signal });
     authoring = { source, sourceHash };
-  } else recipe = job.recipe;
+  } else {
+    recipe = job.recipe;
+    // Keep server-expanded detail generator provenance with its recipe.
+    if (job.authoring && "generator" in job.authoring)
+      authoring = job.authoring;
+  }
   signal.throwIfAborted();
   const model = await buildBrowserModel(recipe, {
     signal,
@@ -688,11 +695,14 @@ function parallelGeometryTarget(
   )
     return;
   try {
+    // A prefetch only: the ordered path decides acceptance. Server-compiled
+    // records (detail generator expansions) parse with their stored shape.
     const command = parseModelCommandForProcessing(
       record,
       false,
       true,
       project,
+      true,
     );
     if (
       command.type !== "set_geometry" ||

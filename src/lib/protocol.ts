@@ -66,6 +66,7 @@ import { validateGameRigidBodyEntities } from "./game-rigid-body-schema";
 import { modelingJobSchema } from "./modeling";
 import { generatedModelMetadataSchema } from "./generated-models";
 import {
+  authoredBrowserModelRecipeSchema,
   browserModelNodeSchema,
   browserModelRecipeSchema,
   pruneUnusedModelRecipeNodes,
@@ -74,6 +75,11 @@ import {
   browserModelRecipePatchFieldsSchema,
 } from "./browser-modeling";
 import { browserProceduralSourceSchema } from "./browser-procedural";
+import {
+  detailGeneratorProvenanceSchema,
+  detailGeometrySchema,
+} from "./detail-generators/schema";
+import { DETAIL_GENERATORS_MODEL_FACING } from "./detail-generators/flags";
 import {
   CATALOG_ASSET_ID_PATTERN,
   MAX_CATALOG_ASSET_ID_LENGTH,
@@ -230,12 +236,20 @@ export const assetGeometrySchema = z.object({
   detail: geometryDetail,
   tint: color.optional(),
 });
-const browserAuthoringMetadataSchema = z
+const browserProceduralAuthoringSchema = z
   .object({
     source: browserProceduralSourceSchema,
     sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
   })
   .strict();
+/** Where a stored recipe came from: procedural source or a detail generator. */
+const browserAuthoringMetadataSchema = z.union([
+  browserProceduralAuthoringSchema,
+  detailGeneratorProvenanceSchema,
+]);
+export type BrowserAuthoringMetadata = z.infer<
+  typeof browserAuthoringMetadataSchema
+>;
 
 export const browserProceduralModelingJobSchema = z
   .object({
@@ -247,11 +261,15 @@ export const browserProceduralModelingJobSchema = z
 const browserModelingInputJobSchema = z
   .object({
     backend: z.literal("browser-manifold"),
-    recipe: browserModelRecipeSchema,
+    recipe: authoredBrowserModelRecipeSchema,
   })
   .strict();
-export const browserModelingJobSchema = browserModelingInputJobSchema
-  .extend({ authoring: browserAuthoringMetadataSchema.optional() })
+export const browserModelingJobSchema = z
+  .object({
+    backend: z.literal("browser-manifold"),
+    recipe: browserModelRecipeSchema,
+    authoring: browserAuthoringMetadataSchema.optional(),
+  })
   .strict();
 const generatedModelingJobSchema = z.union([
   modelingJobSchema,
@@ -1068,7 +1086,11 @@ const modelCreateGroupCommandSchema = createGroupCommandSchema.extend({
   group: createGroupCommandSchema.shape.group.omit({ anchors: true }),
 });
 const modelSetTransformCommandSchema = setTransformCommandSchema.strict();
-function modelGeometrySchema(localModeling: boolean, browserModeling: boolean) {
+function modelGeometrySchema(
+  localModeling: boolean,
+  browserModeling: boolean,
+  detailGenerators: boolean,
+) {
   const generated =
     localModeling || browserModeling
       ? z
@@ -1098,6 +1120,9 @@ function modelGeometrySchema(localModeling: boolean, browserModeling: boolean) {
     rampGeometrySchema,
     assetGeometrySchema.omit({ partEdits: true }),
   ] as const;
+  // Generator shorthand is expanded by the server into a browser recipe.
+  if (generated && browserModeling && detailGenerators)
+    return z.union([...originalAndCatalog, generated, detailGeometrySchema]);
   return generated
     ? z.union([...originalAndCatalog, generated])
     : z.union(originalAndCatalog);
@@ -1111,14 +1136,16 @@ export function modelCommandSchemaForCapabilities(
   localModeling: boolean,
   browserModeling: boolean,
   surfaceSlotEditing = true,
+  detailGenerators = DETAIL_GENERATORS_MODEL_FACING,
 ) {
-  const key = `${localModeling}/${browserModeling}/${surfaceSlotEditing}`;
+  const key = `${localModeling}/${browserModeling}/${surfaceSlotEditing}/${detailGenerators}`;
   let schema = modelCommandSchemas.get(key);
   if (!schema) {
     schema = buildModelCommandSchema(
       localModeling,
       browserModeling,
       surfaceSlotEditing,
+      detailGenerators,
     );
     modelCommandSchemas.set(key, schema);
   }
@@ -1128,8 +1155,13 @@ function buildModelCommandSchema(
   localModeling: boolean,
   browserModeling: boolean,
   surfaceSlotEditing: boolean,
+  detailGenerators: boolean,
 ) {
-  const geometry = modelGeometrySchema(localModeling, browserModeling);
+  const geometry = modelGeometrySchema(
+    localModeling,
+    browserModeling,
+    detailGenerators,
+  );
   const reserveEntity = reserveEntityCommandSchema(modelEntityBaseSchema);
   const setGeometry = setGeometryCommandSchema(geometry, true);
   return z.discriminatedUnion("type", [
@@ -1192,7 +1224,7 @@ function editableModelRecipeGeometry(
   if (
     !("backend" in job) ||
     job.backend !== "browser-manifold" ||
-    job.authoring !== undefined
+    (job.authoring !== undefined && !("generator" in job.authoring))
   )
     return undefined;
   const recipe = browserModelRecipeSchema.safeParse(job.recipe);
@@ -1306,6 +1338,25 @@ function normalizeDirectModelRecipeCommand(input: unknown) {
     return { ...input, geometry: { ...geometry, job: { ...job, recipe } } };
 }
 
+const compiledGeneratedGeometryCommandSchema = setGeometryCommandSchema(
+  z
+    .object({
+      kind: z.literal("generated"),
+      collision: z.enum(["none", "platform"]).default("none"),
+      job: z
+        .object({
+          backend: z.literal("browser-manifold"),
+          recipe: browserModelRecipeSchema,
+          authoring: detailGeneratorProvenanceSchema.optional(),
+        })
+        .strict(),
+      detail: z.literal("refined"),
+      tint: color.optional(),
+    })
+    .strict(),
+  true,
+);
+
 /** Parse advertised model output while preserving capability-specific errors. */
 export function parseModelCommandForProcessing(
   input: unknown,
@@ -1345,6 +1396,13 @@ export function parseModelCommandForProcessing(
       if (result.success) return result.data as ModelCommand;
     }
   }
+  // Server-compiled geometry (detail generator expansions and patches of
+  // their recipes) carries the stored recipe shape and generator provenance.
+  // Model-authored commands never reach this branch with compiledAssembly.
+  if (compiledAssembly && browserModeling) {
+    const compiled = compiledGeneratedGeometryCommandSchema.safeParse(input);
+    if (compiled.success) return compiled.data as ModelCommand;
+  }
   if (
     browserModeling &&
     project &&
@@ -1381,14 +1439,16 @@ export function modelCommandJSONSchemaForCapabilities(
   representation: "expanded" | "shared" = "expanded",
   surfaceSlotEditing = false,
   strictWire = false,
+  detailGenerators = DETAIL_GENERATORS_MODEL_FACING,
 ) {
-  const key = `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}:${representation}:${surfaceSlotEditing ? 1 : 0}:${strictWire ? 1 : 0}`;
+  const key = `${localModeling ? 1 : 0}:${browserModeling ? 1 : 0}:${recipePatches ? 1 : 0}:${representation}:${surfaceSlotEditing ? 1 : 0}:${strictWire ? 1 : 0}:${detailGenerators ? 1 : 0}`;
   const cached = modelCommandJSONSchemaCache.get(key);
   if (cached) return cached;
   const commandSchema = modelCommandSchemaForCapabilities(
     localModeling,
     browserModeling,
     surfaceSlotEditing,
+    detailGenerators,
   );
   const advertisedSchema =
     browserModeling && (recipePatches || strictWire)
