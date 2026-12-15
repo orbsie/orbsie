@@ -6,7 +6,14 @@ import { worldNavigationBoundsByEntity } from "../src/lib/world-navigation-bound
 import {
   formationProxyReviewSnapshot,
   formationProxyVisualBounds,
+  FORMATION_PROXY_HANDOFF_TIMEOUT_MS,
+  PLAYBACK_RESIDENCY_REFRESH_DISTANCE,
+  playbackFormationResidencyFocus,
+  reconcileFormationProxyHandoffs,
+  releaseFormationProxyHandoffs,
   playbackFormationResidencyFocusCell,
+  PLAYBACK_RESIDENCY_COMMIT_DISTANCE,
+  playbackResidencyNeedsCommit,
   selectFormationResidencyPresentation,
   type FormationResidencyPresentationCandidate,
 } from "../src/lib/formation-residency-presentation";
@@ -316,5 +323,168 @@ describe("formation residency presentation", () => {
     expect(hiddenBeforeDrawing.ready).toBe(true);
     expect(visibleAgainBeforeDrawing.ready).toBe(false);
     expect(visibleAfterDrawing.ready).toBe(true);
+  });
+
+  it("follows the player itself in play, refreshing only after a short move", () => {
+    const start = playbackFormationResidencyFocus([0, 0.5, 5], undefined);
+    // Not the centre of a 128 m cell: the camera follows the player.
+    expect(start).toEqual([0, 0.5, 5]);
+    expect(playbackFormationResidencyFocus([1, 0.5, 6], start)).toBe(start);
+    const moved = playbackFormationResidencyFocus(
+      [0, 0.5, 5 + PLAYBACK_RESIDENCY_REFRESH_DISTANCE],
+      start,
+    );
+    expect(moved).toEqual([0, 0.5, 5 + PLAYBACK_RESIDENCY_REFRESH_DISTANCE]);
+    // Crossing x = 0 no longer flips the focus 128 m sideways.
+    expect(playbackFormationResidencyFocus([-0.5, 0.5, 5], start)).toBe(start);
+    expect(playbackFormationResidencyFocus([Number.NaN, 0, 0], start)).toBe(
+      start,
+    );
+  });
+
+  it("re-renders play only to replace an on-screen box or after a long move", () => {
+    // 120 objects along a 240 m road; the player walks along it.
+    const candidates = Array.from({ length: 120 }, (_, index) =>
+      completedCandidate(`stone-${String(index).padStart(3, "0")}`, index * 2),
+    );
+    const select = (
+      focusX: number,
+      prominentIds: ReadonlySet<string> = new Set(),
+      previousResidentIds?: ReadonlySet<string>,
+    ) =>
+      selectFormationResidencyPresentation({
+        candidates,
+        focus: [focusX, 0, 0],
+        visibleIds: prominentIds,
+        prominentIds,
+        previousResidentIds,
+        enabled: true,
+      });
+    const shown = select(0);
+    expect(shown.proxyIds.has("stone-100")).toBe(true);
+    const none = new Set<string>();
+    // A short step that only reshuffles off-screen residents waits.
+    const step = select(
+      PLAYBACK_RESIDENCY_REFRESH_DISTANCE,
+      none,
+      shown.residentIds,
+    );
+    expect(playbackResidencyNeedsCommit(step, shown, none, 4)).toBe(false);
+    // A proxy that is now large on screen is promoted at once.
+    const onScreen = new Set(["stone-100"]);
+    const ahead = select(4, onScreen, shown.residentIds);
+    expect(ahead.residentIds.has("stone-100")).toBe(true);
+    expect(playbackResidencyNeedsCommit(ahead, shown, onScreen, 4)).toBe(true);
+    // Far travel changes the residents: refreshed after a long move only.
+    const far = select(160, none, shown.residentIds);
+    expect(playbackResidencyNeedsCommit(far, shown, none, 24)).toBe(false);
+    expect(
+      playbackResidencyNeedsCommit(
+        far,
+        shown,
+        none,
+        PLAYBACK_RESIDENCY_COMMIT_DISTANCE,
+      ),
+    ).toBe(true);
+    // Nothing changed: a long move alone renders nothing.
+    expect(
+      playbackResidencyNeedsCommit(
+        select(0, none, shown.residentIds),
+        shown,
+        none,
+        PLAYBACK_RESIDENCY_COMMIT_DISTANCE * 2,
+      ),
+    ).toBe(false);
+  });
+
+  it("passes prominence and the hard ceiling through to residency", () => {
+    const candidates = Array.from({ length: 60 }, (_, index) =>
+      completedCandidate(`tree-${String(index).padStart(2, "0")}`, index),
+    );
+    const visibleIds = new Set(candidates.map(({ id }) => id));
+    const presentation = selectFormationResidencyPresentation({
+      candidates,
+      focus: [0, 0, 0],
+      visibleIds,
+      prominentIds: visibleIds,
+      hardMaxResidents: 96,
+      enabled: true,
+    });
+    expect(presentation.proxyIds.size).toBe(0);
+    expect(presentation.fullFormationIds.size).toBe(60);
+  });
+
+  it("keeps a promoted proxy drawn until its formation displays", () => {
+    const empty = { projectId: "world", startedAt: new Map<string, number>() };
+    const promoted = reconcileFormationProxyHandoffs(empty, {
+      projectId: "world",
+      shownProxyIds: new Set(["tree", "rock"]),
+      residentIds: new Set(["tree", "pond"]),
+      nowMs: 100,
+    });
+    // Only the proxy that was on screen and is now a resident hands off.
+    expect([...promoted.startedAt]).toEqual([["tree", 100]]);
+    // A procedural formation draws in its first frame: no handoff, so no
+    // second Scene render to release it.
+    expect(
+      reconcileFormationProxyHandoffs(empty, {
+        projectId: "world",
+        shownProxyIds: new Set(["tree", "rock"]),
+        residentIds: new Set(["tree", "rock"]),
+        nowMs: 100,
+        asyncIds: new Set(["rock"]),
+      }).startedAt,
+    ).toEqual(new Map([["rock", 100]]));
+    expect(
+      reconcileFormationProxyHandoffs(empty, {
+        projectId: "world",
+        shownProxyIds: new Set(["tree"]),
+        residentIds: new Set(["tree"]),
+        nowMs: 100,
+        asyncIds: new Set(),
+      }),
+    ).toBe(empty);
+    // Unchanged inputs keep the same object, so no render loop starts.
+    expect(
+      reconcileFormationProxyHandoffs(promoted, {
+        projectId: "world",
+        shownProxyIds: new Set(["rock"]),
+        residentIds: new Set(["tree", "pond"]),
+        nowMs: 200,
+      }),
+    ).toBe(promoted);
+    // While the lease loads the proxy stays; once drawn it is released.
+    expect(releaseFormationProxyHandoffs(promoted, () => false, 5_000)).toBe(
+      promoted,
+    );
+    expect(
+      releaseFormationProxyHandoffs(promoted, (id) => id === "tree", 5_000)
+        .startedAt.size,
+    ).toBe(0);
+    // A lease that never reports cannot leave a box on screen for good.
+    expect(
+      releaseFormationProxyHandoffs(
+        promoted,
+        () => false,
+        100 + FORMATION_PROXY_HANDOFF_TIMEOUT_MS,
+      ).startedAt.size,
+    ).toBe(0);
+    // Demoted again or another project: the handoff ends.
+    expect(
+      reconcileFormationProxyHandoffs(promoted, {
+        projectId: "world",
+        shownProxyIds: undefined,
+        residentIds: new Set(["pond"]),
+        nowMs: 300,
+      }).startedAt.size,
+    ).toBe(0);
+    expect(
+      reconcileFormationProxyHandoffs(promoted, {
+        projectId: "other",
+        shownProxyIds: new Set(["tree"]),
+        residentIds: new Set(["tree"]),
+        nowMs: 300,
+      }),
+    ).toEqual({ projectId: "other", startedAt: new Map() });
   });
 });

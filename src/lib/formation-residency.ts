@@ -3,6 +3,57 @@ import type { WorldNavigationVec3 } from "./world-navigation";
 export const DEFAULT_FORMATION_RESIDENT_CAP = 48;
 export const DEFAULT_FORMATION_RESIDENCY_RADIUS = 256;
 export const DEFAULT_FORMATION_RESIDENCY_HYSTERESIS = 64;
+/** On-screen objects at least this tall are never shown as proxy boxes. */
+export const FORMATION_PROMINENT_PROJECTED_PX = 24;
+export const DESKTOP_FORMATION_RESIDENT_CEILING = 96;
+export const COARSE_POINTER_FORMATION_RESIDENT_CEILING = 64;
+
+/**
+ * Hard memory ceiling for full formations. Prominent on-screen objects may
+ * exceed the soft cap up to it; devices reporting 2 GB or less get none.
+ */
+export function formationResidentCeiling(
+  device: Readonly<{ coarsePointer: boolean; deviceMemory?: number }>,
+): number {
+  if (
+    typeof device.deviceMemory === "number" &&
+    Number.isFinite(device.deviceMemory) &&
+    device.deviceMemory <= 2
+  )
+    return DEFAULT_FORMATION_RESIDENT_CAP;
+  return device.coarsePointer
+    ? COARSE_POINTER_FORMATION_RESIDENT_CEILING
+    : DESKTOP_FORMATION_RESIDENT_CEILING;
+}
+
+/**
+ * Approximate on-screen height in CSS pixels of a world-space box seen by a
+ * perspective camera: its bounding sphere's projected diameter. A camera
+ * inside the sphere sees it as filling the view.
+ */
+export function formationProjectedSizePx(
+  bounds: Readonly<{ center: WorldNavigationVec3; size: WorldNavigationVec3 }>,
+  cameraPosition: WorldNavigationVec3,
+  verticalFovDegrees: number,
+  viewportHeight: number,
+): number {
+  const radius = Math.hypot(...bounds.size) / 2;
+  const distance = Math.hypot(
+    bounds.center[0] - cameraPosition[0],
+    bounds.center[1] - cameraPosition[1],
+    bounds.center[2] - cameraPosition[2],
+  );
+  const tangent = Math.tan((verticalFovDegrees * Math.PI) / 360);
+  if (
+    !Number.isFinite(radius) ||
+    !Number.isFinite(distance) ||
+    !(tangent > 0) ||
+    !(viewportHeight > 0)
+  )
+    return 0;
+  if (distance <= radius) return Number.POSITIVE_INFINITY;
+  return (radius / (distance * tangent)) * viewportHeight;
+}
 
 export type FormationResidencyCandidate = Readonly<{
   id: string;
@@ -14,6 +65,7 @@ export type FormationResidencyCandidate = Readonly<{
 export type FormationResidencyReason =
   | "resident-selected"
   | "resident-visible"
+  | "resident-prominent"
   | "resident-retained"
   | "resident-near"
   | "placeholder-invalid-center"
@@ -25,9 +77,14 @@ export type FormationResidencyOptions = Readonly<{
   candidates: readonly FormationResidencyCandidate[];
   focus: WorldNavigationVec3;
   visibleIds?: ReadonlySet<string>;
+  /** Visible candidates large enough on screen that a proxy box would show. */
+  prominentIds?: ReadonlySet<string>;
   selectedIds?: ReadonlySet<string>;
   previousResidentIds?: ReadonlySet<string>;
+  /** Soft budget for full formations. */
   maxResidents?: number;
+  /** Ceiling that selected and prominent visible candidates may fill. */
+  hardMaxResidents?: number;
   radius?: number;
   hysteresisDistance?: number;
 }>;
@@ -50,7 +107,8 @@ export type FormationResidencySelection = Readonly<{
 type ScoredCandidate = {
   id: string;
   distance: number;
-  priority: 0 | 1 | 2;
+  /** Selected, prominent visible, other visible, then everything else. */
+  priority: 0 | 1 | 2 | 3;
   wasResident: boolean;
   effectiveDistance: number;
 };
@@ -96,6 +154,10 @@ export function selectFormationResidents(
   const focusValid = finiteVec3(options.focus);
   const focus = focusValid ? options.focus : FALLBACK_FOCUS;
   const capacity = residentCap(options.maxResidents);
+  const hardCapacity =
+    options.hardMaxResidents === undefined
+      ? capacity
+      : Math.max(capacity, residentCap(options.hardMaxResidents));
   const radius = nonnegativeOption(
     options.radius,
     DEFAULT_FORMATION_RESIDENCY_RADIUS,
@@ -138,6 +200,8 @@ export function selectFormationResidents(
 
     const selected = options.selectedIds?.has(candidate.id) === true;
     const visible = options.visibleIds?.has(candidate.id) === true;
+    const prominent =
+      visible && options.prominentIds?.has(candidate.id) === true;
     const wasResident = options.previousResidentIds?.has(candidate.id) === true;
     if (
       !selected &&
@@ -153,7 +217,7 @@ export function selectFormationResidents(
     scored.push({
       id: candidate.id,
       distance,
-      priority: selected ? 0 : visible ? 1 : 2,
+      priority: selected ? 0 : prominent ? 1 : visible ? 2 : 3,
       wasResident,
       effectiveDistance: Math.max(0, distance - (wasResident ? hysteresis : 0)),
     });
@@ -169,17 +233,24 @@ export function selectFormationResidents(
   );
 
   for (const candidate of scored) {
-    if (residentIds.size < capacity) {
+    // Never swap something plainly on screen for a box, until the hard
+    // ceiling: prominent candidates sort first and may exceed the soft cap.
+    if (
+      residentIds.size < capacity ||
+      (candidate.priority <= 1 && residentIds.size < hardCapacity)
+    ) {
       residentIds.add(candidate.id);
       reasonById.set(
         candidate.id,
         candidate.priority === 0
           ? "resident-selected"
           : candidate.priority === 1
-            ? "resident-visible"
-            : candidate.wasResident
-              ? "resident-retained"
-              : "resident-near",
+            ? "resident-prominent"
+            : candidate.priority === 2
+              ? "resident-visible"
+              : candidate.wasResident
+                ? "resident-retained"
+                : "resident-near",
       );
     } else {
       placeholderIds.add(candidate.id);

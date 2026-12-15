@@ -2962,6 +2962,10 @@ button.entity-chip:hover {
   width: min(360px, calc(100% - 32px));
   padding: 10px 14px;
 }
+.graphics-error.is-advisory:has(details[open]) {
+  /* Opened options are what the user is reading: keep them above toasts. */
+  z-index: 9;
+}
 .is-workspace .graphics-error.is-advisory {
   /* Below the heading row and toolbar, so Back to planet stays reachable. */
   top: 150px;

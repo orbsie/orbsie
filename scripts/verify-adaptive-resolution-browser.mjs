@@ -73,6 +73,9 @@ try {
       if (!window.__slowFrameStimulus) return;
       const until = performance.now() + 40;
       while (performance.now() < until) {}
+      // The editor is in use: an idle editor renders at a throttled rate
+      // whose frames adaptive resolution deliberately does not sample.
+      window.dispatchEvent(new PointerEvent("pointermove"));
       requestAnimationFrame(slow);
     }
     requestAnimationFrame(slow);

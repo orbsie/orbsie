@@ -16,6 +16,7 @@ import {
   useRef,
   useState,
   Component,
+  memo,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -55,7 +56,15 @@ import {
   type SceneReviewSourceState,
 } from "@/lib/scene-review-capture";
 import type { Entity, Project } from "@/lib/protocol";
-import { GameSession, GAME_RULES_RESTART_NOTICE } from "@/lib/game-session";
+import {
+  GameSession,
+  GAME_RULES_RESTART_NOTICE,
+  type GameSessionSnapshot,
+} from "@/lib/game-session";
+import {
+  WEBGL_CONTEXT_RESTORE_DELAY_MS,
+  WebGLContextRecovery,
+} from "@/lib/webgl-context-recovery";
 import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
 import {
@@ -78,7 +87,8 @@ import {
 } from "./catalog-static-batch";
 import { advanceCatalogSceneClock } from "@/lib/catalog-scene-clock";
 import { sampleCatalogPresentation } from "@/lib/catalog-animation-playback";
-import { EntityLight } from "./entity-light";
+import { EntityLight, EntityLightPool } from "./entity-light";
+import { entityLightPoolSize as entityLightPoolSizeForDevice } from "@/lib/entity-light";
 import { applyCatalogReflections } from "@/lib/catalog-reflections";
 import {
   applyCatalogSurface,
@@ -103,6 +113,13 @@ import {
 } from "@/lib/surface-material-loader";
 import { isAssetId, requirePlaybackAsset } from "@/lib/asset-playback-catalog";
 import {
+  COARSE_POINTER_FRAME_INTERVAL_MS,
+  entityMovesContinuously,
+  FRAME_ACTIVITY_GRACE_MS,
+  FRAME_IDLE_SETTLE_FRAMES,
+  frameKeepAwake,
+  frameStride,
+  IDLE_FRAME_INTERVAL_MS,
   maximumRenderDpr,
   maximumLandingRenderDpr,
   LandingOrbQuality,
@@ -151,11 +168,20 @@ import { selectVisibleWorldEntityIds } from "@/lib/world-visibility";
 import { WorldNavigationGestureController } from "@/lib/world-navigation-gestures";
 import {
   formationProxyReviewSnapshot,
-  playbackFormationResidencyFocusCell,
+  playbackFormationResidencyFocus,
   formationProxyVisualBounds,
+  reconcileFormationProxyHandoffs,
+  releaseFormationProxyHandoffs,
+  playbackResidencyNeedsCommit,
   selectFormationResidencyPresentation,
+  type FormationProxyHandoffs,
   type FormationProxyVisualBounds,
 } from "@/lib/formation-residency-presentation";
+import {
+  FORMATION_PROMINENT_PROJECTED_PX,
+  formationProjectedSizePx,
+  formationResidentCeiling,
+} from "@/lib/formation-residency";
 import {
   formationCanHydrateComplete,
   formationRecipeIdentity,
@@ -297,34 +323,228 @@ function pointerIdFromEvent(event: Event): number | undefined {
   const pointerId = (event as PointerEvent).pointerId;
   return Number.isInteger(pointerId) && pointerId >= 0 ? pointerId : undefined;
 }
+type AdaptiveRenderBudgets = { world: RenderBudget; landing: RenderBudget };
 function AdaptiveResolution({
   landing,
   onChange,
+  budgets,
+  paused,
 }: {
   landing: boolean;
   onChange: (dpr: number) => void;
+  /** Owned by World so a rebuilt Canvas keeps the level and its history. */
+  budgets: { current: AdaptiveRenderBudgets | undefined };
+  /** Throttled frames are not evidence of GPU load. */
+  paused?: { readonly current: boolean };
 }) {
   const { size } = useThree();
-  const budgets = useRef<
-    { world: RenderBudget; landing: RenderBudget } | undefined
-  >(undefined);
   useEffect(() => {
     const device = window.devicePixelRatio || 1;
     const world = maximumRenderDpr(size.width, size.height, device);
     const detailed = maximumLandingRenderDpr(size.width, size.height, device);
-    budgets.current = {
-      world: new RenderBudget(world),
-      landing: new RenderBudget(detailed, world),
-    };
-  }, [size.width, size.height]);
+    if (!budgets.current)
+      budgets.current = {
+        world: new RenderBudget(world),
+        landing: new RenderBudget(detailed, world),
+      };
+    else {
+      // A resize keeps the reduced level as a share of the new cap.
+      budgets.current.world.resize(world);
+      budgets.current.landing.resize(detailed);
+    }
+  }, [budgets, size.width, size.height]);
   useEffect(() => {
     const current = landing ? budgets.current?.landing : budgets.current?.world;
     if (current) onChange(current.dpr);
-  }, [landing, onChange, size.width, size.height]);
+  }, [budgets, landing, onChange, size.width, size.height]);
   useFrame((_, dt) => {
     const current = landing ? budgets.current?.landing : budgets.current?.world;
-    const next = current?.sample(dt, document.visibilityState === "visible");
+    const next = current?.sample(
+      dt,
+      document.visibilityState === "visible" && !paused?.current,
+    );
     if (next !== undefined) onChange(next);
+  });
+  return null;
+}
+
+/**
+ * Order-sensitive fingerprint of everything that moves on screen: local
+ * transforms, matrices written directly (hierarchical scenes animate
+ * group.matrix with matrixAutoUpdate off) and morph weights. Uniform- or
+ * material-driven animation is invisible here; it holds frameKeepAwake.
+ */
+export function sceneMotionSignature(
+  scene: THREE.Object3D,
+  camera: THREE.Camera,
+) {
+  let signature = 0;
+  let index = 1;
+  const add = (object: THREE.Object3D) => {
+    const { position: p, quaternion: q, scale: s } = object;
+    let value =
+      p.x +
+      3 * p.y +
+      7 * p.z +
+      11 * q.x +
+      13 * q.y +
+      17 * q.z +
+      19 * q.w +
+      23 * s.x +
+      29 * s.y +
+      31 * s.z;
+    if (!object.matrixAutoUpdate) {
+      const e = object.matrix.elements;
+      value +=
+        37 * e[0] +
+        41 * e[1] +
+        43 * e[2] +
+        47 * e[4] +
+        53 * e[5] +
+        59 * e[6] +
+        61 * e[8] +
+        67 * e[9] +
+        71 * e[10] +
+        73 * e[12] +
+        79 * e[13] +
+        83 * e[14];
+    }
+    const influences = (object as THREE.Mesh).morphTargetInfluences;
+    if (influences)
+      for (let weight = 0; weight < influences.length; weight++)
+        value += (89 + weight) * influences[weight];
+    signature += index * value;
+    index += 1;
+  };
+  scene.traverseVisible(add);
+  add(camera);
+  return signature + index * 1e-3;
+}
+
+/**
+ * Renders on demand: every display frame while anything moves, about 20 fps
+ * with frozen shadow maps once an editor scene is provably still, and at most
+ * 60 fps on coarse-pointer devices with fast displays. Input, store changes
+ * and frameKeepAwake holds wake it immediately, and any change in the scene
+ * ends the idle.
+ */
+function FrameCadence({
+  idleSource,
+  throttled,
+}: {
+  /** True while the Scene has nothing forming, playing or waiting to draw. */
+  idleSource: { current: (() => boolean) | undefined };
+  /** Shared with adaptive resolution, which ignores throttled frames. */
+  throttled: { current: boolean };
+}) {
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  const invalidate = useThree((state) => state.invalidate);
+  const [coarsePointer] = useState(
+    () => matchMedia("(pointer: coarse)").matches,
+  );
+  const cadence = useMemo(
+    () => ({
+      lastActivity: performance.now(),
+      stillFrames: 0,
+      signature: Number.NaN,
+      ticks: 0,
+      displayInterval: 1000 / 60,
+      lastTick: undefined as number | undefined,
+    }),
+    [],
+  );
+  const setThrottled = useCallback(
+    (next: boolean) => {
+      if (throttled.current === next) return;
+      throttled.current = next;
+      // A still scene keeps its last shadow map; any change redraws it.
+      gl.shadowMap.autoUpdate = !next;
+      if (!next) gl.shadowMap.needsUpdate = true;
+    },
+    [gl, throttled],
+  );
+  const stride = useCallback(
+    () =>
+      frameStride(
+        cadence.displayInterval,
+        throttled.current
+          ? IDLE_FRAME_INTERVAL_MS
+          : coarsePointer
+            ? COARSE_POINTER_FRAME_INTERVAL_MS
+            : 0,
+      ),
+    [cadence, coarsePointer, throttled],
+  );
+  useEffect(() => {
+    const wake = () => {
+      cadence.lastActivity = performance.now();
+      cadence.stillFrames = 0;
+      setThrottled(false);
+      // A gated cadence keeps its pace: the rAF tick below renders within
+      // `stride` display frames, so input cannot add frames between them.
+      if (stride() <= 1) invalidate();
+    };
+    const unsubscribe = useOrb.subscribe(wake);
+    const unsubscribeKeepAwake = frameKeepAwake.subscribe(wake);
+    const events = [
+      "pointerdown",
+      "pointermove",
+      "pointerup",
+      "wheel",
+      "keydown",
+      "keyup",
+      "resize",
+    ] as const;
+    for (const type of events)
+      window.addEventListener(type, wake, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      unsubscribe();
+      unsubscribeKeepAwake();
+      for (const type of events)
+        window.removeEventListener(type, wake, { capture: true });
+      document.removeEventListener("visibilitychange", wake);
+      setThrottled(false);
+    };
+  }, [cadence, invalidate, setThrottled, stride]);
+  // Gated cadences: invalidate every `stride` display frames. The loop then
+  // stops after each frame, so this rAF also measures the display rate.
+  useEffect(() => {
+    let frame = requestAnimationFrame(function tick(now) {
+      frame = requestAnimationFrame(tick);
+      if (cadence.lastTick !== undefined) {
+        const interval = now - cadence.lastTick;
+        if (interval > 2 && interval < 100)
+          cadence.displayInterval += (interval - cadence.displayInterval) / 10;
+      }
+      cadence.lastTick = now;
+      cadence.ticks += 1;
+      const ticks = stride();
+      if (ticks <= 1 || cadence.ticks < ticks) return;
+      cadence.ticks = 0;
+      invalidate();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [cadence, invalidate, stride]);
+  useFrame(({ camera }) => {
+    const candidate =
+      performance.now() - cadence.lastActivity > FRAME_ACTIVITY_GRACE_MS &&
+      parcelTransitionController.snapshot.settled &&
+      !frameKeepAwake.held &&
+      idleSource.current?.() === true;
+    const signature = candidate
+      ? sceneMotionSignature(scene, camera)
+      : Number.NaN;
+    cadence.stillFrames =
+      candidate && signature === cadence.signature
+        ? cadence.stillFrames + 1
+        : 0;
+    cadence.signature = signature;
+    setThrottled(cadence.stillFrames >= FRAME_IDLE_SETTLE_FRAMES);
+    // Every display frame: asking from inside the frame keeps the loop
+    // running into the next one without a skipped frame.
+    if (stride() <= 1) invalidate();
   });
   return null;
 }
@@ -432,16 +652,31 @@ function useOrbSurfaceMaps(base: string | undefined, hasEmissive: boolean) {
   return ready;
 }
 
-function WebGLContextLoss({ onLoss }: { onLoss: (message: string) => void }) {
+/**
+ * A lost context is an interruption, not an initialization failure. Prevent
+ * the default so the browser may restore it, and report both edges; the
+ * caller rebuilds the renderer rather than trusting three's partial restore.
+ */
+function WebGLContextLoss({
+  onLost,
+  onRestored,
+}: {
+  onLost: () => void;
+  onRestored: () => void;
+}) {
   const canvas = useThree((state) => state.gl.domElement);
   useEffect(() => {
-    const handle = (event: Event) => {
+    const lost = (event: Event) => {
       event.preventDefault();
-      onLoss(webglUnavailableMessage);
+      onLost();
     };
-    canvas.addEventListener("webglcontextlost", handle);
-    return () => canvas.removeEventListener("webglcontextlost", handle);
-  }, [canvas, onLoss]);
+    canvas.addEventListener("webglcontextlost", lost);
+    canvas.addEventListener("webglcontextrestored", onRestored);
+    return () => {
+      canvas.removeEventListener("webglcontextlost", lost);
+      canvas.removeEventListener("webglcontextrestored", onRestored);
+    };
+  }, [canvas, onLost, onRestored]);
   return null;
 }
 
@@ -2655,6 +2890,7 @@ function FormationProxy({
   session,
   onReviewState,
   consumeNavigationClick,
+  handoff = false,
 }: {
   entity: Entity;
   paletteColor?: string;
@@ -2669,6 +2905,11 @@ function FormationProxy({
   session: GameSession;
   onReviewState?: (id: string, state: FormationReviewState | undefined) => void;
   consumeNavigationClick: (pointerId?: number) => boolean;
+  /**
+   * Covers a promoted entity while its Formation loads. The Formation owns
+   * review state and draw records, so a handoff proxy reports neither.
+   */
+  handoff?: boolean;
 }) {
   const group = useRef<THREE.Group>(null);
   const mesh = useRef<THREE.Mesh>(null);
@@ -2696,6 +2937,18 @@ function FormationProxy({
       ? (entity.geometry.tint ?? entity.color)
       : entity.color);
   const baseNode = resolvedScene.entities.get(entity.id);
+  // The entity origin inside the unit box scaled to its visual bounds, so a
+  // lamp shown as a proxy keeps lighting from where its formation does.
+  const lightOffset = useMemo<[number, number, number] | undefined>(() => {
+    if (!entity.light || !baseNode) return undefined;
+    const axis = (index: 0 | 1 | 2) => {
+      const size = visualBounds.size[index];
+      return size > 1e-6
+        ? (baseNode.worldPosition[index] - visualBounds.center[index]) / size
+        : 0;
+    };
+    return [axis(0), axis(1), axis(2)];
+  }, [baseNode, entity.light, visualBounds]);
   const proxyPose = useMemo(
     () => ({
       inverseBase: baseNode?.worldMatrix.clone().invert(),
@@ -2709,7 +2962,7 @@ function FormationProxy({
   );
 
   useLayoutEffect(() => {
-    if (!baseNode || entity.stage !== "ready") return;
+    if (handoff || !baseNode || entity.stage !== "ready") return;
     const state: FormationReviewState = () =>
       formationProxyReviewSnapshot(
         revision,
@@ -2730,6 +2983,7 @@ function FormationProxy({
     entity,
     entity.id,
     entity.stage,
+    handoff,
     onReviewState,
     playing,
     recipeIdentity,
@@ -2842,7 +3096,9 @@ function FormationProxy({
     >
       <mesh
         ref={mesh}
+        userData={{ orbsieFormationProxy: entity.id }}
         onAfterRender={(renderer, _scene, renderCamera) => {
+          if (handoff) return;
           if (
             entity.stage === "seed" &&
             hasPendingAuthoringDraw(projectId, entity) &&
@@ -2909,12 +3165,27 @@ function FormationProxy({
           roughness={0.82}
         />
       </mesh>
+      {lightOffset && (
+        <EntityLight
+          entity={entity}
+          session={session}
+          offset={lightOffset}
+          proxy
+        />
+      )}
     </group>
   );
 }
 
+/**
+ * The Scene re-renders on each residency change; a dense world has about a
+ * hundred proxies whose props did not change, so they skip that render.
+ */
+const MemoizedFormationProxy = memo(FormationProxy);
+
 function Player({
   session,
+  resume,
   countdownHud,
   followStateRef,
   movementHeading,
@@ -2924,6 +3195,8 @@ function Player({
   onInputLatency,
 }: {
   session: GameSession;
+  /** The avatar of a run restored into `session` after a renderer rebuild. */
+  resume?: { player: PlayerState; generation: number };
   countdownHud?: GameCountdownHudStore;
   followStateRef: { current: PlayerState };
   movementHeading: number;
@@ -2934,12 +3207,15 @@ function Player({
 }) {
   const inputsReady = useRef(false);
   const announcedReady = useRef(false);
-  const generation = useRef(-1);
+  const generation = useRef(resume ? resume.generation : -1);
   const ref = useRef<THREE.Group>(null);
-  const [initialPlayerState] = useState<PlayerState>(() => ({
-    position: playerSpawnForProject(renderedProject(useOrb.getState())),
-    velocityY: 0,
-  }));
+  const [initialPlayerState] = useState<PlayerState>(
+    () =>
+      resume?.player ?? {
+        position: playerSpawnForProject(renderedProject(useOrb.getState())),
+        velocityY: 0,
+      },
+  );
   const state = useRef<PlayerState>(initialPlayerState);
   const flatFacing = useRef(0);
   const inputs = useRef(
@@ -3850,6 +4126,39 @@ function updateGameplayRenderVisibility(
   }
 }
 
+type FormationResidencyView = Readonly<{
+  visibleIds: ReadonlySet<string>;
+  /** Visible objects tall enough on screen that a proxy box would show. */
+  prominentIds: ReadonlySet<string>;
+}>;
+
+function prominentFormationIds(
+  visibleIds: ReadonlySet<string>,
+  proxyBoundsByEntity: ReadonlyMap<
+    string,
+    FormationProxyVisualBounds | undefined
+  >,
+  navigation: WorldNavigationProjectState["navigation"],
+  viewportHeight: number,
+): ReadonlySet<string> {
+  const prominent = new Set<string>();
+  const viewer = worldNavigationCameraPose(navigation).position;
+  for (const id of visibleIds) {
+    const bounds = proxyBoundsByEntity.get(id);
+    if (
+      bounds &&
+      formationProjectedSizePx(
+        bounds,
+        viewer,
+        ORB_LANDING_FOV,
+        viewportHeight,
+      ) >= FORMATION_PROMINENT_PROJECTED_PX
+    )
+      prominent.add(id);
+  }
+  return prominent;
+}
+
 /** Use the same settled navigation pose and projection as the WebGL camera. */
 export function visibleWebGLNavigationEntityIds(
   project: Project,
@@ -3900,6 +4209,16 @@ export function visibleWebGLNavigationEntityIds(
   }
 }
 
+/** What a rebuilt Scene needs to continue exactly where a lost one stopped. */
+type ScenePlayResume = Readonly<{
+  projectId: string;
+  session: GameSessionSnapshot | undefined;
+  player: PlayerState;
+  elapsedTime: number;
+  completionRecords: FormationCompletionRecords;
+  displayedRecipes: DisplayedGameplayRecipeScope;
+}>;
+
 function Scene({
   onReady,
   onInputLatency,
@@ -3916,6 +4235,9 @@ function Scene({
   navigation,
   getNavigation,
   landingTheme,
+  resume,
+  playResumeSource,
+  frameIdleSource,
 }: {
   onReady?: () => void;
   onInputLatency?: (snapshot: PlayerInputLatencySnapshot) => void;
@@ -3932,14 +4254,34 @@ function Scene({
   navigation: WorldNavigationProjectState["navigation"];
   getNavigation: () => WorldNavigationProjectState["navigation"];
   landingTheme: LandingOrbTheme;
+  /** Present only on a Canvas rebuilt after a lost WebGL context. */
+  resume?: ScenePlayResume;
+  playResumeSource?: {
+    current: (() => ScenePlayResume | undefined) | undefined;
+  };
+  frameIdleSource?: { current: (() => boolean) | undefined };
 }) {
-  const session = useMemo(
-    () => new GameSession(createBrowserRigidBodySession, onGameFeedback),
-    [onGameFeedback],
-  );
-  useEffect(() => () => session.dispose(), [session]);
   const project = useOrb(renderedProject);
   const projectId = project.id;
+  const [sceneResume] = useState(() =>
+    resume?.projectId === projectId ? resume : undefined,
+  );
+  const { session, resumedPlayer } = useMemo(() => {
+    const session = new GameSession(
+      createBrowserRigidBodySession,
+      onGameFeedback,
+    );
+    // A restored session keeps its reset generation, so the avatar stays put.
+    const resumedPlayer =
+      sceneResume?.session && session.restore(sceneResume.session)
+        ? {
+            player: structuredClone(sceneResume.player),
+            generation: session.resetGeneration,
+          }
+        : undefined;
+    return { session, resumedPlayer };
+  }, [onGameFeedback, sceneResume]);
+  useEffect(() => () => session.dispose(), [session]);
   const phase = useOrb((s) => s.phase),
     revision = project.revision,
     entities = project.entities,
@@ -3956,6 +4298,13 @@ function Scene({
     [environment.sky, environment.ground, environment.artDirection?.lighting],
   );
   const { camera, size, gl, scene } = useThree();
+  const clock = useThree((state) => state.clock);
+  useLayoutEffect(() => {
+    if (!sceneResume) return;
+    // Moving platforms and authored motion read this clock; keep their phase.
+    if (!clock.running) clock.start();
+    clock.elapsedTime = sceneResume.elapsedTime;
+  }, [clock, sceneResume]);
   const orbOpening = useMemo(
     () =>
       landingOrbOpeningFrame(size.width, size.height, landingTheme.hasRings),
@@ -3973,24 +4322,25 @@ function Scene({
       ),
   );
   const [orbTier, setOrbTier] = useState(orbQuality.tier);
-  const [initialPlayerPosition] = useState(() =>
-    playerSpawnForProject(project),
+  const [initialPlayerPosition] = useState(
+    () => resumedPlayer?.player.position ?? playerSpawnForProject(project),
   );
-  const playerStateRef = useRef<PlayerState>({
-    position: initialPlayerPosition,
-    velocityY: 0,
-  });
+  const playerStateRef = useRef<PlayerState>(
+    resumedPlayer?.player ?? {
+      position: initialPlayerPosition,
+      velocityY: 0,
+    },
+  );
   const planetController =
     project.game?.controller?.type === "planet"
       ? project.game.controller
       : undefined;
-  const initialPlaybackFocus = playbackFormationResidencyFocusCell(
-    initialPlayerPosition,
+  // Play judges residency from the follow camera at the player, refreshed
+  // after short moves rather than from the centre of a 128 m cell.
+  const [playbackResidencyFocus, setPlaybackResidencyFocus] = useState(() =>
+    playbackFormationResidencyFocus(initialPlayerPosition, undefined),
   );
-  const [playbackResidencyFocus, setPlaybackResidencyFocus] = useState(
-    initialPlaybackFocus.focus,
-  );
-  const playbackResidencyFocusKey = useRef(initialPlaybackFocus.key);
+  const playbackResidencyFocusRef = useRef(playbackResidencyFocus);
   const navigationRaycaster = useMemo(() => new THREE.Raycaster(), []);
   const navigationNdc = useMemo(() => new THREE.Vector2(), []);
   const [followTerrainChunks, setFollowTerrainChunks] = useState<
@@ -4065,7 +4415,7 @@ function Scene({
     size.width,
   ]);
   const formationCompletionRecords = useRef<FormationCompletionRecords>(
-    new Map(),
+    sceneResume?.completionRecords ?? new Map(),
   );
   const recipeByEntity = useMemo(
     () =>
@@ -4077,15 +4427,33 @@ function Scene({
       ),
     [entities],
   );
-  const displayedRecipeScopeRef = useRef<DisplayedGameplayRecipeScope>({
-    projectId,
-    registry: new Map(),
-  });
+  const displayedRecipeScopeRef = useRef<DisplayedGameplayRecipeScope>(
+    sceneResume?.displayedRecipes ?? {
+      projectId,
+      registry: new Map(),
+    },
+  );
   displayedRecipeScopeRef.current = displayedGameplayRecipeScopeForProject(
     displayedRecipeScopeRef.current,
     projectId,
   );
   const displayedGameplayRecipes = displayedRecipeScopeRef.current.registry;
+  useLayoutEffect(() => {
+    if (!playResumeSource) return;
+    const capture = (): ScenePlayResume => ({
+      projectId,
+      session: session.snapshot(performance.now()),
+      player: structuredClone(playerStateRef.current),
+      elapsedTime: clock.elapsedTime,
+      completionRecords: formationCompletionRecords.current,
+      displayedRecipes: displayedRecipeScopeRef.current,
+    });
+    playResumeSource.current = capture;
+    return () => {
+      if (playResumeSource.current === capture)
+        playResumeSource.current = undefined;
+    };
+  }, [clock, playResumeSource, projectId, session]);
   const [completionEpoch, setCompletionEpoch] = useState(0);
   const completionRefreshPending = useRef(false);
   const notifyFormationComplete = useCallback(() => {
@@ -4096,6 +4464,35 @@ function Scene({
       setCompletionEpoch((current) => current + 1);
     });
   }, []);
+  // The frame cadence may throttle only an editor scene with nothing
+  // forming, nothing waiting for an authoring draw, no play session and no
+  // moving platform (those animate in the editor too, and in hierarchical
+  // scenes only through group.matrix).
+  const formationsSettled = useMemo(() => {
+    const completed = formationCompletionRecords.current.get(projectId);
+    return entities.every(
+      (entity) =>
+        entity.stage === "ready" &&
+        completed?.get(entity.id) === recipeByEntity.get(entity.id),
+    );
+    // completionEpoch publishes changes to the completion records.
+  }, [completionEpoch, entities, projectId, recipeByEntity]);
+  useLayoutEffect(() => {
+    if (!frameIdleSource) return;
+    const idle = () =>
+      phase === "editing" &&
+      !playing &&
+      formationsSettled &&
+      !entities.some(
+        (entity) =>
+          entityMovesContinuously(entity) ||
+          hasPendingAuthoringDraw(projectId, entity),
+      );
+    frameIdleSource.current = idle;
+    return () => {
+      if (frameIdleSource.current === idle) frameIdleSource.current = undefined;
+    };
+  }, [entities, formationsSettled, frameIdleSource, phase, playing, projectId]);
   const resolvedScene = useMemo(() => {
     try {
       return resolveRuntimeScene(project);
@@ -4150,64 +4547,186 @@ function Scene({
     residentIds: new Set<string>(),
   });
   const residencyFocus = playing ? playbackResidencyFocus : navigation.target;
-  const residencyNavigation = useMemo(
-    () =>
-      worldNavigationFollowState(navigation, residencyFocus, {
-        width: size.width,
-        height: size.height,
-      }),
-    [navigation, residencyFocus, size.height, size.width],
-  );
   const allEntityIds = useMemo(
     () => new Set(entities.map((entity) => entity.id)),
     [entities],
   );
-  const residencyVisibleIds = useMemo(() => {
-    if (playing)
-      return visibleWebGLNavigationEntityIds(
+  // What play residency sees from the follow camera at a focus.
+  const playbackResidencyView = useCallback(
+    (focus: WorldNavigationVec3): FormationResidencyView => {
+      const follow = worldNavigationFollowState(navigation, focus, {
+        width: size.width,
+        height: size.height,
+      });
+      const visibleIds = visibleWebGLNavigationEntityIds(
         project,
         boundsByEntity,
-        residencyNavigation,
+        follow,
         size.width,
         size.height,
       );
-    return visibleEntityIds ?? allEntityIds;
+      return {
+        visibleIds,
+        prominentIds: prominentFormationIds(
+          visibleIds,
+          proxyBoundsByEntity,
+          follow,
+          size.height,
+        ),
+      };
+    },
+    [
+      boundsByEntity,
+      navigation,
+      project,
+      proxyBoundsByEntity,
+      size.height,
+      size.width,
+    ],
+  );
+  const residencyView = useMemo<FormationResidencyView>(() => {
+    if (playing) return playbackResidencyView(playbackResidencyFocus);
+    const visibleIds = visibleEntityIds ?? allEntityIds;
+    return {
+      visibleIds,
+      prominentIds: prominentFormationIds(
+        visibleIds,
+        proxyBoundsByEntity,
+        navigation,
+        size.height,
+      ),
+    };
   }, [
-    boundsByEntity,
-    entities,
     allEntityIds,
+    navigation,
+    playbackResidencyFocus,
+    playbackResidencyView,
     playing,
-    project,
-    residencyNavigation,
+    proxyBoundsByEntity,
     size.height,
-    size.width,
     visibleEntityIds,
   ]);
-  const residencyPresentation = useMemo(
-    () =>
+  const residencyVisibleIds = residencyView.visibleIds;
+  const [residentCeiling] = useState(() =>
+    formationResidentCeiling({
+      coarsePointer: matchMedia("(pointer: coarse)").matches,
+      deviceMemory: (navigator as Navigator & { deviceMemory?: number })
+        .deviceMemory,
+    }),
+  );
+  const selectResidency = useCallback(
+    (
+      focus: WorldNavigationVec3,
+      view: FormationResidencyView,
+      previousResidentIds: ReadonlySet<string> | undefined,
+    ) =>
       selectFormationResidencyPresentation({
         candidates: residencyCandidates,
-        focus: residencyFocus,
-        visibleIds: residencyVisibleIds,
+        focus,
+        visibleIds: view.visibleIds,
+        prominentIds: view.prominentIds,
+        hardMaxResidents: residentCeiling,
         requiredFullIds: resolvedScene?.attachmentFormationIds,
         selectedId,
-        previousResidentIds:
-          previousResidentScope.current.projectId === projectId
-            ? previousResidentScope.current.residentIds
-            : undefined,
+        previousResidentIds,
         enabled: phase === "editing" && (playing || navigationEnabled),
       }),
     [
       navigationEnabled,
       phase,
       playing,
-      projectId,
       residencyCandidates,
-      residencyFocus,
-      residencyVisibleIds,
+      residentCeiling,
       resolvedScene,
       selectedId,
     ],
+  );
+  const residencyPresentation = useMemo(
+    () =>
+      selectResidency(
+        residencyFocus,
+        residencyView,
+        previousResidentScope.current.projectId === projectId
+          ? previousResidentScope.current.residentIds
+          : undefined,
+      ),
+    [projectId, residencyFocus, residencyView, selectResidency],
+  );
+  // Play probes each new follow focus off the React path and re-renders the
+  // Scene only when that would turn an on-screen proxy box into its model,
+  // or after a long move.
+  const playbackResidencyNeedsRender = useRef<
+    (focus: WorldNavigationVec3) => boolean
+  >(() => true);
+  useLayoutEffect(() => {
+    playbackResidencyNeedsRender.current = (focus) => {
+      const view = playbackResidencyView(focus);
+      return playbackResidencyNeedsCommit(
+        selectResidency(focus, view, residencyPresentation.residentIds),
+        residencyPresentation,
+        view.prominentIds,
+        Math.hypot(
+          focus[0] - residencyFocus[0],
+          focus[1] - residencyFocus[1],
+          focus[2] - residencyFocus[2],
+        ),
+      );
+    };
+  }, [
+    playbackResidencyView,
+    residencyFocus,
+    residencyPresentation,
+    selectResidency,
+  ]);
+  // Mounted with the first lit entity and kept: the fixed light count then
+  // never changes a program key as lamps form, hide, go proxy or are taken.
+  const hasEntityLights = entities.some(({ light }) => light);
+  const [entityLightPoolSize, setEntityLightPoolSize] = useState(0);
+  if (hasEntityLights && entityLightPoolSize === 0)
+    setEntityLightPoolSize(
+      entityLightPoolSizeForDevice(matchMedia("(pointer: coarse)").matches),
+    );
+  // A proxy that was on screen keeps drawing after its entity is promoted,
+  // until the Formation shows real geometry, so there is no empty frame
+  // while an asset lease loads (the software renderer's displayed-lease rule).
+  const [proxyHandoffs, setProxyHandoffs] = useState<FormationProxyHandoffs>(
+    () => ({ projectId, startedAt: new Map() }),
+  );
+  const asyncFormationIds = useMemo(
+    () =>
+      new Set(
+        entities
+          .filter(
+            ({ geometry }) =>
+              geometry?.kind === "asset" || geometry?.kind === "generated",
+          )
+          .map(({ id }) => id),
+      ),
+    [entities],
+  );
+  const [handoffPresentation, setHandoffPresentation] = useState({
+    projectId,
+    presentation: residencyPresentation,
+  });
+  if (handoffPresentation.presentation !== residencyPresentation) {
+    const shown = handoffPresentation;
+    setHandoffPresentation({ projectId, presentation: residencyPresentation });
+    setProxyHandoffs((current) =>
+      reconcileFormationProxyHandoffs(current, {
+        projectId,
+        shownProxyIds:
+          shown.projectId === projectId
+            ? shown.presentation.proxyIds
+            : undefined,
+        residentIds: residencyPresentation.residentIds,
+        nowMs: performance.now(),
+        asyncIds: asyncFormationIds,
+      }),
+    );
+  }
+  const entityById = useMemo(
+    () => new Map(entities.map((entity) => [entity.id, entity])),
+    [entities],
   );
   const catalogInstances = useMemo<CatalogInstanceRegistry>(
     () => new Map(),
@@ -4296,6 +4815,23 @@ function Scene({
     },
     [],
   );
+  useFrame(() => {
+    if (!proxyHandoffs.startedAt.size) return;
+    // Ready means the formation committed its geometry, so this frame draws
+    // it alongside the proxy and the next commit removes the proxy.
+    const displayed = (id: string) => {
+      const state = formationReviewStates.current.get(id)?.();
+      return Boolean(state && (state.ready || state.failed));
+    };
+    const nowMs = performance.now();
+    if (
+      releaseFormationProxyHandoffs(proxyHandoffs, displayed, nowMs) !==
+      proxyHandoffs
+    )
+      setProxyHandoffs((current) =>
+        releaseFormationProxyHandoffs(current, displayed, nowMs),
+      );
+  });
   useEffect(() => {
     reviewMounted.current = true;
     const source = {
@@ -4777,12 +5313,14 @@ function Scene({
   useFrame(({ gl }, dt) => {
     expectedWorkspaceRenderFrame.current = gl.info.render.frame + 1;
     if (playing && phase === "editing") {
-      const nextFocusCell = playbackFormationResidencyFocusCell(
+      const nextFocus = playbackFormationResidencyFocus(
         playerStateRef.current.position,
+        playbackResidencyFocusRef.current,
       );
-      if (nextFocusCell.key !== playbackResidencyFocusKey.current) {
-        playbackResidencyFocusKey.current = nextFocusCell.key;
-        setPlaybackResidencyFocus(nextFocusCell.focus);
+      if (nextFocus !== playbackResidencyFocusRef.current) {
+        playbackResidencyFocusRef.current = nextFocus;
+        if (playbackResidencyNeedsRender.current(nextFocus))
+          setPlaybackResidencyFocus(nextFocus);
       }
     }
     gameplayVisibility.ready = false;
@@ -5115,7 +5653,7 @@ function Scene({
               resolvedScene
             )
               return (
-                <FormationProxy
+                <MemoizedFormationProxy
                   key={`${projectId}/${e.id}`}
                   entity={e}
                   paletteColor={paletteColor}
@@ -5161,6 +5699,32 @@ function Scene({
               />
             );
           })}
+          {[...proxyHandoffs.startedAt.keys()].map((id) => {
+            const e = entityById.get(id);
+            const visualBounds = proxyBoundsByEntity.get(id);
+            if (!e || !visualBounds || !resolvedScene) return null;
+            return (
+              <MemoizedFormationProxy
+                key={`${projectId}/${id}/handoff`}
+                entity={e}
+                paletteColor={paletteColorForEntity(
+                  environment.artDirection,
+                  e,
+                )}
+                expectedWorkspaceRenderFrame={expectedWorkspaceRenderFrame}
+                recipeIdentity={recipeByEntity.get(id) ?? ""}
+                visualBounds={visualBounds}
+                resolvedScene={resolvedScene}
+                hierarchical={hierarchicalScene}
+                projectId={projectId}
+                revision={revision}
+                visible={residencyVisibleIds.has(id)}
+                session={session}
+                consumeNavigationClick={consumeNavigationClick}
+                handoff
+              />
+            );
+          })}
           {catalogInstanceGroups.map(({ assetId, ids }) => (
             <CatalogStaticBatch
               key={`${projectId}/${assetId}`}
@@ -5168,8 +5732,12 @@ function Scene({
               registry={catalogInstances}
             />
           ))}
+          {entityLightPoolSize > 0 && (
+            <EntityLightPool size={entityLightPoolSize} />
+          )}
           <Player
             session={session}
+            resume={resumedPlayer}
             countdownHud={countdownHud}
             followStateRef={playerStateRef}
             movementHeading={
@@ -5189,6 +5757,8 @@ function Scene({
 }
 const webglUnavailableMessage =
   "Your world needs WebGL2, but WebGL2 could not initialize in this browser.";
+const webglInterruptedMessage =
+  "The browser interrupted graphics and they could not be restored, so your world is using compatibility graphics. Check again to restore full graphics.";
 export function isAndroidEmulatorSwiftShaderRenderer(
   rendererName: unknown,
 ): boolean {
@@ -5239,6 +5809,14 @@ function CanvasFallback() {
   return (
     <div className="webgl-fallback" aria-hidden="true">
       <span>Preparing graphics…</span>
+    </div>
+  );
+}
+function RestoringGraphics() {
+  // Play is paused while the browser gives the page a new graphics context.
+  return (
+    <div className="webgl-fallback" role="status" data-webgl-restoring="">
+      <span>Restoring graphics…</span>
     </div>
   );
 }
@@ -5915,31 +6493,45 @@ export default function World({
     project,
     projectId,
   ]);
-  const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
+  const [failedAttempt, setFailedAttempt] = useState<string | null>(null);
   const [softwareFailedAttempt, setSoftwareFailedAttempt] = useState<
-    number | null
+    string | null
   >(null);
   const [rendererProbe, setRendererProbe] = useState<{
     attempt: number;
     result: "pending" | "webgl" | "software";
   }>(() => ({ attempt: rendererRetryToken, result: "pending" }));
   const rendererProbeAttemptRef = useRef<number | null>(null);
-  const attemptRef = useRef(rendererRetryToken);
-  const failedAttemptRef = useRef<number | null>(null);
-  const softwareFailedAttemptRef = useRef<number | null>(null);
+  // A lost WebGL context rebuilds the Canvas as a new restore generation of
+  // the same retry attempt, so navigation and play survive in this World.
+  const [contextRecovery] = useState(() => new WebGLContextRecovery());
+  const [contextRestore, setContextRestore] = useState<{
+    token: number;
+    generation: number;
+    lost: boolean;
+    resume?: ScenePlayResume;
+  }>({ token: rendererRetryToken, generation: 0, lost: false });
+  const currentRestore =
+    contextRestore.token === rendererRetryToken
+      ? contextRestore
+      : { token: rendererRetryToken, generation: 0, lost: false };
+  const playResumeRef = useRef<ScenePlayResume | undefined>(undefined);
+  const playResumeSourceRef = useRef<
+    (() => ScenePlayResume | undefined) | undefined
+  >(undefined);
+  const attempt = `${rendererRetryToken}:${currentRestore.generation}`;
+  const attemptRef = useRef(attempt);
+  const failedAttemptRef = useRef<string | null>(null);
+  const softwareFailedAttemptRef = useRef<string | null>(null);
+  const lostAttemptRef = useRef<string | null>(null);
   // A retry creates a new attempt. Late callbacks from the disposed Canvas
   // must not mark the new attempt ready or revive a failed one.
-  attemptRef.current = rendererRetryToken;
+  attemptRef.current = attempt;
   if (failedAttemptRef.current !== failedAttempt)
     failedAttemptRef.current = failedAttempt;
-  const attempt = rendererRetryToken;
-  const notifyPrimaryFailure = useCallback(
+  const restoringContext = currentRestore.generation > 0;
+  const fallBack = useCallback(
     (message: string) => {
-      if (
-        attemptRef.current !== attempt ||
-        failedAttemptRef.current === attempt
-      )
-        return;
       failedAttemptRef.current = attempt;
       countdownHud?.update();
       clearNavigationGestures();
@@ -5949,6 +6541,110 @@ export default function World({
     },
     [attempt, clearNavigationGestures, countdownHud, onRendererFallback],
   );
+  /** A lost context, or a rebuilt renderer that failed to start. */
+  const interruptContext = useCallback(
+    (cause: "lost" | "failed-start" = "lost") => {
+      if (
+        attemptRef.current !== attempt ||
+        failedAttemptRef.current === attempt ||
+        lostAttemptRef.current === attempt
+      )
+        return;
+      lostAttemptRef.current = attempt;
+      // Capture play before anything else runs; a renderer that never started
+      // keeps the capture from the interruption before it.
+      const capture = playResumeSourceRef.current?.();
+      if (capture) playResumeRef.current = capture;
+      clearNavigationGestures();
+      setNavigationReady(false);
+      const decision = contextRecovery.interrupt(performance.now(), {
+        failedStart: cause === "failed-start",
+        hidden: document.visibilityState === "hidden",
+      });
+      if (decision === "fallback") {
+        fallBack(webglInterruptedMessage);
+        return;
+      }
+      setContextRestore((current) => ({
+        ...(current.token === rendererRetryToken
+          ? current
+          : { token: rendererRetryToken, generation: 0 }),
+        lost: true,
+      }));
+    },
+    [
+      attempt,
+      clearNavigationGestures,
+      contextRecovery,
+      fallBack,
+      rendererRetryToken,
+    ],
+  );
+  const restoreContext = useCallback(() => {
+    if (
+      attemptRef.current !== attempt ||
+      lostAttemptRef.current !== attempt ||
+      failedAttemptRef.current === attempt
+    )
+      return;
+    const resume = playResumeRef.current;
+    setContextRestore((current) =>
+      current.token === rendererRetryToken && current.lost
+        ? {
+            token: current.token,
+            generation: current.generation + 1,
+            lost: false,
+            resume,
+          }
+        : current,
+    );
+  }, [attempt, rendererRetryToken]);
+  const notifyPrimaryFailure = useCallback(
+    (message: string) => {
+      if (
+        attemptRef.current !== attempt ||
+        failedAttemptRef.current === attempt
+      )
+        return;
+      // A rebuilt renderer that cannot start counts as a failed restore.
+      if (restoringContext) {
+        interruptContext("failed-start");
+        return;
+      }
+      fallBack(message);
+    },
+    [attempt, fallBack, interruptContext, restoringContext],
+  );
+  useEffect(() => {
+    if (!currentRestore.lost || lostAttemptRef.current !== attempt) return;
+    // Rebuild when the browser restores the context, or soon after the page
+    // is visible again if it never does (as after a failed rebuild).
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const schedule = () => {
+      if (timer !== undefined) clearTimeout(timer);
+      timer =
+        document.visibilityState === "visible"
+          ? setTimeout(restoreContext, WEBGL_CONTEXT_RESTORE_DELAY_MS)
+          : undefined;
+    };
+    schedule();
+    document.addEventListener("visibilitychange", schedule);
+    return () => {
+      if (timer !== undefined) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", schedule);
+    };
+  }, [attempt, currentRestore.lost, restoreContext]);
+  // A rebuild that lasts until the page is hidden worked; the loss that
+  // backgrounding brings next is not a failed restore.
+  useEffect(() => {
+    const changed = () =>
+      contextRecovery.visibilityChanged(
+        performance.now(),
+        document.visibilityState === "visible",
+      );
+    document.addEventListener("visibilitychange", changed);
+    return () => document.removeEventListener("visibilitychange", changed);
+  }, [contextRecovery]);
   const notifyPrimaryFailureRef = useRef(notifyPrimaryFailure);
   notifyPrimaryFailureRef.current = notifyPrimaryFailure;
   const notifySoftwareFailure = (message: string) => {
@@ -5989,23 +6685,28 @@ export default function World({
     )
       notifySceneReady();
   };
+  // The SwiftShader probe runs once per explicit retry, not per restore.
   useEffect(() => {
-    if (rendererProbeAttemptRef.current === attempt) return;
-    rendererProbeAttemptRef.current = attempt;
+    if (rendererProbeAttemptRef.current === rendererRetryToken) return;
+    rendererProbeAttemptRef.current = rendererRetryToken;
     const useSoftwareRenderer = hasAndroidEmulatorSwiftShaderRenderer();
-    if (attemptRef.current !== attempt) return;
+    if (attemptRef.current !== `${rendererRetryToken}:0`) return;
     setRendererProbe({
-      attempt,
+      attempt: rendererRetryToken,
       result: useSoftwareRenderer ? "software" : "webgl",
     });
     if (useSoftwareRenderer)
       notifyPrimaryFailureRef.current(webglUnavailableMessage);
-  }, [attempt]);
+  }, [rendererRetryToken]);
   const rendererProbePending =
-    rendererProbe.attempt !== attempt || rendererProbe.result === "pending";
+    rendererProbe.attempt !== rendererRetryToken ||
+    rendererProbe.result === "pending";
   // Canvas reapplies its DPR prop on parent renders. Keep it in sync with
   // adaptation so typing and scene revisions cannot restore full resolution.
   const [renderDpr, setRenderDpr] = useState(1);
+  const renderBudgetsRef = useRef<AdaptiveRenderBudgets | undefined>(undefined);
+  const frameIdleSourceRef = useRef<(() => boolean) | undefined>(undefined);
+  const frameThrottledRef = useRef(false);
   // Keep gameplay's scene input exclusive to the player controls.
   const navigationGesturesEnabled =
     navigationReady && phase === "editing" && !playing;
@@ -6043,6 +6744,9 @@ export default function World({
       <Boundary key={attempt} onError={notifyPrimaryFailure}>
         <Canvas
           key={attempt}
+          // A lost context keeps its canvas only to hear the restore event;
+          // nothing simulates or draws until the rebuilt Canvas resumes play.
+          frameloop={currentRestore.lost ? "never" : "demand"}
           shadows={{ type: THREE.PCFShadowMap }}
           dpr={renderDpr}
           camera={{
@@ -6069,6 +6773,11 @@ export default function World({
           fallback={<CanvasFallback />}
           onCreated={({ gl }) => {
             gl.domElement.dataset.landingOrbTheme = landingTheme.id;
+            if (attemptRef.current === attempt)
+              contextRecovery.rendererStarted(
+                performance.now(),
+                document.visibilityState === "visible",
+              );
             notifyRendererReady("webgl");
           }}
           onPointerMissed={(event) => {
@@ -6079,13 +6788,18 @@ export default function World({
               useOrb.getState().set({ selected: undefined });
           }}
         >
-          <WebGLContextLoss onLoss={notifyPrimaryFailure} />
+          <WebGLContextLoss
+            onLost={interruptContext}
+            onRestored={restoreContext}
+          />
           <AdaptiveResolution
             landing={
               phase !== "editing" &&
               Boolean(landingOrbVisualBase(landingTheme.id))
             }
             onChange={setRenderDpr}
+            budgets={renderBudgetsRef}
+            paused={frameThrottledRef}
           />
           <Scene
             countdownHud={countdownHud}
@@ -6103,6 +6817,13 @@ export default function World({
             navigationEnabled={navigationGesturesEnabled}
             getNavigation={getNavigation}
             landingTheme={landingTheme}
+            resume={restoringContext ? currentRestore.resume : undefined}
+            playResumeSource={playResumeSourceRef}
+            frameIdleSource={frameIdleSourceRef}
+          />
+          <FrameCadence
+            idleSource={frameIdleSourceRef}
+            throttled={frameThrottledRef}
           />
         </Canvas>
       </Boundary>
@@ -6152,6 +6873,9 @@ export default function World({
         ? createPortal(navigationControls, cameraControlsHost)
         : navigationControls}
       {renderer}
+      {currentRestore.lost && failedAttempt !== attempt && (
+        <RestoringGraphics />
+      )}
       <GameplayFeedback
         settings={project.environment.artDirection?.feedback}
         source={feedback}

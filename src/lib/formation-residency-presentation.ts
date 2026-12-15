@@ -131,6 +131,35 @@ export function playbackFormationResidencyFocusCell(
   };
 }
 
+/** Playback residency follows the player once it has moved this far. */
+export const PLAYBACK_RESIDENCY_REFRESH_DISTANCE = 4;
+
+/**
+ * Throttled playback focus: the player's own position, refreshed only after
+ * it moves PLAYBACK_RESIDENCY_REFRESH_DISTANCE, so visibility is judged from
+ * (nearly) the real follow camera without re-selecting on every tick.
+ */
+export function playbackFormationResidencyFocus(
+  position: WorldNavigationVec3,
+  current: WorldNavigationVec3 | undefined,
+): WorldNavigationVec3 {
+  const finite =
+    Array.isArray(position) &&
+    position.length === 3 &&
+    position.every(Number.isFinite);
+  if (!finite) return current ?? [0, 0.5, 5];
+  if (
+    current &&
+    Math.hypot(
+      position[0] - current[0],
+      position[1] - current[1],
+      position[2] - current[2],
+    ) < PLAYBACK_RESIDENCY_REFRESH_DISTANCE
+  )
+    return current;
+  return [position[0], position[1], position[2]];
+}
+
 export type FormationResidencyPresentationCandidate = Readonly<{
   id: string;
   stage: Entity["stage"];
@@ -144,10 +173,12 @@ export type FormationResidencyPresentationOptions = Readonly<{
   candidates: readonly FormationResidencyPresentationCandidate[];
   focus: WorldNavigationVec3;
   visibleIds?: ReadonlySet<string>;
+  prominentIds?: ReadonlySet<string>;
   selectedId?: string;
   previousResidentIds?: ReadonlySet<string>;
   requiredFullIds?: ReadonlySet<string>;
   maxResidents?: number;
+  hardMaxResidents?: number;
   enabled?: boolean;
 }>;
 
@@ -211,9 +242,11 @@ export function selectFormationResidencyPresentation(
     })),
     focus: options.focus,
     visibleIds: options.visibleIds,
+    prominentIds: options.prominentIds,
     selectedIds: options.selectedId ? new Set([options.selectedId]) : undefined,
     previousResidentIds: options.previousResidentIds,
     maxResidents: options.maxResidents,
+    hardMaxResidents: options.hardMaxResidents,
   });
   for (const id of selection.residentIds) fullFormationIds.add(id);
 
@@ -223,4 +256,107 @@ export function selectFormationResidencyPresentation(
     residentIds: selection.residentIds,
     selection,
   };
+}
+
+function sameIds(a: ReadonlySet<string>, b: ReadonlySet<string>) {
+  if (a === b) return true;
+  if (a.size !== b.size) return false;
+  for (const id of a) if (!b.has(id)) return false;
+  return true;
+}
+
+/** Play refreshes residency for housekeeping after this much travel. */
+export const PLAYBACK_RESIDENCY_COMMIT_DISTANCE = 32;
+
+/**
+ * Whether play must re-render the Scene for a new follow focus. Scene
+ * renders are costly, so only an on-screen improvement is urgent: a proxy
+ * box that is prominent from the new view becoming its model. Every other
+ * difference (off-screen promotions, demotions that free memory) waits
+ * until the focus is PLAYBACK_RESIDENCY_COMMIT_DISTANCE from the one shown.
+ * The shown presentation already respects the hard ceiling, so waiting
+ * never exceeds it.
+ */
+export function playbackResidencyNeedsCommit(
+  next: FormationResidencyPresentation,
+  shown: FormationResidencyPresentation,
+  nextProminentIds: ReadonlySet<string>,
+  travelled: number,
+): boolean {
+  for (const id of next.residentIds)
+    if (shown.proxyIds.has(id) && nextProminentIds.has(id)) return true;
+  if (travelled < PLAYBACK_RESIDENCY_COMMIT_DISTANCE) return false;
+  return !(
+    sameIds(next.fullFormationIds, shown.fullFormationIds) &&
+    sameIds(next.residentIds, shown.residentIds) &&
+    sameIds(next.proxyIds, shown.proxyIds)
+  );
+}
+
+/** A promoted proxy is released after this long even if nothing reports. */
+export const FORMATION_PROXY_HANDOFF_TIMEOUT_MS = 10_000;
+
+export type FormationProxyHandoffs = Readonly<{
+  projectId: string;
+  /** Entity id to the time its proxy started covering the promotion. */
+  startedAt: ReadonlyMap<string, number>;
+}>;
+
+/**
+ * WebGL counterpart of the software renderer's displayed-lease rule: a proxy
+ * that was on screen keeps drawing after its entity is promoted to a full
+ * resident formation, until that formation shows real geometry (an asset
+ * lease loads asynchronously). Handoffs end when the entity is no longer a
+ * resident or the project changes. Returns `current` when nothing changes.
+ */
+export function reconcileFormationProxyHandoffs(
+  current: FormationProxyHandoffs,
+  options: Readonly<{
+    projectId: string;
+    /** Proxies drawn in the previous presentation of the same project. */
+    shownProxyIds: ReadonlySet<string> | undefined;
+    residentIds: ReadonlySet<string>;
+    nowMs: number;
+    /**
+     * Entities whose formation loads its geometry after mounting (asset
+     * leases). Others draw in their first frame and need no handoff, which
+     * would only cost a second Scene render. Omitted: every entity.
+     */
+    asyncIds?: ReadonlySet<string>;
+  }>,
+): FormationProxyHandoffs {
+  if (current.projectId !== options.projectId)
+    return { projectId: options.projectId, startedAt: new Map() };
+  let next: Map<string, number> | undefined;
+  for (const id of current.startedAt.keys())
+    if (!options.residentIds.has(id)) {
+      next ??= new Map(current.startedAt);
+      next.delete(id);
+    }
+  for (const id of options.shownProxyIds ?? [])
+    if (
+      options.residentIds.has(id) &&
+      !current.startedAt.has(id) &&
+      (options.asyncIds?.has(id) ?? true)
+    ) {
+      next ??= new Map(current.startedAt);
+      next.set(id, options.nowMs);
+    }
+  return next ? { projectId: current.projectId, startedAt: next } : current;
+}
+
+/** Ends handoffs whose formation now draws (or failed), or that timed out. */
+export function releaseFormationProxyHandoffs(
+  current: FormationProxyHandoffs,
+  formationDisplayed: (id: string) => boolean,
+  nowMs: number,
+  timeoutMs = FORMATION_PROXY_HANDOFF_TIMEOUT_MS,
+): FormationProxyHandoffs {
+  let next: Map<string, number> | undefined;
+  for (const [id, startedAt] of current.startedAt)
+    if (formationDisplayed(id) || !(nowMs - startedAt < timeoutMs)) {
+      next ??= new Map(current.startedAt);
+      next.delete(id);
+    }
+  return next ? { projectId: current.projectId, startedAt: next } : current;
 }
