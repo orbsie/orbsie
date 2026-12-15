@@ -1354,6 +1354,8 @@ interface State {
   selected?: string;
   history: Project[];
   future: Project[];
+  /** Undo and Redo notes shown at the end of the chat, never saved. */
+  historyMarkers: HistoryMarker[];
   score: string[];
   won: boolean;
   lost: boolean;
@@ -1727,6 +1729,74 @@ function clearActiveAuthoringRun() {
 function invalidatePendingLoad() {
   return ++loadEpoch;
 }
+export type HistoryMarker = {
+  id: string;
+  projectId: string;
+  /** The transcript length when the step ran; later messages retire it. */
+  messageCount: number;
+  kind: "undo" | "redo";
+  label?: string;
+};
+// Names of the requests that undo and redo steps reverse or repeat. They
+// are cached per snapshot object for this tab and never saved.
+const undoLabels = new WeakMap<Project, string>();
+const redoLabels = new WeakMap<Project, string>();
+/** The request that turned `snapshot` into `next`, when `next` still says. */
+function requestAfter(snapshot: Project, next: Project) {
+  const at = snapshot.messages.length;
+  const request = next.messages[at];
+  const last = snapshot.messages.at(-1);
+  return request?.role === "user" &&
+    (!last || next.messages[at - 1]?.text === last.text)
+    ? request.text
+    : undefined;
+}
+export function undoStepLabel(
+  state: Pick<State, "history" | "future" | "project">,
+) {
+  const snapshot = state.history.at(-1);
+  if (!snapshot) return;
+  return (
+    undoLabels.get(snapshot) ??
+    // Without a redo stack the current world is the snapshot's successor.
+    (state.future.length ? undefined : requestAfter(snapshot, state.project))
+  );
+}
+export function redoStepLabel(state: Pick<State, "future">) {
+  const next = state.future[0];
+  return next && redoLabels.get(next);
+}
+/** Keep the selection through Undo and Redo while its object exists. */
+function selectionAfterHistoryStep(state: State, project: Project) {
+  const editView = activeCampaignEditView({ ...state, project });
+  if (state.campaignEditSelection?.scope.kind === "shared-asset")
+    return editView?.sharedSourceId;
+  const entities = editView?.project.entities ?? project.entities;
+  return state.selected &&
+    entities.some((entity) => entity.id === state.selected)
+    ? state.selected
+    : undefined;
+}
+function historyMarker(
+  state: State,
+  kind: HistoryMarker["kind"],
+  label: string | undefined,
+): HistoryMarker[] {
+  const { id, messages } = state.project;
+  return [
+    ...state.historyMarkers.filter(
+      (marker) =>
+        marker.projectId === id && marker.messageCount === messages.length,
+    ),
+    {
+      id: crypto.randomUUID(),
+      projectId: id,
+      messageCount: messages.length,
+      kind,
+      ...(label && { label }),
+    },
+  ].slice(-6);
+}
 function finishActiveExperience(outcome: "success" | "error" | "cancelled") {
   const experience = activeExperience;
   if (!experience) return;
@@ -1741,6 +1811,7 @@ export const useOrb = create<State>((setState, getState) => ({
   building: false,
   history: [],
   future: [],
+  historyMarkers: [],
   score: [],
   won: false,
   lost: false,
@@ -2313,6 +2384,7 @@ export const useOrb = create<State>((setState, getState) => ({
       selected,
       history: history?.history ?? [],
       future: history?.future ?? [],
+      historyMarkers: [],
       recovered: undefined,
       generationRecovery: buildRecovery,
       modelingFeedback: undefined,
@@ -2548,12 +2620,24 @@ export const useOrb = create<State>((setState, getState) => ({
     )
       void getState().save();
   },
+  // Undo and Redo restore the world and keep the conversation: the request
+  // stays in the transcript and an unsaved marker records the step. Both
+  // wait while playing, which renders a separate round copy.
   undo() {
     const s = getState();
-    if (s.readOnly || s.building || !s.history.length) return;
+    if (s.readOnly || s.building || s.playing || !s.history.length) return;
     void removePersistedInterruptedReviewContinuation(s.project.id);
+    const snapshot = s.history.at(-1)!;
+    const label = undoStepLabel(s);
+    const previous = s.history.at(-2);
+    if (previous && !undoLabels.has(previous)) {
+      const request = requestAfter(previous, snapshot);
+      if (request) undoLabels.set(previous, request);
+    }
+    if (label) redoLabels.set(s.project, label);
     const project = withoutStaleAuthoringProgress({
-      ...s.history.at(-1)!,
+      ...snapshot,
+      messages: s.project.messages,
       revision: s.project.revision + 1,
     });
     setState({
@@ -2561,9 +2645,9 @@ export const useOrb = create<State>((setState, getState) => ({
       checkedBuild: undefined,
       future: [s.project, ...s.future].slice(0, HISTORY_LIMIT),
       history: s.history.slice(0, -1),
-      selected: s.playing
-        ? undefined
-        : activeCampaignEditView({ ...s, project })?.sharedSourceId,
+      historyMarkers: historyMarker(s, "undo", label),
+      authoringActivity: [],
+      selected: selectionAfterHistoryStep(s, project),
       generationRecovery: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
@@ -2573,28 +2657,23 @@ export const useOrb = create<State>((setState, getState) => ({
   },
   redo() {
     const s = getState();
-    if (s.readOnly || s.building || !s.future.length) return;
+    if (s.readOnly || s.building || s.playing || !s.future.length) return;
     void removePersistedInterruptedReviewContinuation(s.project.id);
+    const label = redoStepLabel(s);
+    if (label) undoLabels.set(s.project, label);
     const project = withoutStaleAuthoringProgress({
       ...s.future[0],
+      messages: s.project.messages,
       revision: s.project.revision + 1,
     });
-    const editView = !s.playing
-      ? activeCampaignEditView({ ...s, project })
-      : undefined;
-    const entities = editView?.project.entities ?? project.entities;
-    const selected =
-      !s.playing && s.campaignEditSelection?.scope.kind === "shared-asset"
-        ? editView?.sharedSourceId
-        : s.selected && entities.some((entity) => entity.id === s.selected)
-          ? s.selected
-          : undefined;
     setState({
       project,
       checkedBuild: undefined,
       history: [...s.history, s.project].slice(-HISTORY_LIMIT),
       future: s.future.slice(1),
-      selected,
+      historyMarkers: historyMarker(s, "redo", label),
+      authoringActivity: [],
+      selected: selectionAfterHistoryStep(s, project),
       generationRecovery: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,

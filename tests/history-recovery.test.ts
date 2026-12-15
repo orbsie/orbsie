@@ -338,3 +338,90 @@ it("retains history from the older single-draft record format", async () => {
   expect(orb.getState().history).toEqual([before]);
   expect(orb.getState().future).toEqual([]);
 });
+
+const editedTree = "Make the tree taller";
+async function editFixtureTree() {
+  const { fixtureEntities } = await import("../src/lib/fixtures");
+  const project = {
+    ...blankProject(),
+    revision: 1,
+    entities: fixtureEntities().slice(0, 2),
+    messages: [
+      { role: "user" as const, text: "Build a sunny island" },
+      { role: "assistant" as const, text: "Your island is alive!" },
+    ],
+  };
+  await orb.getState().load(project);
+  orb.getState().set({ selected: "tree-0" });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn<typeof fetch>(
+      async () =>
+        new Response(
+          [
+            { type: "set_transform", id: "tree-0", scale: [1.2, 2.4, 1.2] },
+            { type: "commit_revision", message: "Done. The tree is taller." },
+          ]
+            .map((command) => JSON.stringify(command) + "\n")
+            .join(""),
+        ),
+    ),
+  );
+  await orb.getState().run(editedTree);
+  vi.unstubAllGlobals();
+  return project;
+}
+it("keeps the conversation and the selection through undo and redo", async () => {
+  const before = await editFixtureTree();
+  const edited = orb.getState().project;
+  expect(edited.entities[0].scale).toEqual([1.2, 2.4, 1.2]);
+  const transcript = edited.messages;
+  expect(transcript.map(({ text }) => text)).toContain(editedTree);
+  const { undoStepLabel, redoStepLabel } = await import("../src/lib/store");
+  expect(undoStepLabel(orb.getState())).toBe(editedTree);
+
+  orb.getState().undo();
+  const undone = orb.getState();
+  expect(undone.project.entities).toEqual(before.entities);
+  // The transcript keeps the request; an unsaved marker records the undo.
+  expect(undone.project.messages).toEqual(transcript);
+  expect(undone.historyMarkers).toEqual([
+    expect.objectContaining({ kind: "undo", label: editedTree }),
+  ]);
+  expect(undone.authoringActivity).toEqual([]);
+  expect(JSON.stringify(undone.project)).not.toContain(
+    "Waiting for a response",
+  );
+  expect(undone.selected).toBe("tree-0");
+  expect(redoStepLabel(undone)).toBe(editedTree);
+  await orb.getState().save();
+  expect(db.values.get("orbsie-library")[before.id].messages).toEqual(
+    transcript,
+  );
+
+  orb.getState().redo();
+  const redone = orb.getState();
+  expect(redone.project.entities).toEqual(edited.entities);
+  expect(redone.project.messages).toEqual(transcript);
+  expect(redone.selected).toBe("tree-0");
+  expect(redone.historyMarkers.map(({ kind }) => kind)).toEqual([
+    "undo",
+    "redo",
+  ]);
+  expect(undoStepLabel(redone)).toBe(editedTree);
+});
+it("does not undo or redo while playing", async () => {
+  await editFixtureTree();
+  const edited = orb.getState().project;
+  orb.getState().set({ playing: true });
+  orb.getState().undo();
+  expect(orb.getState().project).toBe(edited);
+  expect(orb.getState().history).toHaveLength(1);
+  orb.getState().set({ playing: false });
+  orb.getState().undo();
+  orb.getState().set({ playing: true });
+  const undone = orb.getState().project;
+  orb.getState().redo();
+  expect(orb.getState().project).toBe(undone);
+  expect(orb.getState().future).toHaveLength(1);
+});
