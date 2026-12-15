@@ -6051,14 +6051,20 @@ const Scene = memo(function Scene({
       const result = navigationGestureController.wheel(
         {
           deltaY: event.deltaY * pixelMultiplier,
+          deltaX: event.deltaX * pixelMultiplier,
+          deltaMode: event.deltaMode,
+          timeStamp: event.timeStamp,
           x: event.clientX,
           y: event.clientY,
           ctrlKey: event.ctrlKey,
         },
         getViewport(),
       );
+      // A trackpad scroll pans under the fingers like a drag; zoom eases.
       for (const command of result.commands)
-        onNavigationCommand(command, { input: "wheel" });
+        onNavigationCommand(command, {
+          input: command.type === "pan" ? "gesture" : "wheel",
+        });
       if (result.handled && event.cancelable) event.preventDefault();
     };
     const handleContextMenu = (event: MouseEvent) => {

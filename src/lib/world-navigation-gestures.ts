@@ -48,7 +48,20 @@ export type NavigationPointerPosition = Readonly<{
 export type NavigationWheelInput = Readonly<{
   /** Vertical wheel delta in CSS pixels. */
   deltaY: number;
-  /** Pointer position in CSS pixels; zoom keeps this ground point fixed. */
+  /** Horizontal wheel delta in CSS pixels. */
+  deltaX?: number;
+  /**
+   * WheelEvent.deltaMode before the deltas were converted to pixels: 0 for
+   * pixels, 1 for lines, 2 for pages. Only mouse wheels scroll by lines or
+   * pages.
+   */
+  deltaMode?: number;
+  /** WheelEvent.timeStamp in milliseconds; groups events into one gesture. */
+  timeStamp?: number;
+  /**
+   * Pointer position in CSS pixels; zoom keeps this ground point fixed and a
+   * trackpad pan moves it with the fingers.
+   */
   x?: number;
   y?: number;
   /** Trackpad pinch arrives as a ctrl-modified wheel with small deltas. */
@@ -64,6 +77,16 @@ export type NavigationGestureResult = Readonly<{
 }>;
 
 type Point = { x: number; y: number };
+/** What produced a run of wheel events: a notched mouse wheel or a trackpad. */
+type WheelDevice = "notch" | "trackpad";
+type WheelGesture = {
+  device: WheelDevice;
+  /** Decided by evidence only one kind of device produces. */
+  certain: boolean;
+  at: number;
+  /** Size of the first step, which a notched wheel repeats in multiples. */
+  step: number;
+};
 type ActivePointer = {
   pointerId: number;
   pointerType: NavigationPointerType;
@@ -112,6 +135,27 @@ const PINCH_WHEEL_PIXELS_PER_E = 100;
  * wheel notch with Ctrl held (about 100 px), which zooms like any notch.
  */
 const PINCH_WHEEL_MAX_DELTA = 50;
+/**
+ * The smallest step a mouse wheel notch makes, in CSS pixels: 100 or 120 on
+ * most systems, about 53 on some Linux setups and 33 with one line per notch.
+ * A trackpad scroll starts with smaller steps.
+ */
+const WHEEL_NOTCH_MIN_PIXELS = 30;
+/**
+ * macOS mouse wheels step in whole multiples of this many pixels (Safari,
+ * Firefox and Chromium); trackpad deltas are not such multiples.
+ */
+const MAC_WHEEL_STEP = 4.000244140625;
+/**
+ * Wheel events this close together continue one gesture, so a trackpad
+ * scroll and its momentum keep panning and a run of notches keeps zooming.
+ */
+const WHEEL_GESTURE_GAP_MS = 240;
+/**
+ * A trackpad reports every frame; a notched wheel steps by whole notches.
+ * Smaller steps this soon after a guessed notch show a trackpad.
+ */
+const WHEEL_FRAME_GAP_MS = 34;
 const EMPTY_RESULT: NavigationGestureResult = {
   commands: [],
   handled: false,
@@ -144,6 +188,17 @@ function normalizedMidpoint(
     ((point.x - (viewport.left ?? 0)) / viewport.width) * 2 - 1,
     1 - ((point.y - (viewport.top ?? 0)) / viewport.height) * 2,
   ];
+}
+
+function macWheelStep(delta: number) {
+  return delta !== 0 && Math.abs(delta) % MAC_WHEEL_STEP === 0;
+}
+
+/** True when `delta` is a whole number of `step`s (a notched wheel run). */
+function wholeSteps(delta: number, step: number) {
+  if (!(step > 0)) return false;
+  const steps = Math.abs(delta) / step;
+  return steps >= 1 && Math.abs(steps - Math.round(steps)) < 0.01;
 }
 
 function validPointerId(pointerId: number) {
@@ -193,6 +248,7 @@ export class WorldNavigationGestureController {
   private readonly pointers = new Map<number, ActivePointer>();
   private readonly suppressedClicks = new Set<number>();
   private touchPair?: TouchPairGesture;
+  private wheelGesture?: WheelGesture;
 
   pointerDown(input: NavigationPointerDown): NavigationGestureResult {
     if (
@@ -323,12 +379,25 @@ export class WorldNavigationGestureController {
     return result([], hadGesture, false);
   }
 
+  /**
+   * A wheel notch zooms about the cursor and a trackpad pinch (a ctrl wheel)
+   * zooms with the fingers. A trackpad's two-finger scroll pans the map
+   * instead, as in a maps app: the ground under the cursor follows the
+   * fingers.
+   */
   wheel(
     input: NavigationWheelInput,
     viewport: NavigationViewport,
   ): NavigationGestureResult {
-    if (!Number.isFinite(input.deltaY) || !validViewport(viewport))
+    const deltaX = input.deltaX ?? 0;
+    if (
+      !Number.isFinite(input.deltaY) ||
+      !Number.isFinite(deltaX) ||
+      !validViewport(viewport)
+    )
       return EMPTY_RESULT;
+    if (!input.ctrlKey && this.wheelDevice(input) === "trackpad")
+      return this.wheelPan(input, deltaX, viewport);
     // A trackpad pinch follows the fingers; a wheel notch is a fixed step.
     const exponent =
       input.ctrlKey && Math.abs(input.deltaY) < PINCH_WHEEL_MAX_DELTA
@@ -363,6 +432,93 @@ export class WorldNavigationGestureController {
       true,
       false,
     );
+  }
+
+  /**
+   * Tell a notched mouse wheel from a trackpad scroll. Lines or pages, and
+   * macOS notch multiples, come from a wheel; a sideways step of a few pixels
+   * comes from a trackpad. Otherwise the first event of a gesture decides by
+   * size, and later events keep that device, so a trackpad's momentum keeps
+   * panning even as its steps grow. Small, uneven steps at a trackpad's frame
+   * rate after a guessed notch show that it was a trackpad.
+   */
+  private wheelDevice(input: NavigationWheelInput): WheelDevice {
+    const deltaX = input.deltaX ?? 0;
+    const deltaY = input.deltaY;
+    const at =
+      input.timeStamp !== undefined && Number.isFinite(input.timeStamp)
+        ? input.timeStamp
+        : undefined;
+    const previous = this.wheelGesture;
+    const gap =
+      previous && at !== undefined
+        ? at - previous.at
+        : Number.POSITIVE_INFINITY;
+    const continuing =
+      previous && gap >= 0 && gap <= WHEEL_GESTURE_GAP_MS
+        ? previous
+        : undefined;
+    const size = Math.max(Math.abs(deltaX), Math.abs(deltaY));
+    let device: WheelDevice;
+    let certain = false;
+    if (input.deltaMode === 1 || input.deltaMode === 2) {
+      device = "notch";
+      certain = true;
+    } else if (
+      deltaX !== 0 &&
+      Math.abs(deltaX) < WHEEL_NOTCH_MIN_PIXELS &&
+      !macWheelStep(deltaX)
+    ) {
+      device = "trackpad";
+      certain = true;
+    } else if (continuing?.certain) device = continuing.device;
+    else if (macWheelStep(deltaY !== 0 ? deltaY : deltaX)) {
+      device = "notch";
+      certain = true;
+    } else if (continuing) {
+      device =
+        continuing.device === "notch" &&
+        gap < WHEEL_FRAME_GAP_MS &&
+        size < WHEEL_NOTCH_MIN_PIXELS &&
+        !wholeSteps(size, continuing.step)
+          ? "trackpad"
+          : continuing.device;
+    } else device = size >= WHEEL_NOTCH_MIN_PIXELS ? "notch" : "trackpad";
+    this.wheelGesture =
+      at === undefined
+        ? undefined
+        : {
+            device,
+            certain: certain || continuing?.certain === true,
+            at,
+            step: continuing?.step ?? size,
+          };
+    return device;
+  }
+
+  /** Pan so the ground under the cursor moves with a trackpad scroll. */
+  private wheelPan(
+    input: NavigationWheelInput,
+    deltaX: number,
+    viewport: NavigationViewport,
+  ): NavigationGestureResult {
+    const from =
+      input.x !== undefined &&
+      input.y !== undefined &&
+      validPoint(input.x, input.y)
+        ? { x: input.x, y: input.y }
+        : {
+            x: (viewport.left ?? 0) + viewport.width / 2,
+            y: (viewport.top ?? 0) + viewport.height / 2,
+          };
+    if (deltaX === 0 && input.deltaY === 0) return result([], true, false);
+    const delta = worldPanDelta(
+      from,
+      { x: from.x - deltaX, y: from.y - input.deltaY },
+      viewport,
+    );
+    if (!delta) return result([], true, false);
+    return result([{ type: "pan", delta }], true, false);
   }
 
   /** Consume a matching click suppression after the adapter observes click. */
@@ -507,6 +663,7 @@ export class WorldNavigationGestureController {
     this.pointers.clear();
     this.suppressedClicks.clear();
     this.touchPair = undefined;
+    this.wheelGesture = undefined;
   }
 }
 

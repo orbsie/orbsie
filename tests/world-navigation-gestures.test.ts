@@ -643,8 +643,9 @@ describe("world navigation gesture recognizer", () => {
     it("gives trackpad pinch (ctrl wheel) a finger-matched higher gain", () => {
       const gestures = new WorldNavigationGestureController();
       const state = createWorldNavigationState({ distance: 30 });
+      // Firefox scrolls a notch by lines; 1 line of the same 10 px.
       const wheel = gestures.wheel(
-        { deltaY: -10, x: 640, y: 400 },
+        { deltaY: -10, deltaMode: 1, x: 640, y: 400 },
         viewportFor(state),
       ).commands[0];
       const pinch = gestures.wheel(
@@ -659,6 +660,11 @@ describe("world navigation gesture recognizer", () => {
       expect(Math.log(pinch.factor) / Math.log(wheel.factor)).toBeGreaterThan(
         5,
       );
+      // Without ctrl the same small pixel step is a trackpad scroll: it pans.
+      expect(
+        gestures.wheel({ deltaY: -10, x: 640, y: 400 }, viewportFor(state))
+          .commands[0]?.type,
+      ).toBe("pan");
     });
 
     it("zooms a Ctrl-held mouse wheel notch like a plain notch", () => {
@@ -679,6 +685,209 @@ describe("world navigation gesture recognizer", () => {
         // About 1.12x per 100 px notch, never e (2.7x) or more.
         expect(Math.abs(Math.log(ctrl.factor))).toBeLessThan(0.5);
       }
+    });
+
+    describe("wheel sources, from recorded-like event sequences", () => {
+      type WheelSample = Readonly<{
+        t: number;
+        deltaX?: number;
+        deltaY: number;
+        deltaMode?: number;
+        ctrlKey?: boolean;
+      }>;
+      const cursor = { x: 820, y: 520 };
+      const replay = (samples: readonly WheelSample[]) => {
+        const gestures = new WorldNavigationGestureController();
+        let state = createWorldNavigationState({
+          target: [4, 0, -6],
+          distance: 30,
+          heading: 0.4,
+        });
+        const types: string[] = [];
+        for (const { t, ...sample } of samples) {
+          const result = gestures.wheel(
+            { ...sample, timeStamp: t, ...cursor },
+            viewportFor(state),
+          );
+          expect(result.handled).toBe(true);
+          types.push(...result.commands.map(({ type }) => type));
+          state = apply(state, result.commands);
+        }
+        return { types, state };
+      };
+      const initial = createWorldNavigationState({
+        target: [4, 0, -6],
+        distance: 30,
+        heading: 0.4,
+      });
+
+      // Chromium on Windows and Linux: 100 px a notch, about 70 ms apart.
+      const windowsNotches: WheelSample[] = [
+        { t: 1000, deltaY: -100 },
+        { t: 1068, deltaY: -100 },
+        { t: 1131, deltaY: -100 },
+        { t: 1460, deltaY: 100 },
+      ];
+      // Firefox: 3 lines a notch, converted to pixels by the adapter.
+      const firefoxNotches: WheelSample[] = [
+        { t: 2000, deltaY: -48, deltaMode: 1 },
+        { t: 2052, deltaY: -48, deltaMode: 1 },
+      ];
+      // macOS mouse wheels: whole multiples of 4.000244140625 px, growing
+      // with wheel acceleration.
+      const macNotches: WheelSample[] = [
+        { t: 3000, deltaY: -4.000244140625 },
+        { t: 3041, deltaY: -8.00048828125 },
+        { t: 3069, deltaY: -12.000732421875 },
+        { t: 3091, deltaY: -4.000244140625 },
+      ];
+      // One line per notch on Windows: 33.3 px.
+      const oneLineNotches: WheelSample[] = [
+        { t: 4000, deltaY: -100 / 3 },
+        { t: 4090, deltaY: -100 / 3 },
+      ];
+      // A macOS trackpad two-finger swipe up and to the left: per-frame
+      // steps that start small, carry a sideways component, then a
+      // momentum tail whose steps grow past a notch before decaying.
+      const macTrackpadPan: WheelSample[] = [
+        { t: 5000, deltaX: 0, deltaY: 1 },
+        { t: 5008, deltaX: -1, deltaY: 3 },
+        { t: 5017, deltaX: -2, deltaY: 7 },
+        { t: 5025, deltaX: -3, deltaY: 12 },
+        { t: 5033, deltaX: -4, deltaY: 18 },
+        { t: 5042, deltaX: -3, deltaY: 24 },
+        // Fingers lift; momentum.
+        { t: 5058, deltaX: -4, deltaY: 41 },
+        { t: 5075, deltaX: -3, deltaY: 36 },
+        { t: 5091, deltaX: -2, deltaY: 27 },
+        { t: 5108, deltaX: -1, deltaY: 17 },
+        { t: 5125, deltaX: 0, deltaY: 9 },
+        { t: 5141, deltaX: 0, deltaY: 3 },
+        { t: 5158, deltaX: 0, deltaY: 1 },
+      ];
+      // A straight-down trackpad swipe has no sideways steps at all.
+      const verticalTrackpadPan: WheelSample[] = [
+        { t: 6000, deltaY: -2 },
+        { t: 6011, deltaY: -6.5 },
+        { t: 6019, deltaY: -14 },
+        { t: 6027, deltaY: -31 },
+        { t: 6044, deltaY: -52 },
+        { t: 6061, deltaY: -38 },
+        { t: 6077, deltaY: -12 },
+      ];
+      // A trackpad pinch: ctrl with small fractional steps every frame.
+      const pinch: WheelSample[] = [
+        { t: 7000, deltaY: -1.2, ctrlKey: true },
+        { t: 7008, deltaY: -2.7, ctrlKey: true },
+        { t: 7016, deltaY: -4.1, ctrlKey: true },
+        { t: 7025, deltaY: -3.3, ctrlKey: true },
+        { t: 7033, deltaY: -1.5, ctrlKey: true },
+      ];
+
+      for (const [name, samples] of [
+        ["a Chromium mouse wheel", windowsNotches],
+        ["a Firefox line-mode wheel", firefoxNotches],
+        ["a macOS mouse wheel", macNotches],
+        ["a one-line-per-notch wheel", oneLineNotches],
+      ] as const)
+        it(`zooms every notch of ${name} and never pans`, () => {
+          const { types, state } = replay(samples);
+          expect(types).toEqual(samples.map(() => "transform_view"));
+          expect(state.distance).not.toBeCloseTo(initial.distance);
+        });
+
+      it("pans a macOS trackpad swipe and its momentum under the fingers", () => {
+        const { types, state } = replay(macTrackpadPan);
+        expect(types).toEqual(macTrackpadPan.map(() => "pan"));
+        expect(state.distance).toBe(initial.distance);
+        expect(state.heading).toBe(initial.heading);
+        expect(state.target).not.toEqual(initial.target);
+        // Content follows the fingers like a scrolled page: each step moves
+        // the ground under the cursor by that step, within 5 cm.
+        const gestures = new WorldNavigationGestureController();
+        let step = initial;
+        for (const { t, deltaX = 0, deltaY } of macTrackpadPan) {
+          const before = groundPoint(step, cursor.x, cursor.y);
+          const result = gestures.wheel(
+            { deltaX, deltaY, timeStamp: t, ...cursor },
+            viewportFor(step),
+          );
+          step = apply(step, result.commands);
+          const after = groundPoint(
+            step,
+            cursor.x - deltaX,
+            cursor.y - deltaY,
+          );
+          expect(after!.distanceTo(before!)).toBeLessThan(0.05);
+        }
+      });
+
+      it("pans a straight trackpad swipe whose momentum steps exceed a notch", () => {
+        const { types, state } = replay(verticalTrackpadPan);
+        expect(types).toEqual(verticalTrackpadPan.map(() => "pan"));
+        expect(state.distance).toBe(initial.distance);
+      });
+
+      it("zooms a trackpad pinch with the fingers and never pans", () => {
+        const { types, state } = replay(pinch);
+        expect(types).toEqual(pinch.map(() => "transform_view"));
+        const pinched = pinch.reduce((sum, { deltaY }) => sum + deltaY, 0);
+        expect(state.distance).toBeCloseTo(
+          initial.distance * Math.exp(pinched / 100),
+          6,
+        );
+      });
+
+      it("tells the devices apart when one follows another", () => {
+        const shifted = (samples: readonly WheelSample[], by: number) =>
+          samples.map((sample) => ({ ...sample, t: sample.t + by }));
+        // Pan, pause, notch: the notch after the pause zooms again; a pinch
+        // in between does not change the scroll's device.
+        const sequence = [
+          ...shifted(macTrackpadPan.slice(0, 6), 0),
+          ...shifted(pinch.slice(0, 2), 50),
+          ...shifted(macTrackpadPan.slice(6), 0),
+          ...shifted(windowsNotches.slice(0, 2), 4600),
+          ...shifted(verticalTrackpadPan.slice(0, 3), 2000),
+        ].sort((a, b) => a.t - b.t);
+        const { types } = replay(sequence);
+        expect(types).toEqual(
+          sequence.map(({ ctrlKey, deltaY }) =>
+            ctrlKey || Math.abs(deltaY) === 100 ? "transform_view" : "pan",
+          ),
+        );
+      });
+
+      it("pans a trackpad flick whose first step looked like a notch", () => {
+        // The first event alone is notch-sized; the uneven, smaller steps
+        // that follow at the trackpad's frame rate show the device.
+        const { types } = replay([
+          { t: 8000, deltaY: -36 },
+          { t: 8009, deltaY: -21.5 },
+          { t: 8017, deltaY: -13 },
+          { t: 8026, deltaY: -6.5 },
+        ]);
+        expect(types).toEqual(["transform_view", "pan", "pan", "pan"]);
+      });
+
+      it("treats a sideways notch or tilt as a wheel, not a pan", () => {
+        const { types, state } = replay([
+          { t: 9000, deltaX: 100, deltaY: 0 },
+          { t: 9200, deltaX: 3, deltaY: 0, deltaMode: 1 },
+        ]);
+        expect(types).not.toContain("pan");
+        expect(state.target).toEqual(initial.target);
+      });
+
+      it("rejects non-finite sideways deltas", () => {
+        const gestures = new WorldNavigationGestureController();
+        expect(
+          gestures.wheel(
+            { deltaX: Number.NaN, deltaY: 4 },
+            viewportFor(initial),
+          ),
+        ).toEqual({ commands: [], handled: false, suppressClick: false });
+      });
     });
   });
 });

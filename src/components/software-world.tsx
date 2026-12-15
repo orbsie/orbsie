@@ -4178,6 +4178,9 @@ export default function SoftwareWorld({
       const result = navigationGestureController.wheel(
         {
           deltaY: event.deltaY * pixelMultiplier,
+          deltaX: event.deltaX * pixelMultiplier,
+          deltaMode: event.deltaMode,
+          timeStamp: event.timeStamp,
           x: event.clientX,
           y: event.clientY,
           ctrlKey: event.ctrlKey,
