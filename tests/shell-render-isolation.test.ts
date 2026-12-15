@@ -349,7 +349,11 @@ async function bundleFixture() {
     format: "esm",
     jsx: "automatic",
     keepNames: true,
-    define: { "process.env.NODE_ENV": '"production"' },
+    // Next inlines these values when it builds the browser bundle.
+    define: {
+      "process.env.NODE_ENV": '"production"',
+      "process.env.NEXT_PUBLIC_ORBSIE_BUILD_ID": "undefined",
+    },
     plugins: [worldStub],
     logLevel: "silent",
   });
@@ -772,7 +776,8 @@ describe("editor shell outcomes in a browser", () => {
     await endBuild("failed", "Your daily free prompts are used up.");
     await expect.poll(status).toBe("Your daily free prompts are used up.");
 
-    // A notice the toast shows leaves only the run's reply to announce.
+    // A notice's toast is a status region that arrives with its text and
+    // may go unheard, so the outcome it repeats is still announced here.
     await page.evaluate(() =>
       window.shellFixture.startBuild("Make the tree blue.", "tree"),
     );
@@ -782,7 +787,12 @@ describe("editor shell outcomes in a browser", () => {
       notice: stopped,
       reply: "The tree is blue.",
     });
-    await expect.poll(status).toBe("The tree is blue.");
+    await expect.poll(status).toBe(`${stopped} The tree is blue.`);
+    await page.evaluate(() => window.shellFixture.startBuild("Stop.", "tree"));
+    await expect.poll(status).toBe("Working on your change…");
+    const nothing = "Stopped before anything was finished.";
+    await endBuild("cancelled", nothing, { notice: nothing });
+    await expect.poll(status).toBe(nothing);
     await page.evaluate(() => window.orb.setState({ notice: "" }));
   });
 
@@ -832,6 +842,81 @@ describe("editor shell outcomes in a browser", () => {
       window.orb.setState({ run: (window as unknown as Recorder).storeRun }),
     );
   });
+
+  it("sends a refilled edit of a stopped kept request as its continuation, unscoped, and keeps it after a failure", async () => {
+    await page.evaluate(() => window.shellFixture.openWorkspace());
+    const request = "Build a harbor market with a fountain";
+    const edited = `Continue this request from the kept objects. Preserve completed objects and finish only what remains: ${request}`;
+    const prompt = page.locator("#prompt");
+    await prompt.fill("");
+    // An edited continuation stopped before it finished anything, as stop()
+    // leaves it, with a kept object selected afterwards.
+    await page.evaluate((edited) => {
+      const state = window.orb.getState();
+      window.orb.setState({
+        selected: "tree",
+        error: "",
+        notice: "Stopped before anything was finished.",
+        generationErrorCode: undefined,
+        generationRecovery: {
+          projectId: state.project.id,
+          prompt: edited,
+          checkpoint: state.project,
+          keptFinished: 2,
+        },
+        stoppedAttempt: {
+          runId: "stopped-edit",
+          projectId: state.project.id,
+          prompt: edited,
+          project: state.project,
+        },
+      });
+    }, edited);
+    await expect.poll(() => prompt.inputValue()).toBe(request);
+
+    // Enter sends the edited continuation, not the bare request, and the
+    // selection does not scope it to one object.
+    const sent = generateRequests.length;
+    await prompt.focus();
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => generateRequests.length, { timeout: 15_000 })
+      .toBe(sent + 1);
+    expect(generateRequests[sent].path).toBe("/api/generate");
+    expect(generateRequests[sent].body.prompt).toBe(edited);
+    expect(generateRequests[sent].body.selected).toBeUndefined();
+
+    // The busy free service changed nothing: the request comes back, and
+    // the toast still continues the kept objects.
+    await page
+      .locator(".toast.error")
+      .getByRole("button", { name: "Continue building" })
+      .waitFor({ timeout: 10_000 });
+    await expect.poll(() => prompt.inputValue()).toBe(request);
+    expect(
+      await page.evaluate(() => {
+        const { generationRecovery } = window.orb.getState();
+        return {
+          prompt: generationRecovery?.prompt,
+          selected: generationRecovery?.selected,
+          keptFinished: generationRecovery?.keptFinished,
+        };
+      }),
+    ).toEqual({ prompt: edited, selected: undefined, keptFinished: 2 });
+
+    await prompt.fill("");
+    await page.evaluate(() =>
+      window.orb.setState({
+        error: "",
+        notice: "",
+        selected: undefined,
+        generationErrorCode: undefined,
+        generationRecovery: undefined,
+        failedAuthoringAttempt: undefined,
+        stoppedAttempt: undefined,
+      }),
+    );
+  }, 30_000);
 
   it("shows a win's card after its burst, and at once where no burst is drawn", async () => {
     await page.evaluate(() => {

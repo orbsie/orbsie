@@ -4964,11 +4964,15 @@ export default function Orbsie() {
       saved = outcome;
       const failedRecovery = useOrb.getState().generationRecovery;
       // A kept draft keeps the prompt in its conversation, and Continue
-      // building finishes it.
+      // building finishes it. A continuation that failed before it finished
+      // anything new was rolled back, so its request comes back here and
+      // still continues the kept objects.
       if (
         !campaignResume &&
         failedRecovery &&
-        failedRecovery.keptFinished === undefined &&
+        (failedRecovery.keptFinished === undefined ||
+          useOrb.getState().failedAuthoringAttempt?.recovery ===
+            failedRecovery) &&
         (failedRecovery.projectId === originProjectId || startedOnLanding) &&
         failedRecovery.projectId === useOrb.getState().project.id &&
         generationWorld() &&

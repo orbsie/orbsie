@@ -2617,6 +2617,9 @@ export const useOrb = create<State>((setState, getState) => ({
       : localBuildRecovery(buildHistory, committedWorld);
     // A continuation stopped before it finished anything new leaves the
     // objects it continued as they were, so they can still be continued.
+    // It continues them with its own instruction: the user may have edited
+    // the kept request it was sent for, and the refilled composer shows
+    // that edit.
     const continuedRecovery =
       nothingFinished &&
       !current.readOnly &&
@@ -2625,7 +2628,7 @@ export const useOrb = create<State>((setState, getState) => ({
       run.keptRecovery.projectId === committedWorld.id
         ? {
             projectId: committedWorld.id,
-            prompt: run.keptRecovery.prompt,
+            prompt: run.prompt.trim(),
             checkpoint: committedWorld,
             keptFinished: run.keptRecovery.keptFinished,
             ...(run.keptRecovery.feedback && {
@@ -6916,6 +6919,24 @@ export const useOrb = create<State>((setState, getState) => ({
             ? (interruptedReviewContinuation.reviewProfile ?? "standard")
             : undefined,
         );
+        // A continuation that failed before it finished anything new leaves
+        // the objects it continued as they were, as a stopped one does, so
+        // Continue building, Undo and the refilled request still finish or
+        // undo them. The selection never scoped it, so it does not now.
+        const continuedFeedback = failureFeedback ?? keptRecovery?.feedback;
+        const continuedRecovery: GenerationRecovery | undefined =
+          continuesKeptDraft &&
+          !kept &&
+          keptRecovery?.keptFinished !== undefined &&
+          checkpoint.revision === before.revision
+            ? {
+                projectId: project.id,
+                prompt: prompt.trim(),
+                checkpoint,
+                keptFinished: keptRecovery.keptFinished,
+                ...(continuedFeedback ? { feedback: continuedFeedback } : {}),
+              }
+            : undefined;
         const savedRecovery: GenerationRecovery | undefined = kept
           ? {
               projectId: project.id,
@@ -6928,7 +6949,8 @@ export const useOrb = create<State>((setState, getState) => ({
             (reviewStarted ||
             interruptedReviewContinuation?.reviewProfile === "extended"
               ? undefined
-              : (buildRecovery ?? {
+              : (buildRecovery ??
+                continuedRecovery ?? {
                   projectId: project.id,
                   prompt,
                   ...(recoverySelected ? { selected: recoverySelected } : {}),

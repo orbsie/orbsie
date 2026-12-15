@@ -415,6 +415,106 @@ it("continues the kept objects for an edited request instead of editing the sele
   expect(state.stoppedAttempt?.prompt).toBe(edited);
 });
 
+it("keeps an edited continuation stopped before it finishes anything, so its refill still continues the kept objects", async () => {
+  const { keptDraftRequestEdit, splitKeptDraftContinuation } =
+    await import("../src/lib/kept-draft-continuation");
+  const continuation = await keptHarborMarket();
+  const kept = orb.getState().project;
+  const edited = keptDraftRequestEdit(
+    continuation,
+    "Build a harbor market with a fountain",
+  );
+  heldRelay([]);
+  const continued = orb.getState().run(edited);
+  await vi.waitFor(() => expect(orb.getState().building).toBe(true));
+  orb.getState().stop();
+  await continued;
+
+  // The recovery continues with the stopped edit, the request the composer
+  // is refilled with, not the continuation from before the edit.
+  const stopped = orb.getState();
+  expect(stopped.notice).toBe("Stopped before anything was finished.");
+  expect(stallIds(stopped.project)).toEqual(stallIds(kept));
+  expect(stopped.stoppedAttempt?.prompt).toBe(edited);
+  expect(stopped.generationRecovery).toEqual({
+    projectId: kept.id,
+    prompt: edited,
+    checkpoint: stopped.project,
+    keptFinished: 2,
+  });
+  expect(
+    splitKeptDraftContinuation(stopped.generationRecovery!.prompt).request,
+  ).toBe(splitKeptDraftContinuation(stopped.stoppedAttempt!.prompt).request);
+
+  // Sending it again, with a kept stall selected, still finishes the kept
+  // objects; a second Stop keeps the same recovery.
+  orb.getState().set({ selected: "stall-0" });
+  const fetcher = heldRelay([]);
+  const resent = orb.getState().run(edited);
+  await vi.waitFor(() => expect(fetcher).toHaveBeenCalled(), {
+    timeout: 10_000,
+  });
+  const body = JSON.parse(fetcher.mock.calls[0][1]!.body as string);
+  expect(body.prompt).toBe(edited);
+  expect(body.selected).toBeUndefined();
+  orb.getState().stop();
+  await resent;
+  expect(orb.getState().generationRecovery).toMatchObject({
+    prompt: edited,
+    keptFinished: 2,
+  });
+});
+
+it("keeps a continuation that fails before it finishes anything as a continuation of the kept objects", async () => {
+  const continuation = await keptHarborMarket();
+  const kept = orb.getState().project;
+  // A kept stall is selected when the continuation is sent.
+  orb.getState().set({ selected: "stall-0" });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(
+          JSON.stringify({
+            error: "The provider is unavailable.",
+            code: "PROVIDER_UNAVAILABLE",
+          }),
+          { status: 502, headers: { "content-type": "application/json" } },
+        ),
+    ),
+  );
+  await orb.getState().run(continuation);
+
+  // Continue building and Undo still apply to the kept objects, and the
+  // recovery does not scope the continuation to the selected stall.
+  const failed = orb.getState();
+  expect(failed.error).not.toBe("");
+  expect(stallIds(failed.project)).toEqual(stallIds(kept));
+  expect(failed.generationRecovery).toEqual({
+    projectId: kept.id,
+    prompt: continuation,
+    checkpoint: failed.project,
+    keptFinished: 2,
+  });
+  expect(failed.failedAuthoringAttempt?.recovery).toBe(
+    failed.generationRecovery,
+  );
+
+  // Continuing again, even with the stall still selected, finishes the
+  // kept objects instead of editing that stall.
+  orb.getState().set({ selected: "stall-0", error: "" });
+  const retried = heldRelay([]);
+  const retry = orb.getState().run(failed.generationRecovery!.prompt);
+  await vi.waitFor(() => expect(retried).toHaveBeenCalled(), {
+    timeout: 10_000,
+  });
+  const body = JSON.parse(retried.mock.calls[0][1]!.body as string);
+  expect(body.prompt).toBe(continuation);
+  expect(body.selected).toBeUndefined();
+  orb.getState().stop();
+  await retry;
+});
+
 it("names the user's request, not the continuation, in Undo", async () => {
   const continuation = await keptHarborMarket();
   completingRelay("stall-7");

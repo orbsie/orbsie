@@ -65,18 +65,15 @@ function activityAnnouncement(
     : { text: latest.message };
 }
 
-/** The text the toast speaks, as an alert for an error or a status. */
-function toastText(state: Pick<OrbState, "error" | "notice">) {
-  return state.error || state.notice;
-}
-
 /**
  * The editor's one polite status region for creation updates. It stays
  * mounted for the whole session, so assistive technology hears changes to a
  * region it already knows instead of new regions that arrive with their text.
- * Notices and errors keep their own status and alert roles in the toast, so
- * an outcome line the toast already speaks is not spoken twice. It
- * subscribes on its own, so streamed updates do not render the shell.
+ * An error's toast is an alert, which is heard as it appears, so an outcome
+ * line it already speaks is not spoken twice. A notice's toast is a status
+ * region that arrives with its text and may go unheard, so this region still
+ * speaks the outcome a notice repeats. It subscribes on its own, so streamed
+ * updates do not render the shell.
  */
 export function ShellAnnouncer() {
   const { latest, projectId, messages, building } = useOrb(
@@ -103,13 +100,13 @@ export function ShellAnnouncer() {
   useEffect(() => {
     if (activityKey === announced.current) return;
     announced.current = activityKey;
-    // An outcome the toast is speaking as it appears is heard there; only
-    // the run's reply is news here. This is decided once per update, so a
-    // toast dismissed later does not bring the line back.
+    // An outcome the error toast's alert speaks as it appears is heard
+    // there; only the run's reply is news here. This is decided once per
+    // update, so a toast dismissed later does not bring the line back.
     const spoken =
       latest &&
       isTerminalActivity(latest) &&
-      latest.message === toastText(useOrb.getState())
+      latest.message === useOrb.getState().error
         ? (reply ?? "")
         : activity;
     // A progress line that repeats the one just heard is not news.
