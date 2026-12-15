@@ -86,10 +86,10 @@ const FILE_PROTOCOL_MESSAGE =
 
 /** Bytes of world files read so far, for the loading status. */
 let loadedWorldBytes = 0;
-const loadedBytesListeners = new Set<(bytes: number) => void>();
+const loadedBytesListeners = new Set<() => void>();
 function addLoadedWorldBytes(bytes: number) {
   loadedWorldBytes += bytes;
-  for (const listener of loadedBytesListeners) listener(loadedWorldBytes);
+  for (const listener of loadedBytesListeners) listener();
 }
 function formatBytes(bytes: number) {
   return bytes < 1024 * 1024
@@ -279,11 +279,25 @@ function PlayerApp() {
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   );
   useEffect(() => {
-    loadedBytesListeners.add(setLoadedBytes);
-    return () => {
-      loadedBytesListeners.delete(setLoadedBytes);
+    // Progress shows only while the world opens. Later on-demand model loads
+    // must not re-render the whole player for every network chunk, so listen
+    // until ready and show at most one update per frame.
+    if (ready) return;
+    let frame = 0;
+    const update = () => {
+      if (frame) return;
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        setLoadedBytes(loadedWorldBytes);
+      });
     };
-  }, []);
+    update();
+    loadedBytesListeners.add(update);
+    return () => {
+      loadedBytesListeners.delete(update);
+      cancelAnimationFrame(frame);
+    };
+  }, [ready]);
   useEffect(() => {
     if (!resultOpen) return;
     resultAction.current?.focus({ preventScroll: true });
