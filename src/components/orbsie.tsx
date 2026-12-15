@@ -128,7 +128,11 @@ import {
   type CampaignFollowUpScope,
 } from "@/lib/campaign-authoring-plan";
 import { campaignResumePrefix } from "@/lib/campaign-resume";
-import { createPlayHud, derivedObjective } from "@/lib/game-progress";
+import {
+  createPlayHud,
+  derivedObjective,
+  type PlayHud,
+} from "@/lib/game-progress";
 import { AuthoringWaitTime } from "./authoring-wait-time";
 import { CampaignObjectives } from "./campaign-objectives";
 import {
@@ -996,6 +1000,26 @@ function ShellWorld({
   );
 }
 const noCameraControls = createElementSlot<HTMLDivElement>();
+
+/**
+ * Leave editor Play for Edit. A finished round's result closes with it, so
+ * its card does not stay over Edit; campaigns clear theirs in the store.
+ */
+function leavePlayForEdit(hud: PlayHud) {
+  const state = useOrb.getState();
+  const finished = (state.won || state.lost) && !state.campaignPlayback;
+  if (finished) hud.update();
+  state.set({
+    playing: false,
+    ...(finished && {
+      score: [],
+      gameScore: 0,
+      won: false,
+      lost: false,
+      reset: state.reset + 1,
+    }),
+  });
+}
 
 export default function Orbsie() {
   // Streamed scene operations re-render the world and the sections that show
@@ -2838,12 +2862,12 @@ export default function Orbsie() {
         return;
       }
       event.preventDefault();
-      state.set({ playing: false });
+      leavePlayForEdit(countdownHud);
       setSheet(true);
     };
     window.addEventListener("keydown", leavePlay);
     return () => window.removeEventListener("keydown", leavePlay);
-  }, [publicView]);
+  }, [publicView, countdownHud]);
   const [coarsePointer] = useState(
     () =>
       typeof window !== "undefined" &&
@@ -6166,7 +6190,7 @@ export default function Orbsie() {
             <button
               className={!s.playing ? "active" : ""}
               onClick={() => {
-                s.set({ playing: false });
+                leavePlayForEdit(countdownHud);
                 setSheet(true);
               }}
             >

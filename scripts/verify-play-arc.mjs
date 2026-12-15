@@ -495,6 +495,48 @@ async function editorDesktop() {
     escape.playing === false,
     escape,
   );
+
+  // Escape on a finished round's card leaves for Edit with the card closed,
+  // and the next Play starts a fresh round rather than reopening it.
+  await play.click();
+  await page.waitForTimeout(500);
+  await page.locator(".gameplay-region").focus();
+  await page.keyboard.down("w");
+  await expect(card).toBeVisible({ timeout: 15_000 });
+  await page.keyboard.up("w");
+  const playAgain = card.getByRole("button", { name: "Play again" });
+  await expect(playAgain).toBeFocused({ timeout: 2000 });
+  await page.keyboard.press("Escape");
+  await page.waitForTimeout(400);
+  const dismissed = await page.evaluate(() => ({
+    playing: document
+      .querySelector(".gameplay-region")
+      ?.hasAttribute("data-playing"),
+    card: Boolean(document.querySelector(".win-card")),
+    editActive:
+      document.querySelector(".play-toolbar button.active")?.textContent ??
+      null,
+  }));
+  await page.screenshot({ path: `${OUT}/desktop-06-escape-from-win.png` });
+  await play.click();
+  await page.waitForTimeout(600);
+  const replay = await page.evaluate(() => ({
+    playing: document
+      .querySelector(".gameplay-region")
+      ?.hasAttribute("data-playing"),
+    card: Boolean(document.querySelector(".win-card")),
+    hud: document.querySelector(".game-hud")?.textContent ?? null,
+  }));
+  check(
+    "desktop Escape on the win card closes it for Edit; Play starts fresh",
+    dismissed.playing === false &&
+      !dismissed.card &&
+      /Edit/.test(dismissed.editActive ?? "") &&
+      replay.playing === true &&
+      !replay.card &&
+      /0\s*\/\s*5/.test(replay.hud ?? ""),
+    { dismissed, replay },
+  );
   await context.close();
 }
 
