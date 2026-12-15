@@ -326,6 +326,11 @@ async function connectAndCreate(page, fixture) {
     timeout,
   });
   await page.getByRole("button", { name: "Connections", exact: true }).click();
+  // Connections opens on the OpenAI API; the catalog is OpenRouter's.
+  await page
+    .getByRole("group", { name: "AI provider" })
+    .getByRole("button", { name: "OpenRouter", exact: true })
+    .click();
   await page.locator("details.advanced-models summary").click();
   await page.locator(`.model-catalog-row[data-model-id="${model}"]`).click();
   await page.getByLabel("API key", { exact: true }).fill(key);
