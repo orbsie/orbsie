@@ -19,10 +19,20 @@ export interface ProceduralGeometrySource {
   readonly bounds: LocalBounds | undefined;
   /** Total local triangle area, for callers that size particles by area. */
   readonly area: number;
+  /** Cached bytes, including the particle sample once it exists. */
+  readonly bytes: number;
+}
+
+interface ParticleSample {
   /** Immutable particle template; `color` holds slot indices, not colors. */
   readonly particles: THREE.BufferGeometry;
-  readonly particleSlots: Uint16Array;
-  readonly bytes: number;
+  readonly slots: Uint16Array;
+}
+
+interface CachedSource extends ProceduralGeometrySource {
+  bytes: number;
+  // Sampled on first Formation use: navigation bounds never need it.
+  particles?: ParticleSample;
 }
 
 export type ProceduralRecipe = Entity["geometry"] | undefined;
@@ -31,7 +41,7 @@ export const PROCEDURAL_GEOMETRY_CACHE_MAX_ENTRIES = 64;
 export const PROCEDURAL_GEOMETRY_CACHE_MAX_BYTES = 24 * 1024 * 1024;
 
 const REFERENCE_COLOR = "#ffffff";
-const sources = new Map<string, ProceduralGeometrySource>();
+const sources = new Map<string, CachedSource>();
 const keysByRecipe = new WeakMap<object, string>();
 let cachedBytes = 0;
 
@@ -142,7 +152,7 @@ function sampleParticleSlots(
       ? Math.min(lastSlot, Math.max(0, slot))
       : 0;
   }
-  return { particles, particleSlots };
+  return { particles, slots: particleSlots };
 }
 
 function buildSource(key: string, recipe: ProceduralRecipe) {
@@ -156,21 +166,19 @@ function buildSource(key: string, recipe: ProceduralRecipe) {
   const area = triangleArea(
     geometry.getAttribute("position") as THREE.BufferAttribute,
   );
-  const { particles, particleSlots } = sampleParticleSlots(geometry, slots);
-  const bytes =
-    attributeBytes(geometry) +
-    attributeBytes(particles) +
-    particleSlots.byteLength;
   return {
     key,
     geometry,
     slots,
     bounds,
     area,
-    particles,
-    particleSlots,
-    bytes,
-  } satisfies ProceduralGeometrySource;
+    bytes: attributeBytes(geometry),
+  } satisfies CachedSource;
+}
+
+function disposeSource(source: CachedSource) {
+  source.geometry.dispose();
+  source.particles?.particles.dispose();
 }
 
 function evictOlderThan(newest: string) {
@@ -185,8 +193,7 @@ function evictOlderThan(newest: string) {
     // anything already displayed.
     sources.delete(key);
     cachedBytes -= source.bytes;
-    source.geometry.dispose();
-    source.particles.dispose();
+    disposeSource(source);
   }
 }
 
@@ -256,19 +263,36 @@ export function instantiateProceduralGeometry(
   return geometry;
 }
 
+function particleSample(source: ProceduralGeometrySource): ParticleSample {
+  const cached = source as CachedSource;
+  if (cached.particles) return cached.particles;
+  const sample = sampleParticleSlots(source.geometry, source.slots);
+  cached.particles = sample;
+  const bytes = attributeBytes(sample.particles) + sample.slots.byteLength;
+  cached.bytes += bytes;
+  if (sources.get(source.key) === cached) {
+    cachedBytes += bytes;
+    sources.delete(source.key);
+    sources.set(source.key, cached);
+    evictOlderThan(source.key);
+  }
+  return sample;
+}
+
 /** Owned formation particles for one entity, without resampling the mesh. */
 export function instantiateProceduralParticles(
   source: ProceduralGeometrySource,
   appearance: ProceduralAppearance,
 ): THREE.BufferGeometry {
-  const particles = source.particles.clone();
+  const sample = particleSample(source);
+  const particles = sample.particles.clone();
   const palette = slotPalette(source, appearance);
   for (const name of ["color", "aFromColor"]) {
     const attribute = particles.getAttribute(name);
     if (!attribute) continue;
     const values = attribute.array as Float32Array;
-    for (let point = 0; point < source.particleSlots.length; point++) {
-      const value = palette[source.particleSlots[point]] ?? palette[0];
+    for (let point = 0; point < sample.slots.length; point++) {
+      const value = palette[sample.slots[point]] ?? palette[0];
       if (!value) break;
       values[point * 3] = value.r;
       values[point * 3 + 1] = value.g;
@@ -289,10 +313,7 @@ export function proceduralGeometryCacheStats() {
 
 /** Test hook: forget every cached build. */
 export function clearProceduralGeometryCache(): void {
-  for (const source of sources.values()) {
-    source.geometry.dispose();
-    source.particles.dispose();
-  }
+  for (const source of sources.values()) disposeSource(source);
   sources.clear();
   cachedBytes = 0;
 }

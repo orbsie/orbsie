@@ -115,9 +115,17 @@ describe("procedural geometry cache", () => {
 
   it("makes zero entityGeometry or particle sampling calls for a recolor", () => {
     const tree = procedural("tree", fruitTree, "#43864c");
-    proceduralGeometrySource(tree.geometry);
-    const build = vi.spyOn(geometryModule, "entityGeometry");
     const sample = vi.spyOn(particleModule, "formationParticles");
+    // Bounds never sample particles; the first Formation use samples once.
+    expect(proceduralLocalBounds(tree.geometry)).toBeDefined();
+    expect(sample).not.toHaveBeenCalled();
+    const appearance = proceduralAppearance(tree.geometry, tree.color);
+    const source = proceduralGeometrySource(tree.geometry);
+    instantiateProceduralParticles(source, appearance).dispose();
+    instantiateProceduralParticles(source, appearance).dispose();
+    expect(sample).toHaveBeenCalledTimes(1);
+    sample.mockClear();
+    const build = vi.spyOn(geometryModule, "entityGeometry");
     for (const color of ["#ed99b5", "#123456", "#fedcba"]) {
       for (const recipe of [
         tree.geometry,
