@@ -307,7 +307,8 @@ try {
   const latest = page.locator(".authoring-activity-latest");
   const latestText = latest.locator("p");
   const status = page.getByRole("status", { name: "Latest creation update" });
-  await expect(latestText).toHaveText("Waiting for a response…");
+  // The first build's wait reads as planning; the status announces the build.
+  await expect(latestText).toHaveText("Planning your world…");
   report.checks.waitingBeforeEntity = true;
   const firstRunId = await latest.getAttribute("data-run-id");
   const waitTime = page.locator(".authoring-wait-time");
@@ -331,7 +332,7 @@ try {
       observedMs: Math.round(performance.now() - desktopStartedAt),
     },
   };
-  assert.match(earlyStatus, /Waiting for a response…/);
+  assert.match(earlyStatus, /Building your world…/);
   assert.equal(await status.ariaSnapshot(), earlyStatus);
   assert.equal(await status.locator(".authoring-wait-time").count(), 0);
   report.checks.waitChangesOutsideLiveRegion = true;
@@ -397,48 +398,64 @@ try {
     .allTextContents();
   assert.equal(await page.locator(".authoring-activity").count(), 0);
   report.checks.flatSiblingMessages = true;
+  // One persistent status region speaks for the whole build; the lines in
+  // the conversation carry no live regions of their own.
   assert.equal(
     await page
-      .locator('.authoring-activity-message [aria-live="polite"]')
+      .locator(
+        '.authoring-activity-message :is([aria-live], [role="status"]), .authoring-activity-message[role="status"]',
+      )
+      .count(),
+    0,
+  );
+  assert.equal(
+    await page
+      .locator('[role="status"][aria-label="Latest creation update"]')
       .count(),
     1,
   );
+  await expect(status).toContainText("Generation complete.");
   report.checks.singleLatestLiveAnnouncement = true;
+  // The planning line gives way once the build names its first object, and
+  // older progress leaves the chat once three later lines exist. The awaits
+  // above saw each line arrive in turn; what stays keeps that order.
+  const activityHistory = report.checks.activityHistory;
   assert(
-    report.checks.activityHistory.findIndex((text) =>
-      text.includes("Waiting for a response…"),
-    ) <
-      report.checks.activityHistory.findIndex((text) =>
-        text.includes(constructionMessage),
-      ),
+    !activityHistory.some((text) =>
+      /Planning your world…|Waiting for a response…/.test(text),
+    ),
   );
-  assert(
-    report.checks.activityHistory.findIndex((text) =>
-      text.includes(constructionMessage),
-    ) <
-      report.checks.activityHistory.findIndex((text) =>
-        text.includes("Preparing Lantern geometry…"),
-      ),
-  );
-  assert(
-    report.checks.activityHistory.findIndex((text) =>
-      text.includes("Preparing Lantern geometry…"),
-    ) <
-      report.checks.activityHistory.findIndex((text) =>
-        text.includes("Generation complete."),
-      ),
+  assert(activityHistory.length <= 4);
+  assert(activityHistory.at(-1).includes("Generation complete."));
+  const kept = [
+    constructionMessage,
+    "Preparing Lantern geometry…",
+    "Generation complete.",
+  ]
+    .map((message) =>
+      activityHistory.findIndex((text) => text.includes(message)),
+    )
+    .filter((index) => index >= 0);
+  assert.deepEqual(
+    kept,
+    [...kept].sort((a, b) => a - b),
   );
   report.checks.activityChronology = true;
   const conversationHistory = await page
     .locator(".chat-messages .message")
     .allTextContents();
-  const waitingMessageIndex = conversationHistory.findIndex((text) =>
-    text.includes("Waiting for a response…"),
+  const requestMessageIndex = conversationHistory.findIndex((text) =>
+    text.includes("Build a lantern"),
   );
+  const firstActivityIndex = conversationHistory.indexOf(activityHistory[0]);
   const appliedMessageIndex = conversationHistory.findLastIndex((text) =>
     text.includes("Applied."),
   );
-  assert(waitingMessageIndex >= 0 && appliedMessageIndex > waitingMessageIndex);
+  assert(
+    requestMessageIndex >= 0 &&
+      firstActivityIndex > requestMessageIndex &&
+      appliedMessageIndex > firstActivityIndex,
+  );
   report.checks.parentThreadChronology = true;
   await page.screenshot({ path: `${output}/desktop-complete.png` });
 
@@ -520,7 +537,7 @@ try {
   await page.locator("#prompt").fill("Warm the lantern");
   const narrowStartedAt = performance.now();
   await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
-  await expect(latestText).toHaveText("Waiting for a response…");
+  await expect(latestText).toHaveText("Planning your change…");
   await expect(waitTime).toHaveCount(0);
   const secondRunId = await latest.getAttribute("data-run-id");
   assert.notEqual(secondRunId, firstRunId);

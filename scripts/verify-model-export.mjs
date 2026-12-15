@@ -692,7 +692,7 @@ try {
       .getByRole("button", { name: "Close dialog", exact: true })
       .click();
     await restored
-      .getByRole("textbox", { name: "What experience to build?" })
+      .getByRole("textbox", { name: "Describe a change" })
       .fill("Give the imported case a green finish");
     await restored
       .getByRole("button", { name: /^(?:Change this|Send)$/ })

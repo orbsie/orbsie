@@ -210,7 +210,9 @@ try {
   await page.getByPlaceholder("What experience to build?").fill(INITIAL_PROMPT);
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
-    page.getByText("Your island is alive!", { exact: false }),
+    page
+      .getByRole("log", { name: "Conversation" })
+      .getByText("Your island is alive!", { exact: false }),
   ).toBeVisible({ timeout: WAIT_TIMEOUT });
 
   const initial = await savedProject(
@@ -241,7 +243,9 @@ try {
   await page.locator("#prompt").fill(MUSHROOM_PROMPT);
   await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(
-    page.getByText("Done. I kept the rest", { exact: false }),
+    page
+      .getByRole("log", { name: "Conversation" })
+      .getByText("Done. I kept the rest", { exact: false }),
   ).toBeVisible({
     timeout: WAIT_TIMEOUT,
   });
@@ -289,7 +293,9 @@ try {
   await page.locator("#prompt").fill(PLATFORM_PROMPT);
   await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(
-    page.getByText("Done. I kept the rest", { exact: false }),
+    page
+      .getByRole("log", { name: "Conversation" })
+      .getByText("Done. I kept the rest", { exact: false }),
   ).toBeVisible({
     timeout: WAIT_TIMEOUT,
   });

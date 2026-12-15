@@ -243,7 +243,9 @@ try {
     .fill("A garden whose flowers open when clicked");
   await page.getByRole("button", { name: "Create", exact: true }).click();
   await expect(
-    page.getByText("Your little garden is ready.", { exact: false }),
+    page
+      .getByRole("log", { name: "Conversation" })
+      .getByText("Your little garden is ready.", { exact: false }),
   ).toBeVisible({ timeout: 30000 });
   await expect(page.locator(".scene-caption")).toContainText(
     "Click an object to make it your own.",
@@ -258,7 +260,9 @@ try {
   report.checks.reloadRecoveryPrompt = true;
   await page.getByRole("button", { name: "Continue your saved world" }).click();
   await expect(
-    page.getByText("Your little garden is ready.", { exact: false }),
+    page
+      .getByRole("log", { name: "Conversation" })
+      .getByText("Your little garden is ready.", { exact: false }),
   ).toBeVisible({ timeout: 15000 });
   await expect(page.locator(".scene-caption")).toContainText(
     "Click an object to make it your own.",

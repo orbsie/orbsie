@@ -339,7 +339,9 @@ try {
   report.checks.workspaceUserMessageAndBuildingObserved = true;
 
   await expect(
-    page.getByText("Your island is alive!", { exact: false }),
+    page
+      .getByRole("log", { name: "Conversation" })
+      .getByText("Your island is alive!", { exact: false }),
   ).toBeVisible({ timeout: WAIT_TIMEOUT });
   await expect(
     page.locator(".authoring-activity-message .pulse-orb"),

@@ -949,7 +949,7 @@ async function runRenderer(
       if (interruptedReviewMode === "draft") {
         await continuation.click();
         await expect(
-          page.getByRole("textbox", { name: "What experience to build?" }),
+          page.getByRole("textbox", { name: "Describe a change" }),
         ).toHaveValue(
           "Continue improving the saved scene based on the original request: Build a lantern",
         );
@@ -1235,7 +1235,7 @@ async function runRenderer(
       await expect(continuation).toBeVisible();
       await continuation.click();
       await expect(
-        page.getByRole("textbox", { name: "What experience to build?" }),
+        page.getByRole("textbox", { name: "Describe a change" }),
       ).toHaveValue(
         "Continue improving the scene and address this remaining review finding: The lantern has no visible hanging chain.",
       );
