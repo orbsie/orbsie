@@ -33,6 +33,34 @@ if (
   throw new Error(
     `ORBSIE_PLAYER_RUNTIME_BUDGET_BYTES must be a positive integer no larger than ${MAX_RUNTIME_JS_BYTES}.`,
   );
+const playerFileBudgets = [
+  ["runtime.js", runtimeBudget],
+  ["rigid-body.js", MAX_RIGID_BODY_JS_BYTES],
+  ["runtime.css", MAX_PUBLICATION_ARTIFACT_BYTES],
+  ["generated-geometry-worker.js", MAX_PUBLICATION_ARTIFACT_BYTES],
+  ["asset-geometry-worker.js", MAX_PUBLICATION_ARTIFACT_BYTES],
+  ["asset-standalone-worker.js", MAX_PUBLICATION_ARTIFACT_BYTES],
+];
+async function enforcePlayerBudgets() {
+  const overBudget = [];
+  for (const [file, budget] of playerFileBudgets) {
+    const { size } = await stat(`public/player/${file}`);
+    if (size > budget)
+      overBudget.push(`${file} is ${size} B; budget ${budget} B`);
+  }
+  if (overBudget.length) {
+    console.error(
+      `Player bundle exceeds its publication budget:\n  ${overBudget.join("\n  ")}`,
+    );
+    process.exit(1);
+  }
+}
+// --check-budget runs only the gate, against the player files already built.
+if (process.argv.includes("--check-budget")) {
+  await enforcePlayerBudgets();
+  console.log("Player bundle is inside its publication budget.");
+  process.exit(0);
+}
 await mkdir("public/player", { recursive: true });
 const catalogManifest = JSON.parse(
   await readFile("assets/catalog/manifest.json", "utf8"),
@@ -123,26 +151,7 @@ for (const result of [player, standaloneAssetWorker])
       throw new Error(
         "Standalone playback must carry only the world's catalog records.",
       );
-const playerFileBudgets = [
-  ["runtime.js", runtimeBudget],
-  ["rigid-body.js", MAX_RIGID_BODY_JS_BYTES],
-  ["runtime.css", MAX_PUBLICATION_ARTIFACT_BYTES],
-  ["generated-geometry-worker.js", MAX_PUBLICATION_ARTIFACT_BYTES],
-  ["asset-geometry-worker.js", MAX_PUBLICATION_ARTIFACT_BYTES],
-  ["asset-standalone-worker.js", MAX_PUBLICATION_ARTIFACT_BYTES],
-];
-const overBudget = [];
-for (const [file, budget] of playerFileBudgets) {
-  const { size } = await stat(`public/player/${file}`);
-  if (size > budget)
-    overBudget.push(`${file} is ${size} B; budget ${budget} B`);
-}
-if (overBudget.length) {
-  console.error(
-    `Player bundle exceeds its publication budget:\n  ${overBudget.join("\n  ")}`,
-  );
-  process.exit(1);
-}
+await enforcePlayerBudgets();
 const paths = [
   "src/player/main.tsx",
   "src/player/player.css",

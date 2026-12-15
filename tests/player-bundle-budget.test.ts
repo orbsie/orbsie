@@ -1,4 +1,5 @@
-import { readFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { readFileSync, statSync } from "node:fs";
 import { build, type Metafile } from "esbuild";
 import { beforeAll, expect, it } from "vitest";
 import {
@@ -41,6 +42,47 @@ it("keeps the build budget below the publication verification ceiling", () => {
   expect(PLAYER_RUNTIME_BUDGET_BYTES).toBeLessThan(MAX_RUNTIME_JS_BYTES);
   expect(PLAYER_RUNTIME_BUDGET_BYTES).toBe(
     Math.floor(MAX_RUNTIME_JS_BYTES * 0.9),
+  );
+});
+
+function runBuildGate(budgetOverride?: string) {
+  return spawnSync(
+    process.execPath,
+    ["scripts/build-player.mjs", "--check-budget"],
+    {
+      encoding: "utf8",
+      env: {
+        ...process.env,
+        ORBSIE_PLAYER_RUNTIME_BUDGET_BYTES: budgetOverride ?? "",
+      },
+      timeout: 60_000,
+    },
+  );
+}
+
+it("fails the player build with actual and budget bytes when runtime.js is over budget", () => {
+  const size = statSync("public/player/runtime.js").size;
+  const gate = runBuildGate(String(size - 1));
+
+  expect(gate.status).toBe(1);
+  expect(gate.stderr).toContain(
+    `runtime.js is ${size} B; budget ${size - 1} B`,
+  );
+});
+
+it("passes the player build gate at the default budget", () => {
+  const gate = runBuildGate();
+
+  expect(gate.stderr).toBe("");
+  expect(gate.status).toBe(0);
+});
+
+it("rejects a budget override above the publication ceiling", () => {
+  const gate = runBuildGate(String(MAX_RUNTIME_JS_BYTES + 1));
+
+  expect(gate.status).not.toBe(0);
+  expect(gate.stderr).toContain(
+    "ORBSIE_PLAYER_RUNTIME_BUDGET_BYTES must be a positive integer",
   );
 });
 

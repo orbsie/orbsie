@@ -1,5 +1,7 @@
 import { chromium, expect } from "@playwright/test";
 import { writeFile } from "node:fs/promises";
+// Serve an unzipped world export here; override to use another local port.
+const origin = process.env.ORBSIE_STANDALONE_ORIGIN ?? "http://localhost:3010";
 const browser = await chromium.launch({
   headless: true,
   args: [
@@ -14,13 +16,13 @@ const errors = [],
   requests = [];
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("request", (r) => requests.push(r.url()));
-await page.goto("http://localhost:3010");
+await page.goto(origin);
 await page.waitForTimeout(6000);
 await expect(page.getByRole("button", { name: "Restart" })).toBeVisible();
 await expect(page.locator(".score")).toContainText("/ 5");
 await page.screenshot({ path: "docs/evidence/standalone.png" });
 const external = requests.filter(
-  (u) => !u.startsWith("http://localhost:3010") && !u.startsWith("data:"),
+  (u) => !u.startsWith(origin) && !u.startsWith("data:"),
 );
 const result = {
   errors,
