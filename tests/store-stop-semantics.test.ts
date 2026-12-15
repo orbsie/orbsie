@@ -302,3 +302,128 @@ it("resends a kept Stop as a continuation, so the kept objects are not built twi
     state.project.messages.filter(({ role }) => role === "user").at(-1)?.text,
   ).toBe(resend);
 });
+
+/** Stops a first build of the harbor market after it finished two stalls. */
+async function keptHarborMarket() {
+  expect(await orb.getState().load(existingWorld())).toBe(true);
+  heldRelay([...finished(2), reserve("stall-2")]);
+  const generation = orb.getState().run("Build a harbor market");
+  await vi.waitFor(
+    () =>
+      expect(
+        orb.getState().project.entities.some(({ id }) => id === "stall-2"),
+      ).toBe(true),
+    { timeout: 10_000 },
+  );
+  orb.getState().stop();
+  await generation;
+  await vi.waitFor(() => expect(orb.getState().saved).toBe(true));
+  const continuation = keptDraftContinuation("Build a harbor market");
+  expect(orb.getState().generationRecovery?.prompt).toBe(continuation);
+  return continuation;
+}
+
+function completingRelay(id: string) {
+  const fetcher = vi.fn(
+    async (_url: string, _init?: RequestInit) =>
+      new Response(
+        [
+          reserve(id),
+          shape(id),
+          { type: "commit_revision", message: "The harbor market is ready." },
+        ]
+          .map((record) => `${JSON.stringify(record)}\n`)
+          .join(""),
+      ),
+  );
+  vi.stubGlobal("fetch", fetcher);
+  return fetcher;
+}
+
+const stallIds = (project: Project) =>
+  project.entities
+    .filter(({ id }) => id.startsWith("stall-"))
+    .map(({ id }) => id);
+
+it("still continues the kept objects after a continuation is stopped before it finishes anything", async () => {
+  const continuation = await keptHarborMarket();
+  const kept = orb.getState().project;
+
+  heldRelay([]);
+  const continued = orb.getState().run(continuation);
+  await vi.waitFor(() => expect(orb.getState().building).toBe(true));
+  orb.getState().stop();
+  await continued;
+
+  const stopped = orb.getState();
+  expect(stopped.notice).toBe("Stopped before anything was finished.");
+  expect(stallIds(stopped.project)).toEqual(stallIds(kept));
+  // The stopped prompt is still the continuation, and so is the recovery
+  // the composer's request and Continue building send it from.
+  expect(stopped.stoppedAttempt?.prompt).toBe(continuation);
+  expect(stopped.generationRecovery).toEqual({
+    projectId: kept.id,
+    prompt: continuation,
+    checkpoint: stopped.project,
+    keptFinished: 2,
+  });
+
+  // Resending finishes the kept objects, whatever is selected.
+  orb.getState().set({ selected: "stall-0" });
+  const fetcher = completingRelay("stall-7");
+  await orb.getState().run(continuation);
+  const body = JSON.parse(fetcher.mock.calls[0][1]!.body as string);
+  expect(body.selected).toBeUndefined();
+  expect(stallIds(orb.getState().project)).toEqual([
+    "stall-0",
+    "stall-1",
+    "stall-7",
+  ]);
+});
+
+it("continues the kept objects for an edited request instead of editing the selected one", async () => {
+  const { keptDraftRequestEdit } =
+    await import("../src/lib/kept-draft-continuation");
+  const continuation = await keptHarborMarket();
+  const edited = keptDraftRequestEdit(
+    continuation,
+    "Build a harbor market with a fountain",
+  );
+  // The user clicked a kept stall before sending the edited request.
+  orb.getState().set({ selected: "stall-0" });
+  heldRelay([reserve("stall-5"), shape("stall-5"), reserve("stall-6")]);
+  const generation = orb.getState().run(edited);
+  await vi.waitFor(
+    () =>
+      expect(
+        orb.getState().project.entities.some(({ id }) => id === "stall-6"),
+      ).toBe(true),
+    { timeout: 10_000 },
+  );
+  const body = JSON.parse(
+    (vi.mocked(fetch).mock.calls[0][1] as RequestInit).body as string,
+  );
+  expect(body.selected).toBeUndefined();
+  orb.getState().stop();
+  await generation;
+
+  // A new stall outside the selection was kept, and the next continuation
+  // is the edited request, not a continuation of a continuation.
+  const state = orb.getState();
+  expect(stallIds(state.project)).toEqual(["stall-0", "stall-1", "stall-5"]);
+  expect(state.generationRecovery?.prompt).toBe(edited);
+  expect(state.stoppedAttempt?.prompt).toBe(edited);
+});
+
+it("names the user's request, not the continuation, in Undo", async () => {
+  const continuation = await keptHarborMarket();
+  completingRelay("stall-7");
+  await orb.getState().run(continuation);
+  const { undoStepLabel } = await import("../src/lib/store");
+  expect(undoStepLabel(orb.getState())).toBe("Build a harbor market");
+  orb.getState().undo();
+  expect(orb.getState().project.messages.at(-1)).toEqual({
+    role: "assistant",
+    text: "Undid “Build a harbor market”.",
+  });
+});

@@ -198,7 +198,11 @@ import {
   type AuthoringActivityDraft,
   type AuthoringActivityKind,
 } from "./authoring-activity";
-import { keptDraftContinuation } from "./kept-draft-continuation";
+import {
+  continuesKeptRequest,
+  keptDraftContinuation,
+  splitKeptDraftContinuation,
+} from "./kept-draft-continuation";
 import {
   beginClientGenerationDiagnostic,
   clearGenerationDiagnostics,
@@ -1704,6 +1708,8 @@ let activeAuthoringRun:
       initialRevision: number;
       prompt: string;
       selected?: string;
+      /** The kept build this run continues, when it continues one. */
+      keptRecovery?: GenerationRecovery;
       /** The finished part of this run, ready to keep, with its undo history. */
       keepFinished: (message: (finished: number) => string) =>
         | (KeptDraft & {
@@ -1778,14 +1784,17 @@ function noteRecordCost(record: unknown, startedAt: number) {
 // are cached per snapshot object for this tab and never saved.
 const undoLabels = new WeakMap<Project, string>();
 const redoLabels = new WeakMap<Project, string>();
-/** The request that turned `snapshot` into `next`, when `next` still says. */
+/**
+ * The request that turned `snapshot` into `next`, when `next` still says: the
+ * user's own words, never the instruction that continued a kept build.
+ */
 function requestAfter(snapshot: Project, next: Project) {
   const at = snapshot.messages.length;
   const request = next.messages[at];
   const last = snapshot.messages.at(-1);
   return request?.role === "user" &&
     (!last || next.messages[at - 1]?.text === last.text)
-    ? request.text
+    ? splitKeptDraftContinuation(request.text).request
     : undefined;
 }
 export function undoStepLabel(
@@ -2606,6 +2615,24 @@ export const useOrb = create<State>((setState, getState) => ({
     const buildRecovery = kept
       ? undefined
       : localBuildRecovery(buildHistory, committedWorld);
+    // A continuation stopped before it finished anything new leaves the
+    // objects it continued as they were, so they can still be continued.
+    const continuedRecovery =
+      nothingFinished &&
+      !current.readOnly &&
+      !keepVersion &&
+      run.keptRecovery?.keptFinished !== undefined &&
+      run.keptRecovery.projectId === committedWorld.id
+        ? {
+            projectId: committedWorld.id,
+            prompt: run.keptRecovery.prompt,
+            checkpoint: committedWorld,
+            keptFinished: run.keptRecovery.keptFinished,
+            ...(run.keptRecovery.feedback && {
+              feedback: run.keptRecovery.feedback,
+            }),
+          }
+        : undefined;
     const recovery =
       run && (kept || baseline?.revision === run.initialRevision)
         ? run.recovery
@@ -2712,7 +2739,7 @@ export const useOrb = create<State>((setState, getState) => ({
             checkpoint: committedWorld,
             keptFinished: kept.finished,
           }
-        : buildRecovery,
+        : (buildRecovery ?? continuedRecovery),
       ...(kept?.cloudBase && {
         draftHistory: {
           ...s.draftHistory,
@@ -3752,12 +3779,14 @@ export const useOrb = create<State>((setState, getState) => ({
       });
     }
     const keptRecovery = stateBeforeRun.generationRecovery;
+    // Sending a kept build's request, as it is or edited, finishes the kept
+    // objects; the selection does not scope it to one of them.
     const continuesKeptDraft =
       !resumesBuild &&
       !resumingCampaign &&
       keptRecovery?.keptFinished !== undefined &&
       keptRecovery.projectId === before.id &&
-      keptRecovery.prompt === prompt.trim() &&
+      continuesKeptRequest(keptRecovery.prompt, prompt.trim()) &&
       stateBeforeRun.phase !== "landing";
     const undoBaseline = resumedBuild
       ? priorBuildHistory.history
@@ -4293,6 +4322,7 @@ export const useOrb = create<State>((setState, getState) => ({
       initialRevision: before.revision,
       prompt,
       selected,
+      ...(continuesKeptDraft && { keptRecovery }),
       keepFinished: (message) => keepFinished(message),
       publish: publishActivity,
       keepVersion(accepted) {
@@ -4507,9 +4537,12 @@ export const useOrb = create<State>((setState, getState) => ({
         kept && {
           ...kept,
           history: undoBaseline,
-          continuation: continuesKeptDraft
-            ? prompt
-            : keptDraftContinuation(prompt.trim()),
+          // A prompt that already continues a build is not wrapped again.
+          continuation:
+            continuesKeptDraft ||
+            splitKeptDraftContinuation(prompt).continuation
+              ? prompt.trim()
+              : keptDraftContinuation(prompt.trim()),
           ...(cloud && durableRun
             ? { cloudBase: { runId: durableRun.id, ...cloud } }
             : {}),

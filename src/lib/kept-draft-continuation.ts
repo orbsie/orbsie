@@ -56,6 +56,21 @@ export function keptDraftRequestEdit(continuation: string, request: string) {
 }
 
 /**
+ * Whether a prompt continues the same kept build as `continuation`: the
+ * instruction itself, or the same instruction around an edit of its request
+ * (see keptDraftRequestEdit).
+ */
+export function continuesKeptRequest(continuation: string, prompt: string) {
+  const prefix = continuationPrefix(continuation);
+  return (
+    prompt === continuation ||
+    (prefix !== "" &&
+      prompt.length > prefix.length &&
+      prompt.startsWith(prefix))
+  );
+}
+
+/**
  * Whether a conversation holds at most one request of the user's own: the
  * world's first build, including any continuation of it.
  */

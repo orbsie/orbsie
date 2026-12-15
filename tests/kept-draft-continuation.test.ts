@@ -6,6 +6,7 @@ import {
   type GenerationRun,
 } from "../src/lib/generation-journal";
 import {
+  continuesKeptRequest,
   isFirstBuildConversation,
   isLaunchBuild,
   keptDraftContinuation,
@@ -113,6 +114,33 @@ it("keeps the continuation around an edited kept request", () => {
   );
   const long = "x".repeat(3950);
   expect(keptDraftRequestEdit(kept, long)).toBe(long);
+});
+
+it("recognises a kept build's continuation, as it is or edited", () => {
+  const kept = keptDraftContinuation("Make an island with five crystals");
+  expect(continuesKeptRequest(kept, kept)).toBe(true);
+  expect(
+    continuesKeptRequest(
+      kept,
+      keptDraftRequestEdit(kept, "Make an island with six crystals"),
+    ),
+  ).toBe(true);
+  // The request alone, another build's framing, or the framing with no
+  // request does not continue it.
+  expect(continuesKeptRequest(kept, "Make an island with six crystals")).toBe(
+    false,
+  );
+  expect(
+    continuesKeptRequest(
+      kept,
+      "Continue this request from the recovered world. Preserve completed objects and finish only what remains: Make an island",
+    ),
+  ).toBe(false);
+  expect(
+    continuesKeptRequest(kept, kept.slice(0, kept.indexOf(": ") + 2)),
+  ).toBe(false);
+  expect(continuesKeptRequest("Make an island", "Make an island")).toBe(true);
+  expect(continuesKeptRequest("Make an island", "Make a pond")).toBe(false);
 });
 
 it("calls only a world built from nothing a launch", () => {

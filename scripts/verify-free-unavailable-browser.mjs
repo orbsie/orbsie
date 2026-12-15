@@ -19,10 +19,30 @@ const output = resolve(
   process.env.ORBSIE_EVIDENCE_DIR ??
     "docs/evidence/free-unavailable-browser-20260924",
 );
-const cases = [
+const viewports = [
   { name: "desktop", viewport: { width: 1440, height: 900 }, mobile: false },
   { name: "mobile", viewport: { width: 390, height: 844 }, mobile: true },
 ];
+// A single build and a multi-level campaign, which free access also starts.
+const requests = [
+  {
+    name: "build",
+    prompt: "A small blue tree with strawberries",
+    endpoint: "/api/generate",
+  },
+  {
+    name: "campaign",
+    prompt: "A three-level lantern quest",
+    endpoint: "/api/generate/campaign",
+  },
+];
+const cases = viewports.flatMap((viewport) =>
+  requests.map((request) => ({
+    ...viewport,
+    name: `${viewport.name}-${request.name}`,
+    request,
+  })),
+);
 const report = {
   startedAt: new Date().toISOString(),
   base: base.origin,
@@ -47,6 +67,7 @@ try {
       name: entry.name,
       viewport: entry.viewport,
       interceptedGenerate: 0,
+      diagnostics: 0,
       unexpectedApi: [],
       external: [],
       pageErrors: [],
@@ -76,7 +97,19 @@ try {
         await route.abort("blockedbyclient");
         return;
       }
-      if (url.pathname === "/api/generate" && request.method() === "POST") {
+      // The failure's content-free diagnostics record.
+      if (
+        url.pathname === "/api/generation-diagnostics" &&
+        request.method() === "POST"
+      ) {
+        result.diagnostics += 1;
+        await route.fulfill({ status: 202, body: "" });
+        return;
+      }
+      if (
+        url.pathname === entry.request.endpoint &&
+        request.method() === "POST"
+      ) {
         result.interceptedGenerate += 1;
         await route.fulfill({
           status: 402,
@@ -101,6 +134,8 @@ try {
               isAdmin: false,
               chatgptHosted: true,
               chatgptGeneration: true,
+              freeGenerationProvider: "openai",
+              freeGenerationModel: "gpt-5-mini",
             }
           : url.pathname === "/api/trial"
             ? { enabled: true, remaining: 2, limit: 3 }
@@ -135,23 +170,44 @@ try {
     });
     const page = await context.newPage();
     page.on("pageerror", (error) => result.pageErrors.push(error.message));
-    page.on("requestfailed", (request) =>
+    page.on("requestfailed", (request) => {
+      const { pathname } = new URL(request.url());
+      // The diagnostics record is a best-effort keepalive upload, which
+      // Chromium can report as aborted after it was answered.
+      if (pathname === "/api/generation-diagnostics") return;
       result.failedRequests.push(
-        `${request.method()} ${new URL(request.url()).pathname}: ${request.failure()?.errorText}`,
-      ),
-    );
+        `${request.method()} ${pathname}: ${request.failure()?.errorText}`,
+      );
+    });
     await page.goto(base.href, { waitUntil: "domcontentloaded" });
-    const prompt = "A small blue tree with strawberries";
+    const { prompt } = entry.request;
     const composer = page.getByPlaceholder("What experience to build?");
     await expect(composer).toBeVisible({ timeout: 30_000 });
-    await composer.fill(prompt);
-    await page.getByRole("button", { name: "Create", exact: true }).click();
+    // A value typed before the page hydrates can be lost; type until the
+    // composer can send it.
+    const create = page.getByRole("button", { name: "Create", exact: true });
+    await expect(async () => {
+      await composer.fill(prompt);
+      await expect(create).toBeEnabled({ timeout: 1_000 });
+    }).toPass({ timeout: 30_000 });
+    await create.click();
+    // The refusal is an alert toast; the prompt waits in the composer and
+    // the toast offers a provider connection.
+    const toast = page.locator(".toast.error");
+    await expect(toast).toBeVisible({ timeout: 30_000 });
+    await expect(toast).toContainText(
+      "Free generation is temporarily unavailable",
+    );
+    assert.equal(await page.locator("#prompt").inputValue(), prompt);
+    await toast.getByRole("button", { name: "Connect provider" }).click();
     const dialog = page.locator("dialog.modal");
     await expect(dialog).toBeVisible({ timeout: 30_000 });
     await expect(
-      dialog.getByText(/The free provider couldn't complete this request/),
+      dialog.getByRole("group", { name: "AI provider" }),
     ).toBeVisible();
-    await expect(dialog.getByLabel("Provider", { exact: true })).toBeVisible();
+    await dialog
+      .getByRole("button", { name: "OpenRouter", exact: true })
+      .click();
     await expect(
       dialog.getByRole("button", { name: "Connect with OpenRouter" }),
     ).toBeVisible();

@@ -29,6 +29,11 @@ declare global {
       finishNextLevel: () => void;
     };
     cameraControlsHost?: Element | null;
+    orb: {
+      getState: () => Record<string, any>;
+      setState: (state: Record<string, unknown>) => void;
+    };
+    reportRenderer: (renderer: "webgl" | "software") => void;
   }
 }
 
@@ -302,6 +307,7 @@ Object.assign(window.shellFixture, {
     useOrb.setState({ gameScore: score });
   },
 });
+window.orb = useOrb;
 createRoot(document.getElementById("root")).render(<Orbsie />);
 `;
 
@@ -318,6 +324,9 @@ const worldStub: Plugin = {
         import { memo, useEffect } from "react";
         function World({ onRendererReady, cameraControlsHost }) {
           useEffect(() => onRendererReady?.("webgl"), [onRendererReady]);
+          useEffect(() => {
+            window.reportRenderer = onRendererReady;
+          }, [onRendererReady]);
           useEffect(() => {
             window.cameraControlsHost = cameraControlsHost;
           }, [cameraControlsHost]);
@@ -584,5 +593,280 @@ describe("editor shell render isolation in a browser", () => {
     // Readiness lives in playback progress only; the hook renders the shell.
     await page.evaluate(() => window.shellFixture.finishNextLevel());
     await expect.poll(() => proceed.count()).toBe(1);
+  });
+});
+
+describe("editor shell outcomes in a browser", () => {
+  let close: () => Promise<void>;
+  let page: Page;
+  const generateRequests: { path: string; body: Record<string, unknown> }[] =
+    [];
+  const status = () => page.locator("#shell-status").textContent();
+  /** Ends the build the fixture started with a terminal line. */
+  const endBuild = (
+    kind: string,
+    message: string,
+    extra: { error?: string; notice?: string; reply?: string } = {},
+  ) =>
+    page.evaluate(
+      ({ kind, message, extra }) => {
+        const state = window.orb.getState();
+        window.orb.setState({
+          building: false,
+          error: extra.error ?? "",
+          notice: extra.notice ?? "",
+          project: extra.reply
+            ? {
+                ...state.project,
+                messages: [
+                  ...state.project.messages,
+                  { role: "assistant", text: extra.reply },
+                ],
+              }
+            : state.project,
+          authoringActivity: [
+            ...state.authoringActivity,
+            {
+              id: `activity-${state.authoringActivity.length}-${kind}`,
+              runId: "run",
+              projectId: state.project.id,
+              revision: state.project.revision,
+              kind,
+              message,
+              at: Date.now(),
+            },
+          ],
+        });
+      },
+      { kind, message, extra },
+    );
+  /** Milliseconds from a store change until the editor's result card shows. */
+  const resultCardAfter = (state: Record<string, unknown>) =>
+    page.evaluate(
+      (state) =>
+        new Promise<number>((resolve) => {
+          const started = performance.now();
+          const observer = new MutationObserver(() => {
+            if (!document.querySelector(".win-card")) return;
+            observer.disconnect();
+            resolve(performance.now() - started);
+          });
+          observer.observe(document.body, { childList: true, subtree: true });
+          window.orb.setState(state);
+        }),
+      state,
+    );
+
+  beforeAll(async () => {
+    const { js, css } = await bundleFixture();
+    const browser = await chromium.launch({ headless: true });
+    close = () => browser.close();
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 800 },
+      serviceWorkers: "block",
+    });
+    const files: Record<
+      string,
+      { contentType?: string; body?: string; json?: unknown }
+    > = {
+      "/": {
+        contentType: "text/html",
+        body: `<!doctype html><link rel="stylesheet" href="/fixture.css"><script>${renderCounter}</script><div id="root"></div><script type="module" src="/fixture.js"></script>`,
+      },
+      "/fixture.js": { contentType: "text/javascript", body: js },
+      "/fixture.css": { contentType: "text/css", body: css },
+      // Free generation that supports campaigns, as a deployment offers it.
+      "/api/config": {
+        json: {
+          accounts: false,
+          freeGenerationProvider: "openai",
+          freeGenerationModel: "gpt-5-mini",
+        },
+      },
+      "/api/trial": { json: { enabled: true, remaining: 3, limit: 3 } },
+    };
+    await context.route("**/*", (route) => {
+      const request = route.request();
+      const url = new URL(request.url());
+      if (url.origin !== origin) return route.abort();
+      if (
+        request.method() === "POST" &&
+        url.pathname.startsWith("/api/generate")
+      ) {
+        generateRequests.push({
+          path: url.pathname,
+          body: request.postDataJSON(),
+        });
+        // The free service is busy and changes nothing.
+        return route.fulfill({
+          status: 503,
+          json: {
+            error:
+              "The free AI provider is busy and didn't start your build. Your prompt wasn't counted; try again in a moment or connect a provider.",
+            code: "FREE_PROVIDER_UNAVAILABLE",
+          },
+        });
+      }
+      const file = files[url.pathname];
+      return file ? route.fulfill(file) : route.fulfill({ status: 404 });
+    });
+    page = await context.newPage();
+    await page.goto(origin);
+    await page.locator("#prompt").waitFor();
+    await page.locator("main.app[data-renderer-availability=ready]").waitFor();
+  }, 120000);
+
+  afterAll(async () => {
+    await close?.();
+  });
+
+  it("keeps a campaign the busy free service refused in the composer and offers a connection", async () => {
+    const request = "A three-level lantern quest";
+    const prompt = page.locator("#prompt");
+    await prompt.fill(request);
+    await page.getByRole("button", { name: "Create", exact: true }).click();
+    const toast = page.locator(".toast.error");
+    await toast.waitFor();
+    expect(generateRequests.map(({ path }) => path)).toContain(
+      "/api/generate/campaign",
+    );
+    expect(await prompt.inputValue()).toBe(request);
+    await toast.getByRole("button", { name: "Connect provider" }).click();
+    await page.locator("dialog.modal").waitFor();
+    await page.keyboard.press("Escape");
+    await expect.poll(() => page.locator("dialog.modal[open]").count()).toBe(0);
+  });
+
+  it("speaks an outcome the toast already speaks only once", async () => {
+    await page.evaluate(() => window.shellFixture.openWorkspace());
+    await page.evaluate(() =>
+      window.orb.setState({
+        error: "",
+        notice: "",
+        generationRecovery: undefined,
+      }),
+    );
+    await page.evaluate(() =>
+      window.shellFixture.startBuild("Make the tree taller.", "tree"),
+    );
+    await expect.poll(status).toBe("Working on your change…");
+    // The failure is the toast's alert; the status region does not repeat it.
+    const stalled =
+      "The build stopped sending updates. Your last working scene is safe.";
+    await endBuild("failed", stalled, { error: stalled });
+    await expect
+      .poll(() => page.locator(".toast[role=alert]").textContent())
+      .toContain(stalled);
+    await page.waitForTimeout(200);
+    expect(await status()).not.toContain(stalled);
+    // Dismissing the toast later does not bring the line back.
+    await page.evaluate(() => window.orb.setState({ error: "" }));
+    await page.waitForTimeout(200);
+    expect(await status()).not.toContain(stalled);
+
+    // A line no toast speaks is announced.
+    await page.evaluate(() =>
+      window.shellFixture.startBuild("Make the rock bigger.", "rock"),
+    );
+    await expect.poll(status).toBe("Working on your change…");
+    await endBuild("failed", "Your daily free prompts are used up.");
+    await expect.poll(status).toBe("Your daily free prompts are used up.");
+
+    // A notice the toast shows leaves only the run's reply to announce.
+    await page.evaluate(() =>
+      window.shellFixture.startBuild("Make the tree blue.", "tree"),
+    );
+    await expect.poll(status).toBe("Working on your change…");
+    const stopped = "Stopped. Kept 1 finished object.";
+    await endBuild("cancelled", stopped, {
+      notice: stopped,
+      reply: "The tree is blue.",
+    });
+    await expect.poll(status).toBe("The tree is blue.");
+    await page.evaluate(() => window.orb.setState({ notice: "" }));
+  });
+
+  it("puts the user's request, not the continuation, in the composer for Edit request and still continues", async () => {
+    await page.evaluate(() => window.shellFixture.openWorkspace());
+    const request = "Make the tree taller";
+    const continuation = `Continue this request from the recovered world. Preserve completed objects and finish only what remains: ${request}`;
+    await page.evaluate((continuation) => {
+      const state = window.orb.getState();
+      window.orb.setState({
+        selected: "tree",
+        error: "The change moved an object the request did not ask to move.",
+        generationRecovery: {
+          projectId: state.project.id,
+          prompt: continuation,
+          selected: "tree",
+          checkpoint: state.project,
+          editRequest: true,
+        },
+      });
+    }, continuation);
+    await page
+      .locator(".toast")
+      .getByRole("button", { name: "Edit request" })
+      .click();
+    const prompt = page.locator("#prompt");
+    expect(await prompt.inputValue()).toBe(request);
+    // Sending the request, as it is, still sends the build's continuation.
+    // A stand-in for the store's run records what the shell sends.
+    type Recorder = { sentRuns: string[]; storeRun: unknown };
+    await page.evaluate(() => {
+      const recorder = window as unknown as Recorder;
+      recorder.sentRuns = [];
+      recorder.storeRun = window.orb.getState().run;
+      window.orb.setState({
+        run: async (instruction: string) => {
+          recorder.sentRuns.push(instruction);
+        },
+      });
+    });
+    await prompt.focus();
+    await page.keyboard.press("Enter");
+    await expect
+      .poll(() => page.evaluate(() => (window as unknown as Recorder).sentRuns))
+      .toEqual([continuation]);
+    await page.evaluate(() =>
+      window.orb.setState({ run: (window as unknown as Recorder).storeRun }),
+    );
+  });
+
+  it("shows a win's card after its burst, and at once where no burst is drawn", async () => {
+    await page.evaluate(() => {
+      window.shellFixture.openWorkspace();
+      const state = window.orb.getState();
+      window.orb.setState({
+        project: {
+          ...state.project,
+          game: { spawn: [0, 0.45, 0], rules: [] },
+        },
+        playing: true,
+        won: false,
+        lost: false,
+      });
+    });
+    const winCard = resultCardAfter({ won: true });
+    await page.waitForTimeout(100);
+    expect(await page.locator(".win-card").count()).toBe(0);
+    expect(await winCard).toBeGreaterThanOrEqual(750);
+    await page.evaluate(() => {
+      const state = window.orb.getState();
+      window.orb.setState({ won: false, reset: state.reset + 1 });
+    });
+    await expect.poll(() => page.locator(".win-card").count()).toBe(0);
+    // The software renderer draws no burst, so nothing waits for one.
+    await page.evaluate(() => window.reportRenderer("software"));
+    expect(await resultCardAfter({ won: true })).toBeLessThan(400);
+    await page.evaluate(() => {
+      const state = window.orb.getState();
+      window.orb.setState({
+        won: false,
+        playing: false,
+        reset: state.reset + 1,
+      });
+      window.reportRenderer("webgl");
+    });
   });
 });

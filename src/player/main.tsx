@@ -45,6 +45,7 @@ import {
   type PlayCardMode,
 } from "../components/play-start-card";
 import { installWorldPlaybackAssets } from "../lib/asset-playback-catalog";
+import { useResultCardVisible } from "../lib/use-result-card-reveal";
 import {
   installWorldSurfaceMaterials,
   referencedSurfaceMaterialIds,
@@ -247,7 +248,16 @@ function PlayerApp() {
   const [error, setError] = useState("");
   const [graphicsError, setGraphicsError] = useState("");
   const [graphicsHelpVisible, setGraphicsHelpVisible] = useState(false);
+  // The software renderer draws the world without the in-world win burst.
   const [softwareRenderer, setSoftwareRenderer] = useState(false);
+  // A win's card waits for the win burst to play out around the avatar;
+  // a loss shows its card at once.
+  const resultVisible = useResultCardVisible({
+    open: resultOpen,
+    lost: s.lost,
+    burst: !softwareRenderer,
+    result: `${s.reset}:${s.won}:${s.lost}:${campaignProgress?.status ?? ""}`,
+  });
   const [rendererRetryToken, setRendererRetryToken] = useState(0);
   const [rendererReady, setRendererReady] = useState(false);
   const [sceneReady, setSceneReady] = useState(false);
@@ -331,9 +341,9 @@ function PlayerApp() {
     };
   }, [ready]);
   useEffect(() => {
-    if (!resultOpen) return;
+    if (!resultVisible) return;
     resultAction.current?.focus({ preventScroll: true });
-  }, [resultOpen, intermission, nextLevel?.ready]);
+  }, [resultVisible, intermission, nextLevel?.ready]);
   useEffect(() => {
     if (s.project.title) document.title = `${s.project.title} — Orbsie`;
   }, [s.project.title]);
@@ -562,7 +572,7 @@ function PlayerApp() {
           onRestart={restartFromPause}
         />
       )}
-      {resultOpen && (
+      {resultVisible && (
         <div
           className="win"
           role="alertdialog"

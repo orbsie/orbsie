@@ -132,6 +132,7 @@ import {
   renderedProject,
 } from "@/lib/campaign-world";
 import { useCampaignPlayback } from "@/lib/use-campaign-playback";
+import { useResultCardVisible } from "@/lib/use-result-card-reveal";
 import {
   classifyBuildScope,
   type CampaignFollowUpScope,
@@ -1062,9 +1063,6 @@ function leavePlayForEdit(hud: PlayHud) {
   });
 }
 
-/** Time for a win's burst around the avatar before its card covers the view. */
-const WIN_RESULT_CARD_DELAY_MS = 800;
-
 export default function Orbsie() {
   // Streamed scene operations re-render the world and the sections that show
   // them, not this shell. Read anything else from the store when it is used.
@@ -1074,6 +1072,10 @@ export default function Orbsie() {
   }, []);
   const [countdownHud] = useState(createPlayHud);
   const [cameraControlsSlot] = useState(createElementSlot<HTMLDivElement>);
+  // The software renderer draws the world without the in-world win burst.
+  const [rendererMode, setRendererMode] = useState<
+    "webgl" | "software" | "unknown"
+  >("unknown");
   // Play HUD values; they are shown only while playing or after a result.
   const playProject = useOrb((state) =>
     state.playing || state.won || state.lost
@@ -1114,21 +1116,12 @@ export default function Orbsie() {
     (s.won && !campaignProgress);
   // A win's card waits for the win burst to play out around the avatar;
   // a loss shows its card at once.
-  const playResultDelayMs =
-    playResultOpen && !s.lost ? WIN_RESULT_CARD_DELAY_MS : 0;
-  const playResultToken = `${s.reset}:${s.won}:${s.lost}:${campaignProgress?.status ?? ""}`;
-  const [revealedPlayResult, setRevealedPlayResult] = useState<string>();
-  useEffect(() => {
-    if (!playResultOpen || !playResultDelayMs) return;
-    const timer = window.setTimeout(
-      () => setRevealedPlayResult(playResultToken),
-      playResultDelayMs,
-    );
-    return () => window.clearTimeout(timer);
-  }, [playResultDelayMs, playResultOpen, playResultToken]);
-  const playResultVisible =
-    playResultOpen &&
-    (!playResultDelayMs || revealedPlayResult === playResultToken);
+  const playResultVisible = useResultCardVisible({
+    open: playResultOpen,
+    lost: s.lost,
+    burst: rendererMode !== "software",
+    result: `${s.reset}:${s.won}:${s.lost}:${campaignProgress?.status ?? ""}`,
+  });
   // A finished round's card replaces the controls; campaigns keep theirs.
   const playControlsHidden = playResultOpen && !campaignProgress;
   const playResultAction = useRef<HTMLButtonElement>(null);
@@ -1221,9 +1214,6 @@ export default function Orbsie() {
   }, []);
   const [rendererAvailability, setRendererAvailability] =
     useState<RendererAvailability>("initializing");
-  const [rendererMode, setRendererMode] = useState<
-    "webgl" | "software" | "unknown"
-  >("unknown");
   const [graphicsError, setGraphicsError] = useState("");
   const [graphicsAdvisory, setGraphicsAdvisory] = useState(false);
   const [graphicsHelpVisible, setGraphicsHelpVisible] = useState(false);
@@ -1237,6 +1227,11 @@ export default function Orbsie() {
   const keptRequestDraft = useRef<{
     projectId: string;
     continuation: string;
+    /**
+     * Its recovery was cleared on purpose (Edit request), so no live
+     * recovery has to match it.
+     */
+    withoutRecovery?: true;
   } | null>(null);
   const rememberKeptRequest = useCallback(() => {
     const { generationRecovery: recovery, project } = useOrb.getState();
@@ -4478,8 +4473,10 @@ export default function Orbsie() {
       !campaignResume &&
       keptRequest !== null &&
       keptRequest.projectId === current.project.id &&
-      recovery?.projectId === current.project.id &&
-      recovery.prompt === keptRequest.continuation;
+      (recovery
+        ? recovery.projectId === current.project.id &&
+          recovery.prompt === keptRequest.continuation
+        : keptRequest.withoutRecovery === true);
     const instruction =
       continuedBuild?.prompt ??
       (editsKeptRequest
@@ -4851,13 +4848,16 @@ export default function Orbsie() {
         textarea.current?.value.includes(activeCatalogDraft.text.trimStart()) &&
         canSendCatalogImages(selectedConnection);
       // Refuse an edit that cannot be scoped before the composer is cleared.
+      // An edit of a kept build's request finishes the kept objects, as the
+      // unchanged request does, whatever is selected.
       if (
         !sending &&
         !campaignResume &&
         !startedOnLanding &&
         !wantsCampaign &&
         !requestScope &&
-        !continuedBuild
+        !continuedBuild &&
+        !(editsKeptRequest && recovery?.keptFinished !== undefined)
       ) {
         try {
           deriveAuthoringEditScope(
@@ -4979,6 +4979,20 @@ export default function Orbsie() {
         rememberKeptRequest();
       }
       const providerFailure = useOrb.getState().generationErrorCode;
+      // A campaign the busy free service refused leaves no recovery to
+      // refill from: its request comes back here, and the toast offers a
+      // provider connection.
+      if (
+        providerFailure === "FREE_PROVIDER_UNAVAILABLE" &&
+        !failedRecovery &&
+        !campaignResume &&
+        !sending &&
+        generationWorld() &&
+        connectionVersion.current === selectedConnectionVersion &&
+        submission.current.sequence === sequence &&
+        !textarea.current?.value
+      )
+        giveBack();
       if (
         selectedConnection.provider === "chatgpt-hosted" &&
         (providerFailure === "CHATGPT_CONNECTION_REQUIRED" ||
@@ -5272,6 +5286,17 @@ export default function Orbsie() {
     generationRecovery?.localBuildCheckpoint ||
     generationRecovery?.pausedAtOutputLimit ||
     keptFinished !== undefined;
+  // The free service refused before changing anything; it may stay
+  // unavailable, so the toast offers a connection.
+  const connectProviderAction = (
+    <button
+      type="button"
+      className="toast-action"
+      onClick={() => setModal("settings")}
+    >
+      Connect provider
+    </button>
+  );
   // A server that asked us to wait keeps Try again disabled, with the time
   // left on the button, until the wait ends.
   const retryAt = generationRecovery?.retryAt;
@@ -5482,7 +5507,19 @@ export default function Orbsie() {
       generationErrorCode: undefined,
       generationRecovery: undefined,
     });
-    setPrompt(recovery.prompt);
+    // The composer shows the user's own request. Sending it, as it is or
+    // edited, still continues the build its instruction continued.
+    const { continuation, request } = splitKeptDraftContinuation(
+      recovery.prompt,
+    );
+    setPrompt(request);
+    keptRequestDraft.current = continuation
+      ? {
+          projectId: recovery.projectId,
+          continuation: recovery.prompt,
+          withoutRecovery: true,
+        }
+      : null;
     window.requestAnimationFrame(() => textarea.current?.focus());
   };
   const draftReviewContinuation = () => {
@@ -7694,15 +7731,7 @@ export default function Orbsie() {
                       Undo
                     </button>
                   ) : s.generationErrorCode === "FREE_PROVIDER_UNAVAILABLE" ? (
-                    // The free service refused before changing anything; it
-                    // may stay unavailable, so offer a connection instead.
-                    <button
-                      type="button"
-                      className="toast-action"
-                      onClick={() => setModal("settings")}
-                    >
-                      Connect provider
-                    </button>
+                    connectProviderAction
                   ) : (
                     // Nothing to go back to before the first world exists.
                     !canContinueBuild &&
@@ -7718,6 +7747,10 @@ export default function Orbsie() {
                     )
                   )}
                 </>
+              ) : s.generationErrorCode === "FREE_PROVIDER_UNAVAILABLE" ? (
+                // A refused campaign keeps no recovery to try again from;
+                // its request is back in the composer.
+                connectProviderAction
               ) : null}
               {s.error && (
                 <button

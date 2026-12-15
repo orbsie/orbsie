@@ -39,26 +39,35 @@ function announcementStateOf(state: OrbState) {
 /**
  * What a screen reader hears for the latest creation update: the build
  * starting, each coalesced progress line, and at the end the outcome with the
- * reply the run added to the conversation.
+ * reply the run added to the conversation. `reply` is that reply alone.
  */
 function activityAnnouncement(
   latest: AuthoringActivity | undefined,
   messages: readonly Message[],
   runStart: number,
-) {
-  if (!latest) return "";
+): { text: string; reply?: string } {
+  if (!latest) return { text: "" };
   if (isInitialAuthoringWait(latest))
-    return isLaunchWait(latest, useOrb.getState())
-      ? "Building your world…"
-      : "Working on your change…";
-  if (!isTerminalActivity(latest)) return latest.message;
+    return {
+      text: isLaunchWait(latest, useOrb.getState())
+        ? "Building your world…"
+        : "Working on your change…",
+    };
+  if (!isTerminalActivity(latest)) return { text: latest.message };
   // The run may also keep its outcome line in the conversation.
   const reply = messages
     .slice(runStart)
     .findLast(
       ({ role, text }) => role === "assistant" && text !== latest.message,
     )?.text;
-  return reply ? `${latest.message} ${reply}` : latest.message;
+  return reply
+    ? { text: `${latest.message} ${reply}`, reply }
+    : { text: latest.message };
+}
+
+/** The text the toast speaks, as an alert for an error or a status. */
+function toastText(state: Pick<OrbState, "error" | "notice">) {
+  return state.error || state.notice;
 }
 
 /**
@@ -66,8 +75,8 @@ function activityAnnouncement(
  * mounted for the whole session, so assistive technology hears changes to a
  * region it already knows instead of new regions that arrive with their text.
  * Notices and errors keep their own status and alert roles in the toast, so
- * they are not spoken twice. It subscribes on its own, so streamed updates do
- * not render the shell.
+ * an outcome line the toast already speaks is not spoken twice. It
+ * subscribes on its own, so streamed updates do not render the shell.
  */
 export function ShellAnnouncer() {
   const { latest, projectId, messages, building } = useOrb(
@@ -81,7 +90,11 @@ export function ShellAnnouncer() {
     run.current = { projectId, start: messages.length };
   wasBuilding.current = building;
   const runStart = run.current.projectId === projectId ? run.current.start : 0;
-  const activity = activityAnnouncement(latest, messages, runStart);
+  const { text: activity, reply } = activityAnnouncement(
+    latest,
+    messages,
+    runStart,
+  );
   const activityKey = latest ? `${latest.id}\n${activity}` : "";
 
   const [status, setStatus] = useState({ text: "", key: 0 });
@@ -90,14 +103,23 @@ export function ShellAnnouncer() {
   useEffect(() => {
     if (activityKey === announced.current) return;
     announced.current = activityKey;
+    // An outcome the toast is speaking as it appears is heard there; only
+    // the run's reply is news here. This is decided once per update, so a
+    // toast dismissed later does not bring the line back.
+    const spoken =
+      latest &&
+      isTerminalActivity(latest) &&
+      latest.message === toastText(useOrb.getState())
+        ? (reply ?? "")
+        : activity;
     // A progress line that repeats the one just heard is not news.
-    if (activity)
+    if (spoken)
       setStatus((current) =>
-        current.text === activity
+        current.text === spoken
           ? current
-          : { text: activity, key: current.key + 1 },
+          : { text: spoken, key: current.key + 1 },
       );
-  }, [activity, activityKey]);
+  }, [activity, activityKey, latest, reply]);
 
   return (
     <div
