@@ -542,8 +542,11 @@ export async function POST(request: Request) {
             ? authoringAdmission?.claimInitialRepair
             : undefined
           : // Sponsored Astra (free over OpenAI) repairs like paid OpenAI,
-            // charging the shared pool through claimOutputContinuation.
+            // charging the shared pool through claimOutputContinuation. A
+            // standard review-bound run keeps its review slots for review:
+            // its editor accepts a repair notice only in extended runs.
             connection.provider === "openai" &&
+              !authoringAdmission &&
               process.env.ORBSIE_GENERATION_CONTINUATIONS !== "0"
             ? claimOutputContinuation
             : deepSeek && !free && !authoringAdmission

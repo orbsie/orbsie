@@ -1308,6 +1308,89 @@ it("stops a sponsored Astra repair the shared pool cannot pay for", async () => 
   expect(quota.refund).not.toHaveBeenCalled();
 });
 
+function admitStandardReview() {
+  quota.authoringConfigured.mockReturnValue(true);
+  const reviewSlot = vi.fn(async () => ({ remainingReviewCalls: 2 }));
+  quota.admitAuthoring.mockResolvedValueOnce({
+    runId: "33333333-3333-4333-8333-333333333333",
+    trialRemaining: 1,
+    trialCookie: "synthetic-review-cookie",
+    lifecycle: {},
+    claimInitialContinuation: reviewSlot,
+    complete: async () => {},
+    fail: async () => {},
+  });
+  return reviewSlot;
+}
+
+it("commits a review-bound sponsored Astra run with a skipped add-on, without spending a review slot", async () => {
+  useSponsoredAstra();
+  vi.stubEnv("ORBSIE_AUTHORING_REVIEW", "1");
+  const reviewSlot = admitStandardReview();
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([]))
+    .mockResolvedValueOnce(
+      ndjsonRound([
+        ...sponsoredScene,
+        winAtCrate("missing-crate"),
+        verifiedCommit,
+      ]),
+    );
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(
+    await POST(
+      featureRequest("rejected-records,pause-reasons", {
+        authoringReview: true,
+      }),
+    ),
+  );
+
+  expect(quota.admitAuthoring).toHaveBeenCalledOnce();
+  expect(upstream).toHaveBeenCalledOnce();
+  expect(reviewSlot).not.toHaveBeenCalled();
+  expect(quota.claimContinuation).not.toHaveBeenCalled();
+  // The standard-run editor rejects a repair notice; none is sent.
+  expect(records.some(({ type }) => type === "authoring_repair")).toBe(false);
+  expect(
+    records.filter(({ type }) => type === "scene_command_rejected"),
+  ).toHaveLength(1);
+  expect(records.at(-1)).toEqual({
+    type: "commit_revision",
+    message: expect.any(String),
+  });
+});
+
+it("does not repair a review-bound sponsored Astra hard rejection with a review slot", async () => {
+  useSponsoredAstra();
+  vi.stubEnv("ORBSIE_AUTHORING_REVIEW", "1");
+  const reviewSlot = admitStandardReview();
+  const reserve = { type: "reserve_entity", entity: sponsoredCrate(0) };
+  const ghostGeometry = {
+    type: "set_geometry",
+    id: "ghost",
+    geometry: { kind: "platform", detail: "refined" },
+  };
+  const upstream = vi
+    .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([]))
+    .mockResolvedValueOnce(ndjsonRound([reserve, ghostGeometry]));
+  vi.stubGlobal("fetch", upstream);
+
+  const records = await streamRecords(
+    await POST(
+      featureRequest("rejected-records,pause-reasons", {
+        authoringReview: true,
+      }),
+    ),
+  );
+
+  expect(upstream).toHaveBeenCalledOnce();
+  expect(reviewSlot).not.toHaveBeenCalled();
+  expect(records.some(({ type }) => type === "authoring_repair")).toBe(false);
+  expect(records[0]).toEqual(reserve);
+  expect(records.at(-1)).toMatchObject({ failure: "parser-failure" });
+});
+
 it.each([
   { features: "rejected-records,pause-reasons", reason: "deadline" },
   { features: undefined, reason: undefined },
