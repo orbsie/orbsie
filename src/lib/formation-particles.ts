@@ -27,16 +27,23 @@ export interface FormationTextureSample {
   readonly minFilter: THREE.MinificationTextureFilter;
 }
 
-interface SurfaceTriangle {
-  readonly position: readonly [Vec3, Vec3, Vec3];
-  readonly color: readonly [Vec3, Vec3, Vec3];
-  readonly uv:
-    | readonly [FormationTextureUv, FormationTextureUv, FormationTextureUv]
-    | undefined;
-  readonly from: readonly [Vec3, Vec3, Vec3];
-  readonly fromColor: readonly [Vec3, Vec3, Vec3];
-  readonly normal: readonly [Vec3, Vec3, Vec3];
-  readonly area: number;
+/**
+ * Flat read access to an attribute: component k of vertex v is
+ * values[v * stride + offset + k], the value getX/getY/getZ return.
+ */
+interface AttributeView {
+  readonly values: ArrayLike<number>;
+  readonly stride: number;
+  readonly offset: number;
+  readonly count: number;
+  readonly itemSize: number;
+}
+
+/** The sampleable triangles of a mesh: three vertex indices and an area each. */
+interface SurfaceTriangles {
+  readonly vertices: Uint32Array;
+  readonly areas: Float64Array;
+  readonly count: number;
 }
 
 function emptyFormationParticles(): THREE.BufferGeometry {
@@ -56,23 +63,70 @@ function boundedPointCount(maxPoints: number): number {
   return Math.max(0, Math.min(HARD_MAX_POINTS, Math.floor(maxPoints)));
 }
 
-function readTriple(
+function attributeView(attribute: FormationAttribute): AttributeView {
+  const { count, itemSize } = attribute;
+  if (!attribute.normalized) {
+    if ("isInterleavedBufferAttribute" in attribute)
+      return {
+        values: attribute.data.array,
+        stride: attribute.data.stride,
+        offset: attribute.offset,
+        count,
+        itemSize,
+      };
+    return {
+      values: attribute.array,
+      stride: itemSize,
+      offset: 0,
+      count,
+      itemSize,
+    };
+  }
+  // Normalized integers decode through three once, so values match getX.
+  const vertices = Math.ceil(count);
+  const values = new Float64Array(vertices * 3);
+  for (let vertex = 0; vertex < vertices; vertex++) {
+    values[vertex * 3] = attribute.getX(vertex);
+    if (itemSize >= 2) values[vertex * 3 + 1] = attribute.getY(vertex);
+    if (itemSize >= 3) values[vertex * 3 + 2] = attribute.getZ(vertex);
+  }
+  return { values, stride: 3, offset: 0, count, itemSize };
+}
+
+function optionalView(
   attribute: FormationAttribute | undefined,
-  index: number,
-): Vec3 | undefined {
-  if (
-    !attribute ||
-    attribute.itemSize < 3 ||
-    index < 0 ||
-    index >= attribute.count
-  )
-    return undefined;
-  const value: Vec3 = [
-    attribute.getX(index),
-    attribute.getY(index),
-    attribute.getZ(index),
-  ];
-  return value.every(Number.isFinite) ? value : undefined;
+): AttributeView | undefined {
+  return attribute && attributeView(attribute);
+}
+
+/** Whether `components` values of `vertex` exist and are finite. */
+function finiteVertex(
+  view: AttributeView,
+  vertex: number,
+  components: 2 | 3,
+): boolean {
+  if (view.itemSize < components || vertex < 0 || vertex >= view.count)
+    return false;
+  const base = vertex * view.stride + view.offset;
+  return (
+    Number.isFinite(view.values[base]) &&
+    Number.isFinite(view.values[base + 1]) &&
+    (components === 2 || Number.isFinite(view.values[base + 2]))
+  );
+}
+
+function finiteCorners(
+  view: AttributeView,
+  a: number,
+  b: number,
+  c: number,
+  components: 2 | 3 = 3,
+): boolean {
+  return (
+    finiteVertex(view, a, components) &&
+    finiteVertex(view, b, components) &&
+    finiteVertex(view, c, components)
+  );
 }
 
 function indexAt(
@@ -87,43 +141,90 @@ function fractional(value: number): number {
   return value - Math.floor(value);
 }
 
-/** Stable [0, 1) sequences with no dependency on Math.random(). */
-function sampleCoordinate(index: number): [number, number, number] {
-  const triangleProbe = fractional((index + 1.5) * GOLDEN_RATIO);
-  const barycentricRoot = fractional((index + 0.5) * TRIANGLE_PROBE_RATIO);
-  const barycentricSplit = fractional((index + 0.25) * 0.5698402909980532);
-  return [triangleProbe, barycentricRoot, barycentricSplit];
+/** Blends component `k` of a triangle's corners with barycentric weights. */
+function blend(
+  view: AttributeView,
+  a: number,
+  b: number,
+  c: number,
+  k: number,
+  wa: number,
+  wb: number,
+  wc: number,
+): number {
+  const { values, stride, offset } = view;
+  return (
+    values[a * stride + offset + k] * wa +
+    values[b * stride + offset + k] * wb +
+    values[c * stride + offset + k] * wc
+  );
 }
 
-function writeInterpolation(
+/** Blends one triple attribute across a triangle's corners into `target`. */
+function interpolate(
   target: Float32Array,
   offset: number,
-  values: readonly [Vec3, Vec3, Vec3],
-  weights: readonly [number, number, number],
+  view: AttributeView,
+  a: number,
+  b: number,
+  c: number,
+  wa: number,
+  wb: number,
+  wc: number,
 ): void {
-  const [a, b, c] = values;
-  const [wa, wb, wc] = weights;
-  target[offset] = a[0] * wa + b[0] * wb + c[0] * wc;
-  target[offset + 1] = a[1] * wa + b[1] * wb + c[1] * wc;
-  target[offset + 2] = a[2] * wa + b[2] * wb + c[2] * wc;
+  target[offset] = blend(view, a, b, c, 0, wa, wb, wc);
+  target[offset + 1] = blend(view, a, b, c, 1, wa, wb, wc);
+  target[offset + 2] = blend(view, a, b, c, 2, wa, wb, wc);
 }
 
-function readPair(
-  attribute: FormationAttribute | undefined,
-  index: number,
-): FormationTextureUv | undefined {
-  if (
-    !attribute ||
-    attribute.itemSize < 2 ||
-    index < 0 ||
-    index >= attribute.count
-  )
-    return undefined;
-  const value: FormationTextureUv = [
-    attribute.getX(index),
-    attribute.getY(index),
-  ];
-  return value.every(Number.isFinite) ? value : undefined;
+/** Blends white (the colour of an uncoloured mesh) into `target`. */
+function interpolateWhite(
+  target: Float32Array,
+  offset: number,
+  wa: number,
+  wb: number,
+  wc: number,
+): void {
+  const white = wa + wb + wc;
+  target[offset] = white;
+  target[offset + 1] = white;
+  target[offset + 2] = white;
+}
+
+/** Writes the unnormalized face normal (edge cross product) into `out`. */
+function faceCross(
+  position: AttributeView,
+  a: number,
+  b: number,
+  c: number,
+  out: Float64Array,
+): void {
+  const { values, stride, offset } = position;
+  const pa = a * stride + offset;
+  const pb = b * stride + offset;
+  const pc = c * stride + offset;
+  const abx = values[pb] - values[pa];
+  const aby = values[pb + 1] - values[pa + 1];
+  const abz = values[pb + 2] - values[pa + 2];
+  const acx = values[pc] - values[pa];
+  const acy = values[pc + 1] - values[pa + 1];
+  const acz = values[pc + 2] - values[pa + 2];
+  out[0] = aby * acz - abz * acy;
+  out[1] = abz * acx - abx * acz;
+  out[2] = abx * acy - aby * acx;
+}
+
+/** Area of triangle (a, b, c), or NaN when a corner is unreadable. */
+function triangleArea(
+  position: AttributeView,
+  a: number,
+  b: number,
+  c: number,
+  cross: Float64Array,
+): number {
+  if (!finiteCorners(position, a, b, c)) return Number.NaN;
+  faceCross(position, a, b, c, cross);
+  return 0.5 * Math.hypot(cross[0], cross[1], cross[2]);
 }
 
 function wrapCoordinate(value: number, wrapping: THREE.Wrapping): number {
@@ -216,138 +317,85 @@ export function sampleTexture(
   ];
 }
 
-function unitOr(value: Vec3 | undefined, fallback: Vec3): Vec3 {
-  if (!value) return fallback;
-  const length = Math.hypot(value[0], value[1], value[2]);
-  return length > 1e-8
-    ? [value[0] / length, value[1] / length, value[2] / length]
-    : fallback;
+/**
+ * Writes the unit normal of each corner of triangle (a, b, c) into `out`
+ * (nine values), falling back to the face normal where the mesh has none.
+ */
+function cornerNormals(
+  position: AttributeView,
+  normal: AttributeView | undefined,
+  a: number,
+  b: number,
+  c: number,
+  area: number,
+  out: Float64Array,
+  cross: Float64Array,
+): void {
+  let faceComputed = false;
+  for (let corner = 0; corner < 3; corner++) {
+    const vertex = corner === 0 ? a : corner === 1 ? b : c;
+    const slot = corner * 3;
+    if (normal && finiteVertex(normal, vertex, 3)) {
+      const base = vertex * normal.stride + normal.offset;
+      const x = normal.values[base];
+      const y = normal.values[base + 1];
+      const z = normal.values[base + 2];
+      const length = Math.hypot(x, y, z);
+      if (length > 1e-8) {
+        out[slot] = x / length;
+        out[slot + 1] = y / length;
+        out[slot + 2] = z / length;
+        continue;
+      }
+    }
+    if (!faceComputed) {
+      faceCross(position, a, b, c, cross);
+      faceComputed = true;
+    }
+    out[slot] = cross[0] / (2 * area);
+    out[slot + 1] = cross[1] / (2 * area);
+    out[slot + 2] = cross[2] / (2 * area);
+  }
 }
 
-function makeTriangle(
-  position: FormationAttribute,
-  color: FormationAttribute | undefined,
-  uv: FormationAttribute | undefined,
-  from: FormationAttribute | undefined,
-  fromColor: FormationAttribute | undefined,
-  normal: FormationAttribute | undefined,
-  indices: readonly [number, number, number],
-): SurfaceTriangle | undefined {
-  const [ia, ib, ic] = indices;
-  const a = readTriple(position, ia);
-  const b = readTriple(position, ib);
-  const c = readTriple(position, ic);
-  if (!a || !b || !c) return undefined;
-
-  const abx = b[0] - a[0];
-  const aby = b[1] - a[1];
-  const abz = b[2] - a[2];
-  const acx = c[0] - a[0];
-  const acy = c[1] - a[1];
-  const acz = c[2] - a[2];
-  const crossX = aby * acz - abz * acy;
-  const crossY = abz * acx - abx * acz;
-  const crossZ = abx * acy - aby * acx;
-  const area = 0.5 * Math.hypot(crossX, crossY, crossZ);
-  if (!Number.isFinite(area) || area <= 0) return undefined;
-  const face: Vec3 = [
-    crossX / (2 * area),
-    crossY / (2 * area),
-    crossZ / (2 * area),
-  ];
-  const resolvedNormal: [Vec3, Vec3, Vec3] = [
-    unitOr(readTriple(normal, ia), face),
-    unitOr(readTriple(normal, ib), face),
-    unitOr(readTriple(normal, ic), face),
-  ];
-
-  const targetColor = color
-    ? [readTriple(color, ia), readTriple(color, ib), readTriple(color, ic)]
-    : undefined;
-  if (targetColor && targetColor.some((value) => !value)) return undefined;
-  const resolvedColor = targetColor as [Vec3, Vec3, Vec3] | undefined;
-  const textureUv = uv
-    ? [readPair(uv, ia), readPair(uv, ib), readPair(uv, ic)]
-    : undefined;
-  if (textureUv && textureUv.some((value) => !value)) return undefined;
-  const source = from
-    ? [readTriple(from, ia), readTriple(from, ib), readTriple(from, ic)]
-    : undefined;
-  if (source && source.some((value) => !value)) return undefined;
-  const resolvedSource = (source as [Vec3, Vec3, Vec3] | undefined) ?? [
-    a,
-    b,
-    c,
-  ];
-  const sourceColor = fromColor
-    ? [
-        readTriple(fromColor, ia),
-        readTriple(fromColor, ib),
-        readTriple(fromColor, ic),
-      ]
-    : undefined;
-  if (sourceColor && sourceColor.some((value) => !value)) return undefined;
-  const resolvedSourceColor = (sourceColor as [Vec3, Vec3, Vec3] | undefined) ??
-    resolvedColor ?? [
-      [1, 1, 1],
-      [1, 1, 1],
-      [1, 1, 1],
-    ];
-
-  return {
-    position: [a, b, c],
-    color: resolvedColor ?? [
-      [1, 1, 1],
-      [1, 1, 1],
-      [1, 1, 1],
-    ],
-    uv: textureUv as
-      [FormationTextureUv, FormationTextureUv, FormationTextureUv] | undefined,
-    from: resolvedSource,
-    fromColor: resolvedSourceColor,
-    normal: resolvedNormal,
-    area,
-  };
-}
-
-function collectTriangles(geometry: THREE.BufferGeometry): SurfaceTriangle[] {
-  const position = geometry.getAttribute("position") as
-    FormationAttribute | undefined;
-  if (!position || position.itemSize < 3 || position.count < 3) return [];
-
-  const color = geometry.getAttribute("color") as
-    FormationAttribute | undefined;
-  const uv = geometry.getAttribute("uv") as FormationAttribute | undefined;
-  const from = geometry.getAttribute("aFrom") as FormationAttribute | undefined;
-  const fromColor = geometry.getAttribute("aFromColor") as
-    FormationAttribute | undefined;
-  const normal = geometry.getAttribute("normal") as
-    FormationAttribute | undefined;
-  const triangles: SurfaceTriangle[] = [];
+/**
+ * Indexes the triangles particles can sit on: positive area and every
+ * attribute the mesh carries readable at all three corners. Reads the
+ * attributes in place, so a large mesh costs no per-triangle allocation.
+ */
+function collectTriangles(
+  geometry: THREE.BufferGeometry,
+  position: AttributeView,
+  color: AttributeView | undefined,
+  uv: AttributeView | undefined,
+  from: AttributeView | undefined,
+  fromColor: AttributeView | undefined,
+): SurfaceTriangles | undefined {
+  if (position.itemSize < 3 || position.count < 3) return undefined;
   const index = geometry.index;
   const triangleCount = Math.floor((index?.count ?? position.count) / 3);
+  const vertices = new Uint32Array(triangleCount * 3);
+  const areas = new Float64Array(triangleCount);
+  const cross = new Float64Array(3);
+  let count = 0;
   for (let triangle = 0; triangle < triangleCount; triangle++) {
     const offset = triangle * 3;
-    const indices: [number, number, number] = index
-      ? [
-          indexAt(index, offset) ?? -1,
-          indexAt(index, offset + 1) ?? -1,
-          indexAt(index, offset + 2) ?? -1,
-        ]
-      : [offset, offset + 1, offset + 2];
-    if (indices.some((value) => value >= position.count)) continue;
-    const sampled = makeTriangle(
-      position,
-      color,
-      uv,
-      from,
-      fromColor,
-      normal,
-      indices,
-    );
-    if (sampled) triangles.push(sampled);
+    const a = index ? (indexAt(index, offset) ?? -1) : offset;
+    const b = index ? (indexAt(index, offset + 1) ?? -1) : offset + 1;
+    const c = index ? (indexAt(index, offset + 2) ?? -1) : offset + 2;
+    const area = triangleArea(position, a, b, c, cross);
+    if (!Number.isFinite(area) || area <= 0) continue;
+    if (color && !finiteCorners(color, a, b, c)) continue;
+    if (uv && !finiteCorners(uv, a, b, c, 2)) continue;
+    if (from && !finiteCorners(from, a, b, c)) continue;
+    if (fromColor && !finiteCorners(fromColor, a, b, c)) continue;
+    vertices[count * 3] = a;
+    vertices[count * 3 + 1] = b;
+    vertices[count * 3 + 2] = c;
+    areas[count] = area;
+    count++;
   }
-  return triangles;
+  return count ? { vertices, areas, count } : undefined;
 }
 
 function radialNormals(
@@ -373,34 +421,20 @@ function radialNormals(
 
 /** Total triangle area of a geometry in its local units (0 when invalid). */
 export function formationSurfaceArea(geometry: THREE.BufferGeometry): number {
-  const position = geometry.getAttribute("position") as
+  const attribute = geometry.getAttribute("position") as
     FormationAttribute | undefined;
-  if (!position || position.itemSize < 3) return 0;
+  if (!attribute || attribute.itemSize < 3) return 0;
+  const position = attributeView(attribute);
   const index = geometry.index;
   const triangleCount = Math.floor((index?.count ?? position.count) / 3);
+  const cross = new Float64Array(3);
   let area = 0;
   for (let triangle = 0; triangle < triangleCount; triangle++) {
     const offset = triangle * 3;
     const ia = index ? (indexAt(index, offset) ?? -1) : offset;
     const ib = index ? (indexAt(index, offset + 1) ?? -1) : offset + 1;
     const ic = index ? (indexAt(index, offset + 2) ?? -1) : offset + 2;
-    const a = readTriple(position, ia);
-    const b = readTriple(position, ib);
-    const c = readTriple(position, ic);
-    if (!a || !b || !c) continue;
-    const abx = b[0] - a[0];
-    const aby = b[1] - a[1];
-    const abz = b[2] - a[2];
-    const acx = c[0] - a[0];
-    const acy = c[1] - a[1];
-    const acz = c[2] - a[2];
-    const value =
-      0.5 *
-      Math.hypot(
-        aby * acz - abz * acy,
-        abz * acx - abx * acz,
-        abx * acy - aby * acx,
-      );
+    const value = triangleArea(position, ia, ib, ic, cross);
     if (Number.isFinite(value)) area += value;
   }
   return area;
@@ -497,17 +531,38 @@ export function formationParticles(
     );
     return output;
   }
-  const triangles = collectTriangles(geometry);
-  if (!triangles.length) return emptyFormationParticles();
+  const positionAttribute = geometry.getAttribute("position") as
+    FormationAttribute | undefined;
+  if (!positionAttribute) return emptyFormationParticles();
+  const position = attributeView(positionAttribute);
+  const view = (name: string) =>
+    optionalView(geometry.getAttribute(name) as FormationAttribute | undefined);
+  const color = view("color");
+  const uv = view("uv");
+  const fromAttribute = view("aFrom");
+  const fromColorAttribute = view("aFromColor");
+  const triangles = collectTriangles(
+    geometry,
+    position,
+    color,
+    uv,
+    fromAttribute,
+    fromColorAttribute,
+  );
+  if (!triangles) return emptyFormationParticles();
+  const { vertices, areas, count } = triangles;
+  const from = fromAttribute ?? position;
+  const fromColor = fromColorAttribute ?? color;
+  const normal = view("normal");
 
   let largestArea = 0;
-  for (const triangle of triangles)
-    largestArea = Math.max(largestArea, triangle.area);
-  const cumulative = new Float64Array(triangles.length);
+  for (let triangle = 0; triangle < count; triangle++)
+    largestArea = Math.max(largestArea, areas[triangle]);
+  const cumulative = new Float64Array(count);
   let totalWeight = 0;
-  for (let index = 0; index < triangles.length; index++) {
-    totalWeight += triangles[index].area / largestArea;
-    cumulative[index] = totalWeight;
+  for (let triangle = 0; triangle < count; triangle++) {
+    totalWeight += areas[triangle] / largestArea;
+    cumulative[triangle] = totalWeight;
   }
 
   const positions = new Float32Array(pointCount * 3);
@@ -515,44 +570,53 @@ export function formationParticles(
   const fromPositions = new Float32Array(pointCount * 3);
   const fromColors = new Float32Array(pointCount * 3);
   const normals = new Float32Array(pointCount * 3);
+  const corners = new Float64Array(9);
+  const cross = new Float64Array(3);
   for (let sample = 0; sample < pointCount; sample++) {
-    const [triangleProbe, barycentricRootProbe, barycentricSplitProbe] =
-      sampleCoordinate(sample);
+    // Stable [0, 1) sequences with no dependency on Math.random().
+    const triangleProbe = fractional((sample + 1.5) * GOLDEN_RATIO);
+    const barycentricRootProbe = fractional(
+      (sample + 0.5) * TRIANGLE_PROBE_RATIO,
+    );
+    const barycentricSplitProbe = fractional(
+      (sample + 0.25) * 0.5698402909980532,
+    );
     const targetWeight = triangleProbe * totalWeight;
     let low = 0;
-    let high = cumulative.length - 1;
+    let high = count - 1;
     while (low < high) {
       const middle = Math.floor((low + high) / 2);
       if (targetWeight < cumulative[middle]) high = middle;
       else low = middle + 1;
     }
-    const triangle = triangles[low];
+    const a = vertices[low * 3];
+    const b = vertices[low * 3 + 1];
+    const c = vertices[low * 3 + 2];
     const root = Math.sqrt(barycentricRootProbe);
-    const weights: [number, number, number] = [
-      1 - root,
-      root * (1 - barycentricSplitProbe),
-      root * barycentricSplitProbe,
-    ];
+    const wa = 1 - root;
+    const wb = root * (1 - barycentricSplitProbe);
+    const wc = root * barycentricSplitProbe;
     const offset = sample * 3;
-    writeInterpolation(positions, offset, triangle.position, weights);
-    writeInterpolation(colors, offset, triangle.color, weights);
-    if (texture && triangle.uv) {
-      const uv: FormationTextureUv = [
-        triangle.uv[0][0] * weights[0] +
-          triangle.uv[1][0] * weights[1] +
-          triangle.uv[2][0] * weights[2],
-        triangle.uv[0][1] * weights[0] +
-          triangle.uv[1][1] * weights[1] +
-          triangle.uv[2][1] * weights[2],
-      ];
-      const sampled = sampleTexture(texture, uv);
+    interpolate(positions, offset, position, a, b, c, wa, wb, wc);
+    if (color) interpolate(colors, offset, color, a, b, c, wa, wb, wc);
+    else interpolateWhite(colors, offset, wa, wb, wc);
+    if (texture && uv) {
+      const sampled = sampleTexture(texture, [
+        blend(uv, a, b, c, 0, wa, wb, wc),
+        blend(uv, a, b, c, 1, wa, wb, wc),
+      ]);
       colors[offset] *= sampled[0];
       colors[offset + 1] *= sampled[1];
       colors[offset + 2] *= sampled[2];
     }
-    writeInterpolation(fromPositions, offset, triangle.from, weights);
-    writeInterpolation(fromColors, offset, triangle.fromColor, weights);
-    writeInterpolation(normals, offset, triangle.normal, weights);
+    interpolate(fromPositions, offset, from, a, b, c, wa, wb, wc);
+    if (fromColor)
+      interpolate(fromColors, offset, fromColor, a, b, c, wa, wb, wc);
+    else interpolateWhite(fromColors, offset, wa, wb, wc);
+    cornerNormals(position, normal, a, b, c, areas[low], corners, cross);
+    for (let axis = 0; axis < 3; axis++)
+      normals[offset + axis] =
+        corners[axis] * wa + corners[3 + axis] * wb + corners[6 + axis] * wc;
     const length = Math.hypot(
       normals[offset],
       normals[offset + 1],
