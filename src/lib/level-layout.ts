@@ -2183,10 +2183,59 @@ function densityDefaultCount(
   }
 }
 
+/**
+ * A leafy rosette: rings of ever more upright leaves, each a thin box so
+ * its facets catch the light. Rows are [ring radius, base height, length,
+ * width, tilt, count, offset].
+ */
+const BUSH_RINGS = [
+  [0.12, 0.015, 0.5, 0.26, 0.46, 6, 0.2],
+  [0.06, 0.16, 0.52, 0.22, 1.02, 5, 0.75],
+  [0.02, 0.3, 0.44, 0.18, 1.3, 3, 0.4],
+] as const;
+
+function bushParts(tones: readonly string[]) {
+  const round = (value: number) => Number(value.toFixed(3));
+  const parts: {
+    shape: "box";
+    position: [number, number, number];
+    scale: [number, number, number];
+    rotation: [number, number, number];
+    color: string;
+  }[] = [];
+  BUSH_RINGS.forEach(
+    ([radius, y, length, width, tilt, count, offset], ring) => {
+      for (let i = 0; i < count; i++) {
+        const angle = ((i + offset) / count) * Math.PI * 2;
+        const lean = tilt + ((i % 3) - 1) * 0.08;
+        const reach = radius + (length / 2) * Math.cos(lean);
+        parts.push({
+          shape: "box",
+          position: [
+            round(Math.cos(angle) * reach),
+            round(y + (length / 2) * Math.sin(lean)),
+            round(Math.sin(angle) * reach),
+          ],
+          scale: [length, 0.05, width],
+          rotation: [0, round(-angle), round(lean)],
+          color: tones[(i + ring * 2) % 5],
+        });
+      }
+    },
+  );
+  return parts;
+}
+
 function buildDressingGeometry(
   kind: LevelDressingKind,
   color: string,
-): { geometry: Entity["geometry"]; baseOffsetY: number; radius: number } {
+): {
+  geometry: Entity["geometry"];
+  baseOffsetY: number;
+  radius: number;
+  /** Per-axis scale of the prop before its uniform dressing scale. */
+  scale?: readonly [number, number, number];
+} {
   const accent = lerpColorHex(color, "#f2ebd9", 0.35);
   const dark = lerpColorHex(color, "#3d3a35", 0.35);
   switch (kind) {
@@ -2312,52 +2361,25 @@ function buildDressingGeometry(
         geometry: {
           kind: "custom",
           detail: "refined",
-          parts: [
-            {
-              shape: "sphere",
-              position: [0, 0.38, 0],
-              scale: [0.5, 0.42, 0.5],
-              color,
-            },
-            {
-              shape: "sphere",
-              position: [0.28, 0.3, 0.16],
-              scale: [0.34, 0.3, 0.34],
-              color: accent,
-            },
-            {
-              shape: "sphere",
-              position: [-0.26, 0.28, -0.14],
-              scale: [0.32, 0.28, 0.32],
-              color: dark,
-            },
-          ],
+          parts: bushParts([
+            dark,
+            lerpColorHex(color, "#3d3a35", 0.15),
+            color,
+            lerpColorHex(color, "#f2ebd9", 0.15),
+            accent,
+          ]),
         },
         baseOffsetY: 0,
         radius: 0.55,
       };
     case "boulder":
+      // The faceted built-in rock, squeezed to the old two-sphere boulder's
+      // footprint and height.
       return {
-        geometry: {
-          kind: "custom",
-          detail: "refined",
-          parts: [
-            {
-              shape: "sphere",
-              position: [0, 0.4, 0],
-              scale: [0.62, 0.44, 0.54],
-              color,
-            },
-            {
-              shape: "sphere",
-              position: [0.34, 0.26, 0.18],
-              scale: [0.36, 0.28, 0.34],
-              color: dark,
-            },
-          ],
-        },
-        baseOffsetY: 0,
+        geometry: { kind: "rock", detail: "refined" },
+        baseOffsetY: 0.12,
         radius: 0.65,
+        scale: [0.775, 0.8, 0.88],
       };
   }
 }
@@ -2507,7 +2529,13 @@ function materializeZoneDressing(
         roundCoord(surfaceY + spec.baseOffsetY * uniformScale),
         roundCoord(lz),
       ],
-      scale: [uniformScale, uniformScale, uniformScale],
+      scale: spec.scale
+        ? [
+            roundCoord(spec.scale[0] * uniformScale),
+            roundCoord(spec.scale[1] * uniformScale),
+            roundCoord(spec.scale[2] * uniformScale),
+          ]
+        : [uniformScale, uniformScale, uniformScale],
       ...(Math.abs(yaw) > 1e-6 ? { rotation: [0, yaw, 0] } : {}),
       color,
       geometry: spec.geometry,
