@@ -93,13 +93,38 @@ function dailyPublishLimit() {
  * ceiling. Callers release the reservation on every failure path, or commit it
  * together with the orb update.
  */
+// The publish_attempts table arrives through `npm run db:migrate`. Until an
+// environment has it, keep publishing on the legacy path (the commit-time
+// world-limit check still applies) instead of failing every publish. The
+// probe is a catalog lookup and publishing is rare, so it is not cached.
+async function publishAttemptsAvailable(client: PoolClient) {
+  const result = await client.query(
+    "SELECT to_regclass('public.publish_attempts') IS NOT NULL AS ready",
+  );
+  const ready = result.rows[0]?.ready === true;
+  if (!ready)
+    console.error(
+      JSON.stringify({ event: "publish-reservations-unavailable" }),
+    );
+  return ready;
+}
 async function reservePublication(
   client: PoolClient,
   ownerId: string,
   orbId: string,
   needsWorldSlot: boolean,
   dailyLimit: number | undefined,
-) {
+): Promise<string | undefined> {
+  if (!(await publishAttemptsAvailable(client))) {
+    // Without the table the optional global ceiling cannot be counted; fail
+    // closed rather than allowing unlimited publishes.
+    if (dailyLimit !== undefined)
+      throw new HttpError(
+        503,
+        "Publishing is temporarily unavailable. Your world is saved.",
+      );
+    return undefined;
+  }
   const id = randomUUID();
   await client.query("SELECT pg_advisory_xact_lock(hashtextextended($1,0))", [
     `publish:${ownerId}`,

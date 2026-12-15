@@ -1768,7 +1768,7 @@ describe("publication quota reservations", () => {
 
   // A small in-memory Postgres stand-in: per-transaction advisory locks plus
   // the orbs and publish_attempts rows the publish route reads and writes.
-  function fakeDatabase(orbs: FakeOrb[]) {
+  function fakeDatabase(orbs: FakeOrb[], options = { tableReady: true }) {
     const attempts: Attempt[] = [];
     const locks = new Map<string, Promise<void>>();
     const run = async (
@@ -1777,6 +1777,10 @@ describe("publication quota reservations", () => {
       params: unknown[] = [],
     ) => {
       if (sql === "BEGIN") return { rows: [] };
+      if (sql.includes("to_regclass('public.publish_attempts')"))
+        return { rows: [{ ready: options.tableReady }] };
+      if (!options.tableReady && sql.includes("publish_attempts"))
+        throw new Error('relation "publish_attempts" does not exist');
       if (sql === "COMMIT" || sql === "ROLLBACK") {
         held.splice(0).forEach((unlock) => unlock());
         return { rows: [] };
@@ -1991,6 +1995,49 @@ describe("publication quota reservations", () => {
     expect(db.attempts).toEqual([
       expect.objectContaining({ orb_id: "left", state: "committed" }),
     ]);
+  });
+
+  it("keeps publishing on the legacy quota path before publish_attempts is migrated", async () => {
+    const db = fakeDatabase([world("fresh")], { tableReady: false });
+    const { createProjectCalls } = vercelApi();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await publishWorld("fresh");
+
+    expect(response.status).toBe(200);
+    expect(createProjectCalls()).toHaveLength(1);
+    expect(db.attempts).toEqual([]);
+    expect(error).toHaveBeenCalledWith(
+      JSON.stringify({ event: "publish-reservations-unavailable" }),
+    );
+    error.mockRestore();
+  });
+
+  it("still enforces the world limit at commit before publish_attempts is migrated", async () => {
+    fakeDatabase([...atFourPublished(), world("fifth"), world("sixth")], {
+      tableReady: false,
+    });
+    vercelApi();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    expect((await publishWorld("fifth")).status).toBe(200);
+    const over = await publishWorld("sixth");
+
+    expect(over.status).toBe(429);
+    vi.mocked(console.error).mockRestore();
+  });
+
+  it("fails closed with a daily ceiling but no publish_attempts table", async () => {
+    vi.stubEnv("ORBSIE_PUBLISH_DAILY_LIMIT", "10");
+    fakeDatabase([world("fresh")], { tableReady: false });
+    const { fetchMock } = vercelApi();
+    vi.spyOn(console, "error").mockImplementation(() => {});
+
+    const response = await publishWorld("fresh");
+
+    expect(response.status).toBe(503);
+    expect(fetchMock).not.toHaveBeenCalled();
+    vi.mocked(console.error).mockRestore();
   });
 
   it("releases the reservation when the deployment fails", async () => {
