@@ -206,8 +206,11 @@ describe("browser modeling policy", () => {
 
   it("states the healing rule instead of the old rejection rule", () => {
     expect(browserModelingInstructions).toContain(
-      "merge touching or overlapping inputs with a union and report a warning",
+      "merge touching or overlapping inputs into one solid with a union, so space apart parts that should stay separate",
     );
+    // The build does not yet forward merge warnings to the model, so the
+    // prompt must not promise one.
+    expect(browserModelingInstructions).not.toMatch(/report(s)? a warning/);
     expect(browserModelingInstructions).not.toContain(
       "only accept separated solids",
     );
