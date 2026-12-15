@@ -9,12 +9,14 @@ import {
 import { Stars } from "@react-three/drei";
 import { Focus, Minus, Plus, Scan } from "lucide-react";
 import {
+  memo,
   useEffect,
   useLayoutEffect,
   useCallback,
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
   Component,
   type ReactNode,
 } from "react";
@@ -109,10 +111,14 @@ import {
   worldNavigationCameraPose,
   worldNavigationFarPlane,
   worldNavigationFollowState,
+  worldNavigationHeadingDelta,
+  worldNavigationProjectBounds,
+  WorldNavigationMotion,
   type WorldNavigationProjectState,
   type WorldNavigationCommand,
   type WorldNavigationVec3,
   type WorldNavigationBounds,
+  WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
   WORLD_NAVIGATION_DEFAULT_DISTANCE,
   usesObjectInspection,
   WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
@@ -124,6 +130,7 @@ import {
   type EditorFrameViewport,
 } from "@/lib/editor-frame-viewport";
 import {
+  followConstructionCommand,
   initialProjectFrameSettlement,
   isExistingProjectFrameOpen,
   isInitialProjectFrameBuildStart,
@@ -3006,13 +3013,21 @@ function updateGameplayRenderVisibility(
   }
 }
 
-/** Use the same settled navigation pose and projection as the WebGL camera. */
+// Visibility runs from the frame loop while the view moves; reuse one camera.
+const navigationVisibilityCamera = new THREE.PerspectiveCamera();
+
+/**
+ * Use the same navigation pose and projection as the WebGL camera. A margin
+ * widens the culling frustum (0.15 = 15% wider) so objects are drawable just
+ * before a moving view reaches them.
+ */
 export function visibleWebGLNavigationEntityIds(
   project: Project,
   boundsByEntity: WorldNavigationEntityBounds,
   navigation: WorldNavigationProjectState["navigation"],
   viewportWidth: number,
   viewportHeight: number,
+  frustumMargin = 0,
 ): ReadonlySet<string> {
   const allEntityIds = () => new Set(project.entities.map(({ id }) => id));
   if (
@@ -3039,7 +3054,18 @@ export function visibleWebGLNavigationEntityIds(
   } catch {
     // Fall back to the shared navigation far plane for unsupported viewports.
   }
-  const camera = new THREE.PerspectiveCamera(43, aspect, 0.1, far);
+  const camera = navigationVisibilityCamera;
+  const margin =
+    Number.isFinite(frustumMargin) && frustumMargin > 0 ? frustumMargin : 0;
+  camera.fov =
+    margin > 0
+      ? (2 * Math.atan(Math.tan((43 * Math.PI) / 360) * (1 + margin)) * 180) /
+        Math.PI
+      : 43;
+  camera.aspect = aspect;
+  camera.near = 0.1;
+  camera.far = far;
+  camera.up.set(0, 1, 0);
   const pose = worldNavigationCameraPose(navigation);
   camera.position.set(...pose.position);
   camera.lookAt(...pose.target);
@@ -3056,7 +3082,59 @@ export function visibleWebGLNavigationEntityIds(
   }
 }
 
-function Scene({
+/** How a navigation command reached the world, for motion and commits. */
+type NavigationDispatchOptions = Readonly<{
+  /** Defaults to true; false for automatic framing and following. */
+  userInitiated?: boolean;
+  /** A frame_content of one selected object. */
+  framesSelection?: boolean;
+  /** frame_content that only re-centers and is not a whole-world overview. */
+  keepsOverview?: boolean;
+  /**
+   * "gesture": direct manipulation, shown instantly and committed to React
+   * after the gesture; "wheel": eased and committed after the wheel idles;
+   * "discrete" (default): eased and committed immediately.
+   */
+  input?: "discrete" | "gesture" | "wheel";
+}>;
+type NavigationDispatch = (
+  command: WorldNavigationCommand,
+  options?: NavigationDispatchOptions,
+) => boolean;
+
+/** Fraction by which visibility culling looks past the frame edges. */
+const NAVIGATION_VISIBILITY_MARGIN = 0.15;
+/**
+ * While the view moves, the drawn set is chosen with a wider margin and is
+ * refreshed only when an object enters the normal margin outside it, so a
+ * pan re-renders the scene a few times instead of on every pointer move.
+ */
+const NAVIGATION_MOVING_VISIBILITY_MARGIN = 0.4;
+/** Upper bound on visibility refreshes while the view moves (10 Hz). */
+const NAVIGATION_VISIBILITY_INTERVAL_MS = 100;
+
+function terrainChunksFor(
+  navigation: WorldNavigationProjectState["navigation"],
+  aspect: number,
+): readonly WorldTerrainChunkKey[] {
+  try {
+    return selectWorldTerrainChunks({
+      focus: navigation.target,
+      distance: navigation.distance,
+      elevation: navigation.elevation,
+      aspect,
+    });
+  } catch (error) {
+    if (error instanceof RangeError) return [];
+    throw error;
+  }
+}
+
+function terrainChunkSetKey(chunks: readonly WorldTerrainChunkKey[]) {
+  return chunks.map(({ lod, x, z }) => `${lod}:${x}:${z}`).join("|");
+}
+
+const Scene = memo(function Scene({
   onReady,
   onInputLatency,
   countdownHud,
@@ -3071,6 +3149,7 @@ function Scene({
   navigationEnabled,
   navigation,
   getNavigation,
+  navigationMotion,
   landingTheme,
 }: {
   onReady?: () => void;
@@ -3078,15 +3157,19 @@ function Scene({
   countdownHud?: GameCountdownHudStore;
   onGameFeedback: GameProgramFeedbackListener;
   onNavigationReady?: () => void;
-  onNavigationCommand: (command: WorldNavigationCommand) => void;
+  onNavigationCommand: NavigationDispatch;
   onNavigationClickSuppression: (pointerId: number) => void;
   clearNavigationGestures: () => void;
   clearNavigationClickFallback: () => void;
   consumeNavigationClick: (pointerId?: number) => boolean;
   navigationGestureController: WorldNavigationGestureController;
   navigationEnabled: boolean;
+  /** Committed renderer navigation (play overrides applied). */
   navigation: WorldNavigationProjectState["navigation"];
+  /** Live editor goal, read every frame without a React commit. */
   getNavigation: () => WorldNavigationProjectState["navigation"];
+  /** Displayed editor pose easing toward the goal. */
+  navigationMotion: WorldNavigationMotion;
   landingTheme: LandingOrbTheme;
 }) {
   const session = useMemo(
@@ -3155,43 +3238,22 @@ function Scene({
   const followTerrainSelectionKey = useRef<string | undefined>(undefined);
   const terrainAspect =
     size.width > 0 && size.height > 0 ? size.width / size.height : 1;
-  const terrainChunks = useMemo(() => {
-    try {
-      return selectWorldTerrainChunks({
-        focus: navigation.target,
-        distance: navigation.distance,
-        elevation: navigation.elevation,
-        aspect: terrainAspect,
-      });
-    } catch (error) {
-      if (error instanceof RangeError) return [];
-      throw error;
-    }
-  }, [
-    navigation.distance,
-    navigation.elevation,
-    navigation.target[0],
-    navigation.target[1],
-    navigation.target[2],
-    terrainAspect,
-  ]);
-  const terrainFarPlane = useMemo(() => {
-    try {
-      return (
-        navigation.distance +
-        worldTerrainGroundViewRadius(
-          navigation.distance,
-          terrainAspect,
-          navigation.target[1],
-          navigation.elevation,
-        )
-      );
-    } catch (error) {
-      if (error instanceof RangeError)
-        return worldNavigationFarPlane(navigation);
-      throw error;
-    }
-  }, [navigation, terrainAspect, navigation.distance, navigation.target[1]]);
+  // Terrain, visibility, and residency follow the displayed pose from the
+  // frame loop. Moving the view commits React state only when the chunk
+  // set, the visible set, or the settled pose changes.
+  const [terrainView, setTerrainView] = useState(() => {
+    const chunks = terrainChunksFor(getNavigation(), terrainAspect);
+    return { key: terrainChunkSetKey(chunks), chunks };
+  });
+  const terrainChunks = terrainView.chunks;
+  const terrainSourceRef = useRef<{
+    navigation?: WorldNavigationProjectState["navigation"];
+    aspect: number;
+  }>({ aspect: terrainAspect });
+  const [visibilityView, setVisibilityView] = useState(() => ({
+    navigation: getNavigation(),
+    margin: NAVIGATION_VISIBILITY_MARGIN,
+  }));
   const boundsByEntity = useMemo(
     () => worldNavigationBoundsByEntity(project),
     [project],
@@ -3199,16 +3261,30 @@ function Scene({
   const reviewBoundsByEntityRef = useRef(boundsByEntity);
   const visibleEntityIds = useMemo(() => {
     if (!navigationEnabled || phase !== "editing" || playing) return undefined;
-    return visibleWebGLNavigationEntityIds(
+    const shown = visibleWebGLNavigationEntityIds(
+      project,
+      boundsByEntity,
+      visibilityView.navigation,
+      size.width,
+      size.height,
+      visibilityView.margin,
+    );
+    if (visibilityView.navigation === navigation) return shown;
+    // A committed view is drawn before the camera arrives, so a discrete
+    // move never shows its destination culled while the view catches up.
+    const destination = visibleWebGLNavigationEntityIds(
       project,
       boundsByEntity,
       navigation,
       size.width,
       size.height,
+      NAVIGATION_VISIBILITY_MARGIN,
     );
+    return new Set([...shown, ...destination]);
   }, [
     boundsByEntity,
     navigation,
+    visibilityView,
     navigationEnabled,
     phase,
     playing,
@@ -3216,6 +3292,12 @@ function Scene({
     size.height,
     size.width,
   ]);
+  const visibleEntityIdsRef = useRef(visibleEntityIds);
+  visibleEntityIdsRef.current = visibleEntityIds;
+  const visibilityCheckRef = useRef<{
+    at: number;
+    navigation?: WorldNavigationProjectState["navigation"];
+  }>({ at: 0 });
   const formationCompletionRecords = useRef<FormationCompletionRecords>(
     new Map(),
   );
@@ -3623,10 +3705,6 @@ function Scene({
   const patchQuaternion = useMemo(() => new THREE.Quaternion(), []);
   const tangentMatrix = useMemo(() => new THREE.Matrix4(), []);
   const origin = useMemo(() => new THREE.Vector3(), []);
-  const landingPose = useMemo(
-    () => worldNavigationCameraPose(navigation),
-    [navigation],
-  );
   const navigationReadyNotified = useRef(false);
   const initializedScene = useRef(false);
   const previousProjectId = useRef(projectId);
@@ -3700,7 +3778,10 @@ function Scene({
     };
     const getViewport = () => {
       const rect = canvas.getBoundingClientRect();
-      const currentNavigation = getNavigation();
+      // Gestures act on what the user sees; an eased move in progress is
+      // adopted as the starting point (see dispatchNavigation).
+      const currentNavigation =
+        navigationMotion.displayed(projectId) ?? getNavigation();
       return {
         left: rect.left,
         top: rect.top,
@@ -3712,6 +3793,10 @@ function Scene({
           180,
         distance: currentNavigation.distance,
         heading: currentNavigation.heading,
+        elevation:
+          currentNavigation.elevation ??
+          WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
+        targetHeight: currentNavigation.target[1],
       };
     };
     const hitNavigationObject = (event: PointerEvent) => {
@@ -3799,13 +3884,15 @@ function Scene({
       for (const command of result.commands) {
         if (command.type === "rotate_to_heading")
           rotatingPointers.add(event.pointerId);
-        onNavigationCommand(command);
+        onNavigationCommand(command, { input: "gesture" });
       }
       if (result.handled && event.cancelable) event.preventDefault();
     };
     const handlePointerUp = (event: PointerEvent) => {
       const result = navigationGestureController.pointerUp(event.pointerId);
       if (result.suppressClick) onNavigationClickSuppression(event.pointerId);
+      // A rotation released near north settles on it.
+      for (const command of result.commands) onNavigationCommand(command);
       if (rotatingPointers.delete(event.pointerId)) {
         pendingContextMenuPointer = event.pointerId;
         if (contextMenuTimeout !== undefined) clearTimeout(contextMenuTimeout);
@@ -3836,10 +3923,16 @@ function Scene({
             ? rect.height
             : 1;
       const result = navigationGestureController.wheel(
-        { deltaY: event.deltaY * pixelMultiplier },
+        {
+          deltaY: event.deltaY * pixelMultiplier,
+          x: event.clientX,
+          y: event.clientY,
+          ctrlKey: event.ctrlKey,
+        },
         getViewport(),
       );
-      for (const command of result.commands) onNavigationCommand(command);
+      for (const command of result.commands)
+        onNavigationCommand(command, { input: "wheel" });
       if (result.handled && event.cancelable) event.preventDefault();
     };
     const handleContextMenu = (event: MouseEvent) => {
@@ -3914,6 +4007,7 @@ function Scene({
     getNavigation,
     navigationEnabled,
     navigationGestureController,
+    navigationMotion,
     navigationNdc,
     navigationRaycaster,
     onNavigationClickSuppression,
@@ -3952,6 +4046,69 @@ function Scene({
     if (nextOrbTier) setOrbTier(nextOrbTier);
     const workspaceSettled =
       phase === "editing" && snapshot.settled && snapshot.progress >= 1;
+    // The goal lives in a ref; only the displayed pose moves per frame.
+    const displayedNavigation = navigationMotion.update(
+      projectId,
+      getNavigation(),
+      visible ? dt : 0,
+      reducedMotion,
+    );
+    const navigationSettled = navigationMotion.settled;
+    const settledAttribute = navigationSettled ? "true" : "false";
+    if (gl.domElement.dataset.navigationSettled !== settledAttribute)
+      gl.domElement.dataset.navigationSettled = settledAttribute;
+    const terrainSource = terrainSourceRef.current;
+    if (
+      terrainSource.navigation !== displayedNavigation ||
+      terrainSource.aspect !== terrainAspect
+    ) {
+      terrainSource.navigation = displayedNavigation;
+      terrainSource.aspect = terrainAspect;
+      const chunks = terrainChunksFor(displayedNavigation, terrainAspect);
+      const key = terrainChunkSetKey(chunks);
+      if (key !== terrainView.key) setTerrainView({ key, chunks });
+    }
+    const visibilityCheck = visibilityCheckRef.current;
+    const now = performance.now();
+    if (visibilityCheck.navigation !== displayedNavigation) {
+      if (
+        navigationEnabledRef.current &&
+        visibleEntityIdsRef.current &&
+        now - visibilityCheck.at >= NAVIGATION_VISIBILITY_INTERVAL_MS
+      ) {
+        visibilityCheck.at = now;
+        visibilityCheck.navigation = displayedNavigation;
+        const drawn = visibleEntityIdsRef.current;
+        const needed = visibleWebGLNavigationEntityIds(
+          project,
+          boundsByEntity,
+          displayedNavigation,
+          size.width,
+          size.height,
+          NAVIGATION_VISIBILITY_MARGIN,
+        );
+        for (const id of needed)
+          if (!drawn.has(id)) {
+            setVisibilityView({
+              navigation: displayedNavigation,
+              margin: NAVIGATION_MOVING_VISIBILITY_MARGIN,
+            });
+            break;
+          }
+      }
+    } else if (
+      navigationSettled &&
+      (visibilityView.navigation !== displayedNavigation ||
+        visibilityView.margin !== NAVIGATION_VISIBILITY_MARGIN) &&
+      now - visibilityCheck.at >= NAVIGATION_VISIBILITY_INTERVAL_MS
+    ) {
+      // Once the view rests, refresh residency focus and exact visibility.
+      visibilityCheck.at = now;
+      setVisibilityView({
+        navigation: displayedNavigation,
+        margin: NAVIGATION_VISIBILITY_MARGIN,
+      });
+    }
     if (!workspaceSettled) {
       renderOrigin.current = ZERO_RENDER_ORIGIN;
       applyWebGLRenderOrigin(workspaceWorldFrame.current, renderOrigin.current);
@@ -3966,6 +4123,9 @@ function Scene({
         !initialized.current ||
         camera.view?.enabled)
     ) {
+      // Descent destination: the displayed editor pose, which already places
+      // the parcel center in the unobscured canvas once the layout settles.
+      const landingPose = worldNavigationCameraPose(displayedNavigation);
       applyLandingOrbCamera(
         camera,
         size.width,
@@ -3991,7 +4151,7 @@ function Scene({
             height: size.height,
           },
         )
-      : navigation;
+      : displayedNavigation;
     const planetPose =
       playViewActive && planetController
         ? planetFollowCamera(playerStateRef.current, planetController)
@@ -4070,8 +4230,8 @@ function Scene({
       else camera.up.set(0, 1, 0);
       camera.lookAt(...pose.target);
       const perspectiveCamera = camera as THREE.PerspectiveCamera;
-      let activeTerrainFarPlane = planetPose ? 0 : terrainFarPlane;
-      if (playViewActive && !planetPose) {
+      let activeTerrainFarPlane = 0;
+      if (!planetPose) {
         try {
           activeTerrainFarPlane =
             activeNavigation.distance +
@@ -4104,20 +4264,22 @@ function Scene({
     }
     const currentProject = renderedProject(useOrb.getState());
     const paintedFrame = reviewFrameRef.current;
+    // Review captures wait for an eased camera move to arrive.
+    const reviewSettled = workspaceSettled && (playing || navigationSettled);
     if (
       (paintedFrame?.projectId !== currentProject.id ||
         paintedFrame.revision !== currentProject.revision ||
-        paintedFrame.workspaceSettled !== workspaceSettled) &&
+        paintedFrame.workspaceSettled !== reviewSettled) &&
       !(
         reviewFramePendingRef.current?.projectId === currentProject.id &&
         reviewFramePendingRef.current.revision === currentProject.revision &&
-        reviewFramePendingRef.current.workspaceSettled === workspaceSettled
+        reviewFramePendingRef.current.workspaceSettled === reviewSettled
       )
     ) {
       const nextFrame = {
         projectId: currentProject.id,
         revision: currentProject.revision,
-        workspaceSettled,
+        workspaceSettled: reviewSettled,
       };
       reviewFramePendingRef.current = nextFrame;
       // R3F runs useFrame callbacks before its renderer call. Commit this
@@ -4318,7 +4480,7 @@ function Scene({
       </group>
     </>
   );
-}
+});
 const webglUnavailableMessage =
   "Your world needs WebGL2, but WebGL2 could not initialize in this browser.";
 export function isAndroidEmulatorSwiftShaderRenderer(
@@ -4419,28 +4581,114 @@ function navigationZoomLabel(state: WorldNavigationProjectState["navigation"]) {
   return `${percent >= 10 ? percent.toFixed(0) : percent.toFixed(1)}%`;
 }
 
+/**
+ * Navigation for HUD labels. Gestures publish at most ten times a second and
+ * discrete commands publish at once, so the world itself does not re-render
+ * while the view moves.
+ */
+type NavigationHud = {
+  get: () => EditorNavigationProjectState;
+  subscribe: (listener: () => void) => () => void;
+  publish: (next: EditorNavigationProjectState, throttled: boolean) => void;
+  dispose: () => void;
+};
+
+const NAVIGATION_HUD_INTERVAL_MS = 125;
+/** A wheel or gesture that pauses this long commits its view to React. */
+const NAVIGATION_COMMIT_IDLE_MS = 160;
+/** Heading beyond which the compass offers a way back to north. */
+const COMPASS_VISIBLE_RADIANS = Math.PI / 180;
+
+function createNavigationHud(
+  initial: EditorNavigationProjectState,
+): NavigationHud {
+  let value = initial;
+  let pending: EditorNavigationProjectState | undefined;
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  let lastPublished = -Infinity;
+  const listeners = new Set<() => void>();
+  const emit = (next: EditorNavigationProjectState) => {
+    lastPublished = performance.now();
+    if (next === value) return;
+    value = next;
+    for (const listener of listeners) listener();
+  };
+  return {
+    get: () => value,
+    subscribe(listener) {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+    publish(next, throttled) {
+      if (!throttled) {
+        if (timer !== undefined) clearTimeout(timer);
+        timer = undefined;
+        pending = undefined;
+        emit(next);
+        return;
+      }
+      pending = next;
+      if (timer !== undefined) return;
+      timer = setTimeout(
+        () => {
+          timer = undefined;
+          const latest = pending;
+          pending = undefined;
+          if (latest) emit(latest);
+        },
+        Math.max(
+          0,
+          NAVIGATION_HUD_INTERVAL_MS - (performance.now() - lastPublished),
+        ),
+      );
+    },
+    dispose() {
+      if (timer !== undefined) clearTimeout(timer);
+      timer = undefined;
+      listeners.clear();
+    },
+  };
+}
+
 function WorldNavigationControls({
   state,
+  hud,
+  projectId,
   notice,
   enabled,
+  inactive = false,
   inline,
   onCommand,
   onFrame,
   onFrameSelected,
 }: {
+  /** Committed navigation; the HUD store supplies newer gesture values. */
   state: WorldNavigationProjectState["navigation"];
+  hud: NavigationHud;
+  projectId: string;
   notice: string;
   enabled: boolean;
+  /** Keep the toolbar slot's size while descending or playing. */
+  inactive?: boolean;
   inline: boolean;
   onCommand: (command: WorldNavigationCommand) => void;
   onFrame: () => void;
   onFrameSelected?: () => void;
 }) {
-  const headingDegrees = Math.round((state.heading * 180) / Math.PI) % 360;
+  const live = useSyncExternalStore(hud.subscribe, hud.get, hud.get);
+  const view = live.projectId === projectId ? live.navigation : state;
+  const headingDegrees = Math.round((view.heading * 180) / Math.PI) % 360;
   const headingLabel = `${String(headingDegrees).padStart(3, "0")}°`;
-  const zoom = navigationZoomLabel(state);
+  const signedHeadingDegrees =
+    (worldNavigationHeadingDelta(0, view.heading) * 180) / Math.PI;
+  const compassVisible =
+    !inactive &&
+    Math.abs(worldNavigationHeadingDelta(view.heading, 0)) >
+      COMPASS_VISIBLE_RADIANS;
+  const zoom = navigationZoomLabel(view);
   const framesSelected = inline && Boolean(onFrameSelected);
   const frameLabel = framesSelected ? "Frame selected object" : "Frame content";
+  const usable = enabled && !inactive;
   return (
     <div
       className={
@@ -4449,6 +4697,8 @@ function WorldNavigationControls({
       data-heading={
         inline && gameplayObservationRequested() ? headingDegrees : undefined
       }
+      data-inactive={inactive ? "" : undefined}
+      aria-hidden={inactive || undefined}
       role="group"
       aria-label="World navigation"
     >
@@ -4456,7 +4706,7 @@ function WorldNavigationControls({
         type="button"
         aria-label={`Zoom in, currently ${zoom}`}
         title={inline ? "Zoom in" : `Zoom in · ${zoom}`}
-        disabled={!enabled}
+        disabled={!usable}
         onClick={() => onCommand({ type: "zoom", factor: 0.8 })}
       >
         <Plus size={17} aria-hidden="true" />
@@ -4466,7 +4716,7 @@ function WorldNavigationControls({
         type="button"
         aria-label={`Zoom out, currently ${zoom}`}
         title={inline ? "Zoom out" : `Zoom out · ${zoom}`}
-        disabled={!enabled}
+        disabled={!usable}
         onClick={() => onCommand({ type: "zoom", factor: 1.25 })}
       >
         <Minus size={17} aria-hidden="true" />
@@ -4496,12 +4746,36 @@ function WorldNavigationControls({
         type="button"
         aria-label={frameLabel}
         title={frameLabel}
-        disabled={!enabled}
+        disabled={!usable}
         onClick={framesSelected ? onFrameSelected : onFrame}
       >
         <Scan size={16} aria-hidden="true" />
         {!inline && <span>Frame</span>}
       </button>
+      {inline && (
+        // The compass floats under the toolbar, so the toolbar never shifts;
+        // it fades in only when the view is turned away from north.
+        <button
+          type="button"
+          className="editor-camera-compass"
+          data-visible={compassVisible ? "" : undefined}
+          aria-label={`Reset north. Current heading ${headingDegrees} degrees.`}
+          aria-hidden={compassVisible ? undefined : true}
+          tabIndex={compassVisible ? undefined : -1}
+          title={`Reset north · ${headingLabel}`}
+          disabled={!usable || !compassVisible}
+          onClick={() => onCommand({ type: "north_reset" })}
+        >
+          <svg
+            className="world-navigation-north-arrow"
+            viewBox="0 0 20 20"
+            style={{ transform: `rotate(${-signedHeadingDegrees}deg)` }}
+            aria-hidden="true"
+          >
+            <path d="M10 1 15.5 19 10 15.8 4.5 19 10 1Z" />
+          </svg>
+        </button>
+      )}
       {!inline && onFrameSelected && (
         <button
           type="button"
@@ -4560,7 +4834,7 @@ function worldNavigationForProject(
   };
 }
 
-export default function World({
+function World({
   onReady,
   onRendererReady,
   onError,
@@ -4691,7 +4965,45 @@ export default function World({
     ),
   );
   const navigationProjectRef = useRef(navigationProject);
-  navigationProjectRef.current = navigationProject;
+  // Gestures update the ref (and the HUD) first and commit React state when
+  // they pause; never let an older committed value overwrite a newer one.
+  const navigationCommitPendingRef = useRef(false);
+  if (!navigationCommitPendingRef.current)
+    navigationProjectRef.current = navigationProject;
+  const [navigationMotion] = useState(() => new WorldNavigationMotion());
+  const [navigationHud] = useState(() =>
+    createNavigationHud(navigationProject),
+  );
+  useEffect(() => () => navigationHud.dispose(), [navigationHud]);
+  const navigationCommitTimer = useRef<
+    ReturnType<typeof setTimeout> | undefined
+  >(undefined);
+  const commitNavigation = useCallback(() => {
+    if (navigationCommitTimer.current !== undefined)
+      clearTimeout(navigationCommitTimer.current);
+    navigationCommitTimer.current = undefined;
+    navigationCommitPendingRef.current = false;
+    const latest = navigationProjectRef.current;
+    navigationHud.publish(latest, false);
+    setNavigationProject(latest);
+  }, [navigationHud]);
+  useEffect(
+    () => () => {
+      if (navigationCommitTimer.current !== undefined)
+        clearTimeout(navigationCommitTimer.current);
+    },
+    [],
+  );
+  // The software renderer draws from committed state; only WebGL eases.
+  const webglNavigationRef = useRef(true);
+  const followConstructionRef = useRef<{
+    projectId: string;
+    /** Entities present when the build began; following frames the rest. */
+    baseline: ReadonlySet<string>;
+    userNavigated: boolean;
+    /** Following re-centered on new objects instead of the parcel. */
+    moved: boolean;
+  } | null>(null);
   const navigation = worldNavigationForProject(
     projectId,
     navigationProject,
@@ -4745,7 +5057,12 @@ export default function World({
       ).navigation,
     [authoredCamera, initialNavigationDistance, projectId],
   );
-  const [navigationNotice, setNavigationNotice] = useState("");
+  const [navigationNotice, setNavigationNoticeState] = useState("");
+  const navigationNoticeRef = useRef("");
+  const setNavigationNotice = useCallback((notice: string) => {
+    navigationNoticeRef.current = notice;
+    setNavigationNoticeState(notice);
+  }, []);
   const [navigationReady, setNavigationReady] = useState(false);
   const selectedFrame = useMemo(() => {
     if (phase !== "editing" || playing || !selected) return undefined;
@@ -4775,20 +5092,24 @@ export default function World({
       setNavigationReady(false);
       setNavigationNotice("");
     }
-    setNavigationProject((previous) => {
-      const next = worldNavigationForProject(
-        projectId,
-        previous,
-        initialNavigationDistance,
-        authoredCamera,
-      );
-      navigationProjectRef.current = next;
-      return next;
-    });
+    const next = worldNavigationForProject(
+      projectId,
+      navigationProjectRef.current,
+      initialNavigationDistance,
+      authoredCamera,
+    );
+    navigationProjectRef.current = next;
+    navigationCommitPendingRef.current = false;
+    if (navigationCommitTimer.current !== undefined)
+      clearTimeout(navigationCommitTimer.current);
+    navigationCommitTimer.current = undefined;
+    navigationHud.publish(next, false);
+    setNavigationProject(next);
   }, [
     authoredCamera,
     clearNavigationGestures,
     initialNavigationDistance,
+    navigationHud,
     phase,
     playing,
     projectId,
@@ -4801,23 +5122,40 @@ export default function World({
       lastFrameRef.current = null;
   }, [frameableSelectedId]);
   useEffect(() => () => clearNavigationGestures(), [clearNavigationGestures]);
-  const dispatchNavigation = useCallback(
+  const dispatchNavigation = useCallback<NavigationDispatch>(
     (
-      command: WorldNavigationCommand,
-      userInitiated = true,
-      framesSelection = false,
+      command,
+      {
+        userInitiated = true,
+        framesSelection = false,
+        keepsOverview = false,
+        input = "discrete",
+      } = {},
     ) => {
       const pendingInitialFrame = pendingInitialFrameRef.current;
       if (userInitiated && pendingInitialFrame?.projectId === projectId)
         pendingInitialFrame.userNavigated = true;
+      // Any user navigation ends following construction for this build.
+      if (
+        userInitiated &&
+        followConstructionRef.current?.projectId === projectId
+      )
+        followConstructionRef.current.userNavigated = true;
       if (userInitiated && command.type !== "frame_content")
         lastFrameRef.current = null;
-      const current = worldNavigationForProject(
+      const webgl = webglNavigationRef.current;
+      const committed = worldNavigationForProject(
         projectId,
         navigationProjectRef.current,
         initialNavigationDistance,
         authoredCamera,
       );
+      // Grabbing the view during an eased move starts from what is shown.
+      const shown =
+        webgl && input === "gesture" && !navigationMotion.settled
+          ? navigationMotion.displayed(projectId)
+          : undefined;
+      const current = shown ? { ...committed, navigation: shown } : committed;
       try {
         const composition = authoredCameraComposition(authoredCamera);
         const navigation = applyWorldNavigationCommand(
@@ -4827,7 +5165,13 @@ export default function World({
             !objectInspection &&
             composition &&
             !current.userNavigated
-            ? { ...command, minimumDistance: composition.distance }
+            ? {
+                ...command,
+                minimumDistance: Math.max(
+                  command.minimumDistance ?? 0,
+                  composition.distance,
+                ),
+              }
             : command,
         );
         const next = {
@@ -4840,7 +5184,7 @@ export default function World({
               (command.type === "north_reset" ||
                 navigation.heading !== current.navigation.heading)),
           overviewDistance:
-            command.type === "frame_content"
+            command.type === "frame_content" && !keepsOverview
               ? !framesSelection
               : current.overviewDistance &&
                 !(
@@ -4849,8 +5193,25 @@ export default function World({
                 ),
         };
         navigationProjectRef.current = next;
-        setNavigationProject(next);
-        setNavigationNotice("");
+        if (webgl)
+          navigationMotion.retarget(
+            projectId,
+            navigation,
+            input === "gesture" ? "instant" : "ease",
+          );
+        if (webgl && input !== "discrete") {
+          // Continuous input: the camera reads the ref every frame; React
+          // state follows when the gesture or wheel pauses.
+          navigationCommitPendingRef.current = true;
+          navigationHud.publish(next, true);
+          if (navigationCommitTimer.current !== undefined)
+            clearTimeout(navigationCommitTimer.current);
+          navigationCommitTimer.current = setTimeout(
+            commitNavigation,
+            NAVIGATION_COMMIT_IDLE_MS,
+          );
+        } else commitNavigation();
+        if (navigationNoticeRef.current) setNavigationNotice("");
         return true;
       } catch {
         setNavigationNotice(
@@ -4861,7 +5222,16 @@ export default function World({
         return false;
       }
     },
-    [authoredCamera, initialNavigationDistance, objectInspection, projectId],
+    [
+      authoredCamera,
+      commitNavigation,
+      initialNavigationDistance,
+      navigationHud,
+      navigationMotion,
+      objectInspection,
+      projectId,
+      setNavigationNotice,
+    ],
   );
   const frameContent = useCallback(
     ({
@@ -4924,8 +5294,7 @@ export default function World({
           verticalFovRadians: (43 * Math.PI) / 180,
           ...viewport,
         },
-        userInitiated,
-        Boolean(selectedId),
+        { userInitiated, framesSelection: Boolean(selectedId) },
       );
       if (!applied && selectedId)
         setNavigationNotice(
@@ -4935,7 +5304,7 @@ export default function World({
       if (applied || refit)
         lastFrameRef.current = { projectId, selectedId, viewport };
     },
-    [dispatchNavigation, projectId],
+    [dispatchNavigation, projectId, setNavigationNotice],
   );
   useEffect(() => {
     if (phase !== "editing" || playing) return;
@@ -5002,6 +5371,194 @@ export default function World({
     project,
     projectId,
   ]);
+  // Follow construction: while a world builds and the user has not moved the
+  // view, keep new objects in the unobscured canvas. Moves are non-user,
+  // eased, zoom-out or re-center only, and debounced; play suspends them.
+  useEffect(() => {
+    if (!building) {
+      followConstructionRef.current = null;
+      return;
+    }
+    if (followConstructionRef.current?.projectId === projectId) return;
+    followConstructionRef.current = {
+      projectId,
+      baseline: new Set(project.entities.map(({ id }) => id)),
+      userNavigated: false,
+      moved: false,
+    };
+    // The baseline is the world as the build begins (project.entities is read
+    // once on purpose), not later reservations.
+  }, [building, projectId]);
+  const runFollowConstruction = useCallback(() => {
+    const follow = followConstructionRef.current;
+    const state = useOrb.getState();
+    const scene = renderedProject(state);
+    if (
+      !follow ||
+      follow.userNavigated ||
+      follow.projectId !== projectId ||
+      scene.id !== projectId ||
+      !state.building ||
+      state.playing ||
+      state.phase === "landing"
+    )
+      return;
+    const host = frameAnchorRef.current?.parentElement;
+    // The composer moves into place during descent; wait for its layout.
+    if (!host || host.closest(".app")?.querySelector("[data-parcel-moving]"))
+      return;
+    const viewport = measureEditorFrameViewport(host);
+    if (!viewport) return;
+    const current = worldNavigationForProject(
+      projectId,
+      navigationProjectRef.current,
+      initialNavigationDistance,
+      authoredCamera,
+    );
+    const verticalFovRadians = (43 * Math.PI) / 180;
+    const boundsByEntity = worldNavigationBoundsByEntity(scene);
+    const bounds = scene.entities.flatMap(({ id }) => {
+      if (follow.baseline.has(id)) return [];
+      const box = boundsByEntity.get(id);
+      return box ? [box] : [];
+    });
+    // Descent destination for a new world: the parcel center lands in the
+    // middle of the canvas left unobscured by the chat panel or sheet.
+    let centering: WorldNavigationCommand | undefined;
+    let basis = current.navigation;
+    if (follow.baseline.size === 0 && !follow.moved) {
+      const { frameViewport, viewportAspect } = viewport;
+      const origin = worldNavigationProjectBounds(
+        current.navigation,
+        { min: [0, 0, 0], max: [0, 0, 0] },
+        viewportAspect,
+        verticalFovRadians,
+      );
+      const centerX = (frameViewport.left + frameViewport.right) / 2;
+      const centerY = (frameViewport.bottom + frameViewport.top) / 2;
+      if (
+        !origin ||
+        Math.abs(origin.left - centerX) >= 0.02 ||
+        Math.abs(origin.bottom - centerY) >= 0.02
+      ) {
+        centering = {
+          type: "frame_content",
+          committedEntityBounds: [{ min: [0, 0, 0], max: [0, 0, 0] }],
+          verticalFovRadians,
+          ...viewport,
+          minimumDistance: current.navigation.distance,
+        };
+        try {
+          basis = applyWorldNavigationCommand(basis, centering);
+        } catch {
+          centering = undefined;
+        }
+      }
+    }
+    // Following only zooms out or re-centers when new work would be hidden.
+    const command =
+      bounds.length > 0
+        ? followConstructionCommand({
+            navigation: basis,
+            bounds,
+            verticalFovRadians,
+            ...viewport,
+          })
+        : undefined;
+    if (centering)
+      dispatchNavigation(centering, {
+        userInitiated: false,
+        keepsOverview: true,
+      });
+    if (command) {
+      // Zooming out about the safe center keeps the parcel centered; a
+      // re-center on new objects ends the parcel centering for this build.
+      if (command.type === "frame_content") follow.moved = true;
+      dispatchNavigation(command, { userInitiated: false });
+    }
+  }, [
+    authoredCamera,
+    dispatchNavigation,
+    initialNavigationDistance,
+    projectId,
+  ]);
+  const followTimerRef = useRef<{
+    timer?: ReturnType<typeof setTimeout>;
+    firstRequest?: number;
+  }>({});
+  const scheduleFollowConstruction = useCallback(() => {
+    const pending = followTimerRef.current;
+    const now = performance.now();
+    pending.firstRequest ??= now;
+    if (pending.timer !== undefined) clearTimeout(pending.timer);
+    // Debounce bursts of reservations by about half a second, but never
+    // hold a new object out of view for more than 0.8 s.
+    pending.timer = setTimeout(
+      () => {
+        pending.timer = undefined;
+        pending.firstRequest = undefined;
+        runFollowConstruction();
+      },
+      Math.max(0, Math.min(450, pending.firstRequest + 800 - now)),
+    );
+  }, [runFollowConstruction]);
+  useEffect(
+    () => () => {
+      const pending = followTimerRef.current;
+      if (pending.timer !== undefined) clearTimeout(pending.timer);
+      pending.timer = undefined;
+      pending.firstRequest = undefined;
+    },
+    [],
+  );
+  useEffect(() => {
+    if (!building || playing || phase === "landing") return;
+    scheduleFollowConstruction();
+  }, [building, phase, playing, project, scheduleFollowConstruction]);
+  useEffect(() => {
+    if (!building || playing || phase === "landing") return;
+    const host = frameAnchorRef.current?.parentElement;
+    if (!host) return;
+    // The panel finishing its move, a sheet opening, or a resize can push
+    // building content under an overlay.
+    return observeEditorFrameViewport(host, scheduleFollowConstruction);
+  }, [building, phase, playing, scheduleFollowConstruction]);
+  // "n" turns the editor view back to north, outside text entry.
+  useEffect(() => {
+    if (
+      cameraControlsHost === undefined ||
+      phase !== "editing" ||
+      playing ||
+      !navigationReady
+    )
+      return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.defaultPrevented ||
+        event.repeat ||
+        event.altKey ||
+        event.ctrlKey ||
+        event.metaKey ||
+        (event.key !== "n" && event.key !== "N")
+      )
+        return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        (target.isContentEditable ||
+          target.closest(
+            'input, textarea, select, [contenteditable]:not([contenteditable="false"]), [role="textbox"], [aria-modal="true"]',
+          ))
+      )
+        return;
+      if (document.querySelector('[aria-modal="true"]')) return;
+      if (navigationProjectRef.current.navigation.heading === 0) return;
+      event.preventDefault();
+      dispatchNavigation({ type: "north_reset" });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [cameraControlsHost, dispatchNavigation, navigationReady, phase, playing]);
   const [failedAttempt, setFailedAttempt] = useState<number | null>(null);
   const [softwareFailedAttempt, setSoftwareFailedAttempt] = useState<
     number | null
@@ -5076,6 +5633,18 @@ export default function World({
     )
       notifySceneReady();
   };
+  // Scene is memoized; hand it stable callbacks that call the latest ones.
+  const sceneCallbacksRef = useRef({ notifySceneReady, notifyNavigationReady });
+  sceneCallbacksRef.current = { notifySceneReady, notifyNavigationReady };
+  const notifySceneReadyStable = useCallback(
+    () => sceneCallbacksRef.current.notifySceneReady(),
+    [],
+  );
+  const notifyNavigationReadyStable = useCallback(
+    () => sceneCallbacksRef.current.notifyNavigationReady(),
+    [],
+  );
+  webglNavigationRef.current = failedAttempt !== attempt;
   useEffect(() => {
     if (rendererProbeAttemptRef.current === attempt) return;
     rendererProbeAttemptRef.current = attempt;
@@ -5178,9 +5747,9 @@ export default function World({
             countdownHud={countdownHud}
             onGameFeedback={feedback.publish}
             navigation={rendererNavigation}
-            onReady={notifySceneReady}
+            onReady={notifySceneReadyStable}
             onInputLatency={onInputLatency}
-            onNavigationReady={notifyNavigationReady}
+            onNavigationReady={notifyNavigationReadyStable}
             onNavigationCommand={dispatchNavigation}
             onNavigationClickSuppression={markNavigationClickSuppressed}
             clearNavigationGestures={clearNavigationGestures}
@@ -5189,22 +5758,29 @@ export default function World({
             navigationGestureController={navigationGestureController}
             navigationEnabled={navigationGesturesEnabled}
             getNavigation={getNavigation}
+            navigationMotion={navigationMotion}
             landingTheme={landingTheme}
           />
         </Canvas>
       </Boundary>
     );
   }
+  // The editor toolbar slot keeps its controls (hidden and disabled) while
+  // descending or playing, so Edit and Play never move.
+  const inlineControls = cameraControlsHost !== undefined;
+  const navigationControlsActive =
+    phase === "editing" && !playing && softwareFailedAttempt !== attempt;
   const navigationControls =
-    phase === "editing" &&
-    !playing &&
-    softwareFailedAttempt !== attempt &&
-    cameraControlsHost !== null ? (
+    cameraControlsHost !== null &&
+    (navigationControlsActive || (inlineControls && phase !== "landing")) ? (
       <WorldNavigationControls
         state={navigation}
+        hud={navigationHud}
+        projectId={projectId}
         notice={navigationNotice}
         enabled={navigationReady}
-        inline={cameraControlsHost !== undefined}
+        inactive={!navigationControlsActive}
+        inline={inlineControls}
         onCommand={dispatchNavigation}
         onFrame={() => frameContent({ userInitiated: true })}
         onFrameSelected={
@@ -5250,3 +5826,7 @@ export default function World({
     </>
   );
 }
+
+// Typing in the composer and other shell updates must not re-render the
+// world; every prop the editor passes is stable.
+export default memo(World);

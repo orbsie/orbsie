@@ -866,11 +866,52 @@ html:has(.published-orb) body {
   cursor: wait;
   opacity: 0.62;
 }
+/* Descending or playing: keep the slot's width so Edit and Play stay put. */
+.editor-camera-controls[data-inactive],
+.editor-camera-slot:has(> .editor-camera-controls[data-inactive])::before {
+  visibility: hidden;
+}
+/* The compass floats under the toolbar, Maps-style, so the toolbar keeps
+   its width; it fades in only when the view is turned from north. */
+.editor-camera-controls > .editor-camera-compass {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 5px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #fffff0e6;
+  box-shadow: var(--shadow);
+  transition: opacity 180ms ease-out;
+}
+.editor-camera-controls > .editor-camera-compass:hover:not(:disabled) {
+  background: #f4f4e2;
+}
+.editor-camera-controls > .editor-camera-compass:not([data-visible]) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 180ms ease-out,
+    visibility 0s linear 180ms;
+}
+.editor-camera-compass .world-navigation-north-arrow {
+  width: 17px;
+  height: 17px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-camera-controls > .editor-camera-compass,
+  .editor-camera-controls > .editor-camera-compass:not([data-visible]),
+  .editor-camera-compass .world-navigation-north-arrow {
+    transition: none;
+  }
+}
 @media (pointer: coarse) {
   .workspace-heading {
     right: 430px;
   }
-  .editor-camera-controls > button {
+  .editor-camera-controls > button,
+  .editor-camera-controls > .editor-camera-compass {
     width: 44px;
     height: 44px;
   }
