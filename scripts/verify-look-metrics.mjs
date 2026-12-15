@@ -7,7 +7,7 @@
  * non-loopback request is aborted, so no model inference can happen.
  *
  * Usage: TEST_URL=http://127.0.0.1:3621 node scripts/verify-look-metrics.mjs NEW_EVIDENCE_DIRECTORY
- *   LOOK_ONLY=default,selection,reduced,shadows,continuity,bridge  (sections)
+ *   LOOK_ONLY=default,selection,reduced,shadows,continuity,bridge,wide  (sections)
  *   LOOK_DEFAULT_THEME=fern-archipelago  (pin the landing theme for default)
  *   LOOK_VIEWPORTS=desktop,mobile
  *   LOOK_RENDERER=gpu|swiftshader       (gpu uses the host GPU through ANGLE/Vulkan)
@@ -33,7 +33,7 @@ await mkdir(out, { recursive: true });
 const sections = new Set(
   (
     process.env.LOOK_ONLY ??
-    "default,selection,reduced,shadows,continuity,bridge"
+    "default,selection,reduced,shadows,continuity,bridge,wide"
   ).split(","),
 );
 const viewportNames = (process.env.LOOK_VIEWPORTS ?? "desktop,mobile").split(
@@ -73,6 +73,8 @@ const THRESHOLDS = {
   shadowParity: 0.1,
   continuityDeltaE: 10,
   environmentFrameDeltaE: 5,
+  /** Share of the horizon colour in the ground beside any object. */
+  groundHazeUnderContent: 0.2,
 };
 
 // ---------------------------------------------------------------- fixtures --
@@ -127,6 +129,35 @@ function scenario(prompt) {
       reserve(far),
       { type: "set_geometry", id: far.id, geometry: far.geometry },
       commit("Two trees for the shadow check."),
+    ];
+  }
+  if (prompt.startsWith("look:wide")) {
+    // A 90 m row of trees receding from the default camera heading (the
+    // camera sits on the +Z side looking toward -Z), staggered in x so
+    // they do not hide one another.
+    const trees = [
+      [0, 4],
+      [-7, -14],
+      [7, -32],
+      [-9, -50],
+      [9, -68],
+      [-11, -86],
+    ].map(([x, z], i) =>
+      procedural(
+        `wide-${i}`,
+        `Row tree ${i + 1}`,
+        "tree",
+        [x, 0, z],
+        "#5f8f4e",
+        [1.6, 1.8, 1.6],
+      ),
+    );
+    return [
+      ...trees.flatMap((tree) => [
+        reserve(tree),
+        { type: "set_geometry", id: tree.id, geometry: tree.geometry },
+      ]),
+      commit("A long row of trees."),
     ];
   }
   if (prompt.startsWith("look:bridge")) {
@@ -1202,6 +1233,194 @@ async function bridge(viewportName) {
   return phases;
 }
 
+/** Median colour of a rectangle, skipping pixels covered by `mask`. */
+function medianGround(image, rect, scale, mask) {
+  const channels = [[], [], []];
+  rectPixels(image, rect, scale, (r, g, b, x, y) => {
+    if (mask && mask.mask[y * mask.width + x]) return;
+    channels[0].push(r);
+    channels[1].push(g);
+    channels[2].push(b);
+  });
+  if (channels[0].length < 12) return null;
+  return channels.map((values) => {
+    values.sort((a, b) => a - b);
+    return values[Math.floor(values.length / 2)];
+  });
+}
+
+/** The workspace sky's horizon colour (the last gradient stop), as sRGB. */
+const horizonColor = (page) =>
+  page.evaluate(() => {
+    const layers = document.querySelectorAll(".orb-workspace-sky-layer");
+    const image = getComputedStyle(layers[layers.length - 1]).backgroundImage;
+    const stops = [...image.matchAll(/rgba?\(([^)]+)\)/g)];
+    return stops
+      .at(-1)[1]
+      .split(",")
+      .slice(0, 3)
+      .map((value) => Math.round(Number(value)));
+  });
+
+/**
+ * Ground beside every row tree: its share of the horizon colour, measured
+ * against the ground beside the tree nearest the camera. Objects take no
+ * aerial haze, so none may stand on ground that has faded into the sky.
+ */
+async function groundHaze(page, name) {
+  const ids = Array.from({ length: 6 }, (_, i) => `wide-${i}`);
+  await freeze(page);
+  const rects = await entityRects(page, ids);
+  const distances = await page.evaluate((wanted) => {
+    const { scene, camera } = window.__orbsieLookProbe.webgl.three();
+    const out = {};
+    scene.traverse((object) => {
+      const id = object.userData?.orbsieEntityId;
+      if (!wanted.includes(id)) return;
+      const position = object.getWorldPosition(camera.position.clone());
+      out[id] = +camera.position.distanceTo(position).toFixed(1);
+    });
+    return out;
+  }, ids);
+  const masks = {};
+  for (const id of Object.keys(rects)) masks[id] = await entityMask(page, id);
+  const image = await screenshot(page, name);
+  await thaw(page);
+  const scale = await scaleOf(page);
+  const region = await sceneRegion(page);
+  const horizon = await horizonColor(page);
+  const trees = {};
+  for (const id of ids) {
+    const rect = rects[id];
+    if (!rect || rect.bottom < region.top || rect.top > region.bottom) continue;
+    const w = rect.right - rect.left;
+    const h = rect.bottom - rect.top;
+    // Left of the base: the key light throws shadows to the right and back.
+    const ground = medianGround(
+      image,
+      {
+        left: Math.max(region.left, rect.left - w * 0.9),
+        right: Math.max(region.left, rect.left - w * 0.15),
+        top: Math.max(region.top, rect.bottom - h * 0.12),
+        bottom: Math.min(region.bottom, rect.bottom + h * 0.04),
+      },
+      scale,
+      masks[id],
+    );
+    if (ground) trees[id] = { distance: distances[id], ground };
+  }
+  const nearest = Object.values(trees).sort(
+    (a, b) => a.distance - b.distance,
+  )[0];
+  if (nearest) {
+    const axis = horizon.map((value, c) => value - nearest.ground[c]);
+    const length = axis.reduce((sum, value) => sum + value * value, 0);
+    for (const tree of Object.values(trees))
+      tree.hazeShare =
+        length > 0
+          ? +(
+              tree.ground.reduce(
+                (sum, value, c) => sum + (value - nearest.ground[c]) * axis[c],
+                0,
+              ) / length
+            ).toFixed(3)
+          : 0;
+  }
+  const worst = Math.max(
+    0,
+    ...Object.values(trees).map((tree) => tree.hazeShare ?? 0),
+  );
+  return { horizon, trees, worst };
+}
+
+async function wide() {
+  const { context, page } = await open("desktop", {
+    theme: "fern-archipelago",
+  });
+  await submit(page, "look:wide row of trees", "desktop");
+  await waitComplete(page, "A long row of trees.");
+  await waitSettled(page);
+  await page.waitForTimeout(2500);
+  const pose = () =>
+    page.evaluate(() => {
+      const { scene, camera } = window.__orbsieLookProbe.webgl.three();
+      const trees = {};
+      scene.traverse((object) => {
+        const id = object.userData?.orbsieEntityId;
+        if (id?.startsWith("wide-"))
+          trees[id] = object
+            .getWorldPosition(camera.position.clone())
+            .toArray()
+            .map((v) => +v.toFixed(1));
+      });
+      return {
+        camera: camera.position.toArray().map((v) => +v.toFixed(1)),
+        direction: camera
+          .getWorldDirection(camera.position.clone())
+          .toArray()
+          .map((v) => +v.toFixed(2)),
+        trees,
+      };
+    });
+  // Frame the nearest tree, then pull back: the rest of the row recedes
+  // ahead of the camera through the range where the old terrain haze
+  // (36-60 m from a close camera) fell on the ground under objects.
+  await page.getByRole("button", { name: "Show objects", exact: true }).click();
+  await page
+    .locator("#object-finder")
+    .getByRole("button", { name: /Row tree 1\b/ })
+    .first()
+    .click();
+  await page.waitForTimeout(400);
+  await page
+    .getByRole("button", { name: "Frame selected object" })
+    .first()
+    .click();
+  await page.waitForTimeout(2500);
+  const clear = page.getByRole("button", { name: "Clear selected object" });
+  if (await clear.isVisible().catch(() => false)) await clear.click();
+  await page.waitForTimeout(600);
+  const zoomOut = page.locator('button[aria-label^="Zoom out"]').first();
+  const viewDistance = () =>
+    page.evaluate(() => {
+      const { camera } = window.__orbsieLookProbe.webgl.three();
+      const direction = camera.getWorldDirection(camera.position.clone());
+      return direction.y < -1e-3 ? -camera.position.y / direction.y : Infinity;
+    });
+  let distance = await viewDistance();
+  for (let i = 0; i < 10 && distance < 30; i++) {
+    await zoomOut.click();
+    await page.waitForTimeout(500);
+    distance = await viewDistance();
+  }
+  await page.waitForTimeout(1500);
+  const camera = await pose();
+  const edit = await groundHaze(page, "wide-edit");
+  edit.viewDistance = +(await viewDistance()).toFixed(1);
+  edit.camera = camera.camera;
+  const counted = Object.values(edit.trees).filter(
+    (tree) => tree.distance > 36,
+  ).length;
+  check(
+    "wide: ground under every object in a 90 m world stays clear of horizon haze (edit)",
+    recordOnly ||
+      (counted >= 2 && edit.worst <= THRESHOLDS.groundHazeUnderContent),
+    { ...edit, treesBeyond36m: counted },
+  );
+  // Play: the close chase camera.
+  const play = page.locator(".play-toolbar button", { hasText: /^Play/ });
+  await play.click();
+  await page.waitForTimeout(2500);
+  const played = await groundHaze(page, "wide-play");
+  check(
+    "wide: ground under every object in a 90 m world stays clear of horizon haze (play)",
+    recordOnly || played.worst <= THRESHOLDS.groundHazeUnderContent,
+    played,
+  );
+  await context.close();
+  return { edit, play: played };
+}
+
 async function shadows() {
   const { context, page } = await open("desktop");
   await submit(page, "look:shadows two trees", "desktop");
@@ -1284,7 +1503,69 @@ async function shadows() {
       perObjectPixel: +(darkening / Math.max(1, objectPixels)).toFixed(4),
     };
   }
+  // Zoomed out over both trees, the followed shadow box (up to +-48 m) must
+  // keep its ground and 6 m casters between the shadow camera's near and far
+  // planes on every side, including the side toward the light.
+  await page.getByRole("button", { name: "Frame content" }).first().click();
+  const zoomOut = page.locator('button[aria-label^="Zoom out"]').first();
+  for (let i = 0; i < 6; i++) {
+    await zoomOut.click();
+    await page.waitForTimeout(350);
+  }
+  await page.waitForTimeout(1500);
+  result.overview = await page.evaluate(() => {
+    const key = window.__orbsieLookProbe.webgl.key();
+    const shadowCamera = key.shadow.camera;
+    key.updateMatrixWorld();
+    key.target.updateMatrixWorld();
+    shadowCamera.position.setFromMatrixPosition(key.matrixWorld);
+    shadowCamera.lookAt(key.target.getWorldPosition(key.position.clone()));
+    shadowCamera.updateMatrixWorld();
+    const extent = shadowCamera.right;
+    const target = key.target.getWorldPosition(key.position.clone());
+    const inverse = shadowCamera.matrixWorldInverse;
+    const right = key.position.clone().set(1, 0, 0);
+    const up = key.position.clone().set(0, 1, 0);
+    right.transformDirection(shadowCamera.matrixWorld);
+    up.transformDirection(shadowCamera.matrixWorld);
+    const forward = target.clone().sub(shadowCamera.position).normalize();
+    let minDepth = Infinity;
+    let maxDepth = -Infinity;
+    for (const sx of [-1, 0, 1])
+      for (const sy of [-1, 0, 1])
+        for (const height of [0, 6]) {
+          const lateral = target
+            .clone()
+            .addScaledVector(right, sx * extent)
+            .addScaledVector(up, sy * extent);
+          // Slide along the light onto the ground plane under the focus.
+          const ground = lateral.addScaledVector(
+            forward,
+            (target.y - lateral.y) / forward.y,
+          );
+          ground.y += height;
+          const depth = -ground.applyMatrix4(inverse).z;
+          minDepth = Math.min(minDepth, depth);
+          maxDepth = Math.max(maxDepth, depth);
+        }
+    return {
+      extent: +extent.toFixed(2),
+      near: +shadowCamera.near.toFixed(2),
+      far: +shadowCamera.far.toFixed(2),
+      minDepth: +minDepth.toFixed(2),
+      maxDepth: +maxDepth.toFixed(2),
+    };
+  });
+  await screenshot(page, "shadow-overview");
   await context.close();
+  check(
+    "shadows: zoomed-out shadow box keeps ground and casters within near/far",
+    recordOnly ||
+      (result.overview.extent >= 30 &&
+        result.overview.minDepth >= result.overview.near &&
+        result.overview.maxDepth <= result.overview.far),
+    result.overview,
+  );
   const a = result.near?.perObjectPixel ?? 0;
   const b = result.far?.perObjectPixel ?? 0;
   const parity = Math.abs(a - b) / Math.max(a, b, 1e-6);
@@ -1499,6 +1780,7 @@ try {
   if (sections.has("shadows")) report.results.shadows = await shadows();
   if (sections.has("continuity"))
     report.results.continuity = await continuity();
+  if (sections.has("wide")) report.results.wide = await wide();
   if (report.externalRequests.length) report.failures.push("external requests");
   report.passed = report.failures.length === 0;
 } catch (error) {
