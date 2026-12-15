@@ -1,4 +1,4 @@
-import type { Project } from "./protocol";
+import type { Entity, Project } from "./protocol";
 
 const MOVEMENT_HELP = "W A S D / Arrow keys to move · Space to jump";
 
@@ -49,4 +49,36 @@ export function playerControlsHelp(
   return project.entities.some((entity) => entity.behavior?.type === "bloom")
     ? `${movement} · ${interaction} flowers to bloom`
     : movement;
+}
+
+const FALLBACK_COLLECTIBLE = { one: "treasure", many: "treasures" } as const;
+
+/**
+ * Name collectibles after their labels ("Crystal 3" -> crystal/crystals)
+ * when every collectible shares one noun; otherwise a neutral word.
+ */
+export function collectibleNoun(
+  entities: readonly Pick<Entity, "label" | "stage" | "behavior">[],
+): { one: string; many: string } {
+  const nouns = new Set<string>();
+  for (const entity of entities) {
+    if (entity.stage !== "ready" || entity.behavior?.type !== "collect")
+      continue;
+    nouns.add(
+      entity.label
+        .toLocaleLowerCase()
+        .replace(/[^\p{L}\s-]+/gu, " ")
+        .trim()
+        .split(/[\s-]+/)
+        .at(-1) ?? "",
+    );
+  }
+  const [noun] = nouns;
+  if (nouns.size !== 1 || !noun || noun.length > 20) return FALLBACK_COLLECTIBLE;
+  if (/[^s]s$/.test(noun) && noun.length > 3)
+    return { one: noun.slice(0, -1), many: noun };
+  if (/(s|x|z|ch|sh)$/.test(noun)) return { one: noun, many: `${noun}es` };
+  if (/[^aeiou]y$/.test(noun))
+    return { one: noun, many: `${noun.slice(0, -1)}ies` };
+  return { one: noun, many: `${noun}s` };
 }

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  collectibleNoun,
   playerControlsHelp,
   playerSpaceControl,
 } from "../src/lib/player-controls";
@@ -98,5 +99,49 @@ describe("standalone player controls help", () => {
         true,
       ),
     ).toBe("Use the controls below to move and jump · Tap objects to interact");
+  });
+});
+
+describe("collectible noun", () => {
+  const collect = (label: string, stage: "ready" | "seed" = "ready") =>
+    ({
+      label,
+      stage,
+      behavior: { type: "collect" },
+    }) as Pick<Project["entities"][number], "label" | "stage" | "behavior">;
+
+  it("names collectibles after a shared label noun", () => {
+    expect(
+      collectibleNoun([
+        collect("Glowing crystal 1"),
+        collect("Crystal 2"),
+        { label: "Tree", stage: "ready", behavior: { type: "static" } },
+      ]),
+    ).toEqual({ one: "crystal", many: "crystals" });
+    expect(collectibleNoun([collect("Gold coins")])).toEqual({
+      one: "coin",
+      many: "coins",
+    });
+    expect(collectibleNoun([collect("Berry"), collect("Wild berry")])).toEqual(
+      { one: "berry", many: "berries" },
+    );
+    expect(collectibleNoun([collect("Peach")])).toEqual({
+      one: "peach",
+      many: "peaches",
+    });
+  });
+
+  it("falls back to a neutral word for mixed or unusable labels", () => {
+    expect(collectibleNoun([collect("Gem"), collect("Star")])).toEqual({
+      one: "treasure",
+      many: "treasures",
+    });
+    expect(collectibleNoun([collect("42")])).toEqual({
+      one: "treasure",
+      many: "treasures",
+    });
+    expect(collectibleNoun([])).toEqual({ one: "treasure", many: "treasures" });
+    // Unfinished collectibles do not name the goal yet.
+    expect(collectibleNoun([collect("Gem", "seed")]).one).toBe("treasure");
   });
 });
