@@ -119,7 +119,42 @@ export function applyArtDirectionPatch(
   };
 }
 
-/** Preserve catalog textures and explicitly assigned surfaces. */
+/**
+ * Distinct colours an entity's recipe authors for its own parts: custom part
+ * colours, generated-recipe material colours and modeling-job part colours.
+ * Everything that follows the entity colour (a built-in kind's body, its
+ * fixed kit accents and shade slots) counts once, as the entity colour; a
+ * recipe tint paints every part and leaves one colour.
+ */
+export function authoredRecipeColorCount(entity: Entity): number {
+  const geometry = entity.geometry;
+  if (!geometry || geometry.kind === "asset") return 1;
+  if (geometry.tint !== undefined) return 1;
+  const colors = new Set<string>();
+  if (geometry.kind === "generated") {
+    const job = geometry.job;
+    if ("backend" in job) {
+      for (const node of job.recipe.nodes)
+        if (node.kind === "material") colors.add(node.color.toLowerCase());
+    } else for (const part of job.parts) colors.add(part.color.toLowerCase());
+    return Math.max(1, colors.size);
+  }
+  if (geometry.kind === "ramp" || geometry.kind === "decal") return 1;
+  const parts = geometry.parts ?? [];
+  for (const part of parts) colors.add(part.color.toLowerCase());
+  // A built-in kind (or a custom recipe without parts) draws a body in the
+  // entity colour beside any parts.
+  if (geometry.kind !== "custom" || !parts.length)
+    colors.add(entity.color.toLowerCase());
+  return colors.size;
+}
+
+/**
+ * The palette colour an entity's role mixes over its whole body, or
+ * undefined where that would repaint what was asked for: catalog textures,
+ * explicitly assigned surfaces, and recipes that author two or more colours
+ * of their own (a navy cap on a gold courier stays navy).
+ */
 export function paletteColorForEntity(
   style: ArtDirection | undefined,
   entity: Entity,
@@ -132,7 +167,10 @@ export function paletteColorForEntity(
     entity.surfaceSlots?.length
   )
     return undefined;
-  return style?.palette?.[entity.materialRole];
+  const color = style?.palette?.[entity.materialRole];
+  if (color === undefined || authoredRecipeColorCount(entity) >= 2)
+    return undefined;
+  return color;
 }
 
 const CAMERA_COMPOSITIONS = {

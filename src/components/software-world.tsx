@@ -1240,6 +1240,27 @@ interface SoftwarePointLight {
   distance: number;
 }
 
+/**
+ * A Canvas2D face's base colour, as the WebGL formation shader colours it:
+ * its vertex colours (or a recolour override), then the palette role mixed
+ * in. paletteColorForEntity leaves the palette out for multi-colour recipes.
+ */
+export function softwareFaceBaseColor(
+  vertexMean: readonly [number, number, number],
+  override: THREE.Color | undefined,
+  palette: THREE.Color | undefined,
+): [number, number, number] {
+  const [r, g, b] = override
+    ? [override.r, override.g, override.b]
+    : vertexMean;
+  if (!palette) return [r, g, b];
+  return [
+    THREE.MathUtils.lerp(r, palette.r, MATERIAL_ROLE_BLEND),
+    THREE.MathUtils.lerp(g, palette.g, MATERIAL_ROLE_BLEND),
+    THREE.MathUtils.lerp(b, palette.b, MATERIAL_ROLE_BLEND),
+  ];
+}
+
 function drawEntity(
   entry: SoftwareGeometryEntry,
   entity: Entity,
@@ -1314,18 +1335,15 @@ function drawEntity(
     const ca = readColor(colors, ia);
     const cb = readColor(colors, ib);
     const cc = readColor(colors, ic);
-    let rgb: [number, number, number] = [
-      (ca[0] + cb[0] + cc[0]) / 3,
-      (ca[1] + cb[1] + cc[1]) / 3,
-      (ca[2] + cb[2] + cc[2]) / 3,
-    ];
-    if (override) rgb = [override.r, override.g, override.b];
-    if (palette)
-      rgb = [
-        THREE.MathUtils.lerp(rgb[0], palette.r, MATERIAL_ROLE_BLEND),
-        THREE.MathUtils.lerp(rgb[1], palette.g, MATERIAL_ROLE_BLEND),
-        THREE.MathUtils.lerp(rgb[2], palette.b, MATERIAL_ROLE_BLEND),
-      ];
+    let rgb = softwareFaceBaseColor(
+      [
+        (ca[0] + cb[0] + cc[0]) / 3,
+        (ca[1] + cb[1] + cc[1]) / 3,
+        (ca[2] + cb[2] + cc[2]) / 3,
+      ],
+      override,
+      palette,
+    );
     if (keyTint)
       rgb = [rgb[0] * keyTint[0], rgb[1] * keyTint[1], rgb[2] * keyTint[2]];
     const worldTriangle = [

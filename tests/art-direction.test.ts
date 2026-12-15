@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { Color, Mesh } from "three";
 import {
   authoredCameraComposition,
+  authoredRecipeColorCount,
   MATERIAL_ROLE_BLEND,
   paletteColorForEntity,
 } from "../src/lib/art-direction";
@@ -10,6 +11,7 @@ import {
   applyOperation,
   blankProject,
   commandSchema,
+  entitySchema,
   projectSchema,
   type Command,
   type Cursor,
@@ -78,6 +80,50 @@ function update(project: Project, ...commands: unknown[]): Project {
       current.cursor,
     );
   return current.project;
+}
+
+/** A browser-manifold recipe: one box per material node, unioned. */
+function generatedRecipe(materials: [id: string, color: string][]) {
+  const nodes: unknown[] = [];
+  const outputs: string[] = [];
+  for (const [index, [id, color]] of materials.entries()) {
+    nodes.push(
+      { id: `${id}-raw`, kind: "box", size: [0.2, 0.2, 0.2] },
+      {
+        id: `${id}-placed`,
+        kind: "transform",
+        input: `${id}-raw`,
+        position: [index * 0.3, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+      },
+      {
+        id,
+        kind: "material",
+        input: `${id}-placed`,
+        color,
+        roughness: 0.5,
+        metalness: 0,
+      },
+    );
+    outputs.push(id);
+  }
+  if (!materials.length)
+    nodes.push({ id: "plain", kind: "cylinder", radius: 0.6, depth: 0.1, axis: "y", segments: 32 });
+  else if (outputs.length > 1)
+    nodes.push({ id: "complete", kind: "boolean", operation: "union", operands: outputs });
+  return entitySchema.shape.geometry.parse({
+    kind: "generated",
+    job: {
+      backend: "browser-manifold",
+      recipe: {
+        version: 1,
+        revision: 0,
+        output: !materials.length ? "plain" : outputs.length > 1 ? "complete" : outputs[0],
+        nodes,
+      },
+    },
+  })!;
 }
 
 const initialStyle = {
@@ -183,6 +229,179 @@ describe("saved art direction", () => {
       }),
     ).toBeUndefined();
     expect(paletteColorForEntity(undefined, entity)).toBeUndefined();
+  });
+
+  it("keeps a multi-colour generated model's own colours under a palette role", () => {
+    const style = {
+      palette: { primary: "#ffc84c", accent: "#e97664", neutral: "#202e50" },
+    };
+    // The live courier: a gold body with a navy cap and sneakers. An 82%
+    // primary blend painted the cap gold.
+    const courier = entitySchema.parse({
+      id: "courier",
+      label: "Golden arcade courier with navy cap and sneakers",
+      position: [0, 0, 0],
+      color: "#ffc84c",
+      materialRole: "primary",
+      stage: "ready",
+      geometry: generatedRecipe([
+        ["body-gold", "#ffc84c"],
+        ["legs-gold", "#eab23e"],
+        ["cap-navy", "#26395f"],
+      ]),
+    });
+    expect(authoredRecipeColorCount(courier)).toBe(3);
+    expect(paletteColorForEntity(style, courier)).toBeUndefined();
+    // Ivory eyes and ink pupils keep their contrast under the accent role.
+    const details = {
+      ...courier,
+      id: "courier-details",
+      materialRole: "accent" as const,
+      geometry: generatedRecipe([
+        ["eye-ivory", "#fff8dd"],
+        ["pupil-ink", "#14223e"],
+      ]),
+    };
+    expect(paletteColorForEntity(style, details)).toBeUndefined();
+    // One authored colour (however it is spelled), or none, still takes the
+    // role's colour, and so does a model a tint repaints in one colour.
+    for (const geometry of [
+      generatedRecipe([
+        ["shell", "#26395F"],
+        ["trim", "#26395f"],
+      ]),
+      generatedRecipe([]),
+      { ...courier.geometry!, tint: "#336699" },
+    ])
+      expect(paletteColorForEntity(style, { ...courier, geometry })).toBe(
+        "#ffc84c",
+      );
+    // A recorded single-colour plinth keeps its neutral role colour.
+    expect(
+      paletteColorForEntity(style, {
+        ...courier,
+        materialRole: "neutral",
+        geometry: generatedRecipe([]),
+      }),
+    ).toBe("#202e50");
+    // Modeling-job parts count the same way.
+    const modeled = (colors: string[]) =>
+      entitySchema.parse({
+        ...courier,
+        geometry: {
+          kind: "generated",
+          job: {
+            version: 1,
+            parts: colors.map((color, index) => ({
+              id: `part-${index}`,
+              shape: "box",
+              color,
+            })),
+          },
+        },
+      });
+    expect(paletteColorForEntity(style, modeled(["#26395f", "#ffc84c"])))
+      .toBeUndefined();
+    expect(paletteColorForEntity(style, modeled(["#26395f", "#26395f"]))).toBe(
+      "#ffc84c",
+    );
+  });
+
+  it("counts custom part colours and a built-in kind's body as authored colours", () => {
+    const style = { palette: { goal: "#fab065" } };
+    const base = scene().entities[0];
+    const custom = (colors: string[], tint?: string) => ({
+      ...base,
+      materialRole: "goal" as const,
+      geometry: {
+        kind: "custom" as const,
+        detail: "refined" as const,
+        ...(tint && { tint }),
+        parts: colors.map((color, index) => ({
+          shape: "box" as const,
+          position: [index, 0, 0] as [number, number, number],
+          scale: [1, 1, 1] as [number, number, number],
+          color,
+        })),
+      },
+    });
+    expect(paletteColorForEntity(style, custom(["#ff0000", "#0000ff"])))
+      .toBeUndefined();
+    expect(paletteColorForEntity(style, custom(["#ff0000", "#FF0000"]))).toBe(
+      "#fab065",
+    );
+    expect(
+      paletteColorForEntity(style, custom(["#ff0000", "#0000ff"], "#00ff00")),
+    ).toBe("#fab065");
+    // A built-in kind's fixed kit accents (a platform's cream top, a tree's
+    // trunk) follow along with its body: still one authored colour.
+    for (const kind of ["platform", "tree", "rock", "crystal"] as const)
+      expect(
+        paletteColorForEntity(style, {
+          ...base,
+          materialRole: "goal",
+          geometry: { kind, detail: "refined" },
+        }),
+      ).toBe("#fab065");
+    // A part in its own colour beside the body in the entity colour is two.
+    expect(
+      paletteColorForEntity(style, {
+        ...base,
+        materialRole: "goal",
+        geometry: {
+          kind: "tree",
+          detail: "refined",
+          parts: [
+            {
+              shape: "sphere",
+              position: [0, 2, 0],
+              scale: [0.2, 0.2, 0.2],
+              color: "#d22f2f",
+            },
+          ],
+        },
+      }),
+    ).toBeUndefined();
+  });
+
+  it("leaves a multi-colour model's colours unblended in the standalone 3D model", async () => {
+    const base = projectSchema.parse({
+        ...blankProject(),
+        entities: [
+          {
+            id: "duo",
+            label: "Two-tone marker",
+            position: [0, 0, 0],
+            color: "#c88464",
+            stage: "ready",
+            materialRole: "primary",
+            geometry: {
+              kind: "custom",
+              parts: [
+                {
+                  shape: "box",
+                  position: [0, 0.5, 0],
+                  scale: [1, 1, 1],
+                  color: "#26395f",
+                },
+                {
+                  shape: "box",
+                  position: [0, 1.5, 0],
+                  scale: [1, 1, 1],
+                  color: "#ffc84c",
+                },
+              ],
+            },
+          },
+        ],
+      });
+    const themed = update(base, initialStyle);
+    const colors = (project: Project) =>
+      withStaticModelScene(project, "duo", (scene) => {
+        const mesh = scene.getObjectByProperty("isMesh", true) as Mesh;
+        return Array.from(mesh.geometry.getAttribute("color").array);
+      });
+    expect(await colors(themed)).toEqual(await colors(base));
   });
 
   it("bakes palette colors into the standalone 3D model without replacing source material data", async () => {
