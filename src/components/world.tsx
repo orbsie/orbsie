@@ -535,6 +535,16 @@ function LandingSceneLights({
   );
 }
 
+/** Whether the built globe may stay resident (hidden) in the workspace. */
+function keepLandingPlanetWarm(tier: LandingOrbTier) {
+  if (tier === "high") return true;
+  const memory =
+    typeof navigator === "undefined"
+      ? undefined
+      : (navigator as Navigator & { deviceMemory?: number }).deviceMemory;
+  return memory === undefined || memory >= 4;
+}
+
 // The visible globe is the theme art posed by parcelDescentPose for every
 // project: group·mesh = Q(progress, roll)·art. Building it in the art's own
 // orientation keeps the meshes independent of the project, so a submit never
@@ -3665,6 +3675,15 @@ function Scene({
   const descentPose = useRef<ParcelDescentPose>(parcelDescentPose(0));
   // The beacon hands the parcel over to the first seed once one arrives.
   const beaconHandoff = useRef(0);
+  // Once built, the globe stays mounted (hidden) in the workspace, so 'Back
+  // to planet' and the reopen arrival start from warm GPU textures and
+  // programs instead of rebuilding them on the first frame. A compact globe
+  // on a device that reports little memory is released instead; a direct
+  // open never builds it.
+  const [planetBuilt, setPlanetBuilt] = useState(phase !== "editing");
+  if (phase !== "editing" && !planetBuilt) setPlanetBuilt(true);
+  const planetMounted =
+    phase !== "editing" || (planetBuilt && keepLandingPlanetWarm(orbTier));
   const landingPose = useMemo(
     () => worldNavigationCameraPose(navigation),
     [navigation],
@@ -3679,10 +3698,12 @@ function Scene({
     const transition = parcelTransitionController.snapshot;
     const sameProject = landingOrbMotion.setProject(projectId, phase);
     const carryingLanding = phase === "landing" && transition.target === 0;
+    // A renderer that takes over mid-arrival (context loss) carries it on.
+    const carryingArrival = phase === "editing" && transition.target === 1;
     if (
       firstMount &&
       sameProject &&
-      (phase === "descending" || carryingLanding)
+      (phase === "descending" || carryingLanding || carryingArrival)
     )
       parcelTransitionController.setTarget(phase === "landing" ? 0 : 1);
     else if (firstMount)
@@ -4290,7 +4311,7 @@ function Scene({
         tier={orbTier}
         workspace={lighting}
       />
-      {phase !== "editing" && (
+      {planetMounted && (
         <Planet
           progress={progress}
           pose={descentPose}

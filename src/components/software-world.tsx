@@ -3203,10 +3203,12 @@ export default function SoftwareWorld({
     const transition = parcelTransitionController.snapshot;
     const sameProject = landingOrbMotion.setProject(project.id, phase);
     const carryingLanding = phase === "landing" && transition.target === 0;
+    // A renderer that takes over mid-arrival (context loss) carries it on.
+    const carryingArrival = phase === "editing" && transition.target === 1;
     if (
       firstMount &&
       sameProject &&
-      (phase === "descending" || carryingLanding)
+      (phase === "descending" || carryingLanding || carryingArrival)
     )
       parcelTransitionController.setTarget(phase === "landing" ? 0 : 1);
     else if (firstMount)
