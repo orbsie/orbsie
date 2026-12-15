@@ -5723,13 +5723,16 @@ const Scene = memo(function Scene({
           webgl?: {
             capture: typeof captureSceneReview;
             read: () => SceneReviewSourceState;
+            camera: typeof source.getCameraView;
           };
         };
       }
     ).__orbsieSceneReviewFixture;
+    // Browser checks also sample the drawn camera pose, frame by frame.
     const fixtureEntry = {
       capture: captureSceneReview,
       read: source.getState,
+      camera: source.getCameraView,
     };
     if (fixtureProbe) fixtureProbe.webgl = fixtureEntry;
     notifySceneReviewCaptureChanged();
@@ -7314,7 +7317,9 @@ function World({
     },
     [],
   );
-  // The software renderer draws from committed state; only WebGL eases.
+  // Both renderers ease the shown pose toward the goal, but only WebGL reads
+  // the goal from the ref each frame; the software renderer also reads
+  // committed React state, so its commits are not deferred.
   const webglNavigationRef = useRef(true);
   const followConstructionRef = useRef<{
     projectId: string;
@@ -7473,7 +7478,7 @@ function World({
       );
       // Grabbing the view during an eased move starts from what is shown.
       const shown =
-        webgl && input === "gesture" && !navigationMotion.settled
+        input === "gesture" && !navigationMotion.settled
           ? navigationMotion.displayed(projectId)
           : undefined;
       const current = shown ? { ...committed, navigation: shown } : committed;
@@ -7514,21 +7519,19 @@ function World({
                 ),
         };
         navigationProjectRef.current = next;
-        if (webgl) {
-          navigationMotion.retarget(
-            projectId,
-            navigation,
-            motion ?? (input === "gesture" ? "instant" : "ease"),
+        navigationMotion.retarget(
+          projectId,
+          navigation,
+          motion ?? (input === "gesture" ? "instant" : "ease"),
+        );
+        // Report a started move at once rather than at the next frame, so
+        // automation that waits for a settled view sees this one.
+        const canvas =
+          !navigationMotion.settled &&
+          frameAnchorRef.current?.parentElement?.querySelector<HTMLElement>(
+            "canvas[data-navigation-settled]",
           );
-          // Report a started move at once rather than at the next frame, so
-          // automation that waits for a settled view sees this one.
-          const canvas =
-            !navigationMotion.settled &&
-            frameAnchorRef.current?.parentElement?.querySelector<HTMLElement>(
-              "canvas[data-navigation-settled]",
-            );
-          if (canvas) canvas.dataset.navigationSettled = "false";
-        }
+        if (canvas) canvas.dataset.navigationSettled = "false";
         if (webgl && input !== "discrete") {
           // Continuous input: the camera reads the ref every frame; React
           // state follows when the gesture or wheel pauses.
@@ -8134,6 +8137,7 @@ function World({
             getNavigation={getNavigation}
             navigationGestureController={navigationGestureController}
             navigationEnabled={navigationGesturesEnabled}
+            navigationMotion={navigationMotion}
             onNavigationCommand={dispatchNavigation}
             onNavigationClickSuppression={markNavigationClickSuppressed}
             clearNavigationGestures={clearNavigationGestures}
