@@ -53,7 +53,7 @@ import {
   type ElementSlot,
 } from "./shell/element-slot";
 import { OrbSlice } from "./shell/orb-slice";
-import { ShellAnnouncer } from "./shell/shell-announcer";
+import { isLaunchWait, ShellAnnouncer } from "./shell/shell-announcer";
 import {
   createPromptStore,
   PromptHasText,
@@ -85,7 +85,8 @@ import {
   isInitialAuthoringWait,
 } from "@/lib/authoring-activity-summary";
 import {
-  isFirstBuildConversation,
+  isLaunchBuild,
+  keptDraftRequestEdit,
   splitKeptDraftContinuation,
 } from "@/lib/kept-draft-continuation";
 import {
@@ -710,6 +711,9 @@ function useCompactSheet() {
 
 /** Progress lines a build keeps in view; older ones leave the chat. */
 const VISIBLE_PROGRESS_LINES = 3;
+// Read only while idle: a build's own objects arrive while it runs.
+const idleLaunchBuildOf = (state: OrbState) =>
+  !state.building && isLaunchBuild(state);
 
 // Play is the next step after a world's first build until it is played once
 // in this tab. Storage can be unavailable; the set then lasts for the page.
@@ -1155,6 +1159,32 @@ export default function Orbsie() {
   const [rendererRetryToken, setRendererRetryToken] = useState(0);
   const rendererAvailabilityRef = useRef<RendererAvailability>("initializing");
   const submittedPrompt = useRef<string | null>(null);
+  // The composer can hold a kept build's own request in place of the
+  // instruction that continues it. Sending that request, as it is or edited,
+  // still continues from the kept objects; clearing the composer or a newer
+  // recovery forgets it.
+  const keptRequestDraft = useRef<{
+    projectId: string;
+    continuation: string;
+  } | null>(null);
+  const rememberKeptRequest = useCallback(() => {
+    const { generationRecovery: recovery, project } = useOrb.getState();
+    const kept = recovery && splitKeptDraftContinuation(recovery.prompt);
+    keptRequestDraft.current =
+      recovery &&
+      kept?.continuation &&
+      recovery.projectId === project.id &&
+      promptStore.get().trim() === kept.request
+        ? { projectId: recovery.projectId, continuation: recovery.prompt }
+        : null;
+  }, [promptStore]);
+  useEffect(
+    () =>
+      promptStore.subscribe(() => {
+        if (!promptStore.get().trim()) keptRequestDraft.current = null;
+      }),
+    [promptStore],
+  );
   const setRendererState = useCallback((next: RendererAvailability) => {
     rendererAvailabilityRef.current = next;
     setRendererAvailability(next);
@@ -1191,14 +1221,17 @@ export default function Orbsie() {
       setGraphicsHelpVisible(true);
       parcelTransitionController.markRendererUnavailable();
       if (wasBuilding) current.stop();
-      setPrompt((draft) =>
-        draft.trim() ? draft : wasBuilding ? (interruptedPrompt ?? "") : draft,
-      );
+      // The user's own request, never the instruction that continues a
+      // kept build.
+      if (wasBuilding && !promptStore.get().trim()) {
+        setPrompt(splitKeptDraftContinuation(interruptedPrompt ?? "").request);
+        rememberKeptRequest();
+      }
       useOrb.getState().set({ notice: "" });
       if (useOrb.getState().phase === "descending")
         useOrb.getState().set({ phase: "editing" });
     },
-    [setRendererState],
+    [promptStore, rememberKeptRequest, setPrompt, setRendererState],
   );
   const retryRenderer = useCallback(() => {
     if (rendererAvailabilityRef.current !== "unavailable" && !graphicsAdvisory)
@@ -3155,16 +3188,16 @@ export default function Orbsie() {
     (state) =>
       latestTerminalActivityOf(state)?.revision === state.project.revision,
   );
-  // The world's first build reads as planning a world, later runs a change.
-  const firstBuild = isFirstBuildConversation(s.projectMessages);
-  // A completed first build hands over to Play with its reply as a card.
-  // The run's persisted outcome line may follow the reply; it is not one.
+  // A world built from nothing hands over to Play with its first build's
+  // reply as a card. The run's persisted outcome line may follow the reply;
+  // it is not one.
+  const launchBuild = useOrb(idleLaunchBuildOf);
   const lastReply = messagesAfterActivity.findLast(
     ({ text }) => text !== latestTerminalActivity?.message,
   );
   const completionReply =
     !s.building &&
-    firstBuild &&
+    launchBuild &&
     latestTerminalActivity?.kind === "completed" &&
     latestTerminalActivity.projectId === s.projectId &&
     lastReply?.role === "assistant" &&
@@ -3217,7 +3250,8 @@ export default function Orbsie() {
     )
       return;
     setPrompt(splitKeptDraftContinuation(attempt.prompt).request);
-  }, [s.stoppedAttempt]);
+    rememberKeptRequest();
+  }, [s.stoppedAttempt, rememberKeptRequest]);
   const editStoppedPrompt = () => {
     const current = useOrb.getState();
     const attempt = current.stoppedAttempt;
@@ -3228,6 +3262,7 @@ export default function Orbsie() {
     )
       current.set({ selected: attempt.selected });
     setPrompt(splitKeptDraftContinuation(attempt.prompt).request);
+    rememberKeptRequest();
     window.requestAnimationFrame(() => {
       const field = textarea.current;
       field?.focus();
@@ -3239,6 +3274,17 @@ export default function Orbsie() {
     setSheet(true);
     window.requestAnimationFrame(() => textarea.current?.focus());
   };
+  // Whether a request asks again for the user's request before a position
+  // in the transcript (the end, for a pending one).
+  const repeatsEarlierRequest = (request: string, index: number) => {
+    const earlier = (
+      index < 0 ? s.projectMessages : s.projectMessages.slice(0, index)
+    ).findLast(({ role }) => role === "user");
+    return (
+      earlier !== undefined &&
+      splitKeptDraftContinuation(earlier.text).request === request
+    );
+  };
   const renderProjectMessage = (
     m: (typeof s.projectMessages)[number],
     index: number,
@@ -3246,12 +3292,15 @@ export default function Orbsie() {
     // An Undo or Redo note; the latest one offers Redo while it can apply.
     historyStep = index >= 0 ? historyNoteKind(m) : undefined,
     // A turn that continues a kept draft carries an instruction, not the
-    // user's words: it reads as a short marker, or as the original request
-    // when it is the stopped prompt.
+    // user's words: it reads as a short marker when it asks again for the
+    // request it continues, and as the user's words when they edited the
+    // request or when it is the stopped prompt.
     continued = m.role === "user"
       ? splitKeptDraftContinuation(m.text)
       : undefined,
-    continuation = continued?.continuation === true && !stopped,
+    continuation = continued?.continuation === true &&
+      !stopped &&
+      repeatsEarlierRequest(continued.request, index),
   ) => (
     <div
       key={`message-${index}`}
@@ -3358,7 +3407,13 @@ export default function Orbsie() {
         </span>
         {/* The shell's status region announces updates (ShellAnnouncer). */}
         <div className="authoring-activity-copy">
-          <p>{authoringActivityCopy(activity, firstBuild)}</p>
+          <p>
+            {authoringActivityCopy(
+              activity,
+              isInitialAuthoringWait(activity) &&
+                isLaunchWait(activity, useOrb.getState()),
+            )}
+          </p>
           {latest &&
             activity.kind === "waiting" &&
             s.building &&
@@ -4282,7 +4337,29 @@ export default function Orbsie() {
           splitKeptDraftContinuation(recovery.prompt).request === typed))
         ? recovery
         : undefined;
-    const instruction = continuedBuild?.prompt ?? typed;
+    // An edit of that request still continues from the kept objects, with
+    // the user's new words, so they are not built again beside them.
+    const keptRequest = keptRequestDraft.current;
+    const editsKeptRequest =
+      !continuedBuild &&
+      !queued &&
+      !campaignResume &&
+      keptRequest !== null &&
+      keptRequest.projectId === current.project.id &&
+      recovery?.projectId === current.project.id &&
+      recovery.prompt === keptRequest.continuation;
+    const instruction =
+      continuedBuild?.prompt ??
+      (editsKeptRequest
+        ? keptDraftRequestEdit(keptRequest.continuation, typed)
+        : typed);
+    // A request that does not start gives the user's words back, still
+    // continuing the kept build they belong to.
+    const giveBack = () => {
+      setPrompt(typed);
+      if (editsKeptRequest) keptRequestDraft.current = keptRequest;
+      else rememberKeptRequest();
+    };
     const localCloudResume = continuedBuild?.cloudBuildResume;
     const pendingAccountSave = continuedBuild?.pendingAccountSave;
     const buildOwner =
@@ -4471,7 +4548,7 @@ export default function Orbsie() {
         )
           return;
         if (!allowance.enabled || allowance.remaining < 1) {
-          if (!sending && !textarea.current?.value) setPrompt(typed);
+          if (!sending && !textarea.current?.value) giveBack();
           if (allowance.offline) {
             useOrb.getState().set({
               error: connectionNoticeCopy("offline"),
@@ -4722,8 +4799,7 @@ export default function Orbsie() {
       const outcome = await generation;
       if (isRunRejection(outcome)) {
         // A refused prompt never reached the conversation; give it back.
-        if (!sending && !campaignResume && !textarea.current?.value)
-          setPrompt(typed);
+        if (!sending && !campaignResume && !textarea.current?.value) giveBack();
         return;
       }
       saved = outcome;
@@ -4739,8 +4815,10 @@ export default function Orbsie() {
         generationWorld() &&
         followUpRef.current?.after !== sequence &&
         !textarea.current?.value
-      )
+      ) {
         setPrompt(splitKeptDraftContinuation(failedRecovery.prompt).request);
+        rememberKeptRequest();
+      }
       const providerFailure = useOrb.getState().generationErrorCode;
       if (
         selectedConnection.provider === "chatgpt-hosted" &&
@@ -4756,7 +4834,7 @@ export default function Orbsie() {
           effort: undefined,
           key: "",
         });
-        if (!campaignResume && !textarea.current?.value) setPrompt(typed);
+        if (!campaignResume && !textarea.current?.value) giveBack();
         setModal("settings");
       }
       if (
@@ -4781,7 +4859,7 @@ export default function Orbsie() {
             { signedIn: Boolean(user) },
           ),
         );
-        if (!campaignResume && !textarea.current?.value) setPrompt(typed);
+        if (!campaignResume && !textarea.current?.value) giveBack();
         setModal("settings");
       }
       const freeCode = useOrb.getState().generationErrorCode;
@@ -4799,7 +4877,7 @@ export default function Orbsie() {
           connectionVersion.current === selectedConnectionVersion &&
           submission.current.sequence === sequence
         ) {
-          if (!textarea.current?.value) setPrompt(typed);
+          if (!textarea.current?.value) giveBack();
           setModalNotice(
             connectionNoticeCopy(
               freeCode === "FREE_POOL_AT_CAPACITY"
@@ -4816,7 +4894,7 @@ export default function Orbsie() {
           connectionVersion.current === selectedConnectionVersion &&
           submission.current.sequence === sequence
         ) {
-          if (!textarea.current?.value) setPrompt(typed);
+          if (!textarea.current?.value) giveBack();
           setModalNotice(connectionNoticeCopy("free-unavailable"));
           setModal("settings");
         }

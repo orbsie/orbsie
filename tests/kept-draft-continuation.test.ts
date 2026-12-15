@@ -7,7 +7,9 @@ import {
 } from "../src/lib/generation-journal";
 import {
   isFirstBuildConversation,
+  isLaunchBuild,
   keptDraftContinuation,
+  keptDraftRequestEdit,
   splitKeptDraftContinuation,
 } from "../src/lib/kept-draft-continuation";
 
@@ -80,5 +82,64 @@ it("treats a first request and its continuations as the first build", () => {
       reply("Ready."),
       user("Add a pier"),
     ]),
+  ).toBe(false);
+});
+
+it("keeps the continuation around an edited kept request", () => {
+  const kept = keptDraftContinuation(
+    "Make an island with five crystals and a pond",
+  );
+  const edited = keptDraftRequestEdit(
+    kept,
+    "Make an island with six crystals and a pond",
+  );
+  expect(edited).toMatch(
+    /^Continue this request from the kept objects\. Preserve completed objects and finish only what remains: Make an island with six crystals and a pond$/,
+  );
+  expect(splitKeptDraftContinuation(edited)).toEqual({
+    continuation: true,
+    request: "Make an island with six crystals and a pond",
+  });
+  // A build recovered after a reload keeps its own framing.
+  const recovered =
+    "Continue this request from the recovered world. Preserve completed objects and finish only what remains: Make a sunny island";
+  expect(keptDraftRequestEdit(recovered, "Make a rainy island")).toBe(
+    "Continue this request from the recovered world. Preserve completed objects and finish only what remains: Make a rainy island",
+  );
+  // Text that is not a continuation, or an edit too long to frame, is sent
+  // as the user wrote it.
+  expect(keptDraftRequestEdit("Make a sunny island", "Add a pier")).toBe(
+    "Add a pier",
+  );
+  const long = "x".repeat(3950);
+  expect(keptDraftRequestEdit(kept, long)).toBe(long);
+});
+
+it("calls only a world built from nothing a launch", () => {
+  const user = (text: string) => ({ role: "user", text });
+  const reply = (text: string) => ({ role: "assistant", text });
+  const empty = { entities: [] };
+  const built = { entities: fixtureEntities() };
+  const first = [user("Make a sunny island"), reply("Ready.")];
+  // An empty world, before and after its first build.
+  expect(
+    isLaunchBuild({ project: { ...empty, messages: [] }, history: [] }),
+  ).toBe(true);
+  expect(
+    isLaunchBuild({ project: { ...built, messages: first }, history: [empty] }),
+  ).toBe(true);
+  // The first change to a starter or an imported model is not.
+  expect(
+    isLaunchBuild({ project: { ...built, messages: first }, history: [built] }),
+  ).toBe(false);
+  expect(
+    isLaunchBuild({ project: { ...built, messages: [] }, history: [] }),
+  ).toBe(false);
+  // Nor is a second request.
+  expect(
+    isLaunchBuild({
+      project: { ...built, messages: [...first, user("Add a pier")] },
+      history: [empty, built],
+    }),
   ).toBe(false);
 });

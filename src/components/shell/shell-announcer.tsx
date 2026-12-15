@@ -4,11 +4,28 @@ import { useEffect, useRef, useState } from "react";
 import { useShallow } from "zustand/react/shallow";
 import type { AuthoringActivity } from "@/lib/authoring-activity";
 import { isInitialAuthoringWait } from "@/lib/authoring-activity-summary";
-import { isFirstBuildConversation } from "@/lib/kept-draft-continuation";
+import { isLaunchBuild } from "@/lib/kept-draft-continuation";
 import { useOrb } from "@/lib/store";
 import { isTerminalActivity, type OrbState } from "./shell-state";
 
 type Message = OrbState["project"]["messages"][number];
+
+// A run's initial wait is read once, as the run starts: the objects the run
+// adds while the wait is still on screen must not turn a launch into a change.
+const launchWaits = new WeakMap<AuthoringActivity, boolean>();
+
+/** Whether a run's initial wait is the wait of a launch. */
+export function isLaunchWait(
+  wait: AuthoringActivity,
+  state: Pick<OrbState, "project" | "history">,
+) {
+  let launch = launchWaits.get(wait);
+  if (launch === undefined) {
+    launch = isLaunchBuild(state);
+    launchWaits.set(wait, launch);
+  }
+  return launch;
+}
 
 function announcementStateOf(state: OrbState) {
   return {
@@ -31,7 +48,7 @@ function activityAnnouncement(
 ) {
   if (!latest) return "";
   if (isInitialAuthoringWait(latest))
-    return isFirstBuildConversation(messages)
+    return isLaunchWait(latest, useOrb.getState())
       ? "Building your world…"
       : "Working on your change…";
   if (!isTerminalActivity(latest)) return latest.message;

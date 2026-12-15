@@ -25,17 +25,34 @@ export function splitKeptDraftContinuation(text: string): {
   continuation: boolean;
   request: string;
 } {
-  let request = text;
-  let continuation = false;
+  const prefix = continuationPrefix(text);
+  return prefix
+    ? { continuation: true, request: text.slice(prefix.length).trim() }
+    : { continuation: false, request: text };
+}
+
+/** The instruction before the request, which may itself be continued. */
+function continuationPrefix(text: string) {
+  let length = 0;
   for (;;) {
     const prefix = [KEPT_OBJECTS_PREFIX, RECOVERED_WORLD_PREFIX].find(
-      (candidate) => request.startsWith(candidate),
+      (candidate) => text.startsWith(candidate, length),
     );
-    if (!prefix) break;
-    continuation = true;
-    request = request.slice(prefix.length);
+    if (!prefix) return text.slice(0, length);
+    length += prefix.length;
   }
-  return { continuation, request: continuation ? request.trim() : text };
+}
+
+/**
+ * The instruction for a kept build's request after the user edited it: the
+ * same continuation around the new words, so the run still finishes the kept
+ * objects instead of building the request again beside them. Text that is
+ * not a continuation, or an edit too long to frame, gives the request alone.
+ */
+export function keptDraftRequestEdit(continuation: string, request: string) {
+  const prefix = continuationPrefix(continuation);
+  const edited = `${prefix}${request}`;
+  return prefix && edited.length <= PROMPT_LIMIT ? edited : request;
 }
 
 /**
@@ -54,4 +71,24 @@ export function isFirstBuildConversation(
     )
       return false;
   return true;
+}
+
+/**
+ * Whether a world is being built from nothing: its conversation holds one
+ * request of the user's own at most, and the world held no objects before
+ * it, as it still does or as its undo history keeps. The first change to a
+ * catalog starter or an imported model is a change, not a launch.
+ */
+export function isLaunchBuild(state: {
+  project: {
+    entities: readonly unknown[];
+    messages: readonly { role: string; text: string }[];
+  };
+  history: readonly { entities: readonly unknown[] }[];
+}) {
+  return (
+    isFirstBuildConversation(state.project.messages) &&
+    (state.project.entities.length === 0 ||
+      state.history.some(({ entities }) => entities.length === 0))
+  );
 }
