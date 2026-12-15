@@ -924,6 +924,13 @@ html:has(.published-orb) body {
     min-height: 44px;
   }
 }
+/* Short landscape screens keep compact actions: the band between the header
+   and the touch pad holds the message and two rows of them. */
+@media (pointer: coarse) and (orientation: landscape) and (max-height: 600px) {
+  .toast .toast-action {
+    min-height: 0;
+  }
+}
 .scene-caption {
   position: absolute;
   z-index: 3;
@@ -2310,6 +2317,17 @@ button.entity-chip:hover {
   }
   .sheet-closed .sheet-handle svg {
     transform: translateY(-50%) rotate(180deg);
+  }
+  /* An open object finder makes the sheet a scroll box, which would clip the
+     handle above it. Where there is room the handle moves inside and the
+     content below it; the shortest screens keep that room for the finder. */
+  @media (min-height: 360px) {
+    .sheet-open .chat-panel:has(.object-finder):not([data-keyboard-open]) {
+      padding-top: 24px;
+    }
+    .sheet-open .chat-panel:has(.object-finder) > .sheet-handle {
+      top: 0;
+    }
   }
   .sheet-handle > span {
     width: 33px;
