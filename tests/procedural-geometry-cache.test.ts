@@ -241,4 +241,39 @@ describe("procedural geometry cache", () => {
     expect(array(kept, "position")).toEqual(positions);
     kept.dispose();
   });
+
+  it("gives every instance its own userData, never the template's or a sibling's", () => {
+    const crystal = procedural("crystal", {
+      kind: "crystal",
+      detail: "refined",
+    });
+    const shared = proceduralGeometrySource(crystal.geometry);
+    const appearance = proceduralAppearance(crystal.geometry, crystal.color);
+    const template = { ...shared.geometry.userData };
+
+    // Formation flags one instance as mid-bridge and records its area.
+    const first = instantiateProceduralGeometry(shared, appearance);
+    const second = instantiateProceduralGeometry(shared, appearance);
+    expect(first.userData).not.toBe(shared.geometry.userData);
+    first.userData.particleBridge = true;
+    first.userData.formationArea = shared.area;
+    expect(second.userData.particleBridge).toBeUndefined();
+    expect(second.userData.formationArea).toBeUndefined();
+    expect(shared.geometry.userData).toEqual(template);
+    expect(
+      instantiateProceduralGeometry(shared, appearance).userData,
+    ).toEqual(template);
+
+    // Particles copy the sampled template's data, but own it.
+    const points = instantiateProceduralParticles(shared, appearance, 256);
+    const sibling = instantiateProceduralParticles(shared, appearance, 256);
+    const sampled = { ...sibling.userData };
+    expect(points.userData).not.toBe(sibling.userData);
+    points.userData.particleBridge = true;
+    points.userData.formationArea = 12;
+    expect(sibling.userData).toEqual(sampled);
+    expect(
+      instantiateProceduralParticles(shared, appearance, 256).userData,
+    ).toEqual(sampled);
+  });
 });

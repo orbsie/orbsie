@@ -212,6 +212,7 @@ import {
   proceduralAppearance,
   proceduralGeometrySource,
 } from "@/lib/procedural-geometry-cache";
+import { cloneOwnedGeometry } from "@/lib/owned-geometry";
 import {
   DEFAULT_LANDING_ORB_THEME,
   selectRandomLandingOrbTheme,
@@ -2008,7 +2009,7 @@ function Formation({
     let sourceSurface: CatalogSurfaceTextures | undefined;
     let proceduralParticles: THREE.BufferGeometry | undefined;
     if (assetRecipe && asset?.geometry) {
-      source = asset.geometry.clone();
+      source = cloneOwnedGeometry(asset.geometry);
       if (!assetRecipe.tint && assetTexture)
         sourceTexture = shareAssetDataTexture(assetTexture);
       if (assetSurface) sourceSurface = createCatalogSurface(assetSurface);
