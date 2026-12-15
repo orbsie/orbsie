@@ -1,11 +1,20 @@
 import { describe, expect, it } from "vitest";
 import {
+  followConstructionCommand,
   isExistingProjectFrameOpen,
   initialProjectFrameSettlement,
   isInitialProjectFrameBuildStart,
   type InitialProjectFrameLifecycle,
   type InitialProjectFrameSettlement,
 } from "../src/lib/initial-project-frame";
+import {
+  applyWorldNavigationCommand,
+  createWorldNavigationState,
+  worldNavigationBoundsInsideFrame,
+  worldNavigationProjectBounds,
+  type WorldNavigationBounds,
+  type WorldNavigationFrameViewport,
+} from "../src/lib/world-navigation";
 
 const landing: InitialProjectFrameLifecycle = {
   projectId: "landing-project",
@@ -180,5 +189,130 @@ describe("initial project camera framing", () => {
       { ...successfulSettlement, userNavigated: true },
     ])
       expect(initialProjectFrameSettlement(attempt, current)).toBe("discard");
+  });
+});
+
+describe("following construction", () => {
+  const projection = {
+    viewportAspect: 1280 / 800,
+    verticalFovRadians: (43 * Math.PI) / 180,
+  };
+  // Desktop: the 342 px chat panel at left 20 leaves x 362..1280 clear.
+  const desktopSafe: WorldNavigationFrameViewport = {
+    left: (2 * 380) / 1280 - 1,
+    right: 1,
+    bottom: -1,
+    top: 1 - (2 * 70) / 800,
+  };
+  const seed = (x: number, z: number): WorldNavigationBounds => ({
+    min: [x - 0.5, 0, z - 0.5],
+    max: [x + 0.5, 1, z + 0.5],
+  });
+
+  it("does nothing while new objects already project inside the safe rect", () => {
+    const navigation = createWorldNavigationState();
+    expect(
+      followConstructionCommand({
+        navigation,
+        bounds: [seed(4, 0)],
+        ...projection,
+        frameViewport: desktopSafe,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("brings far reservations into the safe rect by zooming out or re-centering only", () => {
+    let navigation = createWorldNavigationState();
+    const reserved = [seed(-30, 0), seed(30, 0), seed(0, 8)];
+    for (const box of reserved.slice(0, 2))
+      expect(
+        worldNavigationBoundsInsideFrame(
+          navigation,
+          box,
+          projection.viewportAspect,
+          projection.verticalFovRadians,
+          desktopSafe,
+        ),
+      ).toBe(false);
+    const command = followConstructionCommand({
+      navigation,
+      bounds: reserved,
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(command?.type).toBe("frame_content");
+    navigation = applyWorldNavigationCommand(navigation, command!);
+    expect(navigation.distance).toBeGreaterThan(24);
+    for (const box of reserved)
+      expect(
+        worldNavigationBoundsInsideFrame(
+          navigation,
+          box,
+          projection.viewportAspect,
+          projection.verticalFovRadians,
+          desktopSafe,
+        ),
+      ).toBe(true);
+    // Hysteresis: the framed result is stable.
+    expect(
+      followConstructionCommand({
+        navigation,
+        bounds: reserved,
+        ...projection,
+        frameViewport: desktopSafe,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("never zooms in, honors an authored minimum, and ignores unframeable content", () => {
+    const far = createWorldNavigationState({ distance: 400 });
+    const recentered = followConstructionCommand({
+      navigation: far,
+      bounds: [seed(900, 0)],
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(recentered?.type).toBe("frame_content");
+    expect(applyWorldNavigationCommand(far, recentered!).distance).toBe(400);
+    const authored = followConstructionCommand({
+      navigation: createWorldNavigationState(),
+      bounds: [seed(200, 0)],
+      ...projection,
+      frameViewport: desktopSafe,
+      minimumDistance: 900,
+    });
+    expect(
+      applyWorldNavigationCommand(createWorldNavigationState(), authored!)
+        .distance,
+    ).toBe(900);
+    expect(
+      followConstructionCommand({
+        navigation: createWorldNavigationState(),
+        bounds: [seed(200, 0)],
+        ...projection,
+        viewportAspect: 0,
+        frameViewport: desktopSafe,
+      }),
+    ).toBeUndefined();
+    expect(
+      followConstructionCommand({
+        navigation: createWorldNavigationState(),
+        bounds: [],
+        ...projection,
+        frameViewport: desktopSafe,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("projects bounds behind the camera as outside", () => {
+    const navigation = createWorldNavigationState({ distance: 10 });
+    expect(
+      worldNavigationProjectBounds(
+        navigation,
+        seed(0, 40),
+        projection.viewportAspect,
+        projection.verticalFovRadians,
+      ),
+    ).toBeUndefined();
   });
 });

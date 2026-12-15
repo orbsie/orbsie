@@ -1,3 +1,13 @@
+import {
+  applyWorldNavigationCommand,
+  worldNavigationBoundsInsideFrame,
+  type WorldNavigationBounds,
+  type WorldNavigationCommand,
+  type WorldNavigationFrameViewport,
+  type WorldNavigationState,
+  type WorldNavigationVec3,
+} from "./world-navigation";
+
 export type InitialProjectFramePhase = "landing" | "descending" | "editing";
 
 export type InitialProjectFrameLifecycle = Readonly<{
@@ -64,4 +74,74 @@ export function initialProjectFrameSettlement(
   if ((current.hasError || current.hasRecovery) && !current.hasCommittedBounds)
     return "discard";
   return current.hasCommittedBounds ? "frame" : "discard";
+}
+
+export type FollowConstructionInput = Readonly<{
+  /** Current authoritative (goal) navigation. */
+  navigation: WorldNavigationState;
+  /** World bounds of entities reserved or committed during this build. */
+  bounds: readonly WorldNavigationBounds[];
+  viewportAspect: number;
+  verticalFovRadians: number;
+  /** Unobscured canvas rectangle from measureEditorFrameViewport. */
+  frameViewport: WorldNavigationFrameViewport;
+  /** Authored composition distance the camera must not move inside of. */
+  minimumDistance?: number;
+}>;
+
+/**
+ * While a world builds, keep its new objects in the unobscured part of the
+ * canvas without fighting the view. When every new object already projects
+ * inside the safe rectangle nothing happens. Otherwise the returned
+ * frame_content re-centers them, and its distance floor is the current
+ * distance, so following can only zoom out or re-center, never zoom in. The
+ * frame margin leaves room before the next move (hysteresis).
+ */
+export function followConstructionCommand(
+  input: FollowConstructionInput,
+): WorldNavigationCommand | undefined {
+  const bounds = input.bounds.filter(
+    (candidate) =>
+      candidate &&
+      candidate.min.every(Number.isFinite) &&
+      candidate.max.every(Number.isFinite),
+  );
+  if (!bounds.length) return undefined;
+  const union: WorldNavigationBounds = {
+    min: [0, 1, 2].map((axis) =>
+      Math.min(...bounds.map((box) => box.min[axis])),
+    ) as unknown as WorldNavigationVec3,
+    max: [0, 1, 2].map((axis) =>
+      Math.max(...bounds.map((box) => box.max[axis])),
+    ) as unknown as WorldNavigationVec3,
+  };
+  try {
+    if (
+      worldNavigationBoundsInsideFrame(
+        input.navigation,
+        union,
+        input.viewportAspect,
+        input.verticalFovRadians,
+        input.frameViewport,
+      )
+    )
+      return undefined;
+    const command: WorldNavigationCommand = {
+      type: "frame_content",
+      committedEntityBounds: [union],
+      viewportAspect: input.viewportAspect,
+      verticalFovRadians: input.verticalFovRadians,
+      frameViewport: input.frameViewport,
+      minimumDistance: Math.max(
+        input.navigation.distance,
+        input.minimumDistance ?? 0,
+      ),
+    };
+    // Content that cannot fit within the zoom limits is left alone rather
+    // than reported: following is a courtesy, not a user request.
+    applyWorldNavigationCommand(input.navigation, command);
+    return command;
+  } catch {
+    return undefined;
+  }
 }

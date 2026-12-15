@@ -55,6 +55,11 @@ export type WorldNavigationCommand =
       to: WorldNavigationVec2;
       viewportAspect: number;
       verticalFovRadians: number;
+      /**
+       * World height of the horizontal plane held under the midpoint. When
+       * omitted, the plane passes through the navigation target.
+       */
+      planeHeight?: number;
     }>
   | Readonly<{ type: "rotate_to_heading"; heading: number }>
   | Readonly<{ type: "north_reset" }>
@@ -400,18 +405,15 @@ function frameContent(
       "Content cannot be framed within the navigation distance limit for this viewport.",
     );
   const distance = boundedDistance(Math.max(requiredDistance, minimumDistance));
-  // Move the pose parallel to the image plane so the bounds center projects
-  // at the center of the safe rectangle. Pitch, bearing, and projection stay fixed.
-  const shiftRight = -((left + right) / 2) * horizontalTangent * distance;
-  const shiftUp = -((bottom + top) / 2) * verticalTangent * distance;
-  const sinHeading = Math.sin(heading);
-  const cosHeading = Math.cos(heading);
-  const outward = -shiftUp * Math.sin(elevation);
-  const shiftedTarget: WorldNavigationVec3 = [
-    target[0] + shiftRight * cosHeading + outward * sinHeading,
-    target[1] + shiftUp * Math.cos(elevation),
-    target[2] - shiftRight * sinHeading + outward * cosHeading,
-  ];
+  const shiftedTarget = safeViewportShift(
+    target,
+    distance,
+    heading,
+    elevation,
+    { left, right, bottom, top },
+    horizontalTangent,
+    verticalTangent,
+  );
   if (
     !shiftedTarget.every(
       (axis) => Math.abs(axis) <= WORLD_NAVIGATION_LIMITS.maxTargetCoordinate,
@@ -434,6 +436,7 @@ function requireFinitePair(value: WorldNavigationVec2, label: string) {
 
 function targetPlaneOffset(
   {
+    target,
     distance,
     heading,
     elevation = WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
@@ -441,6 +444,7 @@ function targetPlaneOffset(
   midpoint: WorldNavigationVec2,
   horizontalTangent: number,
   verticalTangent: number,
+  planeHeight?: number,
 ): WorldNavigationVec2 | undefined {
   const sinElevation = Math.sin(elevation);
   const cosElevation = Math.cos(elevation);
@@ -449,8 +453,21 @@ function targetPlaneOffset(
   const downwardAngle = sinElevation - y * cosElevation;
   // Near the horizon, a tiny pointer move would shift the world very far.
   if (downwardAngle < 0.05) return undefined;
-  const right = (distance * sinElevation * x) / downwardAngle;
-  const outward = (-distance * y) / downwardAngle;
+  let right: number;
+  let outward: number;
+  if (planeHeight === undefined) {
+    right = (distance * sinElevation * x) / downwardAngle;
+    outward = (-distance * y) / downwardAngle;
+  } else {
+    // The camera sits distance·cos(elevation) behind the target and
+    // cameraHeight above the held plane; follow the pointer ray down to it.
+    const cameraHeight = target[1] - planeHeight + distance * sinElevation;
+    if (!Number.isFinite(cameraHeight) || cameraHeight < 0.05) return undefined;
+    right = (cameraHeight * x) / downwardAngle;
+    outward =
+      distance * cosElevation -
+      (cameraHeight * (y * sinElevation + cosElevation)) / downwardAngle;
+  }
   const sinHeading = Math.sin(heading);
   const cosHeading = Math.cos(heading);
   const offset: WorldNavigationVec2 = [
@@ -458,6 +475,249 @@ function targetPlaneOffset(
     -right * sinHeading + outward * cosHeading,
   ];
   return offset.every(Number.isFinite) ? offset : undefined;
+}
+
+/**
+ * Target change that keeps the plane point under `from` (before) under `to`
+ * (after). The requested plane is used for both samples when the camera can
+ * see it; otherwise both fall back to the plane through the target.
+ */
+function heldPlaneTargetShift(
+  before: WorldNavigationState,
+  after: WorldNavigationState,
+  from: WorldNavigationVec2,
+  to: WorldNavigationVec2,
+  horizontalTangent: number,
+  verticalTangent: number,
+  planeHeight?: number,
+): WorldNavigationVec2 | undefined {
+  const sample = (plane?: number) => {
+    const start = targetPlaneOffset(
+      before,
+      from,
+      horizontalTangent,
+      verticalTangent,
+      plane,
+    );
+    const end = targetPlaneOffset(
+      after,
+      to,
+      horizontalTangent,
+      verticalTangent,
+      plane,
+    );
+    return start && end
+      ? ([start[0] - end[0], start[1] - end[1]] as const)
+      : undefined;
+  };
+  return (
+    (planeHeight === undefined ? undefined : sample(planeHeight)) ?? sample()
+  );
+}
+
+/**
+ * Ground-plane pan for a pointer drag from `from` to `to` (normalized device
+ * coordinates). The grabbed point on the plane at `planeHeight` (default:
+ * through the target) stays under the pointer. Returns undefined when either
+ * pointer row is too close to the horizon for a stable ray-plane hit.
+ */
+export function worldNavigationGrabPanDelta(
+  state: WorldNavigationState,
+  from: WorldNavigationVec2,
+  to: WorldNavigationVec2,
+  viewportAspect: number,
+  verticalFovRadians: number,
+  planeHeight?: number,
+): WorldNavigationVec2 | undefined {
+  if (
+    !Number.isFinite(viewportAspect) ||
+    viewportAspect <= 0 ||
+    !Number.isFinite(verticalFovRadians) ||
+    verticalFovRadians <= 0 ||
+    verticalFovRadians >= Math.PI
+  )
+    return undefined;
+  if (![...from, ...to].every(Number.isFinite)) return undefined;
+  const current = createWorldNavigationState(state);
+  const verticalTangent = Math.tan(verticalFovRadians / 2);
+  return heldPlaneTargetShift(
+    current,
+    current,
+    from,
+    to,
+    verticalTangent * viewportAspect,
+    verticalTangent,
+    planeHeight,
+  );
+}
+
+/**
+ * Smallest signed angle that turns `from` onto `to`, in (-π, π].
+ */
+export function worldNavigationHeadingDelta(from: number, to: number): number {
+  const delta = normalizedHeading(to - from);
+  return delta > Math.PI ? delta - TWO_PI : delta;
+}
+
+/**
+ * Target that places `point` at the center of the unobscured frame viewport
+ * while distance, heading, and elevation stay fixed. This is the same image-
+ * plane shift frame_content applies after fitting bounds.
+ */
+export function worldNavigationSafeViewportTarget(
+  state: WorldNavigationState,
+  point: WorldNavigationVec3,
+  viewportAspect: number,
+  verticalFovRadians: number,
+  frameViewport: WorldNavigationFrameViewport = FULL_FRAME_VIEWPORT,
+): WorldNavigationVec3 {
+  const current = createWorldNavigationState(state);
+  if (
+    !Number.isFinite(viewportAspect) ||
+    viewportAspect <= 0 ||
+    !Number.isFinite(verticalFovRadians) ||
+    verticalFovRadians <= 0 ||
+    verticalFovRadians >= Math.PI
+  )
+    throw new RangeError("Invalid viewport projection.");
+  const verticalTangent = Math.tan(verticalFovRadians / 2);
+  return boundedTarget(
+    safeViewportShift(
+      point,
+      current.distance,
+      current.heading,
+      current.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
+      frameViewport,
+      verticalTangent * viewportAspect,
+      verticalTangent,
+    ),
+  );
+}
+
+function safeViewportShift(
+  point: WorldNavigationVec3,
+  distance: number,
+  heading: number,
+  elevation: number,
+  { left, right, bottom, top }: WorldNavigationFrameViewport,
+  horizontalTangent: number,
+  verticalTangent: number,
+): WorldNavigationVec3 {
+  // Move the pose parallel to the image plane so the point projects at the
+  // center of the safe rectangle. Pitch, bearing, and projection stay fixed.
+  const shiftRight = -((left + right) / 2) * horizontalTangent * distance;
+  const shiftUp = -((bottom + top) / 2) * verticalTangent * distance;
+  const sinHeading = Math.sin(heading);
+  const cosHeading = Math.cos(heading);
+  const outward = -shiftUp * Math.sin(elevation);
+  return [
+    point[0] + shiftRight * cosHeading + outward * sinHeading,
+    point[1] + shiftUp * Math.cos(elevation),
+    point[2] - shiftRight * sinHeading + outward * cosHeading,
+  ];
+}
+
+/**
+ * Project world bounds through the navigation camera and report whether all
+ * eight corners land inside the frame viewport, shrunk by `inset` NDC units on
+ * every side. Corners behind the camera count as outside.
+ */
+export function worldNavigationBoundsInsideFrame(
+  state: WorldNavigationState,
+  bounds: WorldNavigationBounds,
+  viewportAspect: number,
+  verticalFovRadians: number,
+  frameViewport: WorldNavigationFrameViewport = FULL_FRAME_VIEWPORT,
+  inset = 0,
+): boolean {
+  const ndc = worldNavigationProjectBounds(
+    state,
+    bounds,
+    viewportAspect,
+    verticalFovRadians,
+  );
+  if (!ndc) return false;
+  return (
+    ndc.left >= frameViewport.left + inset &&
+    ndc.right <= frameViewport.right - inset &&
+    ndc.bottom >= frameViewport.bottom + inset &&
+    ndc.top <= frameViewport.top - inset
+  );
+}
+
+/**
+ * Screen rectangle (normalized device coordinates) covered by the projected
+ * corners of world bounds, or undefined when a corner is behind the camera.
+ */
+export function worldNavigationProjectBounds(
+  state: WorldNavigationState,
+  bounds: WorldNavigationBounds,
+  viewportAspect: number,
+  verticalFovRadians: number,
+): WorldNavigationFrameViewport | undefined {
+  const box = normalizedEntityBounds(bounds);
+  if (
+    !box ||
+    !Number.isFinite(viewportAspect) ||
+    viewportAspect <= 0 ||
+    !Number.isFinite(verticalFovRadians) ||
+    verticalFovRadians <= 0 ||
+    verticalFovRadians >= Math.PI
+  )
+    return undefined;
+  const current = createWorldNavigationState(state);
+  const pose = worldNavigationCameraPose(current);
+  const forward = [
+    pose.target[0] - pose.position[0],
+    pose.target[1] - pose.position[1],
+    pose.target[2] - pose.position[2],
+  ];
+  const length = Math.hypot(forward[0], forward[1], forward[2]);
+  if (!(length > 0)) return undefined;
+  for (let axis = 0; axis < 3; axis++) forward[axis] /= length;
+  // Right = forward × worldUp, up = right × forward (camera.lookAt basis).
+  const rightLength = Math.hypot(forward[2], forward[0]);
+  if (!(rightLength > 0)) return undefined;
+  const right = [-forward[2] / rightLength, 0, forward[0] / rightLength];
+  const up = [
+    right[1] * forward[2] - right[2] * forward[1],
+    right[2] * forward[0] - right[0] * forward[2],
+    right[0] * forward[1] - right[1] * forward[0],
+  ];
+  const verticalTangent = Math.tan(verticalFovRadians / 2);
+  const horizontalTangent = verticalTangent * viewportAspect;
+  let left = Infinity;
+  let rightEdge = -Infinity;
+  let bottom = Infinity;
+  let top = -Infinity;
+  for (let corner = 0; corner < 8; corner++) {
+    const point = [
+      corner & 1 ? box.max[0] : box.min[0],
+      corner & 2 ? box.max[1] : box.min[1],
+      corner & 4 ? box.max[2] : box.min[2],
+    ];
+    const offset = [
+      point[0] - pose.position[0],
+      point[1] - pose.position[1],
+      point[2] - pose.position[2],
+    ];
+    const depth =
+      offset[0] * forward[0] + offset[1] * forward[1] + offset[2] * forward[2];
+    if (!(depth > 1e-6)) return undefined;
+    const x =
+      (offset[0] * right[0] + offset[1] * right[1] + offset[2] * right[2]) /
+      (depth * horizontalTangent);
+    const y =
+      (offset[0] * up[0] + offset[1] * up[1] + offset[2] * up[2]) /
+      (depth * verticalTangent);
+    left = Math.min(left, x);
+    rightEdge = Math.max(rightEdge, x);
+    bottom = Math.min(bottom, y);
+    top = Math.max(top, y);
+  }
+  return [left, rightEdge, bottom, top].every(Number.isFinite)
+    ? { left, right: rightEdge, bottom, top }
+    : undefined;
 }
 
 /** Apply a pure navigation command and return a fresh normalized state. */
@@ -507,25 +767,27 @@ export function applyWorldNavigationCommand(
       };
       const verticalTangent = Math.tan(command.verticalFovRadians / 2);
       const horizontalTangent = verticalTangent * command.viewportAspect;
-      const before = targetPlaneOffset(
+      const planeHeight =
+        command.planeHeight !== undefined &&
+        Number.isFinite(command.planeHeight)
+          ? command.planeHeight
+          : undefined;
+      const shift = heldPlaneTargetShift(
         current,
-        command.from,
-        horizontalTangent,
-        verticalTangent,
-      );
-      const after = targetPlaneOffset(
         next,
+        command.from,
         command.to,
         horizontalTangent,
         verticalTangent,
+        planeHeight,
       );
-      if (!before || !after) return next;
+      if (!shift) return next;
       return {
         ...next,
         target: boundedTarget([
-          current.target[0] + before[0] - after[0],
+          current.target[0] + shift[0],
           current.target[1],
-          current.target[2] + before[1] - after[1],
+          current.target[2] + shift[1],
         ]),
       };
     }
@@ -549,5 +811,328 @@ export function applyWorldNavigationCommand(
           command.minimumDistance,
         ),
       };
+  }
+}
+
+/** How a renderer presents a change of the navigation goal. */
+export type WorldNavigationMotionMode = "instant" | "ease";
+
+/** Critically damped angular frequency: about 95% of a step in 300 ms. */
+const MOTION_SPRING_OMEGA = 16;
+const MOTION_FLIGHT_MIN_SECONDS = 0.55;
+const MOTION_FLIGHT_MAX_SECONDS = 1.5;
+/** Fly (zoom out, pan, zoom in) when the target leaves the current view. */
+const MOTION_FLIGHT_PAN_VIEWS = 1.25;
+const MOTION_FLIGHT_ZOOM_RATIO = 3;
+const SQRT2 = Math.SQRT2;
+
+type MotionFlight = {
+  from: WorldNavigationState;
+  to: WorldNavigationState;
+  elapsed: number;
+  duration: number;
+  path: (t: number) => readonly [number, number, number];
+};
+
+function sameNavigation(
+  a: WorldNavigationState,
+  b: WorldNavigationState,
+): boolean {
+  return (
+    a === b ||
+    (a.target[0] === b.target[0] &&
+      a.target[1] === b.target[1] &&
+      a.target[2] === b.target[2] &&
+      a.distance === b.distance &&
+      a.heading === b.heading &&
+      a.elevation === b.elevation)
+  );
+}
+
+function easeInOutCubic(t: number) {
+  return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+}
+
+/**
+ * Van Wijk and Nuij's optimal zoom-and-pan path between two ground views
+ * (center x, center z, view width). Width is proportional to distance.
+ */
+function zoomPanPath(
+  from: readonly [number, number, number],
+  to: readonly [number, number, number],
+): { path: (t: number) => readonly [number, number, number]; length: number } {
+  const [ux0, uy0, w0] = from;
+  const [ux1, uy1, w1] = to;
+  const dx = ux1 - ux0;
+  const dy = uy1 - uy0;
+  const d2 = dx * dx + dy * dy;
+  const rho = SQRT2;
+  const rho2 = 2;
+  const rho4 = 4;
+  if (d2 < 1e-12) {
+    const length = Math.log(w1 / w0) / rho;
+    return {
+      length: Math.abs(length),
+      path: (t) => [
+        ux0 + t * dx,
+        uy0 + t * dy,
+        w0 * Math.exp(rho * t * length),
+      ],
+    };
+  }
+  const d1 = Math.sqrt(d2);
+  const b0 = (w1 * w1 - w0 * w0 + rho4 * d2) / (2 * w0 * rho2 * d1);
+  const b1 = (w1 * w1 - w0 * w0 - rho4 * d2) / (2 * w1 * rho2 * d1);
+  const r0 = Math.log(Math.sqrt(b0 * b0 + 1) - b0);
+  const r1 = Math.log(Math.sqrt(b1 * b1 + 1) - b1);
+  const length = (r1 - r0) / rho;
+  const coshR0 = Math.cosh(r0);
+  return {
+    length,
+    path: (t) => {
+      const s = t * length;
+      const u =
+        (w0 / (rho2 * d1)) * (coshR0 * Math.tanh(rho * s + r0) - Math.sinh(r0));
+      return [
+        ux0 + u * dx,
+        uy0 + u * dy,
+        (w0 * coshR0) / Math.cosh(rho * s + r0),
+      ];
+    },
+  };
+}
+
+function needsFlight(from: WorldNavigationState, to: WorldNavigationState) {
+  const travel = Math.hypot(
+    to.target[0] - from.target[0],
+    to.target[2] - from.target[2],
+  );
+  const view = Math.max(from.distance, to.distance);
+  const zoomRatio = Math.max(
+    from.distance / to.distance,
+    to.distance / from.distance,
+  );
+  return (
+    travel > MOTION_FLIGHT_PAN_VIEWS * view ||
+    zoomRatio > MOTION_FLIGHT_ZOOM_RATIO
+  );
+}
+
+function createFlight(
+  from: WorldNavigationState,
+  to: WorldNavigationState,
+): MotionFlight | undefined {
+  const { path, length } = zoomPanPath(
+    [from.target[0], from.target[2], from.distance],
+    [to.target[0], to.target[2], to.distance],
+  );
+  if (!Number.isFinite(length) || length <= 0) return undefined;
+  const probe = path(0.5);
+  if (!probe.every(Number.isFinite)) return undefined;
+  return {
+    from,
+    to,
+    elapsed: 0,
+    duration: clamp(
+      0.35 + 0.22 * length,
+      MOTION_FLIGHT_MIN_SECONDS,
+      MOTION_FLIGHT_MAX_SECONDS,
+    ),
+    path,
+  };
+}
+
+/**
+ * Presentation state for navigation. The goal is the authoritative pose used
+ * by gestures and saved views; the displayed pose eases toward it. Direct
+ * manipulation is applied instantly so the ground stays under the pointer;
+ * discrete commands spring (about 300 ms), and long moves fly out, across,
+ * and back in. Reduced motion always shows the goal immediately.
+ */
+export class WorldNavigationMotion {
+  private key: string | undefined;
+  private shown: WorldNavigationState | undefined;
+  private goal: WorldNavigationState | undefined;
+  /** Spring velocity for target x, y, z, distance, heading, elevation. */
+  private readonly velocity = [0, 0, 0, 0, 0, 0];
+  private flight: MotionFlight | undefined;
+  private pendingMode: WorldNavigationMotionMode | undefined;
+
+  /** True when the displayed pose equals the goal. */
+  get settled(): boolean {
+    return (
+      !this.flight && (!this.shown || !this.goal || this.shown === this.goal)
+    );
+  }
+
+  /** Displayed pose for this key, if one has been presented. */
+  displayed(key: string): WorldNavigationState | undefined {
+    return this.key === key ? this.shown : undefined;
+  }
+
+  /**
+   * Announce a new goal. "instant" is for direct manipulation and resets;
+   * "ease" animates from the currently displayed pose.
+   */
+  retarget(
+    key: string,
+    goal: WorldNavigationState,
+    mode: WorldNavigationMotionMode,
+  ): void {
+    if (this.key !== key || !this.shown) {
+      this.reset(key, goal);
+      return;
+    }
+    this.pendingMode = mode;
+    this.applyGoal(goal, mode);
+  }
+
+  /** Forget any animation and show the goal. */
+  reset(key: string, goal: WorldNavigationState): void {
+    this.key = key;
+    this.shown = goal;
+    this.goal = goal;
+    this.flight = undefined;
+    this.pendingMode = undefined;
+    this.velocity.fill(0);
+  }
+
+  /**
+   * Advance by dt seconds toward the latest goal and return the pose to draw.
+   * A goal that changed without retarget (for example an authored camera
+   * arriving) eases.
+   */
+  update(
+    key: string,
+    goal: WorldNavigationState,
+    deltaSeconds: number,
+    reducedMotion: boolean,
+  ): WorldNavigationState {
+    if (this.key !== key || !this.shown || !this.goal) {
+      this.reset(key, goal);
+      return goal;
+    }
+    if (!sameNavigation(goal, this.goal))
+      this.applyGoal(goal, this.pendingMode ?? "ease");
+    this.pendingMode = undefined;
+    if (reducedMotion) {
+      this.shown = this.goal;
+      this.flight = undefined;
+      this.velocity.fill(0);
+      return this.shown;
+    }
+    const dt = Number.isFinite(deltaSeconds) ? clamp(deltaSeconds, 0, 0.25) : 0;
+    if (this.flight) this.stepFlight(dt);
+    else if (this.shown !== this.goal) this.stepSpring(dt);
+    return this.shown;
+  }
+
+  private applyGoal(
+    goal: WorldNavigationState,
+    mode: WorldNavigationMotionMode,
+  ) {
+    const shown = this.shown!;
+    this.goal = goal;
+    if (mode === "instant" || sameNavigation(shown, goal)) {
+      this.shown = goal;
+      this.flight = undefined;
+      this.velocity.fill(0);
+      return;
+    }
+    if (needsFlight(shown, goal)) {
+      const flight = createFlight(shown, goal);
+      if (flight) {
+        this.flight = flight;
+        this.velocity.fill(0);
+        return;
+      }
+    }
+    // Keep spring velocity so successive steps (wheel ticks) stay continuous.
+    this.flight = undefined;
+  }
+
+  private stepFlight(dt: number) {
+    const flight = this.flight!;
+    flight.elapsed += dt;
+    const progress = clamp(flight.elapsed / flight.duration, 0, 1);
+    if (progress >= 1) {
+      this.flight = undefined;
+      this.shown = this.goal;
+      return;
+    }
+    const t = easeInOutCubic(progress);
+    const [x, z, distance] = flight.path(t);
+    const { from, to } = flight;
+    const fromElevation =
+      from.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS;
+    const toElevation =
+      to.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS;
+    this.shown = createWorldNavigationState({
+      target: [x, from.target[1] + (to.target[1] - from.target[1]) * t, z],
+      distance,
+      heading:
+        from.heading +
+        worldNavigationHeadingDelta(from.heading, to.heading) * t,
+      elevation: fromElevation + (toElevation - fromElevation) * t,
+    });
+  }
+
+  private stepSpring(dt: number) {
+    const shown = this.shown!;
+    const goal = this.goal!;
+    const shownElevation =
+      shown.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS;
+    const goalElevation =
+      goal.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS;
+    // Offsets from the goal; heading takes the short way around.
+    const offsets = [
+      shown.target[0] - goal.target[0],
+      shown.target[1] - goal.target[1],
+      shown.target[2] - goal.target[2],
+      shown.distance - goal.distance,
+      -worldNavigationHeadingDelta(shown.heading, goal.heading),
+      shownElevation - goalElevation,
+    ];
+    const decay = Math.exp(-MOTION_SPRING_OMEGA * dt);
+    for (let index = 0; index < offsets.length; index++) {
+      const offset = offsets[index];
+      const velocity = this.velocity[index];
+      const carry = (velocity + MOTION_SPRING_OMEGA * offset) * dt;
+      this.velocity[index] = (velocity - MOTION_SPRING_OMEGA * carry) * decay;
+      offsets[index] = (offset + carry) * decay;
+    }
+    const scale = Math.max(goal.distance, WORLD_NAVIGATION_LIMITS.minDistance);
+    const positionTolerance = scale * 2e-4;
+    const angleTolerance = 2e-4;
+    const close =
+      Math.abs(offsets[0]) < positionTolerance &&
+      Math.abs(offsets[1]) < positionTolerance &&
+      Math.abs(offsets[2]) < positionTolerance &&
+      Math.abs(offsets[3]) < positionTolerance &&
+      Math.abs(offsets[4]) < angleTolerance &&
+      Math.abs(offsets[5]) < angleTolerance &&
+      Math.abs(this.velocity[0]) < positionTolerance * MOTION_SPRING_OMEGA &&
+      Math.abs(this.velocity[1]) < positionTolerance * MOTION_SPRING_OMEGA &&
+      Math.abs(this.velocity[2]) < positionTolerance * MOTION_SPRING_OMEGA &&
+      Math.abs(this.velocity[3]) < positionTolerance * MOTION_SPRING_OMEGA &&
+      Math.abs(this.velocity[4]) < angleTolerance * MOTION_SPRING_OMEGA &&
+      Math.abs(this.velocity[5]) < angleTolerance * MOTION_SPRING_OMEGA;
+    if (close) {
+      this.shown = goal;
+      this.velocity.fill(0);
+      return;
+    }
+    this.shown = createWorldNavigationState({
+      target: [
+        goal.target[0] + offsets[0],
+        goal.target[1] + offsets[1],
+        goal.target[2] + offsets[2],
+      ],
+      distance: goal.distance + offsets[3],
+      heading: goal.heading + offsets[4],
+      ...((goal.elevation !== undefined || shown.elevation !== undefined) && {
+        elevation: goalElevation + offsets[5],
+      }),
+    });
   }
 }

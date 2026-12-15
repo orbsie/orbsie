@@ -16,6 +16,9 @@ import {
   worldNavigationLandingLookTarget,
   worldNavigationPlayMinimumDistance,
   worldNavigationProjectState,
+  worldNavigationProjectBounds,
+  worldNavigationSafeViewportTarget,
+  WorldNavigationMotion,
   WORLD_NAVIGATION_LIMITS,
   WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
   type WorldNavigationBounds,
@@ -907,5 +910,143 @@ describe("shared world navigation", () => {
         verticalFovRadians: Math.PI,
       }),
     ).toThrow(/field of view/i);
+  });
+});
+
+describe("navigation motion", () => {
+  const frame = 1 / 60;
+  const run = (
+    motion: WorldNavigationMotion,
+    goal: WorldNavigationState,
+    seconds: number,
+    reducedMotion = false,
+  ) => {
+    const poses: WorldNavigationState[] = [];
+    for (let elapsed = 0; elapsed < seconds - 1e-9; elapsed += frame)
+      poses.push(motion.update("p", goal, frame, reducedMotion));
+    return poses;
+  };
+
+  it("springs discrete commands in about 300 ms without overshoot", () => {
+    const motion = new WorldNavigationMotion();
+    const start = createWorldNavigationState({ distance: 24 });
+    motion.reset("p", start);
+    const goal = applyWorldNavigationCommand(start, {
+      type: "zoom",
+      factor: 0.8,
+    });
+    motion.retarget("p", goal, "ease");
+    expect(motion.settled).toBe(false);
+    const poses = run(motion, goal, 0.3);
+    const first = poses[0].distance;
+    expect(first).toBeLessThan(24);
+    expect(first).toBeGreaterThan(23.5);
+    const remaining = (poses.at(-1)!.distance - goal.distance) / (24 - 19.2);
+    expect(remaining).toBeGreaterThan(0);
+    expect(remaining).toBeLessThan(0.06);
+    for (let index = 1; index < poses.length; index++)
+      expect(poses[index].distance).toBeLessThanOrEqual(
+        poses[index - 1].distance,
+      );
+    run(motion, goal, 0.5);
+    expect(motion.settled).toBe(true);
+    expect(motion.displayed("p")).toBe(goal);
+  });
+
+  it("turns north the short way and applies direct manipulation instantly", () => {
+    const motion = new WorldNavigationMotion();
+    const start = createWorldNavigationState({
+      heading: (350 * Math.PI) / 180,
+    });
+    motion.reset("p", start);
+    const north = applyWorldNavigationCommand(start, { type: "north_reset" });
+    motion.retarget("p", north, "ease");
+    const [step] = run(motion, north, frame);
+    expect(step.heading).toBeGreaterThan((350 * Math.PI) / 180);
+    const panned = applyWorldNavigationCommand(north, {
+      type: "pan",
+      delta: [3, 0],
+    });
+    motion.retarget("p", panned, "instant");
+    expect(motion.settled).toBe(true);
+    expect(motion.update("p", panned, frame, false)).toBe(panned);
+  });
+
+  it("flies a 12 km frame through distinct poses and snaps under reduced motion", () => {
+    const far = createWorldNavigationState({ target: [12000, 0, 0] });
+    const home = createWorldNavigationState({
+      target: [0, 1, 0],
+      distance: 30,
+    });
+    const motion = new WorldNavigationMotion();
+    motion.reset("p", far);
+    motion.retarget("p", home, "ease");
+    const poses = run(motion, home, 2);
+    const samples = [0.1, 0.3, 0.5, 0.7, 0.9].map(
+      (fraction) => poses[Math.floor(poses.length * fraction * 0.6)],
+    );
+    const keys = new Set(
+      samples.map(
+        (pose) => `${pose.target[0].toFixed(1)}:${pose.distance.toFixed(1)}`,
+      ),
+    );
+    expect(keys.size).toBe(5);
+    // Zoom out, across, and back in.
+    expect(Math.max(...poses.map((pose) => pose.distance))).toBeGreaterThan(
+      1000,
+    );
+    expect(poses.at(-1)).toBe(home);
+    expect(motion.settled).toBe(true);
+
+    const reduced = new WorldNavigationMotion();
+    reduced.reset("p", far);
+    reduced.retarget("p", home, "ease");
+    expect(reduced.update("p", home, frame, true)).toBe(home);
+    expect(reduced.settled).toBe(true);
+  });
+
+  it("eases an unannounced goal change and resets for another project", () => {
+    const motion = new WorldNavigationMotion();
+    const start = createWorldNavigationState();
+    motion.update("p", start, frame, false);
+    const authored = createWorldNavigationState({
+      heading: 0.18,
+      distance: 34,
+      elevation: 0.6,
+    });
+    const step = motion.update("p", authored, frame, false);
+    expect(step).not.toBe(authored);
+    expect(step.distance).toBeGreaterThan(24);
+    expect(step.distance).toBeLessThan(34);
+    expect(motion.update("q", authored, frame, false)).toBe(authored);
+    expect(motion.settled).toBe(true);
+  });
+});
+
+describe("safe viewport target", () => {
+  it("places the origin at the center of the unobscured rectangle", () => {
+    const projection = {
+      viewportAspect: 390 / 844,
+      verticalFovRadians: (43 * Math.PI) / 180,
+    };
+    const frameViewport = { left: -1, right: 1, bottom: 0.1, top: 0.8 };
+    for (const heading of [0, 0.9, 4]) {
+      const state = createWorldNavigationState({ heading, elevation: 0.5 });
+      const target = worldNavigationSafeViewportTarget(
+        state,
+        [0, 0, 0],
+        projection.viewportAspect,
+        projection.verticalFovRadians,
+        frameViewport,
+      );
+      const projected = worldNavigationProjectBounds(
+        { ...state, target },
+        { min: [0, 0, 0], max: [0, 0, 0] },
+        projection.viewportAspect,
+        projection.verticalFovRadians,
+      );
+      expect(projected?.left).toBeCloseTo(0, 9);
+      expect(projected?.bottom).toBeCloseTo(0.45, 9);
+    }
   });
 });
