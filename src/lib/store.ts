@@ -1789,6 +1789,54 @@ export function redoStepLabel(state: Pick<State, "future" | "project">) {
     (redoLabels.get(next) ?? latestHistoryNoteLabel(state.project, "undo"))
   );
 }
+/** Whether two values of plain project data are equal (absent = undefined). */
+function samePlainData(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) || Array.isArray(right))
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => samePlainData(value, right[index]))
+    );
+  if (
+    !left ||
+    !right ||
+    typeof left !== "object" ||
+    typeof right !== "object" ||
+    Object.getPrototypeOf(left) !== Object.prototype ||
+    Object.getPrototypeOf(right) !== Object.prototype
+  )
+    return false;
+  const a = left as Record<string, unknown>;
+  const b = right as Record<string, unknown>;
+  for (const key in a) if (!samePlainData(a[key], b[key])) return false;
+  for (const key in b) if (!(key in a) && b[key] !== undefined) return false;
+  return true;
+}
+/**
+ * A history step's world, keeping the current object of each entity it
+ * leaves unchanged: history snapshots hold their own copies, and the scene
+ * re-renders an entity whose object changes.
+ */
+function withUnchangedEntities<T extends Project>(
+  next: T,
+  current: Project,
+): T {
+  if (next.entities === current.entities) return next;
+  const currentById = new Map(
+    current.entities.map((entity) => [entity.id, entity]),
+  );
+  let reused = false;
+  const entities = next.entities.map((entity) => {
+    const prior = currentById.get(entity.id);
+    if (!prior || prior === entity || !samePlainData(prior, entity))
+      return entity;
+    reused = true;
+    return prior;
+  });
+  return reused ? { ...next, entities } : next;
+}
 /** Keep the selection through Undo and Redo while its object exists. */
 function selectionAfterHistoryStep(state: State, project: Project) {
   const editView = activeCampaignEditView({ ...state, project });
@@ -2672,11 +2720,16 @@ export const useOrb = create<State>((setState, getState) => ({
       if (request) undoLabels.set(previous, request);
     }
     if (label) redoLabels.set(s.project, label);
-    const project = withoutStaleAuthoringProgress({
-      ...snapshot,
-      messages: withHistoryNote(s.project, "undo", label),
-      revision: s.project.revision + 1,
-    });
+    const project = withoutStaleAuthoringProgress(
+      withUnchangedEntities(
+        {
+          ...snapshot,
+          messages: withHistoryNote(s.project, "undo", label),
+          revision: s.project.revision + 1,
+        },
+        s.project,
+      ),
+    );
     setState({
       project,
       checkedBuild: undefined,
@@ -2697,11 +2750,16 @@ export const useOrb = create<State>((setState, getState) => ({
     void removePersistedInterruptedReviewContinuation(s.project.id);
     const label = redoStepLabel(s);
     if (label) undoLabels.set(s.project, label);
-    const project = withoutStaleAuthoringProgress({
-      ...s.future[0],
-      messages: withHistoryNote(s.project, "redo", label),
-      revision: s.project.revision + 1,
-    });
+    const project = withoutStaleAuthoringProgress(
+      withUnchangedEntities(
+        {
+          ...s.future[0],
+          messages: withHistoryNote(s.project, "redo", label),
+          revision: s.project.revision + 1,
+        },
+        s.project,
+      ),
+    );
     setState({
       project,
       checkedBuild: undefined,
