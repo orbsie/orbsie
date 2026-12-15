@@ -201,6 +201,9 @@ export function followConstructionCommand(
       verticalFovRadians: input.verticalFovRadians,
       frameViewport: input.frameViewport,
       minimumDistance,
+      // Only re-center and zoom out as far as the new objects need, however
+      // small they are.
+      minimumFramedSize: 0,
     };
     // Content that cannot fit within the zoom limits is left alone rather
     // than reported: following is a courtesy, not a user request.
@@ -282,6 +285,7 @@ export function planFollowConstruction(
           committedEntityBounds: [PARCEL_CENTER],
           ...projection,
           minimumDistance: basis.distance,
+          minimumFramedSize: 0,
         };
         basis = applyWorldNavigationCommand(basis, command);
         centering = command;
