@@ -7,7 +7,7 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
 ## Source, deployment, and production catalog
 
 - **Production catalog active & hash-verified:** `2026-12-14.catalog-quality-c3` on `gs://orbsie-assets-prod`, SHA-256 `0d2369982117ba5239b986cebb3cdac7e40cee8fc33f457b7c49c921d71677f5` (**1,530 total records** = 1,407 supplemental + 123 bundled, 1,528 distinct geometry groups, 135 animated, 50 accepted focal heroes, 12 scene kits).
-- **Live deployment:** `https://orbsie.com` (`e5a35b42`, deployment `https://orbsie-cqzvqlov5-grappeggias-projects.vercel.app`).
+- **Live deployment:** `https://orbsie.com` from `main`; see the best-in-class integration section below for the current packages.
 - **Landed commits on `main`:**
   - `dfdba035`: Promoted `c2` and `c3` catalog batches to production and hash-verified public endpoints & GLB/license bytes.
   - `14d9b810`, `cf267f9b`: Upgraded `src/lib/server/asset-retrieval-index.ts` (v3 blob `983b7db9`) to **54/56 (96.4%)** on both frozen descriptions and frozen role IDs (**passing the >= 95% retrieval gate** with zero label changes), refined articulated-character scene-kit prompt guidance, and recorded all-12-starter RTX 5080 E2E benchmarks.
@@ -26,12 +26,17 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
 1. Physical mid-range phone 30 FPS / mobile GPU memory / accessibility audit (requires physical phone hardware).
 2. Full 40-prompt human blind A/B preference evaluation and long-term 3,000 / 10,000-model inventory expansion waves.
 
-## Deploy order for the publish hardening (branch `bic/WP01`)
+## Best-in-class integration (lead: Claude, branch `claude/best-in-class-20261214`, merged to `main`)
 
-1. Ship the hotfix `00562d49` (runtime.js ceiling and player build gate) alone first. It has no schema dependency. Without it, every publish from `bad5f6a8` onward returns 413.
-2. Run `npm run db:migrate` against each target database: development first, then production. It adds the `publish_attempts` table. Confirm with `SELECT to_regclass('public.publish_attempts')`.
-3. Deploy `56cddcf2` and later only after step 2. Without the table, every first publish returns 500, and so does every publish when `ORBSIE_PUBLISH_DAILY_LIMIT` is set. Nothing in the Vercel build runs migrations.
-4. Ship `afcc0efa` (guests get 403 on cloud features) only together with `1855fed3`, the editor change that keeps guest sessions signed out. Without that change, a browser with a leftover guest cookie fails every build at "completion could not be recorded".
+- **Live on `https://orbsie.com`** from `main` (`714d13d1` and later). Packages: WP00 green suite; WP01 publish and server hardening; WP02 never lose work (kept drafts, prompt preservation, optimistic submit); WP03 select-and-change loop; WP04 smooth building; WP05 living-world look; WP06 mobile play and browser Back; WP07 stream resilience and fair free tier; WP08 modeling kernel; WP11 rendering on phones (context-loss restore, idle cadence, light pool). WP10 navigation, WP12 descent and WP13 shader warm-up are in progress on `bic/WP10`, `bic/WP12` and `bic/WP13`.
+- **Database:** the additive `publish_attempts` table is applied in development and production. The publish route also checks `to_regclass('public.publish_attempts')` and falls back to the legacy quota check if the table is missing.
+- **Free tier** (no migration; keys in `orbsie_trial_usage`): 10 prompts per visitor per UTC day (`FREE_PROMPTS_VISITOR_DAILY_LIMIT`), 100 per network (`FREE_PROMPTS_NETWORK_DAILY_LIMIT`), and the 100-unit shared pool. See `docs/free-prompts.md`.
+- **Release checks for each merge:**
+  - full vitest (only the bwrap Blender files fail on this host: `prlimit --nproc` against more than 11k user threads), `tsc --noEmit`, and `node scripts/build-player.mjs` with the bundles committed;
+  - the fixture browser journey at 1440x900 and 390x844 on the RTX 5080;
+  - `verify-workspace-history`, `verify-player-touch-layout`, `verify-scoped-followups` and `verify-context-restore`;
+  - after deploy, a fixture-generation journey against `https://orbsie.com` that blocks every API write, plus `vercel logs --environment production --level error --no-branch`.
+- **Pulling:** pull before deploying from any checkout. A local `main` behind `origin/main` would roll production back.
 
 ## Operating notes
 
