@@ -1,5 +1,6 @@
 import { build } from "esbuild";
 import { copyFile, mkdir, readFile, stat, writeFile } from "node:fs/promises";
+import { PLAYER_RUNTIME_BUILD_OPTIONS } from "./player-stubs/player-build.mjs";
 // Publication verification rejects oversized player files, so the build fails
 // closed before a release can ship a runtime that every publish would reject.
 const {
@@ -107,23 +108,8 @@ const standaloneAssetWorker = await build({
   define: scopedPlayback,
 });
 const player = await build({
-  entryPoints: ["src/player/main.tsx"],
-  bundle: true,
-  metafile: true,
-  minify: true,
-  jsx: "automatic",
-  format: "esm",
+  ...PLAYER_RUNTIME_BUILD_OPTIONS,
   outfile: "public/player/runtime.js",
-  define: {
-    ...scopedPlayback,
-    "process.env.NODE_ENV": '"production"',
-    ORBSIE_STANDALONE_PLAYER: "true",
-    ORBSIE_STANDALONE_WORKER: JSON.stringify("./generated-geometry-worker.js"),
-    ORBSIE_STANDALONE_ASSET_WORKER: JSON.stringify(
-      "./asset-geometry-worker.js",
-    ),
-  },
-  alias: { "@": "./src" },
 });
 for (const result of [player, standaloneAssetWorker])
   for (const output of Object.values(result.metafile.outputs))
@@ -208,6 +194,7 @@ const paths = [
   "src/lib/game-program.ts",
   "src/lib/game-session.ts",
   "src/lib/render-budget.ts",
+  "scripts/player-stubs/player-build.mjs",
   "LICENSE",
 ];
 const sources = {};
@@ -219,7 +206,10 @@ const bundledSources = [
   player,
 ].flatMap((result) =>
   Object.keys(result.metafile.inputs).filter(
-    (path) => path.startsWith("src/") || path.startsWith("assets/"),
+    (path) =>
+      path.startsWith("src/") ||
+      path.startsWith("assets/") ||
+      path.startsWith("scripts/player-stubs/"),
   ),
 );
 for (const path of new Set([...paths, ...bundledSources])) {
@@ -238,5 +228,5 @@ for (const path of new Set([...paths, ...bundledSources])) {
   }
 }
 sources["build-source.mjs"] =
-  `import {build} from 'esbuild';import {existsSync} from 'node:fs';if(existsSync('rigid-body.js'))await build({entryPoints:['src/lib/game-rigid-body.ts'],bundle:true,minify:true,format:'esm',platform:'browser',outfile:'rigid-body.js'});await build({entryPoints:['src/lib/generated-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'generated-geometry-worker.js'});await build({entryPoints:['src/lib/asset-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'asset-geometry-worker.js',define:{ORBSIE_SCOPED_PLAYBACK:'true'},alias:{'@':'./src'}});await build({entryPoints:['src/player/main.tsx'],bundle:true,minify:true,jsx:'automatic',format:'esm',outfile:'runtime.js',define:{'process.env.NODE_ENV':'"production"',ORBSIE_SCOPED_PLAYBACK:'true',ORBSIE_STANDALONE_PLAYER:'true',ORBSIE_STANDALONE_WORKER:JSON.stringify('./generated-geometry-worker.js'),ORBSIE_STANDALONE_ASSET_WORKER:JSON.stringify('./asset-geometry-worker.js')},alias:{'@':'./src'}});`;
+  `import {build} from 'esbuild';import {existsSync} from 'node:fs';import {playerStubPlugin} from './scripts/player-stubs/player-build.mjs';if(existsSync('rigid-body.js'))await build({entryPoints:['src/lib/game-rigid-body.ts'],bundle:true,minify:true,format:'esm',platform:'browser',outfile:'rigid-body.js'});await build({entryPoints:['src/lib/generated-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'generated-geometry-worker.js'});await build({entryPoints:['src/lib/asset-geometry-worker.ts'],bundle:true,minify:true,format:'esm',outfile:'asset-geometry-worker.js',define:{ORBSIE_SCOPED_PLAYBACK:'true'},alias:{'@':'./src'}});await build({entryPoints:['src/player/main.tsx'],bundle:true,minify:true,jsx:'automatic',format:'esm',outfile:'runtime.js',define:{'process.env.NODE_ENV':'"production"',ORBSIE_SCOPED_PLAYBACK:'true',ORBSIE_STANDALONE_PLAYER:'true',ORBSIE_STANDALONE_WORKER:JSON.stringify('./generated-geometry-worker.js'),ORBSIE_STANDALONE_ASSET_WORKER:JSON.stringify('./asset-geometry-worker.js')},alias:{'@':'./src'},plugins:[playerStubPlugin]});`;
 await writeFile("public/player/source.json", JSON.stringify(sources));
