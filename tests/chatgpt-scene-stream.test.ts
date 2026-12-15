@@ -283,6 +283,49 @@ describe("hosted ChatGPT scene stream", () => {
     });
     expect(final).toEqual(JSON.parse(commit));
   });
+  it("keeps every hosted authoring prompt within the instruction bound with retry headroom", async () => {
+    const recipeProject = projectSchema.parse({
+      ...blankProject(),
+      entities: [
+        {
+          ...reserve.entity,
+          stage: "ready",
+          geometry: {
+            kind: "generated",
+            detail: "refined",
+            job: {
+              backend: "browser-manifold",
+              recipe: {
+                version: 1,
+                revision: 1,
+                output: "main",
+                nodes: [{ id: "main", kind: "box", size: [1, 1, 1] }],
+              },
+            },
+          },
+        },
+      ],
+    });
+    const sizes: number[] = [];
+    for (const browserModeling of [false, true])
+      for (const project of [blankProject(), recipeProject]) {
+        const generate = vi.fn(async (input: Input) => {
+          sizes.push(Buffer.byteLength(input.instructions));
+          input.onText(`${commit}\n`);
+        });
+        await output(
+          createChatGPTSceneStream(
+            { ...request(), browserModeling, project },
+            { generate },
+          ),
+        );
+        expect(generate).toHaveBeenCalledOnce();
+      }
+    // Prompt growth must fail here, not as an opaque hosted request rejection.
+    expect(Math.max(...sizes)).toBeLessThanOrEqual(
+      CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES - 16 * 1024,
+    );
+  });
   it("never emits a pending final commit after provider failure", async () => {
     const result = await output(
       createChatGPTSceneStream(request(), {
