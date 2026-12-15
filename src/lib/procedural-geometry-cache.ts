@@ -31,8 +31,8 @@ interface ParticleSample {
 
 interface CachedSource extends ProceduralGeometrySource {
   bytes: number;
-  // Sampled on first Formation use: navigation bounds never need it.
-  particles?: ParticleSample;
+  // Sampled on first Formation use per point budget; bounds never need it.
+  particles?: Map<number | undefined, ParticleSample>;
 }
 
 export type ProceduralRecipe = Entity["geometry"] | undefined;
@@ -132,6 +132,7 @@ function sourceBounds(geometry: THREE.BufferGeometry): LocalBounds | undefined {
 function sampleParticleSlots(
   geometry: THREE.BufferGeometry,
   slots: readonly ProceduralColorSlot[],
+  maxPoints: number | undefined,
 ) {
   const position = geometry.getAttribute("position");
   const encoded = new Float32Array(position.count * 3);
@@ -142,7 +143,7 @@ function sampleParticleSlots(
   const sampling = new THREE.BufferGeometry();
   sampling.setAttribute("position", position);
   sampling.setAttribute("color", new THREE.BufferAttribute(encoded, 3));
-  const particles = formationParticles(sampling);
+  const particles = formationParticles(sampling, maxPoints);
   const slotColors = particles.getAttribute("color");
   const particleSlots = new Uint16Array(slotColors?.count ?? 0);
   const lastSlot = Math.max(0, slots.length - 1);
@@ -178,7 +179,8 @@ function buildSource(key: string, recipe: ProceduralRecipe) {
 
 function disposeSource(source: CachedSource) {
   source.geometry.dispose();
-  source.particles?.particles.dispose();
+  for (const sample of source.particles?.values() ?? [])
+    sample.particles.dispose();
 }
 
 function evictOlderThan(newest: string) {
@@ -263,11 +265,15 @@ export function instantiateProceduralGeometry(
   return geometry;
 }
 
-function particleSample(source: ProceduralGeometrySource): ParticleSample {
+function particleSample(
+  source: ProceduralGeometrySource,
+  maxPoints: number | undefined,
+): ParticleSample {
   const cached = source as CachedSource;
-  if (cached.particles) return cached.particles;
-  const sample = sampleParticleSlots(source.geometry, source.slots);
-  cached.particles = sample;
+  const existing = cached.particles?.get(maxPoints);
+  if (existing) return existing;
+  const sample = sampleParticleSlots(source.geometry, source.slots, maxPoints);
+  (cached.particles ??= new Map()).set(maxPoints, sample);
   const bytes = attributeBytes(sample.particles) + sample.slots.byteLength;
   cached.bytes += bytes;
   if (sources.get(source.key) === cached) {
@@ -279,12 +285,17 @@ function particleSample(source: ProceduralGeometrySource): ParticleSample {
   return sample;
 }
 
-/** Owned formation particles for one entity, without resampling the mesh. */
+/**
+ * Owned formation particles for one entity, without resampling the mesh.
+ * Each distinct `maxPoints` budget (formationParticles' default when omitted)
+ * is sampled once per shape; callers that size by `area` should bucket it.
+ */
 export function instantiateProceduralParticles(
   source: ProceduralGeometrySource,
   appearance: ProceduralAppearance,
+  maxPoints?: number,
 ): THREE.BufferGeometry {
-  const sample = particleSample(source);
+  const sample = particleSample(source, maxPoints);
   const particles = sample.particles.clone();
   const palette = slotPalette(source, appearance);
   for (const name of ["color", "aFromColor"]) {

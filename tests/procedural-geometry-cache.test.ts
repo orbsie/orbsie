@@ -146,6 +146,31 @@ describe("procedural geometry cache", () => {
     expect(sample).not.toHaveBeenCalled();
   });
 
+  it("samples each particle budget once and matches formationParticles", () => {
+    const flower = procedural("flower", { kind: "flower" }, "#f2a7c3");
+    const source = proceduralGeometrySource(flower.geometry);
+    const appearance = proceduralAppearance(flower.geometry, flower.color);
+    const sample = vi.spyOn(particleModule, "formationParticles");
+    const large = instantiateProceduralParticles(source, appearance, 4096);
+    const again = instantiateProceduralParticles(source, appearance, 4096);
+    const small = instantiateProceduralParticles(source, appearance, 512);
+    expect(sample).toHaveBeenCalledTimes(2);
+    sample.mockRestore();
+    expect(large.getAttribute("position").count).toBe(4096);
+    expect(small.getAttribute("position").count).toBe(512);
+    expect(array(again, "color")).toEqual(array(large, "color"));
+    const expected = formationParticles(
+      geometryModule.entityGeometry(flower),
+      512,
+    );
+    expect(array(small, "position")).toEqual(array(expected, "position"));
+    const colors = array(small, "color");
+    const expectedColors = array(expected, "color");
+    for (let index = 0; index < colors.length; index++)
+      expect(colors[index]).toBeCloseTo(expectedColors[index], 5);
+    for (const geometry of [large, again, small, expected]) geometry.dispose();
+  });
+
   it("matches entityGeometry bounds and shares the asset placeholder", () => {
     const build = vi.spyOn(geometryModule, "entityGeometry");
     const tree = procedural("tree", fruitTree);
