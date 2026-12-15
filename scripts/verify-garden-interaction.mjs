@@ -250,6 +250,23 @@ async function hudScore(page) {
 }
 
 /**
+ * Pause the page's fake clock, which follows real time until now. A busy
+ * page (Canvas2D on a loaded machine) can pass a near target before the
+ * pause lands, so retry further ahead.
+ */
+async function pauseSoon(page) {
+  for (let margin = 500; ; margin *= 4) {
+    const now = await page.evaluate(() => Date.now());
+    try {
+      await page.clock.pauseAt(now + margin);
+      return;
+    } catch (error) {
+      if (margin > 30_000 || !/the past/.test(String(error))) throw error;
+    }
+  }
+}
+
+/**
  * A flower click in a world with a game program: the program scores it and
  * the flower opens. The page runs on Playwright's fake clock, paused here,
  * so frames are captured at fixed 50 ms steps of game time after the click
@@ -275,8 +292,7 @@ async function programBloomFromRenderedFlower(page, prefix, target) {
     `No rendered flower near ${target?.id ?? "the target"}.`,
   );
   const scoreBefore = await hudScore(page);
-  // The fake clock follows real time until here; leave room for a slow page.
-  await page.clock.pauseAt((await page.evaluate(() => Date.now())) + 500);
+  await pauseSoon(page);
   await page.clock.runFor(100);
   const baselineImage = await capture(page);
   const baseline = nearestComponent(
