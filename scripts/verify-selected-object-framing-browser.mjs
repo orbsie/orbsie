@@ -56,6 +56,17 @@ const { outputFiles } = await build({
       };
       window.frameFixture = {
         open: () => useOrb.setState({ project, phase: "editing" }),
+        // An authored overview composition opens turned 10 degrees from north.
+        openOverview: () => useOrb.setState({
+          project: { ...project, id: "overview-frame", environment: {
+            ...project.environment, artDirection: { camera: "overview" },
+          } },
+          phase: "editing",
+        }),
+        view: () => {
+          const { position, forward } = source.getCameraView();
+          return { position: [...position], forward: [...forward] };
+        },
         select: (selected) => useOrb.setState({ selected }),
         state: () => {
           const { project, selected, history, future } = useOrb.getState();
@@ -216,6 +227,7 @@ try {
       const frameSelected = button("Frame selected object");
       const zoom = page.getByRole("button", { name: /^Zoom out, currently/ });
       const controls = page.locator(".play-toolbar .editor-camera-controls");
+      const compass = page.getByRole("button", { name: /^Reset north/ });
       const readHeading = () => controls.getAttribute("data-heading");
       const capture = (name) =>
         evidenceDir &&
@@ -256,12 +268,12 @@ try {
       await expect(frameSelected).toHaveCount(0);
       await expect(controls.getByRole("button")).toHaveCount(3);
       await expect(controls).toHaveText("");
-      await expect(
-        page.getByRole("button", { name: /^Reset north/ }),
-      ).toHaveCount(0);
+      // Facing north, the compass keeps its slot but is hidden and inert.
+      await expect(compass).toHaveCount(0);
+      await expect(controls.locator(".editor-camera-compass")).toBeHidden();
       assert.deepEqual(
         await controls
-          .locator("button > svg")
+          .locator("button:not(.editor-camera-compass) > svg")
           .evaluateAll((icons) =>
             icons.map((svg) =>
               [...svg.classList].find((name) => name.startsWith("lucide-")),
@@ -302,6 +314,9 @@ try {
         await page.mouse.move(x + 35, y, { steps: 6 });
         await page.mouse.up({ button: "right" });
         await expect(controls).not.toHaveAttribute("data-heading", "0");
+        await expect(compass).toHaveAccessibleName(
+          `Reset north. Current heading ${await readHeading()} degrees.`,
+        );
         assert.equal(
           (await readState()).selected,
           "origin",
@@ -329,7 +344,10 @@ try {
       await expect(frameSelected).toBeEnabled();
       const heading = await readHeading();
       await expect(frame).toHaveCount(0);
-      await expect(controls.getByRole("button")).toHaveCount(3);
+      // A turned view adds the compass after the three camera buttons.
+      await expect(controls.getByRole("button")).toHaveCount(
+        heading === "0" ? 3 : 4,
+      );
 
       if (touch) await frameSelected.tap();
       else {
@@ -412,9 +430,7 @@ try {
         await select("beacon");
 
         const assertHitTargets = async () => {
-          for (const control of await page
-            .locator(".editor-camera-controls > button")
-            .all()) {
+          for (const control of await controls.getByRole("button").all()) {
             const rect = await control.boundingBox();
             const hit = await control.evaluate((element) => {
               const r = element.getBoundingClientRect();
@@ -544,7 +560,9 @@ try {
         await frame.tap();
         await expect.poll(async () => (await measure()).width).toBeLessThan(3);
         await button("Play").tap();
-        await expect(controls).toHaveCount(0);
+        // Playing keeps the controls' slot so Edit and Play stay in place.
+        await expect(controls).toHaveAttribute("data-inactive", "");
+        await expect(controls.getByRole("button")).toHaveCount(0);
         await button("Edit").tap();
         await expect(frame).toBeEnabled();
       }
@@ -552,6 +570,194 @@ try {
       assert.deepEqual(errors, []);
       console.log(
         `${renderer} / ${touch ? "touch" : "desktop"}: beacon ${whole.width.toFixed(2)} px whole world → ${fitted.width.toFixed(1)} px selected`,
+      );
+      await context.close();
+    }
+  }
+
+  // The compass and toolbar at the reference desktop and phone viewports.
+  const closestTargets = (before, after) => {
+    const [p1, f1, p2, f2] = [
+      before.position,
+      before.forward,
+      after.position,
+      after.forward,
+    ];
+    const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    const w = p1.map((value, index) => value - p2[index]);
+    const [a, b, c, d, e] = [
+      dot(f1, f1),
+      dot(f1, f2),
+      dot(f2, f2),
+      dot(f1, w),
+      dot(f2, w),
+    ];
+    const denominator = a * c - b * b;
+    const t = (b * e - c * d) / denominator;
+    const u = (a * e - b * d) / denominator;
+    const q1 = p1.map((value, index) => value + f1[index] * t);
+    const q2 = p2.map((value, index) => value + f2[index] * u);
+    return {
+      gap: Math.hypot(...q1.map((value, index) => value - q2[index])),
+      distances: [t, u],
+    };
+  };
+  for (const renderer of ["webgl", "software"]) {
+    for (const touch of [false, true]) {
+      const context = await browser.newContext({
+        viewport: touch
+          ? { width: 390, height: 844 }
+          : { width: 1280, height: 800 },
+        isMobile: touch,
+        hasTouch: touch,
+        reducedMotion: "reduce",
+        serviceWorkers: "block",
+      });
+      await context.addInitScript(() => {
+        window.__ORBSIE_GAMEPLAY_READ_REQUESTED__ = true;
+      });
+      if (renderer === "software") {
+        await context.addInitScript(() => {
+          const getContext = HTMLCanvasElement.prototype.getContext;
+          HTMLCanvasElement.prototype.getContext = function (kind, ...options) {
+            return kind.startsWith("webgl")
+              ? null
+              : getContext.call(this, kind, ...options);
+          };
+        });
+      }
+      await context.route("**/*", (route) => {
+        const url = new URL(route.request().url());
+        const file = url.origin === origin && files[url.pathname];
+        return route.fulfill(file || { status: 404 });
+      });
+      const page = await context.newPage();
+      const errors = [];
+      page.on("pageerror", (error) => {
+        if (
+          renderer !== "software" ||
+          !/Error creating WebGL context/.test(error.message)
+        )
+          errors.push(error.message);
+      });
+      const label = `${renderer} ${touch ? "390x844" : "1280x800"}`;
+      const button = (name) => page.getByRole("button", { name, exact: true });
+      const press = (locator) => (touch ? locator.tap() : locator.click());
+      const controls = page.locator(".play-toolbar .editor-camera-controls");
+      const compass = page.getByRole("button", { name: /^Reset north/ });
+      const zoom = page.getByRole("button", { name: /^Zoom out, currently/ });
+      const view = () => page.evaluate(() => window.frameFixture.view());
+      const readHeading = () => controls.getAttribute("data-heading");
+      const assertNorthReset = async (before, zoomLabel) => {
+        await expect(controls).toHaveAttribute("data-heading", "0");
+        await expect(compass).toHaveCount(0);
+        await expect(zoom).toHaveAccessibleName(zoomLabel);
+        await expect
+          .poll(async () => closestTargets(before, await view()).gap)
+          .toBeLessThan(0.05);
+        const [from, to] = closestTargets(before, await view()).distances;
+        assert.ok(
+          Math.abs(from - to) / from < 0.005,
+          `${label} north reset keeps the distance (${from} → ${to})`,
+        );
+      };
+
+      await page.goto(origin);
+      await page.evaluate(() => window.frameFixture.openOverview());
+      await expect(button("Frame content")).toBeEnabled();
+      if (renderer === "software") {
+        const dismiss = button("Dismiss graphics advice");
+        if (await dismiss.isVisible()) await press(dismiss);
+      }
+      // An authored overview opens turned, so the compass shows at once.
+      await expect(compass).toBeVisible();
+      await expect(compass).toHaveAccessibleName(
+        "Reset north. Current heading 10 degrees.",
+      );
+      const compassBox = await compass.boundingBox();
+      if (touch)
+        assert.ok(
+          compassBox.width >= 44 && compassBox.height >= 44,
+          `${label} compass is a 44 px target`,
+        );
+      let zoomLabel = await zoom.getAttribute("aria-label");
+      let before = await view();
+      await press(compass);
+      await assertNorthReset(before, zoomLabel);
+
+      const canvas = await page.locator(".scene canvas").boundingBox();
+      const x = canvas.x + canvas.width / 2;
+      const y = canvas.y + Math.min(canvas.height * 0.35, 300);
+      if (touch) {
+        const cdp = await context.newCDPSession(page);
+        const pair = (degrees) => {
+          const angle = (degrees * Math.PI) / 180;
+          const dx = Math.cos(angle) * 70;
+          const dy = Math.sin(angle) * 70;
+          return [
+            { id: 1, x: x - dx, y: y - dy },
+            { id: 2, x: x + dx, y: y + dy },
+          ];
+        };
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchStart",
+          touchPoints: pair(0),
+        });
+        for (let degrees = 5; degrees <= 40; degrees += 5)
+          await cdp.send("Input.dispatchTouchEvent", {
+            type: "touchMove",
+            touchPoints: pair(degrees),
+          });
+        await cdp.send("Input.dispatchTouchEvent", {
+          type: "touchEnd",
+          touchPoints: [],
+        });
+        await cdp.detach();
+      } else {
+        await page.mouse.move(x, y);
+        await page.mouse.down({ button: "right" });
+        await page.mouse.move(x + 60, y, { steps: 6 });
+        await page.mouse.up({ button: "right" });
+      }
+      await expect(controls).not.toHaveAttribute("data-heading", "0");
+      await expect(compass).toBeVisible();
+      await expect(compass).toHaveAccessibleName(
+        `Reset north. Current heading ${await readHeading()} degrees.`,
+      );
+      zoomLabel = await zoom.getAttribute("aria-label");
+      before = await view();
+      if (touch) await press(compass);
+      else {
+        await page.evaluate(() => document.activeElement?.blur());
+        await page.keyboard.press("n");
+      }
+      await assertNorthReset(before, zoomLabel);
+
+      // Edit and Play keep their place when the camera controls go idle.
+      const boxes = async () => ({
+        edit: await button("Edit").boundingBox(),
+        play: await button("Play").boundingBox(),
+      });
+      const editing = await boxes();
+      await press(button("Play"));
+      await expect(controls).toHaveAttribute("data-inactive", "");
+      const playing = await boxes();
+      await press(button("Edit"));
+      await expect(controls).not.toHaveAttribute("data-inactive", "");
+      const edited = await boxes();
+      for (const [mode, sample] of [
+        ["play", playing],
+        ["edit again", edited],
+      ])
+        for (const name of ["edit", "play"])
+          assert.equal(
+            sample[name].x,
+            editing[name].x,
+            `${label} ${name} button x in ${mode} mode`,
+          );
+      assert.deepEqual(errors, []);
+      console.log(
+        `${label}: overview compass 10° → north; Play x ${editing.play.x} in edit and play`,
       );
       await context.close();
     }
