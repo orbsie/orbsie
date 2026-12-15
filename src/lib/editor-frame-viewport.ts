@@ -15,6 +15,16 @@ export type EditorFrameViewport = Readonly<{
   frameViewport: WorldNavigationFrameViewport;
 }>;
 
+export type EditorFrameLayout = Readonly<{
+  viewport: EditorFrameViewport;
+  /**
+   * Framed content keeps out of every notice band. False when that would
+   * cost more than NOTICE_BAND_MAX_COST, so passing notices would rest over
+   * the world.
+   */
+  noticesClear: boolean;
+}>;
+
 const editorSelector = ".app.is-workspace:not(.is-public)";
 // The camera slot sits inside the toolbar, except on narrow phones where it
 // moves up into the heading's row.
@@ -129,6 +139,21 @@ export function editorFrameViewport(
   overlays: readonly FrameRect[],
   notices: readonly FrameRect[] = [],
 ): EditorFrameViewport | null {
+  return (
+    editorFrameLayout(canvas, visible, overlays, notices)?.viewport ?? null
+  );
+}
+
+/**
+ * editorFrameViewport, and whether the framed content it gives keeps out of
+ * the notice bands.
+ */
+export function editorFrameLayout(
+  canvas: FrameRect,
+  visible: FrameRect,
+  overlays: readonly FrameRect[],
+  notices: readonly FrameRect[] = [],
+): EditorFrameLayout | null {
   const usable = intersect(canvas, visible);
   if (!usable) return null;
   const blocked = overlays.flatMap((overlay) => {
@@ -140,23 +165,28 @@ export function editorFrameViewport(
   const clearOfBands = notices.length
     ? largestFreeFrame(usable, blocked, notices)
     : undefined;
-  const best =
-    clearOfBands &&
-    frameScore(clearOfBands) >= (1 - NOTICE_BAND_MAX_COST) * frameScore(clear)
-      ? clearOfBands
-      : clear;
+  const keepsBands =
+    clearOfBands !== undefined &&
+    frameScore(clearOfBands) >= (1 - NOTICE_BAND_MAX_COST) * frameScore(clear);
+  const best = keepsBands ? clearOfBands : clear;
+  // The clear frame may still keep out of the bands when its margin covers
+  // them.
+  const kept = keepsBands ? best : clearOfNotices(best, notices);
   const width = canvas.right - canvas.left;
   const height = canvas.bottom - canvas.top;
   const x = (edge: number) => (2 * (edge - canvas.left)) / width - 1;
   const y = (edge: number) => 1 - (2 * (edge - canvas.top)) / height;
   return {
-    viewportAspect: width / height,
-    frameViewport: {
-      left: x(best.left),
-      right: x(best.right),
-      top: y(best.top),
-      bottom: y(best.bottom),
+    viewport: {
+      viewportAspect: width / height,
+      frameViewport: {
+        left: x(best.left),
+        right: x(best.right),
+        top: y(best.top),
+        bottom: y(best.bottom),
+      },
     },
+    noticesClear: kept?.top === best.top && kept.bottom === best.bottom,
   };
 }
 
@@ -184,10 +214,36 @@ function noticeBand(element: Element, property: string): number {
 export function measureEditorFrameViewport(
   host: HTMLElement,
   restingRect?: (element: Element) => FrameRect | undefined,
-) {
+): EditorFrameViewport | null {
+  return measureEditorFrameLayout(host, restingRect)?.viewport ?? null;
+}
+
+/**
+ * Mark the editor with `data-notice-band="over-world"` while framed content
+ * at its current layout cannot keep out of the notice bands, so CSS rests
+ * passing notices somewhere else. `clear` removes the mark.
+ */
+export function markEditorNoticeBand(host: HTMLElement, clear = false) {
+  const editor = host.closest<HTMLElement>(editorSelector);
+  if (!editor) return;
+  const layout = clear ? null : measureEditorFrameLayout(host);
+  const overWorld = layout !== null && !layout.noticesClear;
+  if (overWorld === (editor.dataset.noticeBand === "over-world")) return;
+  if (overWorld) editor.dataset.noticeBand = "over-world";
+  else delete editor.dataset.noticeBand;
+}
+
+/**
+ * measureEditorFrameViewport, and whether framed content keeps out of the
+ * notice bands.
+ */
+function measureEditorFrameLayout(
+  host: HTMLElement,
+  restingRect?: (element: Element) => FrameRect | undefined,
+): EditorFrameLayout | null {
   const canvas = (host.querySelector("canvas") ?? host).getBoundingClientRect();
   const editor = host.closest(editorSelector);
-  if (!editor) return editorFrameViewport(canvas, canvas, []);
+  if (!editor) return editorFrameLayout(canvas, canvas, []);
 
   const viewport = window.visualViewport;
   const left = viewport?.offsetLeft ?? 0;
@@ -225,7 +281,7 @@ export function measureEditorFrameViewport(
       return [rect];
     },
   );
-  return editorFrameViewport(canvas, visible, overlays, notices);
+  return editorFrameLayout(canvas, visible, overlays, notices);
 }
 
 export function sameEditorFrameViewport(

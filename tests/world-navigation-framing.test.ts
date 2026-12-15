@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { PerspectiveCamera, Vector3 } from "three";
-import { editorFrameViewport } from "../src/lib/editor-frame-viewport";
+import {
+  editorFrameLayout,
+  editorFrameViewport,
+} from "../src/lib/editor-frame-viewport";
 import {
   applyWorldNavigationCommand,
   createWorldNavigationState,
@@ -541,6 +544,67 @@ describe("free frame for framing", () => {
       top: 180,
       bottom: 300,
     });
+  });
+
+  it("reports when notices would rest over the framed world", () => {
+    const layoutOf = (
+      width: number,
+      height: number,
+      overlays: Rect[],
+      notices: Rect[],
+    ) => {
+      const canvas = { left: 0, right: width, top: 0, bottom: height };
+      return editorFrameLayout(canvas, canvas, overlays, notices)!;
+    };
+    const header = { left: 0, right: 390, top: 0, bottom: 180 };
+    const above = (sheet: Rect, height: number) => ({
+      ...sheet,
+      top: sheet.top - height,
+      bottom: sheet.top,
+    });
+    // A 375x629 phone, as measured in the editor: the band above the sheet
+    // would cost the world more than a fifth, so it overlaps the world.
+    const shortSheet = { left: 10, right: 365, top: 348.531, bottom: 619 };
+    const short = layoutOf(
+      375,
+      629,
+      [{ ...header, right: 375 }, shortSheet],
+      [above(shortSheet, 44)],
+    );
+    expect(short.noticesClear).toBe(false);
+    expect(short.viewport).toEqual(
+      editorFrameViewport(
+        { left: 0, right: 375, top: 0, bottom: 629 },
+        { left: 0, right: 375, top: 0, bottom: 629 },
+        [{ ...header, right: 375 }, shortSheet],
+      ),
+    );
+    // A 390x844 phone keeps the world above the band.
+    const tallSheet = { left: 10, right: 380, top: 471, bottom: 834 };
+    expect(
+      layoutOf(390, 844, [header, tallSheet], [above(tallSheet, 44)])
+        .noticesClear,
+    ).toBe(true);
+    // A band the frame margin already covers, or no band at all, is clear.
+    const desktopChrome = [
+      { left: 20, right: 362, top: 88, bottom: 1378 },
+      { left: 390, right: 1254, top: 90, bottom: 137 },
+    ];
+    expect(
+      layoutOf(1280, 1400, desktopChrome, [
+        { left: 0, right: 1280, top: 1400 - 66, bottom: 1400 },
+      ]).noticesClear,
+    ).toBe(true);
+    expect(layoutOf(1280, 1400, desktopChrome, []).noticesClear).toBe(true);
+    // A band in the middle of the only free area cannot be kept clear.
+    expect(
+      layoutOf(
+        390,
+        640,
+        [header],
+        [{ left: 0, right: 390, top: 400, bottom: 440 }],
+      ).noticesClear,
+    ).toBe(false);
   });
 
   it("reserves only the excess of a desktop notice band beyond the margin", () => {

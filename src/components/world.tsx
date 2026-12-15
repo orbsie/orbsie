@@ -148,6 +148,7 @@ import {
   WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
 } from "@/lib/world-navigation";
 import {
+  markEditorNoticeBand,
   measureEditorFrameViewport,
   observeEditorFrameViewport,
   sameEditorFrameViewport,
@@ -7080,9 +7081,14 @@ function World({
     if (phase !== "editing" || playing) return;
     const host = frameAnchorRef.current?.parentElement;
     if (!host) return;
-    return observeEditorFrameViewport(host, () =>
-      frameContent({ refit: true }),
-    );
+    const stop = observeEditorFrameViewport(host, () => {
+      markEditorNoticeBand(host);
+      frameContent({ refit: true });
+    });
+    return () => {
+      stop();
+      markEditorNoticeBand(host, true);
+    };
   }, [frameContent, phase, playing]);
   useEffect(() => {
     const previous = previousInitialFrameLifecycleRef.current;

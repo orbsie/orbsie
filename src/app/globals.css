@@ -3307,14 +3307,35 @@ button.entity-chip:hover {
   }
   /* The open object finder makes the sheet taller; stay above it, but not
      above the toolbar on short screens. */
-  .is-workspace.sheet-open:not(.is-public):not(:has(> .touch-controls)):has(
-      > .chat-panel .object-finder
-    )
+  .is-workspace.sheet-open:not(.is-public, [data-notice-band="over-world"]):not(
+      :has(> .touch-controls)
+    ):has(> .chat-panel .object-finder)
     > .toast:not(.error, :has(> .toast-actions)) {
     bottom: min(
       calc(10px + min(420px, 100dvh - 62px) + 6px),
       calc(100dvh - 224px)
     );
+  }
+  /* Short phones: keeping the world out of that band would cost it too
+     much, so the camera frame lets the band overlap the world and marks the
+     workspace (src/lib/editor-frame-viewport.ts). Notices rest over the
+     heading row instead (top 80px, 44px tall), ending 6px above the toolbar
+     so that longer ones grow up toward the header, not over the toolbar. */
+  .is-workspace[data-notice-band="over-world"]:not(.is-public):not(
+      :has(> .touch-controls)
+    )
+    > .toast:not(.error, :has(> .toast-actions)) {
+    top: auto;
+    bottom: calc(100% - 120px);
+  }
+  @media (max-width: 360px) and (pointer: coarse) {
+    /* The camera controls share the heading row here. */
+    .is-workspace[data-notice-band="over-world"]:not(.is-public):not(
+        :has(> .touch-controls)
+      )
+      > .toast:not(.error, :has(> .toast-actions)) {
+      right: calc(max(17px, env(safe-area-inset-right)) + 148px);
+    }
   }
 }
 
