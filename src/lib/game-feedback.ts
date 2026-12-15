@@ -59,6 +59,48 @@ export type GameplayFeedbackCue = {
   color?: string;
   tone?: GameplayFeedbackTone;
 };
+
+const DEFAULT_GAMEPLAY_FEEDBACK: GameplayFeedbackSettings = Object.freeze({
+  score: Object.freeze({ tone: "chime" as const }),
+  win: Object.freeze({ tone: "success" as const }),
+});
+
+/**
+ * Quiet built-in cues for worlds without authored feedback: a chime on each
+ * score and a success tone on a win, with no screen flash. Authored feedback
+ * always replaces them as a whole. The value is shared and frozen.
+ */
+export function defaultGameplayFeedback(): GameplayFeedbackSettings {
+  return DEFAULT_GAMEPLAY_FEEDBACK;
+}
+
+/** The player's sound choice, kept across games on this device. */
+export const GAMEPLAY_SOUNDS_MUTED_KEY = "orbsie.gameplay-sounds-muted";
+
+type GameplaySoundStorage = Pick<Storage, "getItem" | "setItem" | "removeItem">;
+
+export function readGameplaySoundsMuted(
+  storage: GameplaySoundStorage | undefined,
+): boolean {
+  try {
+    return storage?.getItem(GAMEPLAY_SOUNDS_MUTED_KEY) === "1";
+  } catch {
+    // Storage can be blocked, for example in a sandboxed frame.
+    return false;
+  }
+}
+
+export function writeGameplaySoundsMuted(
+  storage: GameplaySoundStorage | undefined,
+  muted: boolean,
+): void {
+  try {
+    if (muted) storage?.setItem(GAMEPLAY_SOUNDS_MUTED_KEY, "1");
+    else storage?.removeItem(GAMEPLAY_SOUNDS_MUTED_KEY);
+  } catch {
+    // The choice still applies to this session.
+  }
+}
 type GameplayFeedbackEvent = "score" | "win" | "loss";
 
 type GameplayFeedbackSnapshot = Readonly<{
