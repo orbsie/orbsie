@@ -1,0 +1,326 @@
+import { describe, expect, it } from "vitest";
+import { PerspectiveCamera, Vector3 } from "three";
+import { editorFrameViewport } from "../src/lib/editor-frame-viewport";
+import {
+  applyWorldNavigationCommand,
+  createWorldNavigationState,
+  worldNavigationCameraPose,
+  WORLD_NAVIGATION_FRAME_MARGIN,
+  WORLD_NAVIGATION_LIMITS,
+  WORLD_NAVIGATION_MIN_FRAMED_SIZE,
+  type WorldNavigationBounds,
+  type WorldNavigationFrameViewport,
+  type WorldNavigationState,
+} from "../src/lib/world-navigation";
+
+const FOV_DEGREES = 43;
+const verticalFovRadians = (FOV_DEGREES * Math.PI) / 180;
+
+type Layout = Readonly<{
+  name: string;
+  viewportAspect: number;
+  frameViewport: WorldNavigationFrameViewport;
+}>;
+
+function layout(
+  name: string,
+  width: number,
+  height: number,
+  overlays: { left: number; right: number; top: number; bottom: number }[],
+): Layout {
+  const canvas = { left: 0, right: width, top: 0, bottom: height };
+  const measured = editorFrameViewport(canvas, canvas, overlays)!;
+  return { name, ...measured };
+}
+
+// Free frames like the editor's at these sizes after a build, plus a very
+// wide and short one.
+const LAYOUTS: readonly Layout[] = [
+  layout("desktop 1440x900, chat on the left", 1440, 900, [
+    { left: 20, right: 362, top: 88, bottom: 878 },
+    { left: 390, right: 1414, top: 90, bottom: 137 },
+  ]),
+  layout("desktop 1280x720, chat on the left", 1280, 720, [
+    { left: 20, right: 362, top: 88, bottom: 698 },
+    { left: 390, right: 1254, top: 90, bottom: 137 },
+  ]),
+  layout("phone 390x844, sheet at the bottom", 390, 844, [
+    { left: 0, right: 390, top: 0, bottom: 180 },
+    { left: 10, right: 380, top: 471, bottom: 834 },
+  ]),
+  layout("short wide band above a landscape sheet", 844, 390, [
+    { left: 0, right: 844, top: 0, bottom: 96 },
+    { left: 12, right: 832, top: 240, bottom: 390 },
+  ]),
+  {
+    name: "clear canvas",
+    viewportAspect: 16 / 10,
+    frameViewport: {
+      left: -1,
+      right: 1,
+      bottom: -1,
+      top: 1,
+    },
+  },
+];
+
+const box = (
+  min: readonly [number, number, number],
+  max: readonly [number, number, number],
+): WorldNavigationBounds => ({ min, max });
+
+// A diorama like the island fixture: trees, platforms, crystals and a pond
+// spread over a 16 m plot, none taller than about 4 m.
+const FLAT: readonly WorldNavigationBounds[] = [
+  box([-7, 0, -5], [-5, 3.6, -3]),
+  box([5, 0, -6], [7, 4, -4]),
+  box([4, 0, 3], [6, 3.4, 5]),
+  box([-6, 0, 1], [-2, 0.3, 4]),
+  box([-1, 0, -6], [1.4, 3.2, -4.6]),
+  box([-0.8, 0.2, -2], [0.8, 0.7, -0.6]),
+  box([-0.7, 0.6, 0.4], [0.9, 1.1, 1.8]),
+  box([-0.6, 1, 2.8], [1, 1.5, 4.2]),
+  box([2, 0.4, -1], [2.5, 1.2, -0.5]),
+  box([-3, 0.4, -2], [-2.5, 1.2, -1.5]),
+  box([3, 0.4, 2], [3.5, 1.2, 2.5]),
+  box([-4.5, 0, 5], [-3, 0.6, 6.5]),
+];
+const CONTENTS: readonly {
+  name: string;
+  bounds: readonly WorldNavigationBounds[];
+}[] = [
+  { name: "flat diorama", bounds: FLAT },
+  { name: "tall tower", bounds: [box([2, 0, -1], [4, 32, 1])] },
+  { name: "wide strip", bounds: [box([-40, 0, -2], [40, 1.5, 2])] },
+  { name: "single house", bounds: [box([10, 0, -8], [15, 6, -4])] },
+];
+const HEADINGS = [0, 0.7, 2.4, 4.1];
+const ELEVATIONS = [undefined, (24 * Math.PI) / 180, Math.PI / 4];
+
+/** Independent projection through three.js, as the renderer draws it. */
+function projectedRect(
+  navigation: WorldNavigationState,
+  bounds: readonly WorldNavigationBounds[],
+  viewportAspect: number,
+) {
+  const pose = worldNavigationCameraPose(navigation);
+  const camera = new PerspectiveCamera(FOV_DEGREES, viewportAspect, 0.1, 1e7);
+  camera.position.set(...pose.position);
+  camera.lookAt(...pose.target);
+  camera.updateMatrixWorld();
+  camera.updateProjectionMatrix();
+  const rect = {
+    left: Infinity,
+    right: -Infinity,
+    bottom: Infinity,
+    top: -Infinity,
+  };
+  for (const { min, max } of bounds)
+    for (let corner = 0; corner < 8; corner++) {
+      const world = new Vector3(
+        corner & 1 ? max[0] : min[0],
+        corner & 2 ? max[1] : min[1],
+        corner & 4 ? max[2] : min[2],
+      );
+      const depth = world.clone().applyMatrix4(camera.matrixWorldInverse).z;
+      expect(depth).toBeLessThan(0);
+      const point = world.project(camera);
+      rect.left = Math.min(rect.left, point.x);
+      rect.right = Math.max(rect.right, point.x);
+      rect.bottom = Math.min(rect.bottom, point.y);
+      rect.top = Math.max(rect.top, point.y);
+    }
+  return rect;
+}
+
+function frame(
+  bounds: readonly WorldNavigationBounds[],
+  { viewportAspect, frameViewport }: Layout,
+  heading: number,
+  elevation?: number,
+  minimumDistance?: number,
+) {
+  const start = createWorldNavigationState({
+    target: [3, 0, -2],
+    distance: 40,
+    heading,
+    elevation,
+  });
+  const framed = applyWorldNavigationCommand(start, {
+    type: "frame_content",
+    committedEntityBounds: bounds,
+    viewportAspect,
+    verticalFovRadians,
+    frameViewport,
+    minimumDistance,
+  });
+  return { start, framed };
+}
+
+describe("tight content framing", () => {
+  for (const content of CONTENTS)
+    for (const view of LAYOUTS)
+      it(`fills the ${view.name} with the ${content.name} inside the margin`, () => {
+        const rect = view.frameViewport;
+        const width = rect.right - rect.left;
+        const height = rect.top - rect.bottom;
+        for (const heading of HEADINGS)
+          for (const elevation of ELEVATIONS) {
+            const { start, framed } = frame(
+              content.bounds,
+              view,
+              heading,
+              elevation,
+            );
+            // The user's heading and elevation are kept.
+            expect(framed.heading).toBe(start.heading);
+            expect(framed.elevation).toBe(start.elevation);
+            const projected = projectedRect(
+              framed,
+              content.bounds,
+              view.viewportAspect,
+            );
+            // Every corner lies inside the frame less its margin.
+            const tolerance = 1e-9;
+            const marginX = width * WORLD_NAVIGATION_FRAME_MARGIN;
+            const marginY = height * WORLD_NAVIGATION_FRAME_MARGIN;
+            expect(projected.left).toBeGreaterThanOrEqual(
+              rect.left + marginX - tolerance,
+            );
+            expect(projected.right).toBeLessThanOrEqual(
+              rect.right - marginX + tolerance,
+            );
+            expect(projected.bottom).toBeGreaterThanOrEqual(
+              rect.bottom + marginY - tolerance,
+            );
+            expect(projected.top).toBeLessThanOrEqual(
+              rect.top - marginY + tolerance,
+            );
+            // The limiting direction is filled.
+            const fill = Math.max(
+              (projected.right - projected.left) / width,
+              (projected.top - projected.bottom) / height,
+            );
+            expect(fill).toBeGreaterThanOrEqual(0.75);
+            expect(fill).toBeCloseTo(1 - 2 * WORLD_NAVIGATION_FRAME_MARGIN, 6);
+            // Both directions are centered in the frame viewport.
+            expect(
+              (projected.left + projected.right) / 2 -
+                (rect.left + rect.right) / 2,
+            ).toBeCloseTo(0, 6);
+            expect(
+              (projected.bottom + projected.top) / 2 -
+                (rect.bottom + rect.top) / 2,
+            ).toBeCloseTo(0, 6);
+          }
+      });
+
+  it("is tighter than the bounding sphere for a flat diorama", () => {
+    // The sphere around this 14 x 4 x 13 m plot sits about 1.5x too far back
+    // at the editor's three-quarter elevation on a wide desktop frame.
+    const view = LAYOUTS[0];
+    const { framed } = frame(FLAT, view, 0.7);
+    const radius = Math.hypot(7, 2, 6.25);
+    const tangent = Math.tan(verticalFovRadians / 2);
+    const height = view.frameViewport.top - view.frameViewport.bottom;
+    const sphereDistance = (radius * 1.1) / ((height / 2) * tangent);
+    expect(framed.distance).toBeLessThan(sphereDistance / 1.3);
+  });
+
+  it("centers off-center frames: a desktop chat panel and a phone sheet", () => {
+    for (const view of [LAYOUTS[0], LAYOUTS[2]]) {
+      const { framed } = frame(FLAT, view, 2.4);
+      const projected = projectedRect(framed, FLAT, view.viewportAspect);
+      const rect = view.frameViewport;
+      expect((projected.left + projected.right) / 2).toBeCloseTo(
+        (rect.left + rect.right) / 2,
+        6,
+      );
+      expect((projected.bottom + projected.top) / 2).toBeCloseTo(
+        (rect.bottom + rect.top) / 2,
+        6,
+      );
+    }
+    // The desktop frame is right of the canvas center and the phone frame
+    // above it, so the framed content is too.
+    expect(
+      LAYOUTS[0].frameViewport.left + LAYOUTS[0].frameViewport.right,
+    ).toBeGreaterThan(0);
+    expect(
+      LAYOUTS[2].frameViewport.bottom + LAYOUTS[2].frameViewport.top,
+    ).toBeGreaterThan(0);
+  });
+
+  it("frames a tiny object at the minimum framed size, centered", () => {
+    const rock = box([4.95, 0, -3.05], [5.05, 0.1, -2.95]);
+    const half = WORLD_NAVIGATION_MIN_FRAMED_SIZE / 2;
+    const cube = box(
+      [5 - half, 0.05 - half, -3 - half],
+      [5 + half, 0.05 + half, -3 + half],
+    );
+    // "A few world units": the cube's silhouette spans about 1.4 times this.
+    expect(WORLD_NAVIGATION_MIN_FRAMED_SIZE).toBeGreaterThanOrEqual(2);
+    for (const view of LAYOUTS)
+      for (const heading of HEADINGS) {
+        const { framed } = frame([rock], view, heading);
+        const atMinimum = frame([cube], view, heading).framed;
+        expect(framed.distance).toBeCloseTo(atMinimum.distance, 9);
+        expect(framed.distance).toBeGreaterThanOrEqual(
+          WORLD_NAVIGATION_LIMITS.minDistance,
+        );
+        const rect = view.frameViewport;
+        const projected = projectedRect(framed, [rock], view.viewportAspect);
+        // The rock is small in the frame and sits in its middle.
+        expect(
+          (projected.right - projected.left) / (rect.right - rect.left),
+        ).toBeLessThan(0.15);
+        expect((projected.left + projected.right) / 2).toBeCloseTo(
+          (rect.left + rect.right) / 2,
+          6,
+        );
+        expect((projected.bottom + projected.top) / 2).toBeCloseTo(
+          (rect.bottom + rect.top) / 2,
+          6,
+        );
+      }
+  });
+
+  it("frames the union of entity boxes, not their bounding box", () => {
+    // Two objects at opposite corners of a plot: the empty corners of their
+    // common bounding box need not be in view.
+    const pair = [box([-10, 0, -10], [-8, 2, -8]), box([8, 0, 8], [10, 2, 10])];
+    const union = [box([-10, 0, -10], [10, 2, 10])];
+    const view = LAYOUTS[0];
+    const heading = Math.PI / 4;
+    expect(frame(pair, view, heading).framed.distance).toBeLessThan(
+      frame(union, view, heading).framed.distance * 0.9,
+    );
+  });
+
+  it("keeps a minimum distance and centers the content there", () => {
+    const view = LAYOUTS[2];
+    const fitted = frame(FLAT, view, 0.7).framed;
+    const { framed } = frame(FLAT, view, 0.7, undefined, fitted.distance * 2);
+    expect(framed.distance).toBeCloseTo(fitted.distance * 2, 9);
+    const projected = projectedRect(framed, FLAT, view.viewportAspect);
+    const rect = view.frameViewport;
+    expect((projected.left + projected.right) / 2).toBeCloseTo(
+      (rect.left + rect.right) / 2,
+      6,
+    );
+    expect((projected.bottom + projected.top) / 2).toBeCloseTo(
+      (rect.bottom + rect.top) / 2,
+      6,
+    );
+  });
+
+  it("frames a long thin rail running away from the camera", () => {
+    // A zero-width rail running away from the camera at heading zero.
+    const rail = [box([0, 0, -200], [0, 0, 0])];
+    const { framed } = frame(rail, LAYOUTS[4], 0, (24 * Math.PI) / 180);
+    expect(Number.isFinite(framed.distance)).toBe(true);
+    const projected = projectedRect(framed, rail, LAYOUTS[4].viewportAspect);
+    expect(projected.bottom).toBeGreaterThanOrEqual(-1);
+    expect(projected.top).toBeLessThanOrEqual(1);
+  });
+});
