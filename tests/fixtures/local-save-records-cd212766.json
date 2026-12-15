@@ -15,17 +15,9 @@
         {
           "id": "tree-0",
           "label": "Friendly tree",
-          "position": [
-            -4.5,
-            0,
-            1
-          ],
+          "position": [-4.5, 0, 1],
           "color": "#6d9d58",
-          "scale": [
-            1.25,
-            1.35,
-            1.25
-          ],
+          "scale": [1.25, 1.35, 1.25],
           "geometry": {
             "kind": "tree",
             "detail": "refined"
@@ -58,17 +50,9 @@
         {
           "id": "tree-0",
           "label": "Friendly tree",
-          "position": [
-            -4.5,
-            0,
-            1
-          ],
+          "position": [-4.5, 0, 1],
           "color": "#6d9d58",
-          "scale": [
-            1.25,
-            1.35,
-            1.25
-          ],
+          "scale": [1.25, 1.35, 1.25],
           "geometry": {
             "kind": "tree",
             "detail": "refined"
@@ -81,17 +65,9 @@
         {
           "id": "tree-1",
           "label": "Little tree",
-          "position": [
-            4,
-            0,
-            3
-          ],
+          "position": [4, 0, 3],
           "color": "#8fb866",
-          "scale": [
-            1,
-            1,
-            1
-          ],
+          "scale": [1, 1, 1],
           "geometry": {
             "kind": "tree",
             "detail": "refined"
@@ -104,17 +80,9 @@
         {
           "id": "pond",
           "label": "Quiet pond",
-          "position": [
-            -3,
-            0.04,
-            -3
-          ],
+          "position": [-3, 0.04, -3],
           "color": "#7bced0",
-          "scale": [
-            1.6,
-            1,
-            1.25
-          ],
+          "scale": [1.6, 1, 1.25],
           "geometry": {
             "kind": "pond",
             "detail": "refined"
@@ -151,17 +119,9 @@
         {
           "id": "tree-1",
           "label": "Little tree",
-          "position": [
-            4,
-            0,
-            3
-          ],
+          "position": [4, 0, 3],
           "color": "#8fb866",
-          "scale": [
-            1,
-            1,
-            1
-          ],
+          "scale": [1, 1, 1],
           "geometry": {
             "kind": "tree",
             "detail": "refined"
@@ -193,17 +153,9 @@
           {
             "id": "tree-1",
             "label": "Little tree",
-            "position": [
-              4,
-              0,
-              3
-            ],
+            "position": [4, 0, 3],
             "color": "#8fb866",
-            "scale": [
-              1,
-              1,
-              1
-            ],
+            "scale": [1, 1, 1],
             "geometry": {
               "kind": "tree",
               "detail": "refined"
@@ -226,16 +178,8 @@
           {
             "id": "tree-0",
             "label": "Friendly tree",
-            "position": [
-              -4.5,
-              0,
-              1
-            ],
-            "scale": [
-              1.25,
-              1.35,
-              1.25
-            ],
+            "position": [-4.5, 0, 1],
+            "scale": [1.25, 1.35, 1.25],
             "color": "#6d9d58",
             "geometry": {
               "kind": "tree",
@@ -249,16 +193,8 @@
           {
             "id": "tree-1",
             "label": "Little tree",
-            "position": [
-              4,
-              0,
-              3
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ],
+            "position": [4, 0, 3],
+            "scale": [1, 1, 1],
             "color": "#8fb866",
             "geometry": {
               "kind": "tree",
@@ -272,16 +208,8 @@
           {
             "id": "pond",
             "label": "Quiet pond",
-            "position": [
-              -3,
-              0.04,
-              -3
-            ],
-            "scale": [
-              1.6,
-              1,
-              1.25
-            ],
+            "position": [-3, 0.04, -3],
+            "scale": [1.6, 1, 1.25],
             "color": "#7bced0",
             "geometry": {
               "kind": "pond",
@@ -327,17 +255,9 @@
             {
               "id": "tree-1",
               "label": "Little tree",
-              "position": [
-                4,
-                0,
-                3
-              ],
+              "position": [4, 0, 3],
               "color": "#8fb866",
-              "scale": [
-                1,
-                1,
-                1
-              ],
+              "scale": [1, 1, 1],
               "geometry": {
                 "kind": "tree",
                 "detail": "refined"
@@ -364,16 +284,8 @@
             {
               "id": "tree-0",
               "label": "Friendly tree",
-              "position": [
-                -4.5,
-                0,
-                1
-              ],
-              "scale": [
-                1.25,
-                1.35,
-                1.25
-              ],
+              "position": [-4.5, 0, 1],
+              "scale": [1.25, 1.35, 1.25],
               "color": "#6d9d58",
               "geometry": {
                 "kind": "tree",
@@ -387,16 +299,8 @@
             {
               "id": "tree-1",
               "label": "Little tree",
-              "position": [
-                4,
-                0,
-                3
-              ],
-              "scale": [
-                1,
-                1,
-                1
-              ],
+              "position": [4, 0, 3],
+              "scale": [1, 1, 1],
               "color": "#8fb866",
               "geometry": {
                 "kind": "tree",
@@ -410,16 +314,8 @@
             {
               "id": "pond",
               "label": "Quiet pond",
-              "position": [
-                -3,
-                0.04,
-                -3
-              ],
-              "scale": [
-                1.6,
-                1,
-                1.25
-              ],
+              "position": [-3, 0.04, -3],
+              "scale": [1.6, 1, 1.25],
               "color": "#7bced0",
               "geometry": {
                 "kind": "pond",
@@ -458,16 +354,8 @@
               {
                 "id": "tree-0",
                 "label": "Friendly tree",
-                "position": [
-                  -4.5,
-                  0,
-                  1
-                ],
-                "scale": [
-                  1.25,
-                  1.35,
-                  1.25
-                ],
+                "position": [-4.5, 0, 1],
+                "scale": [1.25, 1.35, 1.25],
                 "color": "#6d9d58",
                 "geometry": {
                   "kind": "tree",
@@ -506,16 +394,8 @@
           {
             "id": "tree-0",
             "label": "Friendly tree",
-            "position": [
-              -4.5,
-              0,
-              1
-            ],
-            "scale": [
-              1.25,
-              1.35,
-              1.25
-            ],
+            "position": [-4.5, 0, 1],
+            "scale": [1.25, 1.35, 1.25],
             "color": "#6d9d58",
             "geometry": {
               "kind": "tree",
@@ -529,16 +409,8 @@
           {
             "id": "tree-1",
             "label": "Little tree",
-            "position": [
-              4,
-              0,
-              3
-            ],
-            "scale": [
-              1,
-              1,
-              1
-            ],
+            "position": [4, 0, 3],
+            "scale": [1, 1, 1],
             "color": "#8fb866",
             "geometry": {
               "kind": "tree",
@@ -552,16 +424,8 @@
           {
             "id": "pond",
             "label": "Quiet pond",
-            "position": [
-              -3,
-              0.04,
-              -3
-            ],
-            "scale": [
-              1.6,
-              1,
-              1.25
-            ],
+            "position": [-3, 0.04, -3],
+            "scale": [1.6, 1, 1.25],
             "color": "#7bced0",
             "geometry": {
               "kind": "pond",
@@ -600,16 +464,8 @@
             {
               "id": "tree-0",
               "label": "Friendly tree",
-              "position": [
-                -4.5,
-                0,
-                1
-              ],
-              "scale": [
-                1.25,
-                1.35,
-                1.25
-              ],
+              "position": [-4.5, 0, 1],
+              "scale": [1.25, 1.35, 1.25],
               "color": "#6d9d58",
               "geometry": {
                 "kind": "tree",
