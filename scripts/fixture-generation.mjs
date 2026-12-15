@@ -3,6 +3,8 @@ import { createServer } from "node:http";
 import { build } from "esbuild";
 let transport;
 const FIXTURES = new Set(["legacy", "modern", "late-rejection", "stream-cut"]);
+/** Caller streams from `options.stream`, addressed by registration index. */
+const callerStreams = [];
 /**
  * Route /api/generate to a deterministic local stream.
  *
@@ -16,11 +18,24 @@ const FIXTURES = new Set(["legacy", "modern", "late-rejection", "stream-cut"]);
  *   record, a scene_command_skips summary and a neutral commit; others get
  *   the legacy all-or-nothing error record;
  * - "stream-cut": ten ready objects, then the connection drops.
+ *
+ * `options.stream` replaces both with a caller's own world, for checks that
+ * need a purpose-built course: `{ create, edits, hold }`. The first build
+ * streams the `create` commands; the n-th follow-up edit streams `edits[n]`
+ * whatever its prompt. When `hold` (a promise) is given, the first build
+ * waits for it before its last command, so a check can run while that
+ * generation is still open.
  */
 export async function installFixtureGeneration(context, options = {}) {
-  const fixture =
-    options.fixture ?? process.env.ORBSIE_FIXTURE_VARIANT ?? "legacy";
-  if (!FIXTURES.has(fixture))
+  const stream = options.stream;
+  if (stream && options.fixture !== undefined)
+    throw new Error("Pass either a generation fixture or a stream, not both.");
+  if (stream && !(Array.isArray(stream.create) && stream.create.length > 0))
+    throw new Error("A fixture stream needs its first-build commands.");
+  const fixture = stream
+    ? "stream"
+    : (options.fixture ?? process.env.ORBSIE_FIXTURE_VARIANT ?? "legacy");
+  if (!stream && !FIXTURES.has(fixture))
     throw new Error(`Unknown generation fixture "${fixture}".`);
   if (!transport) {
     const bundled = await build({
@@ -38,23 +53,37 @@ export async function installFixtureGeneration(context, options = {}) {
       let body = "";
       for await (const chunk of request) body += chunk;
       const { project, prompt, selected } = JSON.parse(body);
-      const variant =
-        new URL(request.url ?? "/", "http://fixture").searchParams.get(
-          "fixture",
-        ) ?? "legacy";
+      const params = new URL(request.url ?? "/", "http://fixture").searchParams;
+      const variant = params.get("fixture") ?? "legacy";
+      const caller =
+        variant === "stream" ? callerStreams[Number(params.get("id"))] : null;
+      const editing = project.entities.length > 0;
+      if (
+        variant === "stream" &&
+        (!caller || (editing && caller.editsServed >= caller.edits.length))
+      ) {
+        response.writeHead(409, { "Content-Type": "application/json" });
+        response.end(
+          JSON.stringify({ error: "Unexpected fixture generation request." }),
+        );
+        return;
+      }
       const features = String(request.headers["x-orbsie-stream-features"])
         .split(",")
         .map((feature) => feature.trim());
-      const editing = project.entities.length > 0;
       const garden = prompt.toLowerCase().includes("garden");
-      const commands = editing
-        ? fixtureEdit(project, prompt, selected)
-        : variant === "legacy"
-          ? fixtureCommands(garden)
-          : fixtureVariantCommands(
-              variant === "stream-cut" ? "late-rejection" : variant,
-              garden,
-            );
+      const commands = caller
+        ? editing
+          ? caller.edits[caller.editsServed++]
+          : caller.create
+        : editing
+          ? fixtureEdit(project, prompt, selected)
+          : variant === "legacy"
+            ? fixtureCommands(garden)
+            : fixtureVariantCommands(
+                variant === "stream-cut" ? "late-rejection" : variant,
+                garden,
+              );
       response.writeHead(200, {
         "Content-Type": "application/x-ndjson",
         "Cache-Control": "no-store",
@@ -66,6 +95,10 @@ export async function installFixtureGeneration(context, options = {}) {
         await new Promise((resolve) =>
           setTimeout(resolve, command.type === "reserve_entity" ? 170 : 240),
         );
+        if (caller?.hold && !editing && command === commands.at(-1)) {
+          await caller.hold;
+          if (response.destroyed) break;
+        }
         operation += 1;
         if (!editing && command.type === "set_game") {
           if (variant === "stream-cut") {
@@ -139,12 +172,22 @@ export async function installFixtureGeneration(context, options = {}) {
   await context.route("**/api/trial", (route) =>
     route.fulfill({ json: { enabled: true, remaining: 3, limit: 3 } }),
   );
+  const streamId = stream
+    ? callerStreams.push({
+        create: stream.create,
+        edits: stream.edits ?? [],
+        hold: stream.hold,
+        editsServed: 0,
+      }) - 1
+    : null;
   await context.route("**/api/generate", (route) =>
     route.continue({
       url:
         fixture === "legacy"
           ? transport
-          : `${transport}?fixture=${encodeURIComponent(fixture)}`,
+          : stream
+            ? `${transport}?fixture=stream&id=${streamId}`
+            : `${transport}?fixture=${encodeURIComponent(fixture)}`,
     }),
   );
 }
