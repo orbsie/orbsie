@@ -285,6 +285,46 @@ describe("tight content framing", () => {
       }
   });
 
+  it("lets a small inspected model fill the view without the minimum size", () => {
+    // A 1.2 m model, as in an object inspection, at the 4 m closest zoom.
+    const model = box([-0.4, 0, -0.3], [0.4, 1.2, 0.3]);
+    for (const view of LAYOUTS) {
+      const start = createWorldNavigationState({ heading: 0.7 });
+      const command = {
+        type: "frame_content" as const,
+        committedEntityBounds: [model],
+        viewportAspect: view.viewportAspect,
+        verticalFovRadians,
+        frameViewport: view.frameViewport,
+      };
+      const inspected = applyWorldNavigationCommand(start, {
+        ...command,
+        minimumFramedSize: 0,
+      });
+      const inWorld = applyWorldNavigationCommand(start, command);
+      expect(inspected.distance).toBeGreaterThanOrEqual(
+        WORLD_NAVIGATION_LIMITS.minDistance,
+      );
+      expect(inspected.distance).toBeLessThan(inWorld.distance);
+      const projected = projectedRect(inspected, [model], view.viewportAspect);
+      const rect = view.frameViewport;
+      expect((projected.left + projected.right) / 2).toBeCloseTo(
+        (rect.left + rect.right) / 2,
+        6,
+      );
+    }
+    for (const minimumFramedSize of [-1, Number.NaN, Infinity])
+      expect(() =>
+        applyWorldNavigationCommand(createWorldNavigationState(), {
+          type: "frame_content",
+          committedEntityBounds: [model],
+          viewportAspect: 1.6,
+          verticalFovRadians,
+          minimumFramedSize,
+        }),
+      ).toThrow(RangeError);
+  });
+
   it("frames the union of entity boxes, not their bounding box", () => {
     // Two objects at opposite corners of a plot: the empty corners of their
     // common bounding box need not be in view.

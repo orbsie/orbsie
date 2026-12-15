@@ -7055,6 +7055,10 @@ function World({
             : (bounds ?? committedWorldNavigationBounds(currentScene)),
           verticalFovRadians: (43 * Math.PI) / 180,
           ...viewport,
+          // A model under inspection fills the view however small it is.
+          ...(usesObjectInspection(currentScene)
+            ? { minimumFramedSize: 0 }
+            : {}),
         },
         { userInitiated, framesSelection: Boolean(selectedId) },
       );

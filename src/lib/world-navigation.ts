@@ -76,6 +76,12 @@ export type WorldNavigationCommand =
       verticalFovRadians: number;
       frameViewport?: WorldNavigationFrameViewport;
       minimumDistance?: number;
+      /**
+       * Content smaller than a cube this many world units across is framed
+       * as that cube. Defaults to WORLD_NAVIGATION_MIN_FRAMED_SIZE; 0 lets
+       * a small model under inspection fill the view.
+       */
+      minimumFramedSize?: number;
     }>;
 
 export const WORLD_NAVIGATION_LIMITS = Object.freeze({
@@ -461,7 +467,7 @@ const FRAME_NEAR_CLEARANCE = 1;
  * Fit the projected corners of every entity box into the frame viewport,
  * less WORLD_NAVIGATION_FRAME_MARGIN on each side, at the current heading
  * and elevation. The camera comes as close as the limiting image direction
- * allows (never closer than WORLD_NAVIGATION_MIN_FRAMED_SIZE content would),
+ * allows (never closer than content of the minimum framed size would),
  * the projected content is centered in the frame viewport in both
  * directions, and the target lies on the view axis at the depth of the
  * content's center.
@@ -474,6 +480,7 @@ function frameContent(
   elevation: number,
   { left, right, bottom, top } = FULL_FRAME_VIEWPORT,
   minimumDistance: number = WORLD_NAVIGATION_LIMITS.minDistance,
+  minimumFramedSize: number = WORLD_NAVIGATION_MIN_FRAMED_SIZE,
 ): Pick<WorldNavigationState, "target" | "distance"> {
   if (!Number.isFinite(viewportAspect) || viewportAspect <= 0)
     throw new RangeError("Viewport aspect must be finite and positive.");
@@ -496,6 +503,10 @@ function frameContent(
   )
     throw new RangeError(
       "Frame viewport must be a usable rectangle in the canvas.",
+    );
+  if (!Number.isFinite(minimumFramedSize) || minimumFramedSize < 0)
+    throw new RangeError(
+      "Minimum framed size must be finite and non-negative.",
     );
   const boxes = Array.isArray(entityBounds)
     ? entityBounds.flatMap((candidate) => {
@@ -532,7 +543,7 @@ function frameContent(
       fittedCameraDepth(y, z, bottom + marginY, top - marginY, verticalTangent),
     );
   const content = framePoints(boxes, axes);
-  const half = WORLD_NAVIGATION_MIN_FRAMED_SIZE / 2;
+  const half = minimumFramedSize / 2;
   const smallest = framePoints(
     [
       {
@@ -983,6 +994,7 @@ export function applyWorldNavigationCommand(
           current.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
           command.frameViewport,
           command.minimumDistance,
+          command.minimumFramedSize,
         ),
       };
   }
