@@ -131,7 +131,12 @@ import {
   shortlistSurfaceMaterials,
   surfaceWords,
 } from "../surface-materials";
-import { completeGenerationSurfaces } from "./complete-generation-surfaces";
+import { runDeterministicCompletions } from "./deterministic-completion";
+import { DETAIL_GENERATORS_MODEL_FACING } from "../detail-generators/flags";
+import {
+  DetailSpecError,
+  expandDetailCommand,
+} from "../detail-generators/expand";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import { isOpenAIModel, OPENAI_DEFAULT_MODEL } from "../openai-model-catalog";
 import {
@@ -2302,6 +2307,42 @@ export async function generateCommands({
           input = decodeProviderStrictCommand(input);
           activeCommandInput = input;
         }
+        const detailRecord = objectRecord(input);
+        if (
+          DETAIL_GENERATORS_MODEL_FACING &&
+          !compiledAssembly &&
+          browserModeling &&
+          detailRecord?.type === "set_geometry" &&
+          objectRecord(detailRecord.geometry)?.kind === "detail"
+        ) {
+          // A detail generator spec expands on the server into a generated
+          // recipe (plus up to two named surfaces), streamed as compiled
+          // commands through the same validation as everything else.
+          let detailCommands: ModelCommand[];
+          try {
+            detailCommands = expandDetailCommand(detailRecord, {
+              surfaceSlotEditing,
+            });
+          } catch (error) {
+            capturePrivateGenerationRejection({
+              subreason: "detail-generator",
+              text: line,
+              error,
+            });
+            throw new SceneProtocolError(finishReason, {
+              message:
+                error instanceof DetailSpecError
+                  ? error.message
+                  : "The detail object could not be built.",
+              protocolSubreason: "command-apply-rejected",
+            });
+          }
+          count -= 1;
+          expansionStartSequence = cursor.sequence;
+          for (const command of detailCommands)
+            await emit(JSON.stringify(command), true);
+          return;
+        }
         let parsed: ModelCommand;
         try {
           parsed = parseModelCommandForProcessing(
@@ -3556,28 +3597,27 @@ export async function generateCommands({
             message: "Here’s the world so far.",
           };
         }
-        if (deepSeekCorePass) {
-          const surfaces = completeGenerationSurfaces({
-            baseline: project,
-            draft: working,
-            prompt,
-            selected,
-            scopedToSelected: editScope.kind === "selected",
-            surfaceSlotEditing,
-            uniformProcedural,
-            explicitSurfaces,
-            gridLayouts,
-            availableCommands: MAX_SCENE_RECORDS - count,
-          });
-          for (const command of surfaces) {
+        runDeterministicCompletions({
+          deepSeekCorePass,
+          browserModeling,
+          baseline: project,
+          draft: () => working,
+          prompt,
+          selected,
+          scopedToSelected: editScope.kind === "selected",
+          surfaceSlotEditing,
+          uniformProcedural,
+          explicitSurfaces,
+          gridLayouts,
+          availableCommands: () => MAX_SCENE_RECORDS - count,
+          apply(command) {
             countSceneRecord(false);
             commandTypeUnderValidation = command.type;
             activeCommandInput = command;
             applyAndEnqueue(command);
-          }
-          if (surfaces.length)
-            observation?.phase("automatic-surface-completion");
-        }
+          },
+          phase: (name) => observation?.phase(name),
+        });
         commandTypeUnderValidation = commit.type;
         activeCommandInput = commit;
         applyAndEnqueue(commit, true);

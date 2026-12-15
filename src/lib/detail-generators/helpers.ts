@@ -116,6 +116,19 @@ export class DetailRecipeBuilder {
     throw new DetailCapError(this.generator, message);
   }
 
+  /** Validate a recipe; a cap or graph violation is a generator bug. */
+  private parseRecipe(input: unknown) {
+    const parsed = browserModelRecipeSchema.safeParse(input);
+    if (!parsed.success)
+      this.fail(
+        `invalid recipe: ${parsed.error.issues
+          .slice(0, 2)
+          .map(({ message }) => message)
+          .join("; ")}`,
+      );
+    return parsed.data;
+  }
+
   /** A fresh, readable node id built from a prefix. */
   id(prefix: string) {
     let candidate = prefix;
@@ -419,7 +432,7 @@ export class DetailRecipeBuilder {
     let fitScale: DetailVec3;
     let bounds: { min: DetailVec3; max: DetailVec3 };
     for (;;) {
-      const draft = browserModelRecipeSchema.parse({
+      const draft = this.parseRecipe({
         version: 1,
         revision: 0,
         output: root,
@@ -469,7 +482,7 @@ export class DetailRecipeBuilder {
       rotation: [0, 0, 0],
       scale: fitScale,
     });
-    const recipe = browserModelRecipeSchema.parse({
+    const recipe = this.parseRecipe({
       version: 1,
       revision: 0,
       output,
