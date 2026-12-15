@@ -17,6 +17,12 @@ const errors = [],
 page.on("pageerror", (e) => errors.push(e.message));
 page.on("request", (r) => requests.push(r.url()));
 await page.goto(origin);
+// A shared game opens on its title card; Play starts it.
+const startCard = page.locator("[data-play-card=start]");
+await expect(startCard).toBeVisible({ timeout: 30_000 });
+await expect(page.locator(".gameplay-region[data-playing]")).toHaveCount(0);
+await startCard.getByRole("button", { name: "Play", exact: true }).click();
+await expect(startCard).toHaveCount(0);
 await page.waitForTimeout(6000);
 await expect(page.getByRole("button", { name: "Restart" })).toBeVisible();
 await expect(page.locator(".score")).toContainText("/ 5");

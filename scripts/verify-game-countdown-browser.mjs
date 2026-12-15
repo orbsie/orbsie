@@ -178,10 +178,7 @@ async function verifyPlay(page, renderer, editor) {
   await expect(timeoutReason).toHaveCount(0);
   assert.equal(await currentStatus(), "won");
 
-  const restart = page.getByRole("button", {
-    name: editor ? "One more adventure" : "Play again",
-    exact: true,
-  });
+  const restart = page.getByRole("button", { name: "Play again", exact: true });
   await restart.click();
   await expect.poll(currentStatus).toBe("playing");
   await expect.poll(async () => (await read())?.gameScore).toBe(0);
@@ -288,7 +285,13 @@ try {
     return route.abort();
   });
   const page = await context.newPage();
+  // A shared game waits on its title card until the visitor presses Play.
   await page.goto(offline);
+  const startCard = page.locator("[data-play-card=start]");
+  await expect(startCard).toBeVisible({ timeout: 20_000 });
+  await page.waitForTimeout(1500);
+  await expect(page.locator(".gameplay-region[data-playing]")).toHaveCount(0);
+  await startCard.getByRole("button", { name: "Play", exact: true }).click();
   await expect(page.locator("main[data-ready=true]")).toBeVisible({
     timeout: 20_000,
   });

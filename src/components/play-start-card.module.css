@@ -1,0 +1,203 @@
+/* The world stays visible behind a soft veil; the card holds the only action. */
+.scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 9;
+  display: grid;
+  place-items: center;
+  padding: max(16px, env(safe-area-inset-top, 0px))
+    max(16px, env(safe-area-inset-right, 0px))
+    max(16px, env(safe-area-inset-bottom, 0px))
+    max(16px, env(safe-area-inset-left, 0px));
+  background: radial-gradient(
+    ellipse at 50% 46%,
+    #fffdf02e 0%,
+    #17302738 62%,
+    #17302766 100%
+  );
+  animation: play-card-veil 220ms ease-out both;
+}
+
+.card {
+  width: min(380px, 100%);
+  max-height: 100%;
+  overflow-y: auto;
+  padding: 26px 26px 22px;
+  border: 1px solid #ffffffd9;
+  border-radius: 24px;
+  background: #fffff4;
+  box-shadow:
+    0 24px 60px #1d3a2f33,
+    0 2px 0 #ffffff inset;
+  color: #254f46;
+  text-align: center;
+  overflow-wrap: anywhere;
+  animation: play-card-in 260ms cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+.eyebrow {
+  margin: 0 0 6px;
+  color: #5d8a63;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.title {
+  margin: 0;
+  font-family: "Manrope", "DM Sans", system-ui, sans-serif;
+  font-size: 26px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
+}
+
+.objective {
+  margin: 12px 0 0;
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.45;
+}
+
+.controls {
+  margin: 12px 0 0;
+  color: #4f6d62;
+  font-size: 12.5px;
+  line-height: 1.45;
+}
+
+.note {
+  margin: 8px 0 0;
+  color: #6b5a3d;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.actions {
+  display: grid;
+  gap: 8px;
+  margin-top: 20px;
+}
+
+.play,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 0 20px;
+  border-radius: 14px;
+  font: inherit;
+  font-size: 16px;
+  font-weight: 700;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.play {
+  border: 0;
+  background: #285d4d;
+  color: #fbfcf2;
+  box-shadow: 0 8px 22px #285d4d3d;
+}
+
+.play svg {
+  fill: currentColor;
+}
+
+.play:hover {
+  background: #38715c;
+}
+
+.secondary {
+  min-height: 44px;
+  border: 1px solid #cfdcc8;
+  background: #fffef7;
+  color: #254f46;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.play:focus-visible,
+.secondary:focus-visible {
+  outline: 3px solid #a184cc;
+  outline-offset: 3px;
+}
+
+/* Secondary actions on the play result card. */
+.resultActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.resultSecondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 0 14px;
+  border: 1px solid #d3dfcb;
+  border-radius: 11px;
+  background: #fffef7;
+  color: #254f46;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.resultSecondary:hover {
+  background: #f1f6e6;
+}
+
+/* Touch controls stay mounted (layout depends on them) but go away. */
+.hiddenControls {
+  visibility: hidden;
+}
+
+@keyframes play-card-veil {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes play-card-in {
+  from {
+    opacity: 0;
+    transform: translateY(10px) scale(0.98);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .scrim,
+  .card {
+    animation: none;
+  }
+}
+
+@media (max-height: 520px) {
+  .card {
+    padding: 16px 20px;
+  }
+
+  .title {
+    font-size: 21px;
+  }
+
+  .objective {
+    margin-top: 8px;
+    font-size: 14px;
+  }
+
+  .actions {
+    margin-top: 12px;
+  }
+
+  .play {
+    min-height: 46px;
+  }
+}

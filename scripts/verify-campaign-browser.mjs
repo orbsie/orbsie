@@ -326,6 +326,11 @@ async function connectAndCreate(page, fixture) {
     timeout,
   });
   await page.getByRole("button", { name: "Connections", exact: true }).click();
+  // Connections opens on the OpenAI API; the catalog is OpenRouter's.
+  await page
+    .getByRole("group", { name: "AI provider" })
+    .getByRole("button", { name: "OpenRouter", exact: true })
+    .click();
   await page.locator("details.advanced-models summary").click();
   await page.locator(`.model-catalog-row[data-model-id="${model}"]`).click();
   await page.getByLabel("API key", { exact: true }).fill(key);
@@ -533,6 +538,10 @@ async function openPlayer(page, layer, origin, reload = false) {
     await expect(page.locator("main[data-ready=true]")).toBeVisible({
       timeout,
     });
+    // A shared campaign opens on its title card, after a reload too.
+    const startCard = page.locator("[data-play-card=start]");
+    await button(startCard, "Play").click({ timeout });
+    await expect(startCard).toHaveCount(0);
   }
 }
 

@@ -5890,6 +5890,32 @@ async function focusGameplaySurface(page) {
 }
 
 /**
+ * A shared game opens on a title card; press its Play so the round starts.
+ * Players built before the card start on load and have nothing to press.
+ */
+async function startFromPlayCard(page) {
+  const play = page.locator(
+    '[data-play-card="start"] [data-play-card-action="play"]',
+  );
+  if (await play.isVisible()) await play.click();
+  await expect(page.locator("[data-play-card]")).toHaveCount(0);
+}
+
+/**
+ * The editor play HUD at the start of a round: the raw score is zero, shown
+ * either as a bare score or as progress toward the win rule's goal.
+ */
+async function expectPlayHudAtStart(page) {
+  const hud = page.locator(".game-hud");
+  await expect(hud).toBeVisible();
+  await expect(hud).toHaveAttribute("data-game-score", "0");
+  await expect(hud.locator("strong")).toHaveText(
+    /^\d+(?:\.\d+)?(?:\s*\/\s*\d+)?$/,
+  );
+  await expect(hud).toContainText(/Score|\/\s*\d+\s*\S/);
+}
+
+/**
  * Keep DOM and telemetry work inside the published player frame while using
  * the owning browser page's keyboard transport for real desktop input.
  */
@@ -6011,6 +6037,17 @@ async function createFlagshipGameplayInput(
       await cdp?.detach().catch(() => {});
     },
   };
+}
+
+/**
+ * The standalone score pill at the start of a round: "Score: 0", the legacy
+ * collectible count ("◆ 0 / 5", now with a noun), or progress toward a win
+ * rule's goal ("◆ 0 / 5 Crystals").
+ */
+function freshStandaloneScoreAtStart(targets) {
+  return new RegExp(
+    `^(?:Score: 0|◆\\s*0\\s*/\\s*(?:${targets.collectibles.length}(?:\\s+\\S.*)?|\\d+\\s+\\S.*))$`,
+  );
 }
 
 export async function runFreshFlagshipGameplay(
@@ -6214,11 +6251,10 @@ export async function runFreshFlagshipGameplay(
       await expect(page.locator("main[data-ready=true]")).toBeVisible({
         timeout: 30000,
       });
+      await startFromPlayCard(page);
       await expect(page.locator(".score")).toBeVisible({ timeout: 30000 });
       await expect(page.locator(".score")).toHaveText(
-        new RegExp(
-          `^(?:Score: 0|◆\\s*0\\s*/\\s*${targets.collectibles.length})$`,
-        ),
+        freshStandaloneScoreAtStart(targets),
       );
     } else {
       await expect(page.locator(".game-hud")).toBeVisible({ timeout: 30000 });
@@ -6643,9 +6679,7 @@ export async function runFreshFlagshipGameplay(
     const reset = await read({ allowLifecycleChange: true });
     if (standalone) {
       await expect(page.locator(".score")).toHaveText(
-        new RegExp(
-          `^(?:Score: 0|◆\\s*0\\s*/\\s*${targets.collectibles.length})$`,
-        ),
+        freshStandaloneScoreAtStart(targets),
       );
       await expect(page.locator(".win")).toHaveCount(0);
     }
@@ -7114,8 +7148,7 @@ async function runFlagshipStory(
       gameplay: goal7Gameplay,
     };
     await page.getByRole("button", { name: "Play", exact: true }).click();
-    await expect(page.locator(".game-hud")).toBeVisible();
-    await expect(page.locator(".game-hud strong")).toHaveText("0");
+    await expectPlayHudAtStart(page);
     report.flagshipStory.phases.goal7.hud = "game-score-starts-at-zero";
   }
   await page.screenshot({
@@ -7533,9 +7566,7 @@ async function runFlagshipResume(
     };
 
     await page.getByRole("button", { name: "Play", exact: true }).click();
-    await expect(page.locator(".game-hud")).toBeVisible();
-    await expect(page.locator(".game-hud strong")).toHaveText("0");
-    await expect(page.locator(".game-hud")).toContainText("Score");
+    await expectPlayHudAtStart(page);
     await page.screenshot({
       path: join(evidenceDir, "resume-goal-7.png"),
       fullPage: true,
@@ -7769,9 +7800,7 @@ async function runFlagshipResumeOffline(
     );
 
     await page.getByRole("button", { name: "Play", exact: true }).click();
-    await expect(page.locator(".game-hud")).toBeVisible();
-    await expect(page.locator(".game-hud strong")).toHaveText("0");
-    await expect(page.locator(".game-hud")).toContainText("Score");
+    await expectPlayHudAtStart(page);
     report.flagshipResume.goal = {
       ...goalCheck,
       hud: "game-score-starts-at-zero",
@@ -8239,7 +8268,10 @@ export async function verifyStandalone(
       )
         unexpected.push(path);
     });
-    await page.goto(`${served.origin}/`, { waitUntil: "networkidle" });
+    // ?autoplay=1 skips the title card that a shared game shows visitors.
+    await page.goto(`${served.origin}/?autoplay=1`, {
+      waitUntil: "networkidle",
+    });
     await expect(page.locator("canvas")).toBeVisible({ timeout: 30000 });
     await expect(page.locator(".score")).toBeVisible({ timeout: 30000 });
     await expect(page.locator(".message")).toHaveCount(0, {
@@ -8290,7 +8322,9 @@ export async function verifyStandalone(
       await expect(page.locator(".score")).toHaveText("Score: 0");
       standaloneReport.inputGame.restartResetsScore = true;
       await page.keyboard.press("a", { delay: 100 });
-      await expect(page.locator(".win")).toContainText("Try another adventure");
+      await expect(page.locator(".win")).toContainText(
+        /So close! Try again\?|Try another adventure/,
+      );
       standaloneReport.inputGame.leftLoses = true;
       await page.screenshot({
         path: join(evidenceDir, "standalone-input-loss.png"),

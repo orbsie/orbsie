@@ -315,6 +315,11 @@ async function proveOffline(files) {
     await expect(player.locator("main[data-ready=true]")).toBeVisible({
       timeout: 25000,
     });
+    // A shared game opens on its title card; Play starts it.
+    await player
+      .locator("[data-play-card=start]")
+      .getByRole("button", { name: "Play", exact: true })
+      .click();
     await expect(player.locator(".score")).toHaveText("Score: 0");
     await player.keyboard.press("Space", { delay: 80 });
     await expect(

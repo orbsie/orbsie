@@ -106,7 +106,12 @@ import {
   useOrb,
 } from "@/lib/store";
 import { editSuggestions } from "@/lib/selection-suggestions";
-import { collectibleNoun, playerSpaceControl } from "@/lib/player-controls";
+import {
+  collectibleNoun,
+  playerControlsHelp,
+  playerSpaceControl,
+} from "@/lib/player-controls";
+import { usesObjectInspection } from "@/lib/world-navigation";
 import { TouchControls, type TouchMovementLabels } from "./touch-controls";
 import {
   activeCampaignEditView,
@@ -121,9 +126,24 @@ import {
   type CampaignFollowUpScope,
 } from "@/lib/campaign-authoring-plan";
 import { campaignResumePrefix } from "@/lib/campaign-resume";
-import { createGameCountdownHud } from "@/lib/game-countdown-hud";
+import {
+  createPlayHud,
+  derivedObjective,
+  type PlayHud,
+} from "@/lib/game-progress";
 import { AuthoringWaitTime } from "./authoring-wait-time";
 import { CampaignObjectives } from "./campaign-objectives";
+import {
+  EditorGameHud,
+  PlayResultDetail,
+  PortalHint,
+} from "./game-progress-hud";
+import {
+  autoplayRequested,
+  PlayStartCard,
+  resultCardStyles,
+  type PlayCardMode,
+} from "./play-start-card";
 import {
   GameCountdownHud,
   GameCountdownLossReason,
@@ -253,6 +273,15 @@ const EDITOR_TOUCH_LABELS: TouchMovementLabels = {
   down: "Move s",
   right: "Move d",
 };
+/** How long a fresh Play shows the objectives before folding them away. */
+const OBJECTIVES_OPEN_MS = 4000;
+function isTypingTarget(target: EventTarget | null) {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable ||
+      ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName))
+  );
+}
 const OAUTH_DRAFT_KEY = "orbsie-openrouter-draft";
 const OAUTH_PENDING_KEY = "orbsie-openrouter-oauth";
 const OAUTH_STORAGE_MESSAGE =
@@ -972,6 +1001,26 @@ function ShellWorld({
 }
 const noCameraControls = createElementSlot<HTMLDivElement>();
 
+/**
+ * Leave editor Play for Edit. A finished round's result closes with it, so
+ * its card does not stay over Edit; campaigns clear theirs in the store.
+ */
+function leavePlayForEdit(hud: PlayHud) {
+  const state = useOrb.getState();
+  const finished = (state.won || state.lost) && !state.campaignPlayback;
+  if (finished) hud.update();
+  state.set({
+    playing: false,
+    ...(finished && {
+      score: [],
+      gameScore: 0,
+      won: false,
+      lost: false,
+      reset: state.reset + 1,
+    }),
+  });
+}
+
 export default function Orbsie() {
   // Streamed scene operations re-render the world and the sections that show
   // them, not this shell. Read anything else from the store when it is used.
@@ -979,7 +1028,7 @@ export default function Orbsie() {
   useEffect(() => {
     readGenerationDiagnostics();
   }, []);
-  const [countdownHud] = useState(createGameCountdownHud);
+  const [countdownHud] = useState(createPlayHud);
   const [cameraControlsSlot] = useState(createElementSlot<HTMLDivElement>);
   // Play HUD values; they are shown only while playing or after a result.
   const playProject = useOrb((state) =>
@@ -1019,6 +1068,8 @@ export default function Orbsie() {
     campaignComplete ||
     s.lost ||
     (s.won && !campaignProgress);
+  // A finished round's card replaces the controls; campaigns keep theirs.
+  const playControlsHidden = playResultOpen && !campaignProgress;
   const playResultAction = useRef<HTMLButtonElement>(null);
   // Move focus to the result's primary action unless someone is typing.
   useEffect(() => {
@@ -2783,6 +2834,56 @@ export default function Orbsie() {
     current.set({ selected: id, playing: false });
   };
   const [publicView, setPublicView] = useState(false);
+  // Play links open on a title card and pause on Escape.
+  const [playCard, setPlayCard] = useState<PlayCardMode | null>(null);
+  // Escape leaves Play for Edit; a play link pauses instead.
+  useEffect(() => {
+    const leavePlay = (event: globalThis.KeyboardEvent) => {
+      if (event.key !== "Escape" || event.defaultPrevented || event.repeat)
+        return;
+      const state = useOrb.getState();
+      if (
+        !state.playing ||
+        state.phase !== "editing" ||
+        isTypingTarget(event.target) ||
+        document.querySelector("dialog[open], [aria-modal='true']")
+      )
+        return;
+      if (publicView) {
+        if (
+          state.won ||
+          state.lost ||
+          usesObjectInspection(renderedProject(state))
+        )
+          return;
+        event.preventDefault();
+        state.set({ playing: false });
+        setPlayCard("paused");
+        return;
+      }
+      event.preventDefault();
+      leavePlayForEdit(countdownHud);
+      setSheet(true);
+    };
+    window.addEventListener("keydown", leavePlay);
+    return () => window.removeEventListener("keydown", leavePlay);
+  }, [publicView, countdownHud]);
+  const [coarsePointer] = useState(
+    () =>
+      typeof window !== "undefined" &&
+      Boolean(window.matchMedia?.("(any-pointer: coarse)").matches),
+  );
+  const playCardObjective = useOrb((state) => {
+    if (!publicView || !playCard) return undefined;
+    const project = renderedProject(state);
+    return project.game?.instructions ?? derivedObjective(project);
+  });
+  const playCardControls = useOrb((state) =>
+    publicView && playCard
+      ? playerControlsHelp(renderedProject(state), coarsePointer)
+      : "",
+  );
+  const playCardCampaign = useOrb((state) => Boolean(state.project.campaign));
   // Read-only play cannot build the missing level, so it ends the campaign.
   const campaignEndsEarly = Boolean(
     intermission &&
@@ -3697,7 +3798,11 @@ export default function Orbsie() {
             throw Error("The play link does not match this session.");
           const opened = await s.load(project, true, sessionStillCurrent);
           if (!opened || sessionRequest.signal.aborted) return;
-          s.set({ readOnly: true });
+          // Nothing runs, countdowns included, until the visitor presses Play.
+          const titleCard =
+            !autoplayRequested() && !usesObjectInspection(project);
+          s.set({ readOnly: true, ...(titleCard && { playing: false }) });
+          setPlayCard(titleCard ? "start" : null);
           setPublicView(true);
         } catch {
           if (sessionStillCurrent())
@@ -5354,6 +5459,33 @@ export default function Orbsie() {
     });
     focusGameplayRegion();
   };
+  /** Leave a finished round for Edit, with the composer ready to type. */
+  const changeSomething = () => {
+    countdownHud.update();
+    s.set({
+      playing: false,
+      score: [],
+      gameScore: 0,
+      won: false,
+      lost: false,
+      reset: s.reset + 1,
+    });
+    setSheet(true);
+    // The composer is enabled once the sheet renders for Edit.
+    window.requestAnimationFrame(() =>
+      document.getElementById("prompt")?.focus({ preventScroll: true }),
+    );
+  };
+  const startPublicPlay = () => {
+    setPlayCard(null);
+    campaign.play();
+    focusGameplayRegion();
+  };
+  const restartPublicPlay = () => {
+    setPlayCard(null);
+    campaign.play();
+    reset();
+  };
   const continueCampaign = () => {
     if (!campaign.continueLevel()) return;
     countdownHud.update();
@@ -6154,7 +6286,7 @@ export default function Orbsie() {
             <button
               className={!s.playing ? "active" : ""}
               onClick={() => {
-                s.set({ playing: false });
+                leavePlayForEdit(countdownHud);
                 setSheet(true);
               }}
             >
@@ -6981,6 +7113,8 @@ export default function Orbsie() {
                     editor
                     advisory={graphicsAdvisory && graphicsHelpVisible}
                     chatOpen={sheet}
+                    initiallyOpen
+                    autoCollapseMs={OBJECTIVES_OPEN_MS}
                   />
                 )}
                 {campaignProgress && !intermission && (
@@ -6996,37 +7130,24 @@ export default function Orbsie() {
                     {campaignProgress.label}
                   </span>
                 )}
-                <div className="game-hud">
-                  {playProject?.game || total ? (
-                    <>
-                      <span className="crystal-symbol">◆</span>
-                      <strong>
-                        {playProject?.game ? (
-                          s.gameScore
-                        ) : (
-                          <>
-                            {collected} <span>/ {total}</span>
-                          </>
-                        )}
-                      </strong>
-                      <span>
-                        {playProject?.game
-                          ? "Score"
-                          : `${collectible.many.charAt(0).toLocaleUpperCase()}${collectible.many.slice(1)} collected`}
-                      </span>
-                    </>
-                  ) : (
-                    // Nothing to count: explore freely without a 0 / 0 goal.
-                    <span className="game-hud-explore">Explore freely</span>
-                  )}
-                  <button
-                    className="icon-button"
-                    aria-label="Restart game"
-                    onClick={reset}
+                {playProject && (
+                  <EditorGameHud
+                    hud={countdownHud}
+                    project={playProject}
+                    gameScore={s.gameScore}
+                    collected={collected}
+                    total={total}
+                    noun={collectible.many}
                   >
-                    <RotateCcw size={16} />
-                  </button>
-                </div>
+                    <button
+                      className="icon-button"
+                      aria-label="Restart game"
+                      onClick={reset}
+                    >
+                      <RotateCcw size={16} />
+                    </button>
+                  </EditorGameHud>
+                )}
                 <GameCountdownHud store={countdownHud} />
                 {campaignProgress?.status === "replay" && nextLevel?.ready && (
                   <button
@@ -7040,24 +7161,28 @@ export default function Orbsie() {
                   <CampaignBuildProgress {...campaignBuild} inHud />
                 )}
               </div>
-              <div className="keyboard-hint">
-                <kbd>W</kbd>
-                <kbd>A</kbd>
-                <kbd>S</kbd>
-                <kbd>D</kbd>{" "}
-                {playProject?.game?.controller?.type === "grid"
-                  ? "Step"
-                  : "Move"}
-                {spaceControl && (
-                  <>
-                    {" "}
-                    <span>·</span>
-                    <kbd>space</kbd> {spaceControl}
-                  </>
-                )}
-              </div>
+              <PortalHint placement="editor" />
+              {!playControlsHidden && (
+                <div className="keyboard-hint">
+                  <kbd>W</kbd>
+                  <kbd>A</kbd>
+                  <kbd>S</kbd>
+                  <kbd>D</kbd>{" "}
+                  {playProject?.game?.controller?.type === "grid"
+                    ? "Step"
+                    : "Move"}
+                  {spaceControl && (
+                    <>
+                      {" "}
+                      <span>·</span>
+                      <kbd>space</kbd> {spaceControl}
+                    </>
+                  )}
+                </div>
+              )}
               <TouchControls
-                className="touch-controls"
+                // Mounted throughout play: phone layouts key off it.
+                className={`touch-controls${playControlsHidden ? ` ${resultCardStyles.hiddenControls}` : ""}`}
                 controller={
                   playProject?.game?.controller?.type === "grid"
                     ? "dpad"
@@ -7067,6 +7192,21 @@ export default function Orbsie() {
                 labels={EDITOR_TOUCH_LABELS}
               />
             </>
+          )}
+          {publicView && playCard && (
+            <PlayStartCard
+              mode={playCard}
+              title={s.projectTitle}
+              objective={playCardObjective}
+              controls={playCardControls}
+              note={
+                playCard === "paused" && playCardCampaign
+                  ? "Resuming starts this level again from its last checkpoint."
+                  : undefined
+              }
+              onPlay={startPublicPlay}
+              onRestart={restartPublicPlay}
+            />
           )}
           {playResultOpen && (
             <div
@@ -7086,7 +7226,7 @@ export default function Orbsie() {
                       : s.lost
                         ? lossCountdownName
                           ? "Out of time — try again?"
-                          : "Try another adventure"
+                          : "So close! Try again?"
                         : "Adventure complete"}
               </h2>
               {s.lost && (
@@ -7095,11 +7235,22 @@ export default function Orbsie() {
                   program={playProject?.game}
                 />
               )}
-              <p id="play-result-detail">
-                {playProject?.game
-                  ? `Final score: ${s.gameScore}`
-                  : `You found every ${collectible.one} and made it home.`}
-              </p>
+              {campaignProgress || !playProject ? (
+                <p id="play-result-detail">
+                  {playProject?.game || campaignProgress
+                    ? `Final score: ${s.gameScore}`
+                    : `You found every ${collectible.one} and made it home.`}
+                </p>
+              ) : (
+                <PlayResultDetail
+                  id="play-result-detail"
+                  hud={countdownHud}
+                  project={playProject}
+                  gameScore={s.gameScore}
+                  won={s.won}
+                  legacy={`You found every ${collectible.one} and made it home.`}
+                />
+              )}
               {intermission && campaignBuild && (
                 <CampaignBuildProgress
                   {...campaignBuild}
@@ -7146,8 +7297,38 @@ export default function Orbsie() {
                       ? "Play campaign again"
                       : campaignProgress
                         ? "Restart level"
-                        : "One more adventure"}
+                        : "Play again"}
                 </button>
+              )}
+              {!campaignProgress && (
+                <div className={resultCardStyles.actions}>
+                  {publicView ? (
+                    <a className={resultCardStyles.secondary} href="/">
+                      Make your own <ArrowUpRight size={14} />
+                    </a>
+                  ) : (
+                    <>
+                      <button
+                        type="button"
+                        className={resultCardStyles.secondary}
+                        onKeyDown={ignoreHeldKey}
+                        onClick={changeSomething}
+                      >
+                        <MousePointer2 size={14} />
+                        Change something
+                      </button>
+                      <button
+                        type="button"
+                        className={resultCardStyles.secondary}
+                        onKeyDown={ignoreHeldKey}
+                        onClick={() => setModal("share")}
+                      >
+                        <ArrowUpRight size={14} />
+                        Share
+                      </button>
+                    </>
+                  )}
+                </div>
               )}
             </div>
           )}
