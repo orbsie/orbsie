@@ -80,6 +80,15 @@ async function newContext(
     if (url.pathname === "/api/trial") {
       trialRequestCount += 1;
       trialStarted.resolve();
+      // A known empty allowance makes submit wait for a fresh check; an
+      // unknown or available one starts the build without waiting.
+      if (holdTrial && trialRequestCount === 1) {
+        await route.fulfill({
+          json: { enabled: true, remaining: 0, limit: 2 },
+        });
+        trialResponseCount += 1;
+        return;
+      }
       if (holdTrial) await trialRelease.promise;
       await route.fulfill({ json: { enabled: true, remaining: 2, limit: 2 } });
       trialResponseCount += 1;
@@ -382,6 +391,7 @@ try {
   await expect(
     preflightPage.locator('main[data-renderer-availability="ready"]'),
   ).toBeVisible({ timeout: 20000 });
+  await expect.poll(preflightFixture.trialResponseCount).toBe(1);
   const preflightPrompt = preflightPage.locator("#prompt");
   await preflightPrompt.fill("Keep this allowance preflight draft");
   await preflightPage
@@ -458,7 +468,7 @@ try {
     '.authoring-activity-message[role="status"].is-cancelled',
   );
   await expect(cancelledActivity).toContainText(
-    "Stopped. Finished objects are safe.",
+    "Stopped before anything was finished.",
   );
   await expect(cancelledActivity).toBeVisible();
   await expect(

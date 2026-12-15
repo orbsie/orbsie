@@ -552,7 +552,7 @@ try {
   ).toBeVisible();
   const stoppedAt = performance.now();
   await page.getByRole("button", { name: "Stop", exact: true }).click();
-  await expect(latestText).toHaveText("Stopped. Finished objects are safe.");
+  await expect(latestText).toHaveText("Stopped before anything was finished.");
   await expect(waitTime).toHaveCount(0);
   report.checks.waitClearedOnStopMs = Math.round(performance.now() - stoppedAt);
   releaseCancellation();

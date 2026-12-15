@@ -643,7 +643,9 @@ describe("store authoring activity", () => {
     stream.close();
     await run;
     await vi.advanceTimersByTimeAsync(4_000);
-    expect(activities().at(-1)).toBe("Stopped. Finished objects are safe.");
+    // Stop keeps the finished lantern and folds the run's progress lines into
+    // its final message.
+    expect(activities().at(-1)).toBe("Stopped. Kept 1 finished object.");
     expect(activities()).not.toContain(
       "The new shape for Lantern appeared in the preview.",
     );

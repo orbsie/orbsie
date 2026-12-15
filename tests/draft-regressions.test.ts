@@ -192,3 +192,64 @@ it("opens a lower cloud revision and saves subsequent edits while retaining the 
     ),
   ).toBe(true);
 });
+it("adds no local recovery copies when the same cloud world is opened twice", async () => {
+  const local = {
+    ...blankProject(),
+    title: "Saved local world",
+    revision: 4,
+    entities: [{ ...fixtureEntities()[0], stage: "ready" as const }],
+    messages: [{ role: "user" as const, text: "Plant a tree" }],
+  };
+  useOrb.setState({ drafts: [] });
+  await useOrb.getState().load(local);
+  await useOrb.getState().save();
+  const cloud = {
+    ...blankProject(),
+    title: "Cloud world",
+    revision: 7,
+    entities: [{ ...fixtureEntities()[1], stage: "ready" as const }],
+    messages: [{ role: "user" as const, text: "Build a hut" }],
+  };
+  expect(await useOrb.getState().loadCloud(cloud)).toBe(true);
+  expect(await useOrb.getState().loadCloud(cloud)).toBe(true);
+  const library = Object.values(
+    db.values.get("orbsie-library"),
+  ) as (typeof local)[];
+  expect(
+    library.filter(({ title }) => title.endsWith("(local recovery)")),
+  ).toEqual([]);
+  expect(library.map(({ id }) => id).sort()).toEqual(
+    [local.id, cloud.id].sort(),
+  );
+  expect(
+    useOrb
+      .getState()
+      .drafts.filter(({ title }) => title.endsWith("(local recovery)")),
+  ).toEqual([]);
+});
+it("still preserves an unsaved local edit before opening a cloud world", async () => {
+  const local = {
+    ...blankProject(),
+    title: "Saved local world",
+    revision: 4,
+    entities: [{ ...fixtureEntities()[0], stage: "ready" as const }],
+  };
+  await useOrb.getState().load(local);
+  await useOrb.getState().save();
+  useOrb.setState({
+    project: { ...local, title: "Unsaved local edit", revision: 5 },
+  });
+  const cloud = { ...blankProject(), title: "Cloud world", revision: 2 };
+  expect(await useOrb.getState().loadCloud(cloud)).toBe(true);
+  const library = Object.values(
+    db.values.get("orbsie-library"),
+  ) as (typeof local)[];
+  expect(
+    library.filter(({ title }) => title.endsWith("(local recovery)")),
+  ).toEqual([
+    expect.objectContaining({
+      title: "Unsaved local edit (local recovery)",
+      revision: 5,
+    }),
+  ]);
+});

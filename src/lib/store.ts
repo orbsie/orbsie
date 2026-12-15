@@ -139,6 +139,14 @@ import {
 } from "./protocol";
 import { MAX_SCENE_ENTITIES } from "./scene-transform";
 import {
+  compactProjectMessages,
+  keepFinishedWork,
+  keptCloudBaseSchema,
+  keptObjectsCopy,
+  type KeptCloudBase,
+  type KeptDraft,
+} from "./kept-draft";
+import {
   beginExperience,
   finishExperience,
   markExperience,
@@ -1124,6 +1132,8 @@ type LocalHistory = {
   history: Project[];
   future: Project[];
   buildResume?: LocalBuildResume;
+  /** Lets a signed-in user continue a kept draft from its account save. */
+  keptCloudBase?: KeptCloudBase;
 };
 const HISTORY_LIMIT = 20;
 export type GenerationRecovery = {
@@ -1136,7 +1146,42 @@ export type GenerationRecovery = {
   cloudBuildResume?: CloudBuildResume;
   pendingAccountSave?: PendingAccountBuildSave;
   pausedAtOutputLimit?: true;
+  /** The run failed after finishing this many objects, which were kept. */
+  keptFinished?: number;
 };
+/**
+ * Why run() refused a prompt before adding it to the conversation, so the
+ * caller can restore the instruction. It never names a saved revision.
+ */
+export type RunRejection = {
+  rejected: "scope" | "lease" | "owner";
+  projectId?: undefined;
+  revision?: undefined;
+};
+export function isRunRejection(value: unknown): value is RunRejection {
+  return Boolean(
+    value &&
+    typeof value === "object" &&
+    "rejected" in value &&
+    typeof value.rejected === "string",
+  );
+}
+/** UI-only record of a stopped prompt. It is never saved with the world. */
+export type StoppedAttempt = {
+  runId: string;
+  projectId: string;
+  prompt: string;
+  selected?: string;
+  /** Chat shows the marker only while this exact project is current. */
+  project: Project;
+  /** Index of the stopped prompt when kept objects keep it in the transcript. */
+  messageIndex?: number;
+};
+/** Ask the next run to finish a kept draft instead of rebuilding it. */
+export function keptDraftContinuation(prompt: string) {
+  const continuation = `Continue this request from the kept objects. Preserve completed objects and finish only what remains: ${prompt}`;
+  return continuation.length <= 4000 ? continuation : prompt;
+}
 function matchingLocalBuildResume(
   history: LocalHistory | undefined,
   project: Project,
@@ -1148,6 +1193,20 @@ function matchingLocalBuildResume(
     JSON.stringify(history.project) === JSON.stringify(project)
   )
     return history.buildResume;
+}
+
+/** The account save a kept draft builds on, while that draft is unchanged. */
+export function matchingKeptCloudBase(
+  history: LocalHistory | undefined,
+  project: Project,
+): KeptCloudBase | undefined {
+  if (
+    history?.keptCloudBase &&
+    history.project.id === project.id &&
+    history.project.revision === project.revision &&
+    JSON.stringify(history.project) === JSON.stringify(project)
+  )
+    return history.keptCloudBase;
 }
 
 function localBuildRecovery(
@@ -1270,11 +1329,13 @@ function readLocalHistory(
         : [];
     });
   const buildResume = localBuildResumeSchema.safeParse(record.buildResume);
+  const keptCloudBase = keptCloudBaseSchema.safeParse(record.keptCloudBase);
   return {
     project: saved.data,
     history: valid(record.history),
     future: valid(record.future, true),
     ...(buildResume.success ? { buildResume: buildResume.data } : {}),
+    ...(keptCloudBase.success ? { keptCloudBase: keptCloudBase.data } : {}),
   };
 }
 interface State {
@@ -1306,6 +1367,7 @@ interface State {
   authoringActivity: AuthoringActivity[];
   initialAuthoringWait?: { runId: string; startedAt: number };
   failedAuthoringAttempt?: { runId: string; recovery: GenerationRecovery };
+  stoppedAttempt?: StoppedAttempt;
   reviewAvailableRevision?: number;
   reviewContinuation?: ReviewContinuation;
   interruptedReviewContinuation?: InterruptedReviewContinuation;
@@ -1322,7 +1384,8 @@ interface State {
     journal?: GenerationJournalConnection,
     generationFeedback?: GenerationFeedback,
     requestSelection?: string | null,
-  ) => Promise<SavedGeneration | undefined>;
+    options?: { submittedAt?: number },
+  ) => Promise<SavedGeneration | RunRejection | undefined>;
   resumeInterruptedReview: (
     connection: GenerationConnection,
     journal?: GenerationJournalConnection,
@@ -1336,7 +1399,9 @@ interface State {
   loadDrafts: () => Promise<void>;
   readHistoryFor: (p: Project) => Promise<LocalHistory | undefined>;
   resetLocalData: () => Promise<void>;
-  preserveLocalCopy: () => Promise<void>;
+  preserveLocalCopy: (opening?: Project) => Promise<void>;
+  /** Reload the newest local copy and make this tab the writer for the world. */
+  takeOverWorld: (force?: boolean) => Promise<boolean>;
   loadCloud: (
     project: Project,
     isCurrent?: () => boolean,
@@ -1437,23 +1502,50 @@ export function releaseDraftLease(
     if (lease?.owner === owner) storage.removeItem(key);
   } catch {}
 }
-let leaseListeners = false;
-function activateWriter(projectId: string) {
-  if (typeof window === "undefined") return true;
-  if (!claimDraftLease(localStorage, projectId, tabId, Date.now()))
+/** Take over a world from another tab. That tab turns read-only through its storage listener. */
+export function forceClaimDraftLease(
+  storage: LeaseStorage,
+  projectId: string,
+  owner: string,
+  now: number,
+) {
+  const key = `orbsie-writer:${projectId}`;
+  storage.setItem(key, JSON.stringify({ owner, expiresAt: now + LEASE_MS }));
+  try {
+    return (
+      (JSON.parse(storage.getItem(key) ?? "null") as DraftLease | null)
+        ?.owner === owner
+    );
+  } catch {
     return false;
-  leasedProject = projectId;
-  if (!leaseListeners) {
-    leaseListeners = true;
-    window.addEventListener("pagehide", () => {
-      if (leasedProject) releaseDraftLease(localStorage, leasedProject, tabId);
-    });
-    window.addEventListener("storage", (event) => {
-      if (!leasedProject || event.key !== `orbsie-writer:${leasedProject}`)
-        return;
+  }
+}
+let leaseListeners = false;
+/** A read-only tab reclaims this world when its writer releases or abandons it. */
+let awaitedLease: string | undefined;
+function reclaimReleasedLease(projectId: string) {
+  const state = useOrb.getState();
+  if (
+    !state.readOnly ||
+    state.building ||
+    state.phase === "landing" ||
+    state.project.id !== projectId
+  )
+    return;
+  void state.takeOverWorld(false).catch(() => undefined);
+}
+function watchDraftLeases() {
+  if (leaseListeners) return;
+  leaseListeners = true;
+  window.addEventListener("pagehide", () => {
+    if (leasedProject) releaseDraftLease(localStorage, leasedProject, tabId);
+  });
+  window.addEventListener("storage", (event) => {
+    if (leasedProject && event.key === `orbsie-writer:${leasedProject}`) {
       try {
         const next = JSON.parse(event.newValue ?? "null") as DraftLease | null;
         if (next && next.owner !== tabId) {
+          awaitedLease = leasedProject;
           useOrb.setState({
             readOnly: true,
             error:
@@ -1461,13 +1553,33 @@ function activateWriter(projectId: string) {
           });
         }
       } catch {}
-    });
+    }
+    if (
+      awaitedLease &&
+      event.key === `orbsie-writer:${awaitedLease}` &&
+      event.newValue === null
+    )
+      reclaimReleasedLease(awaitedLease);
+  });
+  leaseTimer ??= setInterval(() => {
+    if (leasedProject)
+      claimDraftLease(localStorage, leasedProject, tabId, Date.now());
+    // A writer that closed without pagehide leaves an expiring lease.
+    if (awaitedLease) reclaimReleasedLease(awaitedLease);
+  }, LEASE_MS / 3);
+}
+function activateWriter(projectId: string) {
+  if (typeof window === "undefined") return true;
+  watchDraftLeases();
+  if (!claimDraftLease(localStorage, projectId, tabId, Date.now())) {
+    awaitedLease = projectId;
+    return false;
   }
-  if (!leaseTimer)
-    leaseTimer = setInterval(() => {
-      if (leasedProject)
-        claimDraftLease(localStorage, leasedProject, tabId, Date.now());
-    }, LEASE_MS / 3);
+  // Leaving a world frees it at once for a tab that is waiting on it.
+  if (leasedProject && leasedProject !== projectId)
+    releaseDraftLease(localStorage, leasedProject, tabId);
+  leasedProject = projectId;
+  if (awaitedLease === projectId) awaitedLease = undefined;
   return true;
 }
 async function withDraftWriteLock(
@@ -1480,6 +1592,30 @@ async function withDraftWriteLock(
     { mode: "exclusive" },
     write,
   );
+}
+const LOCAL_RECOVERY_SUFFIX = " (local recovery)";
+/**
+ * Keep work this tab can no longer save in place (another tab took the world)
+ * as a separate world on this device, so it can never overwrite that tab.
+ */
+function localRecoveryCopy(project: Project): Project {
+  return {
+    ...project,
+    id: crypto.randomUUID(),
+    title: `${project.title.slice(0, 100 - LOCAL_RECOVERY_SUFFIX.length).trimEnd()}${LOCAL_RECOVERY_SUFFIX}`,
+  };
+}
+async function saveLocalRecoveryCopy(copy: Project) {
+  try {
+    await update<Record<string, Project>>("orbsie-library", (library) => ({
+      ...library,
+      [copy.id]: copy,
+    }));
+  } catch {
+    return false;
+  }
+  useOrb.setState((state) => ({ drafts: [copy, ...state.drafts] }));
+  return true;
 }
 function draftTitleFromPrompt(prompt: string): string {
   const cleaned = prompt.trim().replace(/\s+/g, " ");
@@ -1544,6 +1680,18 @@ let activeAuthoringRun:
       diagnostic: ClientGenerationDiagnosticController;
       recovery: GenerationUiCheckpoint;
       initialRevision: number;
+      prompt: string;
+      selected?: string;
+      /** The finished part of this run, ready to keep, with its undo history. */
+      keepFinished: (message: (finished: number) => string) =>
+        | (KeptDraft & {
+            history: Project[];
+            /** The prompt that finishes the kept objects. */
+            continuation: string;
+            /** The account save a signed-in run's kept objects build on. */
+            cloudBase?: KeptCloudBase;
+          })
+        | undefined;
       publish: (
         kind: AuthoringActivityKind,
         message: string,
@@ -1698,12 +1846,14 @@ export const useOrb = create<State>((setState, getState) => ({
       const snapshot = committed(capturedProject, capturedBaseline);
       const lastHistory = captured.draftHistory[snapshot.id];
       const buildResume = matchingLocalBuildResume(lastHistory, snapshot);
+      const keptCloudBase = matchingKeptCloudBase(lastHistory, snapshot);
       const history = readLocalHistory(
         {
           project: snapshot,
           history: captured.history,
           future: captured.future,
           ...(buildResume ? { buildResume } : {}),
+          ...(keptCloudBase ? { keptCloudBase } : {}),
         },
         snapshot,
       )!;
@@ -1789,7 +1939,8 @@ export const useOrb = create<State>((setState, getState) => ({
       return false;
     if (!activateWriter(project.id))
       throw Error("This cloud world is being edited in another tab.");
-    if (getState().phase !== "landing") await getState().preserveLocalCopy();
+    if (getState().phase !== "landing")
+      await getState().preserveLocalCopy(project);
     if (!canInstall()) return false;
     // Explicit cloud-open replaces the local baseline only after preserving
     // both the current draft and any divergent saved branch at the target ID.
@@ -1821,18 +1972,103 @@ export const useOrb = create<State>((setState, getState) => ({
     await getState().save();
     return isInstalledCurrent() && getState().project === opened;
   },
-  async preserveLocalCopy() {
+  async preserveLocalCopy(opening) {
+    const current = committed(getState().project, baseline);
+    // Reopening the same world needs no copy of it.
+    if (opening && JSON.stringify(current) === JSON.stringify(opening)) return;
     const copy = {
-      ...committed(getState().project, baseline),
+      ...current,
       id: crypto.randomUUID(),
       title: `${getState().project.title} (local recovery)`,
     };
+    let preserved = false;
     // A distinct identity preserves a divergent branch even after the cloud ID is saved.
-    await update<Record<string, Project>>("orbsie-library", (library) => ({
-      ...library,
-      [copy.id]: copy,
-    }));
-    setState({ drafts: [copy, ...getState().drafts] });
+    await update<Record<string, Project>>("orbsie-library", (library) => {
+      // When opening another copy, a world already saved under its own ID is
+      // preserved by that entry (loadCloud keeps a divergent entry at the
+      // target ID itself).
+      if (
+        opening &&
+        library?.[current.id] &&
+        JSON.stringify(library[current.id]) === JSON.stringify(current)
+      )
+        return library;
+      preserved = true;
+      return { ...library, [copy.id]: copy };
+    });
+    if (preserved) setState({ drafts: [copy, ...getState().drafts] });
+  },
+  async takeOverWorld(force = true) {
+    const state = getState();
+    const project = state.project;
+    if (
+      typeof window === "undefined" ||
+      !state.readOnly ||
+      state.building ||
+      state.phase === "landing"
+    )
+      return false;
+    const claimed = force
+      ? forceClaimDraftLease(localStorage, project.id, tabId, Date.now())
+      : claimDraftLease(localStorage, project.id, tabId, Date.now());
+    if (!claimed) return false;
+    const isCurrent = () => getState().project === project;
+    // The other tab sees the lease change and stops writing. Wait for any write
+    // it already started, then reopen the newest copy saved on this device.
+    let saved: { library?: unknown; recent?: unknown } = {};
+    await withDraftWriteLock(project.id, async () => {
+      const [draft, library] = await Promise.all([
+        get<{ project?: unknown }>("orbsie-draft"),
+        get<Record<string, unknown>>("orbsie-library"),
+      ]);
+      saved = {
+        library:
+          library && Object.hasOwn(library, project.id)
+            ? library[project.id]
+            : undefined,
+        recent:
+          (draft?.project as Partial<Project> | undefined)?.id === project.id
+            ? draft?.project
+            : undefined,
+      };
+      return true;
+    });
+    if (!isCurrent()) return false;
+    await resolveEditorCatalogForProjects([saved.library, saved.recent]);
+    if (!isCurrent()) return false;
+    const candidates = [saved.library, saved.recent].flatMap((value) => {
+      const parsed = projectSchema.safeParse(value);
+      return parsed.success && parsed.data.id === project.id
+        ? [parsed.data]
+        : [];
+    });
+    // Only what is saved on this device can be newer than this tab. A
+    // read-only tab's memory can hold unsaved work at a higher revision, which
+    // must never replace the other tab's saved edits.
+    const inMemory = committed(project, baseline);
+    const latest = candidates.length
+      ? candidates.reduce((newest, candidate) =>
+          candidate.revision >= newest.revision ? candidate : newest,
+        )
+      : inMemory;
+    // Newer work this tab could not save is kept as its own world.
+    const unsaved =
+      inMemory.revision > latest.revision
+        ? localRecoveryCopy(inMemory)
+        : undefined;
+    const keptUnsaved = unsaved ? await saveLocalRecoveryCopy(unsaved) : false;
+    if (!(await getState().load(latest, false, isCurrent))) return false;
+    if (getState().readOnly) return false;
+    setState({
+      notice:
+        unsaved && keptUnsaved
+          ? `You can edit this world here now. Unsaved changes from this tab were kept as “${unsaved.title}”.`
+          : "You can edit this world here now.",
+      saved: candidates.some(
+        (candidate) => JSON.stringify(candidate) === JSON.stringify(latest),
+      ),
+    });
+    return true;
   },
   async recover() {
     // Mount reads only the single current draft record. The full library and
@@ -2082,6 +2318,7 @@ export const useOrb = create<State>((setState, getState) => ({
       modelingFeedback: undefined,
       authoringActivity: [],
       failedAuthoringAttempt: undefined,
+      stoppedAttempt: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation,
       readOnly: !writer,
@@ -2116,11 +2353,36 @@ export const useOrb = create<State>((setState, getState) => ({
     )
       return;
     const stoppedResumeRun = current.campaignResumeRun;
+    const ownsRun =
+      run !== undefined &&
+      run.controller === active &&
+      current.project.id === run.projectId;
+    // Stop keeps finished objects the same way a failed turn does.
+    const keptWork =
+      ownsRun && !keepVersion && !stoppedResumeRun
+        ? run.keepFinished(
+            (finished) => `Stopped. ${keptObjectsCopy(finished)}`,
+          )
+        : undefined;
+    // A tab that lost this world to another tab keeps them as its own world.
+    const kept = current.readOnly ? undefined : keptWork;
+    const recoveryCopy =
+      current.readOnly && keptWork
+        ? localRecoveryCopy(keptWork.project)
+        : undefined;
+    const nothingFinished =
+      ownsRun && !kept && baseline?.revision === run.initialRevision;
     const message = keepVersion
       ? "Version kept. You can ask for another change."
       : stoppedResumeRun
         ? "Stopped. Your verified levels are playable."
-        : "Stopped. Finished objects are safe.";
+        : kept
+          ? `Stopped. ${keptObjectsCopy(kept.finished)}`
+          : keptWork && recoveryCopy
+            ? `Stopped. ${keptObjectsCopy(keptWork.finished)} They were saved on this device as “${recoveryCopy.title}”.`
+            : nothingFinished
+              ? "Stopped before anything was finished."
+              : "Stopped. Finished objects are safe.";
     const kind = keepVersion ? "completed" : "cancelled";
     if (keepVersion && run && run.controller === active && baseline)
       run.keepVersion(baseline);
@@ -2129,12 +2391,7 @@ export const useOrb = create<State>((setState, getState) => ({
       activeReviewActivity.clear();
       activeReviewActivity = undefined;
     }
-    if (
-      run &&
-      run.controller === active &&
-      current.project.id === run.projectId
-    )
-      run.publish(kind, message);
+    if (ownsRun) run.publish(kind, message);
     run?.diagnostic.terminal({
       reason: "client-abort",
       abortSource: "client",
@@ -2144,7 +2401,8 @@ export const useOrb = create<State>((setState, getState) => ({
     clearActiveAuthoringRun();
     abortActiveRun();
     const s = getState();
-    const savedWorld = baseline ?? committed(s.project);
+    if (kept) baseline = kept.project;
+    const savedWorld = kept?.project ?? baseline ?? committed(s.project);
     const stoppedCampaign = savedWorld.campaign?.status === "building";
     const committedWorld =
       stoppedCampaign && savedWorld.campaign
@@ -2156,9 +2414,11 @@ export const useOrb = create<State>((setState, getState) => ({
         : savedWorld;
     if (stoppedCampaign) baseline = committedWorld;
     const buildHistory = s.draftHistory[committedWorld.id];
-    const buildRecovery = localBuildRecovery(buildHistory, committedWorld);
+    const buildRecovery = kept
+      ? undefined
+      : localBuildRecovery(buildHistory, committedWorld);
     const recovery =
-      run && baseline?.revision === run.initialRevision
+      run && (kept || baseline?.revision === run.initialRevision)
         ? run.recovery
         : undefined;
     const restorePlayback = recovery && !shouldPreservePlayback(s, recovery);
@@ -2167,6 +2427,27 @@ export const useOrb = create<State>((setState, getState) => ({
       selected &&
       committedWorld.entities.some((entity) => entity.id === selected)
         ? selected
+        : undefined;
+    // The stopped prompt stays visible (with Edit & resend) without becoming
+    // part of the saved world. Kept objects keep their prompt in the transcript,
+    // and resending continues them instead of rebuilding them.
+    const stoppedPrompt = run?.prompt.trim();
+    const stoppedAttempt: StoppedAttempt | undefined =
+      ownsRun && !keepVersion && !stoppedResumeRun && stoppedPrompt
+        ? {
+            runId: run.runId,
+            projectId: committedWorld.id,
+            prompt: kept ? kept.continuation : stoppedPrompt,
+            ...(run.selected && !kept ? { selected: run.selected } : {}),
+            project: committedWorld,
+            ...(kept
+              ? {
+                  messageIndex: committedWorld.messages.findLastIndex(
+                    ({ role }) => role === "user",
+                  ),
+                }
+              : {}),
+          }
         : undefined;
     void removePersistedInterruptedReviewContinuation(s.project.id);
     setState({
@@ -2178,6 +2459,21 @@ export const useOrb = create<State>((setState, getState) => ({
       campaignResumeRun: undefined,
       awaitingCheckedBuild: undefined,
       project: committedWorld,
+      ...(ownsRun && !keepVersion
+        ? {
+            // Fold the stopped run's progress into its final message so it
+            // cannot appear between earlier messages.
+            authoringActivity: s.authoringActivity.filter(
+              (activity) =>
+                activity.runId !== run.runId ||
+                activity.kind === "cancelled" ||
+                activity.kind === "completed" ||
+                activity.kind === "failed" ||
+                activity.kind === "paused",
+            ),
+            stoppedAttempt,
+          }
+        : {}),
       ...(stoppedCampaign && { saved: false }),
       ...(stoppedResumeRun && {
         authoringActivity: [
@@ -2195,8 +2491,8 @@ export const useOrb = create<State>((setState, getState) => ({
       }),
       ...(recovery && {
         selected: recoverySelected,
-        history: recovery.history,
-        future: recovery.future,
+        history: kept ? kept.history : recovery.history,
+        future: kept ? [] : recovery.future,
       }),
       ...(restorePlayback
         ? {
@@ -2218,12 +2514,33 @@ export const useOrb = create<State>((setState, getState) => ({
             error: "Build stopped at a saved checkpoint.",
           }
         : {}),
-      generationRecovery: buildRecovery,
+      // Continue building or Enter on the refilled prompt finishes the kept
+      // objects; Undo returns to the world before the request.
+      generationRecovery: kept
+        ? {
+            projectId: committedWorld.id,
+            prompt: kept.continuation,
+            checkpoint: committedWorld,
+            keptFinished: kept.finished,
+          }
+        : buildRecovery,
+      ...(kept?.cloudBase && {
+        draftHistory: {
+          ...s.draftHistory,
+          [committedWorld.id]: {
+            project: committedWorld,
+            history: kept.history,
+            future: [],
+            keptCloudBase: kept.cloudBase,
+          },
+        },
+      }),
       notice: message,
       reviewAvailableRevision: undefined,
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
     });
+    if (recoveryCopy) void saveLocalRecoveryCopy(recoveryCopy);
     if (
       stoppedCampaign ||
       committedWorld.entities.length > 0 ||
@@ -3121,8 +3438,24 @@ export const useOrb = create<State>((setState, getState) => ({
     journal,
     generationFeedback,
     requestSelection,
+    { submittedAt } = {},
   ) {
     const stateBeforeRun = getState();
+    // A refused prompt never reaches the conversation, so an older failed
+    // prompt must not be offered in its place.
+    const reject = (
+      rejected: RunRejection["rejected"],
+      patch: Partial<State>,
+    ): RunRejection => {
+      const stale = getState().generationRecovery;
+      setState({
+        ...patch,
+        ...(stale && stale.prompt !== prompt.trim()
+          ? { generationRecovery: undefined }
+          : {}),
+      });
+      return { rejected };
+    };
     if (connection.provider === "openai" && !isGenerationReady(connection)) {
       setState({
         error: "Check your OpenAI API key and choose an available model.",
@@ -3139,14 +3472,12 @@ export const useOrb = create<State>((setState, getState) => ({
         !campaignResumePrefix(stateBeforeRun.project))
     )
       return;
-    if (!activateWriter(stateBeforeRun.project.id)) {
-      setState({
+    if (!activateWriter(stateBeforeRun.project.id))
+      return reject("lease", {
         readOnly: true,
         error:
           "This world is being edited in another tab. Your local copy was not changed.",
       });
-      return;
-    }
     const activeExtendedRunId =
       active && cancellableExtendedRun?.controller === active
         ? cancellableExtendedRun.runId
@@ -3179,12 +3510,23 @@ export const useOrb = create<State>((setState, getState) => ({
     const controller = new AbortController();
     active = controller;
     const { signal } = controller;
-    const before = resumingCampaign
+    // Fold an old transcript before capturing the run baseline so the
+    // journal, review binding and undo history all see the same messages.
+    const uncompacted = resumingCampaign
       ? stateBeforeRun.project
       : stateBeforeRun.phase === "landing"
         ? blankProject()
         : committed(stateBeforeRun.project, baseline);
-    const priorBuildHistory = stateBeforeRun.draftHistory[before.id];
+    const before = compactProjectMessages(uncompacted);
+    // A held build checkpoint is matched by its exact saved project, so its
+    // record is compacted the same way once this run starts.
+    const storedBuildHistory = stateBeforeRun.draftHistory[before.id];
+    const priorBuildHistory =
+      before !== uncompacted &&
+      storedBuildHistory &&
+      JSON.stringify(storedBuildHistory.project) === JSON.stringify(uncompacted)
+        ? { ...storedBuildHistory, project: before }
+        : storedBuildHistory;
     const resumesBuild =
       localBuildRecovery(priorBuildHistory, before)?.prompt === prompt.trim();
     const resumedBuild = resumesBuild
@@ -3201,11 +3543,18 @@ export const useOrb = create<State>((setState, getState) => ({
       resumedBuild?.pendingAccountSave?.cloud.accountId;
     if (buildOwner && journal?.accountId !== buildOwner) {
       abortActiveRun();
-      setState({
+      return reject("owner", {
         error: "Sign in to the account that started this build to continue.",
       });
-      return;
     }
+    const keptRecovery = stateBeforeRun.generationRecovery;
+    const continuesKeptDraft =
+      !resumesBuild &&
+      !resumingCampaign &&
+      keptRecovery?.keptFinished !== undefined &&
+      keptRecovery.projectId === before.id &&
+      keptRecovery.prompt === prompt.trim() &&
+      stateBeforeRun.phase !== "landing";
     const undoBaseline = resumedBuild
       ? priorBuildHistory.history
       : [...preservedUiState.history, before].slice(-HISTORY_LIMIT);
@@ -3219,7 +3568,7 @@ export const useOrb = create<State>((setState, getState) => ({
     baseline = before;
     const initial = !resumesBuild && before.entities.length === 0;
     let selected =
-      initial || resumesBuild
+      initial || resumesBuild || continuesKeptDraft
         ? undefined
         : requestSelection === undefined
           ? stateBeforeRun.selected
@@ -3227,19 +3576,18 @@ export const useOrb = create<State>((setState, getState) => ({
     let editScope: AuthoringEditScope;
     try {
       editScope = deriveAuthoringEditScope(prompt, selected, before, {
-        continuingPlan: resumesBuild,
+        continuingPlan: resumesBuild || continuesKeptDraft,
       });
       selected = editScope.kind === "selected" ? editScope.targetId : undefined;
     } catch (error) {
       controller.abort();
       if (active === controller) active = undefined;
-      setState({
+      return reject("scope", {
         error:
           error instanceof AuthoringEditScopeError
             ? error.message
             : "This edit could not be scoped safely.",
       });
-      return;
     }
     const campaignPlan = before.campaign?.plan;
     let assetPolicy = deriveScopedAssetPolicy(prompt, editScope, before);
@@ -3375,6 +3723,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 : activeCampaignEditView(stateBeforeRun)?.sharedSourceId,
             }),
         generationRecovery: undefined,
+        stoppedAttempt: undefined,
         authoringActivity: [],
         ...(initial &&
           !resumingCampaign && {
@@ -3570,7 +3919,7 @@ export const useOrb = create<State>((setState, getState) => ({
       }
       return;
     }
-    const experienceToken = beginExperience(project.id);
+    const experienceToken = beginExperience(project.id, submittedAt);
     activeExperience = { projectId: project.id, token: experienceToken };
     let experienceFinished = false;
     const finishRunExperience = (outcome: ExperienceOutcome) => {
@@ -3712,6 +4061,10 @@ export const useOrb = create<State>((setState, getState) => ({
         })
       : undefined;
     let manuallyAccepted: SavedGeneration | undefined;
+    // Defined below with the stream state it reads; Stop can call it at any time.
+    let keepFinished: NonNullable<
+      typeof activeAuthoringRun
+    >["keepFinished"] = () => undefined;
     activeAuthoringRun = {
       controller,
       runId,
@@ -3719,6 +4072,9 @@ export const useOrb = create<State>((setState, getState) => ({
       diagnostic,
       recovery: preservedUiState,
       initialRevision: before.revision,
+      prompt,
+      selected,
+      keepFinished: (message) => keepFinished(message),
       publish: publishActivity,
       keepVersion(accepted) {
         manuallyAccepted = {
@@ -3735,6 +4091,13 @@ export const useOrb = create<State>((setState, getState) => ({
     void removePersistedInterruptedReviewContinuation(project.id);
     setState({
       project,
+      ...(priorBuildHistory &&
+        priorBuildHistory !== storedBuildHistory && {
+          draftHistory: {
+            ...getState().draftHistory,
+            [before.id]: priorBuildHistory,
+          },
+        }),
       phase: initial ? "descending" : "editing",
       awaitingCheckedBuild:
         checkpointsRequested && (initial || resumedPlan?.intent === "game"),
@@ -3750,6 +4113,7 @@ export const useOrb = create<State>((setState, getState) => ({
       authoringActivity: [],
       initialAuthoringWait: { runId, startedAt: performance.now() },
       failedAuthoringAttempt: undefined,
+      stoppedAttempt: undefined,
     });
     publishActivity("waiting", "Waiting for a response…", project.revision);
     let cursor: Cursor = {
@@ -3847,6 +4211,7 @@ export const useOrb = create<State>((setState, getState) => ({
     let parserFailure = false;
     let applyFailure = false;
     let journalFailure = false;
+    let providerRejected = false;
     let providerTimeout = false;
     let providerFinishReason:
       | "stop"
@@ -3878,6 +4243,45 @@ export const useOrb = create<State>((setState, getState) => ({
     let reviewContinuationRevision: number | undefined;
     const writerCurrent = () =>
       !getState().readOnly && activateWriter(project.id);
+    keepFinished = (message) => {
+      // Only an uncommitted, unscoped turn keeps partial work: commits and
+      // build checkpoints already own recovery, and a selected-object edit
+      // stays atomic. A journaled turn keeps only acknowledged operations,
+      // which are the only ones ever applied to the scene.
+      if (
+        baseline !== before ||
+        holdsBuildCheckpoint() ||
+        reviewStarted ||
+        lastAppliedCommand === "commit_revision" ||
+        editScope.kind === "selected" ||
+        (journal !== undefined &&
+          (durableRun?.id !== cursor.runId ||
+            durableRun.sequence !== cursor.sequence))
+      )
+        return;
+      // A signed-in run keeps objects only on top of the account save its
+      // journal started from, so the next run can continue from that save.
+      const cloud =
+        journal && durableRun?.cloudBaselineCurrent
+          ? journal.checkpointBase?.(durableRun)
+          : undefined;
+      if (journal && !cloud) return;
+      const working = getState().project;
+      if (working.id !== project.id) return;
+      const kept = keepFinishedWork(working, before, message);
+      return (
+        kept && {
+          ...kept,
+          history: undoBaseline,
+          continuation: continuesKeptDraft
+            ? prompt
+            : keptDraftContinuation(prompt.trim()),
+          ...(cloud && durableRun
+            ? { cloudBase: { runId: durableRun.id, ...cloud } }
+            : {}),
+        }
+      );
+    };
     const noteSceneCommandRejection = (
       error: unknown,
       input: unknown,
@@ -5168,6 +5572,7 @@ export const useOrb = create<State>((setState, getState) => ({
         }
         diagnostic.phase("response-headers");
         if (!response.ok) {
+          providerRejected = true;
           const body = await response.json().catch(() => ({}));
           streamFailure = "provider-error";
           failureFeedback = generationFeedbackForFailure(project.id, body);
@@ -6028,15 +6433,29 @@ export const useOrb = create<State>((setState, getState) => ({
           sceneFailure,
         });
       }
+      // A tab that lost this world to another tab settles in `finally`.
       if (
         active === controller &&
         !signal.aborted &&
+        !getState().readOnly &&
         getState().project.id === project.id
       ) {
         finishRunExperience(pausedAtOutputLimit ? "paused" : "error");
-        const checkpoint = baseline ?? before;
+        // Keep the objects this turn finished rather than discarding them all
+        // for one late rejection. One Undo returns to the pre-run world.
+        const keptMessage = (finished: number) =>
+          `${keptObjectsCopy(finished)} ${
+            pausedAtOutputLimit
+              ? "The build paused at the output limit before finishing."
+              : "The rest of this build did not finish."
+          }`;
+        const kept = stale ? undefined : keepFinished(keptMessage);
+        if (kept) baseline = kept.project;
+        const checkpoint = kept?.project ?? baseline ?? before;
         const buildHistory = getState().draftHistory[checkpoint.id];
-        const buildRecovery = localBuildRecovery(buildHistory, checkpoint);
+        const buildRecovery = kept
+          ? undefined
+          : localBuildRecovery(buildHistory, checkpoint);
         const heldBuildRecovery = holdsBuildCheckpoint()
           ? buildRecovery
           : undefined;
@@ -6097,25 +6516,67 @@ export const useOrb = create<State>((setState, getState) => ({
             ? (interruptedReviewContinuation.reviewProfile ?? "standard")
             : undefined,
         );
-        const savedRecovery =
-          heldBuildRecovery ??
-          (reviewStarted ||
-          interruptedReviewContinuation?.reviewProfile === "extended"
-            ? undefined
-            : (buildRecovery ?? {
-                projectId: project.id,
-                prompt,
-                ...(recoverySelected ? { selected: recoverySelected } : {}),
-                checkpoint,
-                ...(failureFeedback ? { feedback: failureFeedback } : {}),
-              }));
+        const savedRecovery: GenerationRecovery | undefined = kept
+          ? {
+              projectId: project.id,
+              prompt: kept.continuation,
+              checkpoint,
+              keptFinished: kept.finished,
+              ...(failureFeedback ? { feedback: failureFeedback } : {}),
+            }
+          : (heldBuildRecovery ??
+            (reviewStarted ||
+            interruptedReviewContinuation?.reviewProfile === "extended"
+              ? undefined
+              : (buildRecovery ?? {
+                  projectId: project.id,
+                  prompt,
+                  ...(recoverySelected ? { selected: recoverySelected } : {}),
+                  checkpoint,
+                  ...(failureFeedback ? { feedback: failureFeedback } : {}),
+                })));
         const recovery =
           pausedAtOutputLimit && savedRecovery
             ? { ...savedRecovery, pausedAtOutputLimit: true as const }
             : savedRecovery;
+        // A prompt the server refused before any update returns to the planet.
+        const rejectedFromLanding =
+          initial &&
+          !kept &&
+          providerRejected &&
+          cursor.sequence === 0 &&
+          preservedUiState.phase === "landing";
+        const failureCopy =
+          error instanceof EditorUpdateRequiredError
+            ? error.message
+            : pausedAtOutputLimit
+              ? ""
+              : heldBuildRecovery
+                ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
+                : localEditFailure
+                  ? error.message
+                  : correctionRejected
+                    ? REVIEW_CORRECTION_GEOMETRY_ERROR
+                    : reviewStarted ||
+                        interruptedReviewContinuation?.reviewProfile ===
+                          "extended"
+                      ? (reviewFailureCopy ??
+                        "Scene saved, but review could not finish. Your world is safe.")
+                      : buildRecovery
+                        ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
+                        : stale
+                          ? "Generation stopped after the account changed. Your last working scene is safe."
+                          : catalogMissing
+                            ? "A catalog model could not be loaded. Your last working scene is safe."
+                            : generationFailureCopy(
+                                failureReason ?? "parser-failure",
+                                sceneFailure?.application?.reason,
+                                sceneFailure,
+                              );
         setState({
-          phase:
-            initial && restoreUi.phase === "landing"
+          phase: rejectedFromLanding
+            ? "landing"
+            : initial && restoreUi.phase === "landing"
               ? "editing"
               : initial && restoreUi.phase === "descending"
                 ? "editing"
@@ -6131,18 +6592,31 @@ export const useOrb = create<State>((setState, getState) => ({
           gameScore: restorePlayback.gameScore,
           ruleRestartCount: restorePlayback.ruleRestartCount,
           reset: restorePlayback.reset,
-          history:
-            buildRecovery &&
-            buildHistory &&
-            matchingLocalBuildResume(buildHistory, checkpoint)
+          history: kept
+            ? kept.history
+            : buildRecovery &&
+                buildHistory &&
+                matchingLocalBuildResume(buildHistory, checkpoint)
               ? buildHistory.history
               : restoreUi.history,
-          future:
-            buildRecovery &&
-            buildHistory &&
-            matchingLocalBuildResume(buildHistory, checkpoint)
+          future: kept
+            ? []
+            : buildRecovery &&
+                buildHistory &&
+                matchingLocalBuildResume(buildHistory, checkpoint)
               ? buildHistory.future
               : restoreUi.future,
+          ...(kept?.cloudBase && {
+            draftHistory: {
+              ...getState().draftHistory,
+              [checkpoint.id]: {
+                project: checkpoint,
+                history: kept.history,
+                future: [],
+                keptCloudBase: kept.cloudBase,
+              },
+            },
+          }),
           generationRecovery: recovery,
           failedAuthoringAttempt:
             checkpoint === before &&
@@ -6152,36 +6626,25 @@ export const useOrb = create<State>((setState, getState) => ({
               ? { runId, recovery }
               : undefined,
           interruptedReviewContinuation,
-          ...(pausedAtOutputLimit ? { notice: pauseMessage } : {}),
+          ...(pausedAtOutputLimit
+            ? {
+                notice: kept
+                  ? `Build paused at the output limit. ${keptObjectsCopy(kept.finished)} Continue building when you’re ready.`
+                  : pauseMessage,
+              }
+            : {}),
           error:
-            error instanceof EditorUpdateRequiredError
-              ? error.message
-              : pausedAtOutputLimit
-                ? ""
-                : heldBuildRecovery
-                  ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-                  : localEditFailure
-                    ? error.message
-                    : correctionRejected
-                      ? REVIEW_CORRECTION_GEOMETRY_ERROR
-                      : reviewStarted ||
-                          interruptedReviewContinuation?.reviewProfile ===
-                            "extended"
-                        ? (reviewFailureCopy ??
-                          "Scene saved, but review could not finish. Your world is safe.")
-                        : buildRecovery
-                          ? "Build paused at a checkpoint saved on this device. Continue building when you’re ready."
-                          : stale
-                            ? "Generation stopped after the account changed. Your last working scene is safe."
-                            : catalogMissing
-                              ? "A catalog model could not be loaded. Your last working scene is safe."
-                              : generationFailureCopy(
-                                  failureReason ?? "parser-failure",
-                                  sceneFailure?.application?.reason,
-                                  sceneFailure,
-                                ),
+            kept && failureCopy
+              ? `${keptObjectsCopy(kept.finished)} ${failureCopy.replace(/\s*Your last working scene is safe\.$/, "")}`
+              : failureCopy,
         });
-        if (pausedAtOutputLimit)
+        if (kept)
+          publishActivity(
+            pausedAtOutputLimit ? "paused" : "failed",
+            keptMessage(kept.finished),
+            checkpoint.revision,
+          );
+        else if (pausedAtOutputLimit)
           publishActivity("paused", pauseMessage, checkpoint.revision);
         else if (!reviewStarted || heldBuildRecovery)
           publishActivity(
@@ -6216,11 +6679,54 @@ export const useOrb = create<State>((setState, getState) => ({
           failureCode: signal.aborted ? "cancelled" : "unknown",
         });
         finishRunExperience("cancelled");
+        // Another tab took this world mid-run, so this tab cannot save here.
+        // Return to the last saved world instead of leaving unsaved work at a
+        // newer revision, and keep finished objects as a separate world.
+        const lostWriter =
+          getState().readOnly && getState().project.id === project.id;
+        const keptElsewhere = lostWriter
+          ? keepFinished(
+              (finished) =>
+                `${keptObjectsCopy(finished)} Another tab took over this world before the build finished.`,
+            )
+          : undefined;
+        const recoveryCopy =
+          keptElsewhere && localRecoveryCopy(keptElsewhere.project);
         controller.abort();
         active = undefined;
         if (activeAuthoringRun?.controller === controller)
           clearActiveAuthoringRun();
+        if (lostWriter) {
+          const restored = baseline?.id === project.id ? baseline : before;
+          const current = getState();
+          setState({
+            project: restored,
+            phase: current.phase === "descending" ? "editing" : current.phase,
+            ...(restored === before
+              ? {
+                  history: preservedUiState.history,
+                  future: preservedUiState.future,
+                }
+              : {}),
+            selected: restored.entities.some(
+              ({ id }) => id === current.selected,
+            )
+              ? current.selected
+              : undefined,
+            awaitingCheckedBuild: undefined,
+            generationRecovery: undefined,
+            failedAuthoringAttempt: undefined,
+          });
+        }
         setState({ building: false, reviewAvailableRevision: undefined });
+        if (
+          keptElsewhere &&
+          recoveryCopy &&
+          (await saveLocalRecoveryCopy(recoveryCopy))
+        )
+          setState({
+            notice: `${keptObjectsCopy(keptElsewhere.finished)} They were saved on this device as “${recoveryCopy.title}”.`,
+          });
       }
     }
   },

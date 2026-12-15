@@ -71,6 +71,8 @@ import {
 import {
   assertCloudJournalBaseline,
   authoringReviewEligibleForConnection,
+  isRunRejection,
+  matchingKeptCloudBase,
   useOrb,
 } from "@/lib/store";
 import {
@@ -116,7 +118,10 @@ import {
   writeFollowUpDraft,
   type FollowUpDraft,
 } from "@/lib/follow-up-draft";
-import { deriveAuthoringEditScope } from "@/lib/authoring-edit-scope";
+import {
+  AuthoringEditScopeError,
+  deriveAuthoringEditScope,
+} from "@/lib/authoring-edit-scope";
 import {
   assertCloudBuildResume,
   assertPendingAccountBuildBase,
@@ -125,6 +130,15 @@ import {
   type CloudBuildResume,
   type PendingAccountBuildSave,
 } from "@/lib/local-build-checkpoint";
+import {
+  assertKeptDraftCloudBase,
+  compactProjectMessages,
+} from "@/lib/kept-draft";
+import {
+  preflightRequestSignal,
+  preflightTimedOut,
+  SUBMIT_PREFLIGHT_TIMEOUT_MS,
+} from "@/lib/submit-preflight";
 import {
   computeProjectSnapshotToken,
   createCloudSaveAcknowledgement,
@@ -575,6 +589,21 @@ function sameSnapshot(left: unknown, right: unknown) {
 
 function serializedProjectToken(project: Project) {
   return computeProjectSnapshotToken(JSON.parse(JSON.stringify(project)));
+}
+
+/** Settle with the signal's reason when it aborts before the promise settles. */
+function untilAborted<T>(promise: Promise<T>, signal: AbortSignal) {
+  return new Promise<T>((resolve, reject) => {
+    if (signal.aborted) {
+      reject(signal.reason);
+      return;
+    }
+    const abort = () => reject(signal.reason);
+    signal.addEventListener("abort", abort, { once: true });
+    promise
+      .then(resolve, reject)
+      .finally(() => signal.removeEventListener("abort", abort));
+  });
 }
 
 function ObjectFinder({
@@ -1305,13 +1334,15 @@ export default function Orbsie() {
     remaining: 0,
     limit: 0,
   });
+  // False until the free allowance has been checked once.
+  const trialChecked = useRef(false);
   const freeAllowancePercent =
     trial.limit > 0
       ? Math.min(100, Math.round((trial.remaining / trial.limit) * 100))
       : 0;
-  const refreshTrial = async () => {
+  const refreshTrial = async (signal?: AbortSignal) => {
     try {
-      const response = await fetch("/api/trial", { cache: "no-store" });
+      const response = await fetch("/api/trial", { cache: "no-store", signal });
       if (!response.ok) throw Error("Allowance unavailable");
       const data = await response.json();
       const next = {
@@ -1322,12 +1353,16 @@ export default function Orbsie() {
         limit: Number.isInteger(data.limit) && data.limit > 0 ? data.limit : 0,
         offline: false,
       };
+      trialChecked.current = true;
       setTrial(next);
       return next;
     } catch {
       const offline =
         typeof navigator !== "undefined" && navigator.onLine === false;
       const unavailable = { enabled: false, remaining: 0, limit: 0, offline };
+      // A cancelled or timed-out check says nothing about the allowance.
+      if (signal?.aborted) return { ...unavailable, aborted: true };
+      trialChecked.current = true;
       setTrial(unavailable);
       return unavailable;
     }
@@ -1584,6 +1619,7 @@ export default function Orbsie() {
       continuation?: NonNullable<
         ReturnType<typeof useOrb.getState>["interruptedReviewContinuation"]
       >;
+      signal?: AbortSignal;
     } = {},
   ): Promise<CloudBaseline | null> => {
     const stillCurrent = () => {
@@ -1646,6 +1682,19 @@ export default function Orbsie() {
       await assertCurrentScene(localBinding.digest);
       return null;
     }
+    // Before a build, each request gets its own time budget and Cancel stops
+    // any step, so a slow chain of quick checks never fails as a whole.
+    const requestSignal = () =>
+      options.signal ? preflightRequestSignal(options.signal) : undefined;
+    const tooSlow = (signal: AbortSignal | undefined) =>
+      preflightTimedOut(signal, options.signal)
+        ? Error(
+            "Checking your cloud save took too long. Your prompt is still here, so try again.",
+          )
+        : undefined;
+    const cancellable = <T,>(promise: Promise<T>) =>
+      options.signal ? untilAborted(promise, options.signal) : promise;
+    const projectSignal = requestSignal();
     let response: Response;
     try {
       response = await fetch(
@@ -1655,10 +1704,14 @@ export default function Orbsie() {
           redirect: "error",
           cache: "no-store",
           headers: { [ORBSIE_ACCOUNT_HEADER]: accountId },
+          signal: projectSignal,
         },
       );
     } catch {
-      throw Error("Cloud recovery could not verify the saved world.");
+      throw (
+        tooSlow(projectSignal) ??
+        Error("Cloud recovery could not verify the saved world.")
+      );
     }
     if (!stillCurrent())
       throw Error("The account or saved scene changed during cloud recovery.");
@@ -1683,10 +1736,17 @@ export default function Orbsie() {
         snapshot?: unknown;
       };
     } | null;
+    const slowSnapshot = data === null ? tooSlow(projectSignal) : undefined;
+    if (slowSnapshot) throw slowSnapshot;
     if (!stillCurrent())
       throw Error("The account or saved scene changed during cloud recovery.");
     const remote = data?.project;
-    await resolveEditorCatalogForProjects([remote?.snapshot]);
+    const catalogSignal = requestSignal();
+    try {
+      await resolveEditorCatalogForProjects([remote?.snapshot], catalogSignal);
+    } catch (error) {
+      throw tooSlow(catalogSignal) ?? error;
+    }
     if (!stillCurrent())
       throw Error("The account or saved scene changed during cloud recovery.");
     const parsedSnapshot = projectSchema.safeParse(remote?.snapshot);
@@ -1718,10 +1778,14 @@ export default function Orbsie() {
     }
 
     let run: Awaited<ReturnType<typeof latestCloudGenerationRun>>;
+    const runSignal = requestSignal();
     try {
-      run = await latestCloudGenerationRun(project.id);
+      run = await latestCloudGenerationRun(project.id, runSignal);
     } catch {
-      throw Error("The cloud recovery checkpoint could not be verified.");
+      throw (
+        tooSlow(runSignal) ??
+        Error("The cloud recovery checkpoint could not be verified.")
+      );
     }
     await assertCurrentScene(localBinding.digest);
     if (options.pendingAccountSave) {
@@ -1736,18 +1800,43 @@ export default function Orbsie() {
     if (options.buildResume) {
       const resume = options.buildResume;
       assertCloudBuildResume(resume, project, accountId, baseline, run);
-      await cloudBuildRecoveryProject(
-        resume,
-        savedProject,
-        run,
-        readCloudGenerationCheckpoint,
+      // Resuming a build can read several checkpoints; only Cancel stops it.
+      await cancellable(
+        cloudBuildRecoveryProject(
+          resume,
+          savedProject,
+          run,
+          readCloudGenerationCheckpoint,
+        ),
       );
       if (!stillCurrent())
         throw Error(
           "The account or saved scene changed during cloud recovery.",
         );
-      const settled = await settleCloudGenerationRecovery(run);
+      const settled = await cancellable(settleCloudGenerationRecovery(run));
       assertCloudBuildResume(resume, project, accountId, baseline, settled);
+      await assertCurrentScene(localBinding.digest);
+      return baseline;
+    }
+    const keptBase = matchingKeptCloudBase(
+      useOrb.getState().draftHistory[project.id],
+      savedProject,
+    );
+    if (keptBase) {
+      // Objects kept from an interrupted run are acknowledged operations on
+      // top of the save that run started from, so they continue from it. Only
+      // that run (which this tab already stopped) is ever settled here.
+      const settled =
+        run.state === "running" && run.id === keptBase.runId
+          ? await cancellable(settleCloudGenerationRecovery(run))
+          : run;
+      assertKeptDraftCloudBase(
+        keptBase,
+        savedProject,
+        accountId,
+        baseline,
+        settled,
+      );
       await assertCurrentScene(localBinding.digest);
       return baseline;
     }
@@ -2694,8 +2783,19 @@ export default function Orbsie() {
     failedAttempt.recovery.checkpoint === s.project
       ? failedAttempt.recovery
       : undefined;
+  // A stopped prompt stays visible until the world changes. When nothing was
+  // kept it is not part of the saved conversation, so it is shown after it.
+  const stoppedAttempt =
+    !s.building &&
+    s.stoppedAttempt?.project === s.project &&
+    latestActivity?.kind === "cancelled" &&
+    latestActivity.runId === s.stoppedAttempt.runId
+      ? s.stoppedAttempt
+      : undefined;
+  const stoppedPrompt =
+    stoppedAttempt?.messageIndex === undefined ? stoppedAttempt : undefined;
   const lastUserMessageIndex =
-    latestActivity && !rolledBackPrompt
+    latestActivity && !rolledBackPrompt && !stoppedPrompt
       ? s.project.messages.reduce(
           (last, message, index) => (message.role === "user" ? index : last),
           -1,
@@ -2747,11 +2847,50 @@ export default function Orbsie() {
     interruptedReviewCanResume
       ? s.interruptedReviewContinuation
       : undefined;
+  // Stop returns the prompt to an empty composer at once, even while the
+  // aborted stream is still settling.
+  const refilledStop = useRef(s.stoppedAttempt);
+  useEffect(() => {
+    const attempt = s.stoppedAttempt;
+    if (!attempt || refilledStop.current === attempt) return;
+    refilledStop.current = attempt;
+    const current = useOrb.getState();
+    if (
+      current.phase === "landing" ||
+      current.project.id !== attempt.projectId ||
+      textarea.current?.value.trim()
+    )
+      return;
+    setPrompt(attempt.prompt);
+  }, [s.stoppedAttempt]);
+  const editStoppedPrompt = () => {
+    const current = useOrb.getState();
+    const attempt = current.stoppedAttempt;
+    if (!attempt || attempt.projectId !== current.project.id) return;
+    if (
+      attempt.selected &&
+      current.project.entities.some(({ id }) => id === attempt.selected)
+    )
+      current.set({ selected: attempt.selected });
+    setPrompt(attempt.prompt);
+    window.requestAnimationFrame(() => {
+      const field = textarea.current;
+      field?.focus();
+      field?.setSelectionRange(field.value.length, field.value.length);
+    });
+  };
   const renderProjectMessage = (
     m: (typeof s.project.messages)[number],
     index: number,
+    stopped = stoppedAttempt?.messageIndex === index,
   ) => (
-    <div key={`message-${index}`} className={`message ${m.role}`}>
+    <div
+      key={`message-${index}`}
+      className={`message ${m.role}${stopped ? " is-stopped" : ""}${index < 0 ? " is-pending" : ""}`}
+      data-testid={
+        stopped ? "stopped-prompt" : index < 0 ? "pending-prompt" : undefined
+      }
+    >
       {m.role === "assistant" && <span className="assistant-icon">✧</span>}
       <div>
         {m.entityId && (
@@ -2762,6 +2901,14 @@ export default function Orbsie() {
           </span>
         )}
         <p>{m.text}</p>
+        {stopped && (
+          <span className="stopped-prompt-actions">
+            <span className="stopped-marker">Stopped</span>
+            <button type="button" onClick={editStoppedPrompt}>
+              Edit &amp; resend
+            </button>
+          </span>
+        )}
       </div>
     </div>
   );
@@ -2813,6 +2960,47 @@ export default function Orbsie() {
   useLayoutEffect(() => {
     if (!landing) parcelTransitionController.refreshUi();
   }, [landing, sheet]);
+  // Leaving during a build asks first; the confirmed action reruns the
+  // original control once the build has stopped.
+  const [leaveRequest, setLeaveRequest] = useState<"home" | "planet" | null>(
+    null,
+  );
+  const homeButton = useRef<HTMLButtonElement>(null);
+  const planetButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!s.building) setLeaveRequest(null);
+  }, [s.building]);
+  const confirmLeave = () => {
+    const target = leaveRequest;
+    setLeaveRequest(null);
+    useOrb.getState().stop();
+    (target === "home" ? homeButton : planetButton).current?.click();
+  };
+  const readOnlyHint =
+    "This world is open in another tab. Choose Edit here instead to make changes.";
+  const [takingOver, setTakingOver] = useState(false);
+  const takeoverInFlight = useRef(false);
+  const takeOverWorld = async () => {
+    if (takeoverInFlight.current) return;
+    takeoverInFlight.current = true;
+    setTakingOver(true);
+    try {
+      // A world that is already editable here needs no second take-over.
+      if (
+        !(await useOrb
+          .getState()
+          .takeOverWorld()
+          .catch(() => false)) &&
+        useOrb.getState().readOnly
+      )
+        useOrb.getState().set({
+          notice: "This world could not be opened for editing here. Try again.",
+        });
+    } finally {
+      takeoverInFlight.current = false;
+      setTakingOver(false);
+    }
+  };
   const returnToPlanet = (resetReadOnly = false) => {
     parcelTransitionController.refreshUi();
     setSheet(true);
@@ -3310,6 +3498,9 @@ export default function Orbsie() {
     dictation.cancel();
   }, [modal, s.phase, s.selected, s.playing, dictation.cancel]);
   const submission = useRef({ checking: false, sequence: 0 });
+  // The prompt being checked before its build starts, for the pending state.
+  const [submitting, setSubmitting] = useState<string | null>(null);
+  const submitPreflight = useRef<AbortController | null>(null);
   const followUpAccountId = user?.id ?? null;
   const visibleFollowUp =
     !landing &&
@@ -3435,6 +3626,7 @@ export default function Orbsie() {
       useFreeAccess?: boolean;
     } = {},
   ) => {
+    const submittedAt = performance.now();
     const current = useOrb.getState();
     if (submission.current.checking || current.building || current.readOnly)
       return;
@@ -3543,6 +3735,18 @@ export default function Orbsie() {
       return;
     submission.current.checking = true;
     const sequence = ++submission.current.sequence;
+    // Show the pending state at once. Network checks before the build are
+    // bounded and can be cancelled without losing the prompt.
+    submitPreflight.current?.abort();
+    const preflight = new AbortController();
+    submitPreflight.current = preflight;
+    const preflightSignal = () =>
+      AbortSignal.any([
+        AbortSignal.timeout(SUBMIT_PREFLIGHT_TIMEOUT_MS),
+        preflight.signal,
+      ]);
+    setSubmitting(instruction);
+    const startedOnLanding = current.phase === "landing";
     const originalWorld = captureCloudRequest();
     const selectedConnectionVersion = connectionVersion.current;
     let sending =
@@ -3606,7 +3810,27 @@ export default function Orbsie() {
           setModal("settings");
           return;
         }
-        const allowance = await refreshTrial();
+        const offline =
+          typeof navigator !== "undefined" && navigator.onLine === false;
+        // The server enforces the allowance, so an unchecked or available
+        // cached allowance starts the build now and refreshes in the
+        // background. A known empty allowance is checked again, briefly.
+        let allowance: {
+          enabled: boolean;
+          remaining: number;
+          offline?: boolean;
+        };
+        if (!offline && (!trialChecked.current || trial.remaining > 0)) {
+          void refreshTrial(AbortSignal.timeout(SUBMIT_PREFLIGHT_TIMEOUT_MS));
+          allowance = {
+            enabled: !trialChecked.current || trial.enabled,
+            remaining: Math.max(1, trial.remaining),
+          };
+        } else {
+          const checked = await refreshTrial(preflightSignal());
+          if (preflight.signal.aborted) return;
+          allowance = "aborted" in checked ? { ...trial, offline } : checked;
+        }
         if (
           rendererAvailabilityRef.current !== "ready" ||
           !originalWorld() ||
@@ -3693,24 +3917,40 @@ export default function Orbsie() {
           ? selectedCandidate
           : undefined;
       let baselineOverride: CloudBaseline | null | undefined;
-      if (
+      // A build from the planet always starts a new world, so the cloud copy
+      // of the world left open behind it is not its baseline.
+      const startsNewWorld =
+        startedOnLanding &&
+        !campaignResume &&
+        !localCloudResume &&
+        !pendingAccountSave;
+      if (user && selectedConnection.authoringReview && startsNewWorld)
+        baselineOverride = null;
+      else if (
         user &&
         (selectedConnection.authoringReview ||
           localCloudResume ||
           pendingAccountSave)
       ) {
+        // Cancel stops the check at once; each request in it has its own
+        // time budget.
         try {
-          baselineOverride = await resolveCloudJournalBaseline(
-            requestProject,
-            user.id,
-            accountVersion,
-            {
-              allowMissing: true,
-              buildResume: localCloudResume,
-              pendingAccountSave,
-            },
+          baselineOverride = await untilAborted(
+            resolveCloudJournalBaseline(
+              requestProject,
+              user.id,
+              accountVersion,
+              {
+                allowMissing: true,
+                buildResume: localCloudResume,
+                pendingAccountSave,
+                signal: preflight.signal,
+              },
+            ),
+            preflight.signal,
           );
         } catch (error) {
+          if (preflight.signal.aborted) return;
           if (originalWorld() && sequence === submission.current.sequence) {
             setCloudBaseline(null);
             useOrb.getState().set({
@@ -3764,13 +4004,44 @@ export default function Orbsie() {
         instruction.includes(activeCatalogDraft.text.trimStart()) &&
         textarea.current?.value.includes(activeCatalogDraft.text.trimStart()) &&
         canSendCatalogImages(selectedConnection);
+      // Refuse an edit that cannot be scoped before the composer is cleared.
+      if (
+        !sending &&
+        !campaignResume &&
+        !startedOnLanding &&
+        !wantsCampaign &&
+        !requestScope &&
+        !continuedBuild
+      ) {
+        try {
+          deriveAuthoringEditScope(
+            instruction,
+            selectedId,
+            committed(requestScene),
+          );
+        } catch (error) {
+          const stale = useOrb.getState().generationRecovery;
+          useOrb.getState().set({
+            error:
+              error instanceof AuthoringEditScopeError
+                ? error.message
+                : "This edit could not be scoped safely.",
+            ...(stale && stale.prompt !== instruction
+              ? { generationRecovery: undefined }
+              : {}),
+          });
+          return;
+        }
+      }
       submittedPrompt.current = instruction;
       if (sending) {
         sending = {
           ...sending,
           attempt: {
             revision: requestProject.revision,
-            messageIndex: requestProject.messages.length,
+            // run() folds an old transcript before appending this request.
+            messageIndex:
+              compactProjectMessages(requestProject).messages.length,
           },
         };
         setFollowUp(sending);
@@ -3803,14 +4074,27 @@ export default function Orbsie() {
           journal,
           retryFeedback,
           sending ? (selectedId ?? null) : undefined,
+          { submittedAt },
         );
       const generationWorld = captureCloudRequest();
       submission.current.checking = false;
-      saved = await generation;
+      if (submitPreflight.current === preflight) setSubmitting(null);
+      const outcome = await generation;
+      if (isRunRejection(outcome)) {
+        // A refused prompt never reached the conversation; give it back.
+        if (!sending && !campaignResume && !textarea.current?.value)
+          setPrompt(instruction);
+        return;
+      }
+      saved = outcome;
       const failedRecovery = useOrb.getState().generationRecovery;
+      // A kept draft keeps the prompt in its conversation, and Continue
+      // building finishes it.
       if (
         !campaignResume &&
-        failedRecovery?.projectId === originProjectId &&
+        failedRecovery &&
+        failedRecovery.keptFinished === undefined &&
+        (failedRecovery.projectId === originProjectId || startedOnLanding) &&
         failedRecovery.projectId === useOrb.getState().project.id &&
         generationWorld() &&
         followUpRef.current?.after !== sequence &&
@@ -3896,6 +4180,10 @@ export default function Orbsie() {
       if (submission.current.sequence === sequence) {
         submission.current.checking = false;
         submittedPrompt.current = null;
+      }
+      if (submitPreflight.current === preflight) {
+        submitPreflight.current = null;
+        setSubmitting(null);
       }
       const next = followUpRef.current;
       if (next && next === sending) {
@@ -3991,6 +4279,10 @@ export default function Orbsie() {
   const submitComposer = (event?: FormEvent) => {
     event?.preventDefault();
     const current = useOrb.getState();
+    if (current.readOnly && current.phase !== "landing") {
+      current.set({ notice: readOnlyHint });
+      return;
+    }
     if (!current.building) {
       void submit();
       return;
@@ -4094,9 +4386,11 @@ export default function Orbsie() {
     s.generationRecovery?.projectId === s.project.id
       ? s.generationRecovery
       : undefined;
+  const keptFinished = generationRecovery?.keptFinished;
   const canContinueBuild =
     generationRecovery?.localBuildCheckpoint ||
-    generationRecovery?.pausedAtOutputLimit;
+    generationRecovery?.pausedAtOutputLimit ||
+    keptFinished !== undefined;
   const checkedBuild =
     s.checkedBuild?.id === s.project.id ? s.checkedBuild : undefined;
   const newerCheckedBuild =
@@ -4139,6 +4433,31 @@ export default function Orbsie() {
       generationRecovery: undefined,
     });
     void useOrb.getState().save();
+  };
+  // One Undo returns a kept draft to the world before the request.
+  const undoKeptDraft = () => {
+    const current = useOrb.getState();
+    const recovery = current.generationRecovery;
+    if (
+      current.building ||
+      recovery?.keptFinished === undefined ||
+      recovery.projectId !== current.project.id ||
+      recovery.checkpoint !== current.project
+    )
+      return;
+    const request = recovery.checkpoint.messages.findLast(
+      ({ role }) => role === "user",
+    )?.text;
+    current.undo();
+    useOrb.getState().set({
+      error: "",
+      notice: "",
+      generationErrorCode: undefined,
+      generationRecovery: undefined,
+    });
+    // Without the kept objects, a refilled continuation asks for the request.
+    if (request && textarea.current?.value.trim() === recovery.prompt)
+      setPrompt(request);
   };
   const retryFailedGeneration = () => {
     const current = useOrb.getState();
@@ -5004,9 +5323,14 @@ export default function Orbsie() {
       )}
       <header className="topbar">
         <button
+          ref={homeButton}
           className="wordmark"
           aria-label="Orbsie home"
           onClick={() => {
+            if (useOrb.getState().building) {
+              setLeaveRequest("home");
+              return;
+            }
             if (s.building) s.stop();
             returnToPlanet(true);
             setPublicView(false);
@@ -5021,9 +5345,13 @@ export default function Orbsie() {
         <div className="header-actions">
           {!landing && !publicView && (
             <>
-              <span className="saved">
+              <span className={`saved${s.readOnly ? " is-read-only" : ""}`}>
                 <span />
-                {s.saved ? "Saved on this device" : "Local draft"}
+                {s.readOnly
+                  ? "Open in another tab"
+                  : s.saved
+                    ? "Saved on this device"
+                    : "Local draft"}
               </span>
               <button
                 className="icon-button"
@@ -5073,13 +5401,51 @@ export default function Orbsie() {
           )}
         </div>
       </header>
+      {leaveRequest && s.building && (
+        <div
+          className="leave-confirm"
+          role="alertdialog"
+          aria-modal="false"
+          aria-labelledby="leave-confirm-title"
+          data-testid="leave-confirm"
+          onKeyDown={(event) => {
+            if (event.key === "Escape") setLeaveRequest(null);
+          }}
+        >
+          <p id="leave-confirm-title">
+            Stop this build and go back? Finished objects are kept.
+          </p>
+          <div className="toast-actions">
+            <button
+              type="button"
+              className="toast-action retry"
+              autoFocus
+              onClick={() => setLeaveRequest(null)}
+            >
+              Keep building
+            </button>
+            <button
+              type="button"
+              className="toast-action"
+              onClick={confirmLeave}
+            >
+              Stop and go back
+            </button>
+          </div>
+        </div>
+      )}
       <h1 className="sr-only">Create a world</h1>
       {!landing && !publicView && (
         <>
           <div className="workspace-heading">
             <button
+              ref={planetButton}
               className="back-button"
               onClick={() => {
+                if (useOrb.getState().building) {
+                  setLeaveRequest("planet");
+                  return;
+                }
                 s.stop();
                 returnToPlanet();
                 const url = new URL(location.href);
@@ -5124,6 +5490,8 @@ export default function Orbsie() {
             <button
               aria-label="Undo last change"
               disabled={!s.history.length || s.building}
+              aria-disabled={s.readOnly || undefined}
+              title={s.readOnly ? readOnlyHint : undefined}
               onClick={s.undo}
             >
               <Undo2 size={16} />
@@ -5131,6 +5499,8 @@ export default function Orbsie() {
             <button
               aria-label="Redo last change"
               disabled={!s.future.length || s.building}
+              aria-disabled={s.readOnly || undefined}
+              title={s.readOnly ? readOnlyHint : undefined}
               onClick={s.redo}
             >
               <Redo2 size={16} />
@@ -5205,7 +5575,9 @@ export default function Orbsie() {
                     32;
                 }}
               >
-                {messagesBeforeActivity.map(renderProjectMessage)}
+                {messagesBeforeActivity.map((message, index) =>
+                  renderProjectMessage(message, index),
+                )}
                 {rolledBackPrompt &&
                   renderProjectMessage(
                     {
@@ -5214,6 +5586,16 @@ export default function Orbsie() {
                       entityId: rolledBackPrompt.selected,
                     },
                     messagesBeforeActivity.length,
+                  )}
+                {stoppedPrompt &&
+                  renderProjectMessage(
+                    {
+                      role: "user",
+                      text: stoppedPrompt.prompt,
+                      entityId: stoppedPrompt.selected,
+                    },
+                    messagesBeforeActivity.length,
+                    true,
                   )}
                 {nonterminalActivity.map((activity, index) =>
                   renderAuthoringActivity(
@@ -5243,6 +5625,9 @@ export default function Orbsie() {
                     index === terminalActivity.length - 1,
                   ),
                 )}
+                {submitting !== null &&
+                  !s.building &&
+                  renderProjectMessage({ role: "user", text: submitting }, -1)}
                 {reviewContinuation && (
                   <div className="review-continuation">
                     <button
@@ -5329,7 +5714,27 @@ export default function Orbsie() {
               </div>
             </>
           )}
-          <form className="prompt-form" onSubmit={submitComposer}>
+          <form
+            className="prompt-form"
+            onSubmit={submitComposer}
+            aria-busy={(submitting !== null && !s.building) || undefined}
+          >
+            {s.readOnly && !landing && (
+              <div
+                className="setup-note read-only-note"
+                role="status"
+                data-testid="read-only-banner"
+              >
+                <span>This world is open in another tab.</span>
+                <button
+                  type="button"
+                  disabled={s.building || takingOver}
+                  onClick={() => void takeOverWorld()}
+                >
+                  Edit here instead
+                </button>
+              </div>
+            )}
             {chatGPTRestoreStatus !== "idle" && (
               <div
                 className="setup-note"
@@ -5695,19 +6100,40 @@ export default function Orbsie() {
                       )}
                   </>
                 ) : (
-                  <button
-                    className="create-button"
-                    type="submit"
-                    disabled={
-                      !prompt.trim() ||
-                      rendererAvailability !== "ready" ||
-                      (visibleFollowUp !== null &&
-                        visibleFollowUp.status !== "paused")
-                    }
-                  >
-                    {landing ? "Create" : "Change this"}
-                    <ArrowUp size={16} />
-                  </button>
+                  <>
+                    {submitting !== null && (
+                      <button
+                        type="button"
+                        className="stop-build-button"
+                        onClick={() => submitPreflight.current?.abort()}
+                      >
+                        Cancel
+                      </button>
+                    )}
+                    <button
+                      className={`create-button${submitting !== null ? " is-pending" : ""}`}
+                      type="submit"
+                      disabled={
+                        !prompt.trim() ||
+                        rendererAvailability !== "ready" ||
+                        (visibleFollowUp !== null &&
+                          visibleFollowUp.status !== "paused")
+                      }
+                      aria-disabled={
+                        (s.readOnly && !landing) ||
+                        submitting !== null ||
+                        undefined
+                      }
+                      title={s.readOnly && !landing ? readOnlyHint : undefined}
+                    >
+                      {landing ? "Create" : "Change this"}
+                      {submitting !== null ? (
+                        <span className="pending-orb" aria-hidden="true" />
+                      ) : (
+                        <ArrowUp size={16} />
+                      )}
+                    </button>
+                  </>
                 )}
               </div>
             </div>
@@ -5988,14 +6414,28 @@ export default function Orbsie() {
                   >
                     {canContinueBuild ? "Continue building" : "Try again"}
                   </button>
-                  {!canContinueBuild && (
+                  {keptFinished !== undefined ? (
                     <button
                       type="button"
                       className="toast-action"
-                      onClick={restoreLastWorking}
+                      disabled={
+                        s.building ||
+                        generationRecovery?.checkpoint !== s.project
+                      }
+                      onClick={undoKeptDraft}
                     >
-                      Use last working
+                      Undo
                     </button>
+                  ) : (
+                    !canContinueBuild && (
+                      <button
+                        type="button"
+                        className="toast-action"
+                        onClick={restoreLastWorking}
+                      >
+                        Use last working
+                      </button>
+                    )
                   )}
                 </>
               ) : null}

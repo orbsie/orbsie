@@ -50,6 +50,28 @@ it("records each milestone at its first monotonic time relative to submission", 
   expect(hasExperienceMilestone(id, "controls")).toBe(true);
 });
 
+it("measures from the submit time and marks it for browser checks", () => {
+  const id = projectId("submitted");
+  const mark = vi.fn();
+  vi.stubGlobal("performance", { now: clock, mark });
+  clock.mockReturnValue(1400);
+  const token = beginExperience(id, 1000);
+  expect(mark).toHaveBeenCalledWith("orbsie-experience-submission", {
+    startTime: 1000,
+    detail: { projectId: id },
+  });
+  clock.mockReturnValue(1450);
+  markExperience(id, "controls", token);
+  expect(getExperienceMetrics(id)[0].milestones.controls).toBe(450);
+
+  // A future or invalid submit time falls back to now.
+  const later = projectId("future");
+  beginExperience(later, 9_000);
+  clock.mockReturnValue(1500);
+  markExperience(later, "controls");
+  expect(getExperienceMetrics(later)[0].milestones.controls).toBe(50);
+});
+
 it("keeps stale tokens from writing the newer run", () => {
   const id = projectId("stale");
   const stale = beginExperience(id);
