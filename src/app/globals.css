@@ -902,11 +902,52 @@ html:has(.published-orb) body {
   cursor: wait;
   opacity: 0.62;
 }
+/* Descending or playing: keep the slot's width so Edit and Play stay put. */
+.editor-camera-controls[data-inactive],
+.editor-camera-slot:has(> .editor-camera-controls[data-inactive])::before {
+  visibility: hidden;
+}
+/* The compass floats under the toolbar, Maps-style, so the toolbar keeps
+   its width; it fades in only when the view is turned from north. */
+.editor-camera-controls > .editor-camera-compass {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 5px;
+  width: 36px;
+  height: 36px;
+  border: 1px solid #fff;
+  border-radius: 50%;
+  background: #fffff0e6;
+  box-shadow: var(--shadow);
+  transition: opacity 180ms ease-out;
+}
+.editor-camera-controls > .editor-camera-compass:hover:not(:disabled) {
+  background: #f4f4e2;
+}
+.editor-camera-controls > .editor-camera-compass:not([data-visible]) {
+  opacity: 0;
+  visibility: hidden;
+  transition:
+    opacity 180ms ease-out,
+    visibility 0s linear 180ms;
+}
+.editor-camera-compass .world-navigation-north-arrow {
+  width: 17px;
+  height: 17px;
+}
+@media (prefers-reduced-motion: reduce) {
+  .editor-camera-controls > .editor-camera-compass,
+  .editor-camera-controls > .editor-camera-compass:not([data-visible]),
+  .editor-camera-compass .world-navigation-north-arrow {
+    transition: none;
+  }
+}
 @media (pointer: coarse) {
   .workspace-heading {
     right: 430px;
   }
-  .editor-camera-controls > button {
+  .editor-camera-controls > button,
+  .editor-camera-controls > .editor-camera-compass {
     width: 44px;
     height: 44px;
   }
@@ -1987,6 +2028,40 @@ button.entity-chip:hover {
       font-size: 9px;
       line-height: 1.05;
       text-align: center;
+    }
+  }
+  /* Below about 360px seven 44px targets do not fit in one row. The camera
+     controls move up into the heading's row as their own group: Edit and Play
+     stay on screen and never move between modes, and the canvas loses no area
+     because framing already treats that row as covered. */
+  @media (max-width: 360px) and (pointer: coarse) {
+    .workspace-heading {
+      right: calc(max(17px, env(safe-area-inset-right)) + 144px);
+    }
+    .back-button {
+      font-size: 0;
+      gap: 0;
+      padding: 6px;
+    }
+    .editor-camera-slot {
+      position: absolute;
+      bottom: calc(100% + 3px);
+      right: -1px;
+      border: 1px solid #fff;
+      border-radius: 12px;
+      background: #fffff0c9;
+      box-shadow: var(--shadow);
+    }
+    .editor-camera-slot::before {
+      display: none;
+    }
+    .editor-camera-slot:has(> .editor-camera-controls[data-inactive]) {
+      visibility: hidden;
+    }
+    /* Keep the compass under the toolbar, where it sits at other widths: past
+       this group's 1px border, the 2px gap, the 54px toolbar and 7px more. */
+    .editor-camera-controls > .editor-camera-compass {
+      top: calc(100% + 64px);
     }
   }
   .chat-panel {

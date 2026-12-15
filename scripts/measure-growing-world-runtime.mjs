@@ -345,6 +345,192 @@ async function measureSettledLatency(page) {
   };
 }
 
+/**
+ * A minimal React DevTools hook: counts commits per renderer and which
+ * components rendered in each commit (fibers that performed work or mounted),
+ * only between start() and stop().
+ */
+function renderCounterScript() {
+  return `(() => {
+    const PERFORMED_WORK = 1;
+    const COMPONENT_TAGS = new Set([0, 1, 11, 14, 15]);
+    const renderers = new Map();
+    const counter = { enabled: false, commits: {}, renders: {} };
+    const nameOf = (fiber) => {
+      const type = fiber.type;
+      if (!type || typeof type === "string") return null;
+      const name =
+        type.displayName || type.name || type.render?.displayName ||
+        type.render?.name || type.type?.displayName || type.type?.name;
+      return name ? name.replace(/\\d+$/, "") : null;
+    };
+    const count = (fiber) => {
+      if (!COMPONENT_TAGS.has(fiber.tag)) return;
+      const name = nameOf(fiber);
+      if (name) counter.renders[name] = (counter.renders[name] ?? 0) + 1;
+    };
+    const mounted = (fiber) => {
+      count(fiber);
+      for (let child = fiber.child; child; child = child.sibling) mounted(child);
+    };
+    const updated = (next, previous) => {
+      if ((next.flags & PERFORMED_WORK) !== 0) count(next);
+      if (next.child === previous.child) return;
+      for (let child = next.child; child; child = child.sibling)
+        if (child.alternate) updated(child, child.alternate);
+        else mounted(child);
+    };
+    window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+      renderers,
+      supportsFiber: true,
+      isDisabled: false,
+      inject(internals) {
+        const id = renderers.size + 1;
+        renderers.set(id, internals);
+        return id;
+      },
+      checkDCE() {},
+      onScheduleFiberRoot() {},
+      onCommitFiberUnmount() {},
+      onPostCommitFiberRoot() {},
+      setStrictMode() {},
+      onCommitFiberRoot(id, root) {
+        if (!counter.enabled) return;
+        const name = renderers.get(id)?.rendererPackageName ?? String(id);
+        counter.commits[name] = (counter.commits[name] ?? 0) + 1;
+        const current = root.current;
+        if (current.alternate) updated(current, current.alternate);
+        else mounted(current);
+      },
+    };
+    window.__growingWorldRenderCounter = {
+      start() {
+        counter.enabled = true;
+        counter.commits = {};
+        counter.renders = {};
+      },
+      stop() {
+        counter.enabled = false;
+        return { commits: { ...counter.commits }, renders: { ...counter.renders } };
+      },
+    };
+  })();`;
+}
+
+/**
+ * Pans continuously for about three seconds at the settled home view and
+ * reports how often React committed and which components re-rendered. The
+ * camera follows every pointer move outside React; navigation state reaches
+ * React only through a throttled HUD and one commit after the gesture.
+ */
+async function measureNavigationCommits(page) {
+  // Pan the whole-world view from open ground between the two clusters.
+  await page.getByRole("button", { name: "Frame content" }).click();
+  await page.waitForFunction(
+    () =>
+      document.querySelector("canvas")?.dataset.navigationSettled !== "false",
+    undefined,
+    { timeout: 10000 },
+  );
+  const box = await page.locator("canvas").boundingBox();
+  const centerX = box.x + box.width / 2;
+  const centerY = box.y + box.height / 2;
+  const radius = Math.min(box.width, box.height) * 0.12;
+  const residents = await page.evaluate(
+    () => window.formationResidencyFixture.renderer().fullFormationCount,
+  );
+  await page.evaluate(() => {
+    window.__growingWorldPointerMoves = 0;
+    window.addEventListener(
+      "pointermove",
+      () => window.__growingWorldPointerMoves++,
+      { capture: true },
+    );
+    window.__growingWorldRenderCounter.start();
+  });
+  await page.mouse.move(centerX, centerY);
+  await page.mouse.down();
+  const targetX = () =>
+    page.evaluate(
+      () => window.formationResidencyFixture.renderer().cameraTargetX,
+    );
+  const startTargetX = await targetX();
+  let farthestTargetMove = 0;
+  const startedAt = await page.evaluate(() => performance.now());
+  const gestureStart = Date.now();
+  for (let step = 0; Date.now() - gestureStart < 3000; step++) {
+    const angle = step * 0.09;
+    await page.mouse.move(
+      centerX + Math.sin(angle) * radius,
+      centerY + (1 - Math.cos(angle)) * radius * 0.5,
+    );
+    await page.waitForTimeout(8);
+    if (step % 20 === 10)
+      farthestTargetMove = Math.max(
+        farthestTargetMove,
+        Math.abs((await targetX()) - startTargetX),
+      );
+  }
+  await page.mouse.up();
+  const releasedAt = await page.evaluate(() => performance.now());
+  await page.waitForTimeout(600);
+  const endedAt = await page.evaluate(() => performance.now());
+  const counts = await page.evaluate(() => ({
+    ...window.__growingWorldRenderCounter.stop(),
+    pointerMoves: window.__growingWorldPointerMoves,
+  }));
+  const seconds = (endedAt - startedAt) / 1000;
+  const domCommits = counts.commits["react-dom"] ?? 0;
+  const sceneCommits = counts.commits["@react-three/fiber"] ?? 0;
+  const renders = (name) => counts.renders[name] ?? 0;
+  const result = {
+    gestureMs: releasedAt - startedAt,
+    windowMs: endedAt - startedAt,
+    pointerMoves: counts.pointerMoves,
+    farthestTargetMove,
+    residentFormations: residents,
+    commits: {
+      reactDom: domCommits,
+      reactDomPerSecond: domCommits / seconds,
+      reactThreeFiber: sceneCommits,
+      reactThreeFiberPerSecond: sceneCommits / seconds,
+    },
+    renders: {
+      World: renders("World"),
+      WorldNavigationControls: renders("WorldNavigationControls"),
+      Scene: renders("Scene"),
+      Formation: renders("Formation"),
+      FormationProxy: renders("FormationProxy"),
+    },
+    perEventFormationRenders: counts.pointerMoves * residents,
+    all: counts,
+  };
+  result.formationRenderReduction =
+    1 - result.renders.Formation / Math.max(1, result.perEventFormationRenders);
+  report.webgl.navigationCommits = result;
+  assert.ok(
+    counts.pointerMoves >= 60,
+    `The pan produced only ${counts.pointerMoves} pointer moves.`,
+  );
+  assert.ok(
+    farthestTargetMove > 1,
+    `The pan moved the camera target only ${farthestTargetMove} m.`,
+  );
+  assert.ok(
+    result.commits.reactDomPerSecond <= 10,
+    `React committed ${result.commits.reactDomPerSecond.toFixed(1)} times per second during a pan.`,
+  );
+  assert.ok(
+    result.renders.World <= Math.ceil(seconds),
+    `World rendered ${result.renders.World} times during a ${seconds.toFixed(1)} s pan.`,
+  );
+  assert.ok(
+    result.formationRenderReduction >= 0.9,
+    `Formation rendered ${result.renders.Formation} times for ${counts.pointerMoves} pointer moves and ${residents} residents.`,
+  );
+  return result;
+}
+
 function frameProbeScript() {
   return `(() => {
     const probe = { running: false, last: null, intervals: [] };
@@ -473,7 +659,7 @@ canvas{display:block;width:100%;height:100%}
 .world-navigation-controls{position:fixed;z-index:5;left:12px;top:12px;display:flex;gap:4px}
 .software-fixture,.software-world{position:relative;width:100%;height:100%}
 .software-world-status{display:none}
-</style></head><body><div id="root"></div><script>${frameProbeScript()}</script><script type="module" src="/fixture.js"></script></body></html>`);
+</style></head><body><div id="root"></div><script>${renderCounterScript()}</script><script>${frameProbeScript()}</script><script type="module" src="/fixture.js"></script></body></html>`);
     } else {
       response.writeHead(404);
       response.end();
@@ -693,6 +879,7 @@ canvas{display:block;width:100%;height:100%}
   assert.ok(report.cycles.every((cycle) => cycle.noFormationReplayOnReturn));
   assert.ok(report.webgl.frameIntervals.sampleCount > 100);
   report.webgl.settledLatency = await measureSettledLatency(webglPage);
+  report.webgl.navigationCommits = await measureNavigationCommits(webglPage);
 
   const softwareContext = await browserContext(origin, {
     viewport: { width: 1280, height: 800 },
@@ -794,6 +981,15 @@ canvas{display:block;width:100%;height:100%}
       renderer: report.webgl?.renderer,
       frameIntervals: report.webgl?.frameIntervals ?? null,
       resourceStability: report.webgl?.resourceStability ?? null,
+      navigationCommits: report.webgl?.navigationCommits
+        ? {
+            commits: report.webgl.navigationCommits.commits,
+            renders: report.webgl.navigationCommits.renders,
+            pointerMoves: report.webgl.navigationCommits.pointerMoves,
+            formationRenderReduction:
+              report.webgl.navigationCommits.formationRenderReduction,
+          }
+        : null,
       heapSupported: report.webgl?.heap?.supported ?? false,
       softwareReady:
         report.software?.homeReentry?.review?.transitionSettled ?? false,

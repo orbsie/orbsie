@@ -1,6 +1,8 @@
 import {
   WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
   WORLD_NAVIGATION_LIMITS,
+  worldNavigationGrabPanDelta,
+  worldNavigationHeadingDelta,
   type WorldNavigationCommand,
   type WorldNavigationVec2,
 } from "./world-navigation";
@@ -16,6 +18,14 @@ export type NavigationViewport = Readonly<{
   verticalFovRadians: number;
   distance: number;
   heading: number;
+  /** Camera pitch above the ground; defaults to the shared 30 degrees. */
+  elevation?: number;
+  /**
+   * World height of the navigation target. When present, drags and wheel
+   * zoom hold the ground plane (y = 0) under the pointer; otherwise they hold
+   * the plane through the target.
+   */
+  targetHeight?: number;
 }>;
 
 export type NavigationPointerDown = Readonly<{
@@ -35,7 +45,15 @@ export type NavigationPointerPosition = Readonly<{
   y: number;
 }>;
 
-export type NavigationWheelInput = Readonly<{ deltaY: number }>;
+export type NavigationWheelInput = Readonly<{
+  /** Vertical wheel delta in CSS pixels. */
+  deltaY: number;
+  /** Pointer position in CSS pixels; zoom keeps this ground point fixed. */
+  x?: number;
+  y?: number;
+  /** Trackpad pinch arrives as a ctrl-modified wheel with small deltas. */
+  ctrlKey?: boolean;
+}>;
 
 export type NavigationGestureResult = Readonly<{
   commands: readonly WorldNavigationCommand[];
@@ -55,6 +73,8 @@ type ActivePointer = {
   last: Point;
   current: Point;
   recognized: boolean;
+  /** Heading after this pointer's latest rotation, for the north snap. */
+  rotatedHeading?: number;
 };
 type TouchPairSample = {
   distance: number;
@@ -65,13 +85,33 @@ type TouchPairGesture = {
   pointerIds: readonly [number, number];
   previous?: TouchPairSample;
   recognized: boolean;
+  /** Signed finger twist since this pair began. */
+  twist: number;
+  /** Rotation is applied only after the twist leaves the dead zone. */
+  rotating: boolean;
+  /** Heading after this pair's latest applied rotation. */
+  rotatedHeading?: number;
 };
 
 const DRAG_THRESHOLD_PX = 6;
 const MIN_PAIR_DISTANCE_PX = 8;
 const PINCH_THRESHOLD_PX = 3;
 const TWIST_THRESHOLD_RADIANS = Math.PI / 45;
+/**
+ * Pinches wobble by several degrees. Rotate only after a deliberate twist,
+ * then subtract the dead zone so the view does not jump.
+ */
+export const TWIST_ROTATION_DEAD_ZONE_RADIANS = Math.PI / 12;
+/** Releasing a rotation this close to north settles exactly on north. */
+export const NORTH_SNAP_RADIANS = (5 * Math.PI) / 180;
 const WHEEL_EXPONENT_LIMIT = 3;
+/** Chromium reports trackpad pinch as deltaY = -100·ln(scale). */
+const PINCH_WHEEL_PIXELS_PER_E = 100;
+/**
+ * A pinch arrives as many small ctrl-wheel deltas. A larger one is a mouse
+ * wheel notch with Ctrl held (about 100 px), which zooms like any notch.
+ */
+const PINCH_WHEEL_MAX_DELTA = 50;
 const EMPTY_RESULT: NavigationGestureResult = {
   commands: [],
   handled: false,
@@ -218,15 +258,20 @@ export class WorldNavigationGestureController {
     this.suppressedClicks.add(pointer.pointerId);
 
     if (pointer.button === "primary") {
-      const delta = worldPanDelta(dx, dy, viewport);
+      const delta = worldPanDelta(
+        { x: pointer.current.x - dx, y: pointer.current.y - dy },
+        pointer.current,
+        viewport,
+      );
       if (!delta) return result([], true, true);
       return result([{ type: "pan", delta }], true, true);
     }
     if (pointer.button === "secondary") {
       const heading = viewport.heading + (dx / viewport.width) * Math.PI * 2;
       if (!Number.isFinite(heading)) return result([], true, true);
+      pointer.rotatedHeading = normalizedHeading(heading);
       return result(
-        [{ type: "rotate_to_heading", heading: normalizedHeading(heading) }],
+        [{ type: "rotate_to_heading", heading: pointer.rotatedHeading }],
         true,
         true,
       );
@@ -239,14 +284,28 @@ export class WorldNavigationGestureController {
     if (!pointer)
       return result([], false, this.suppressedClicks.has(pointerId));
     const suppressClick = this.suppressedClicks.has(pointerId);
+    const pair =
+      this.touchPair?.pointerIds.includes(pointerId) === true
+        ? this.touchPair
+        : undefined;
     const handled =
-      pointer.recognized ||
-      suppressClick ||
-      (this.touchPair?.pointerIds.includes(pointerId) === true &&
-        this.touchPair.recognized);
+      pointer.recognized || suppressClick || pair?.recognized === true;
+    // Settle a rotation that ends within a few degrees of north exactly on it.
+    const rotatedHeading = pair?.rotating
+      ? pair.rotatedHeading
+      : pointer.rotatedHeading;
+    const snapNorth =
+      rotatedHeading !== undefined &&
+      rotatedHeading !== 0 &&
+      Math.abs(worldNavigationHeadingDelta(rotatedHeading, 0)) <=
+        NORTH_SNAP_RADIANS;
     this.pointers.delete(pointerId);
     if (pointer.pointerType === "touch") this.resetTouchGesture();
-    return result([], handled, suppressClick);
+    return result(
+      snapNorth ? [{ type: "north_reset" }] : [],
+      handled,
+      suppressClick,
+    );
   }
 
   /** A cancelled gesture and its pending click suppression are discarded. */
@@ -270,13 +329,40 @@ export class WorldNavigationGestureController {
   ): NavigationGestureResult {
     if (!Number.isFinite(input.deltaY) || !validViewport(viewport))
       return EMPTY_RESULT;
-    const normalizedDelta = Math.max(
-      -WHEEL_EXPONENT_LIMIT,
-      Math.min(WHEEL_EXPONENT_LIMIT, input.deltaY / viewport.height),
+    // A trackpad pinch follows the fingers; a wheel notch is a fixed step.
+    const exponent =
+      input.ctrlKey && Math.abs(input.deltaY) < PINCH_WHEEL_MAX_DELTA
+      ? input.deltaY / PINCH_WHEEL_PIXELS_PER_E
+      : (input.deltaY / viewport.height) * 0.9;
+    const factor = Math.exp(
+      Math.max(-WHEEL_EXPONENT_LIMIT, Math.min(WHEEL_EXPONENT_LIMIT, exponent)),
     );
-    const factor = Math.exp(normalizedDelta * 0.9);
     if (!Number.isFinite(factor) || factor <= 0) return EMPTY_RESULT;
-    return result([{ type: "zoom", factor }], true, false);
+    if (
+      input.x === undefined ||
+      input.y === undefined ||
+      !validPoint(input.x, input.y)
+    )
+      return result([{ type: "zoom", factor }], true, false);
+    const cursor = normalizedMidpoint({ x: input.x, y: input.y }, viewport);
+    if (!cursor.every(Number.isFinite))
+      return result([{ type: "zoom", factor }], true, false);
+    return result(
+      [
+        {
+          type: "transform_view",
+          factor,
+          rotation: 0,
+          from: cursor,
+          to: cursor,
+          viewportAspect: viewport.width / viewport.height,
+          verticalFovRadians: viewport.verticalFovRadians,
+          ...heldPlane(viewport),
+        },
+      ],
+      true,
+      false,
+    );
   }
 
   /** Consume a matching click suppression after the adapter observes click. */
@@ -311,7 +397,11 @@ export class WorldNavigationGestureController {
     pointer.last = pointer.current;
     pointer.recognized = true;
     this.suppressedClicks.add(pointer.pointerId);
-    const delta = worldPanDelta(dx, dy, viewport);
+    const delta = worldPanDelta(
+      { x: pointer.current.x - dx, y: pointer.current.y - dy },
+      pointer.current,
+      viewport,
+    );
     if (!delta) return result([], true, true);
     return result([{ type: "pan", delta }], true, true);
   }
@@ -354,22 +444,40 @@ export class WorldNavigationGestureController {
     pair.previous = next;
     pair.recognized = true;
     for (const id of pair.pointerIds) this.suppressedClicks.add(id);
-    if (separationChange === 0 && rotation === 0 && midpointTravel === 0)
+    const appliedRotation = this.pairRotation(pair, rotation);
+    if (appliedRotation !== 0)
+      pair.rotatedHeading = normalizedHeading(
+        viewport.heading + appliedRotation,
+      );
+    if (separationChange === 0 && appliedRotation === 0 && midpointTravel === 0)
       return result([], true, true);
     return result(
       [
         {
           type: "transform_view",
           factor,
-          rotation,
+          rotation: appliedRotation,
           from,
           to,
           viewportAspect: viewport.width / viewport.height,
           verticalFovRadians: viewport.verticalFovRadians,
+          ...heldPlane(viewport),
         },
       ],
       true,
       true,
+    );
+  }
+
+  /** Apply finger twist only beyond the pair's dead zone. */
+  private pairRotation(pair: TouchPairGesture, rotation: number): number {
+    if (!Number.isFinite(rotation) || rotation === 0) return 0;
+    pair.twist += rotation;
+    if (pair.rotating) return rotation;
+    if (Math.abs(pair.twist) <= TWIST_ROTATION_DEAD_ZONE_RADIANS) return 0;
+    pair.rotating = true;
+    return (
+      pair.twist - Math.sign(pair.twist) * TWIST_ROTATION_DEAD_ZONE_RADIANS
     );
   }
 
@@ -390,6 +498,8 @@ export class WorldNavigationGestureController {
       pointerIds: [first.pointerId, second.pointerId],
       previous: touchPairSample(first.current, second.current),
       recognized: false,
+      twist: 0,
+      rotating: false,
     };
   }
 
@@ -400,33 +510,64 @@ export class WorldNavigationGestureController {
   }
 }
 
+function heldPlane(viewport: NavigationViewport): { planeHeight?: number } {
+  return viewport.targetHeight !== undefined &&
+    Number.isFinite(viewport.targetHeight)
+    ? { planeHeight: 0 }
+    : {};
+}
+
+/**
+ * Target change for a pointer drag. The grabbed ground point stays under the
+ * pointer (ray-plane), with a linear fallback for rows near the horizon.
+ */
 function worldPanDelta(
-  dx: number,
-  dy: number,
+  previous: Point,
+  current: Point,
   viewport: NavigationViewport,
 ): WorldNavigationVec2 | undefined {
+  const elevation =
+    viewport.elevation !== undefined && Number.isFinite(viewport.elevation)
+      ? viewport.elevation
+      : WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS;
+  const limit = WORLD_NAVIGATION_LIMITS.maxTargetCoordinate;
+  const bounded = (delta: readonly [number, number]) =>
+    delta.every(Number.isFinite)
+      ? ([
+          Math.max(-limit, Math.min(limit, delta[0])),
+          Math.max(-limit, Math.min(limit, delta[1])),
+        ] as const)
+      : undefined;
+  const grabbed = worldNavigationGrabPanDelta(
+    {
+      target: [0, viewport.targetHeight ?? 0, 0],
+      distance: viewport.distance,
+      heading: viewport.heading,
+      elevation,
+    },
+    normalizedMidpoint(previous, viewport),
+    normalizedMidpoint(current, viewport),
+    viewport.width / viewport.height,
+    viewport.verticalFovRadians,
+    heldPlane(viewport).planeHeight,
+  );
+  if (grabbed) return bounded(grabbed);
+  const dx = current.x - previous.x;
+  const dy = current.y - previous.y;
   const verticalWorldSpan =
     2 * viewport.distance * Math.tan(viewport.verticalFovRadians / 2);
   const horizontalWorldSpan =
     verticalWorldSpan * (viewport.width / viewport.height);
   const horizontalMetersPerPixel = horizontalWorldSpan / viewport.width;
   const verticalMetersPerPixel =
-    verticalWorldSpan /
-    viewport.height /
-    Math.sin(WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS);
+    verticalWorldSpan / viewport.height / Math.sin(elevation);
   const heading = normalizedHeading(viewport.heading);
   const rightX = Math.cos(heading);
   const rightZ = -Math.sin(heading);
   const upX = Math.sin(heading);
   const upZ = -Math.cos(heading);
-  const delta: readonly [number, number] = [
+  return bounded([
     -dx * horizontalMetersPerPixel * rightX + dy * verticalMetersPerPixel * upX,
     -dx * horizontalMetersPerPixel * rightZ + dy * verticalMetersPerPixel * upZ,
-  ];
-  if (!delta.every(Number.isFinite)) return undefined;
-  const limit = WORLD_NAVIGATION_LIMITS.maxTargetCoordinate;
-  return [
-    Math.max(-limit, Math.min(limit, delta[0])),
-    Math.max(-limit, Math.min(limit, delta[1])),
-  ];
+  ]);
 }

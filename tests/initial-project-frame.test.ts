@@ -1,11 +1,21 @@
 import { describe, expect, it } from "vitest";
 import {
+  followConstructionCommand,
   isExistingProjectFrameOpen,
   initialProjectFrameSettlement,
   isInitialProjectFrameBuildStart,
+  planFollowConstruction,
   type InitialProjectFrameLifecycle,
   type InitialProjectFrameSettlement,
 } from "../src/lib/initial-project-frame";
+import {
+  applyWorldNavigationCommand,
+  createWorldNavigationState,
+  worldNavigationBoundsInsideFrame,
+  worldNavigationProjectBounds,
+  type WorldNavigationBounds,
+  type WorldNavigationFrameViewport,
+} from "../src/lib/world-navigation";
 
 const landing: InitialProjectFrameLifecycle = {
   projectId: "landing-project",
@@ -180,5 +190,333 @@ describe("initial project camera framing", () => {
       { ...successfulSettlement, userNavigated: true },
     ])
       expect(initialProjectFrameSettlement(attempt, current)).toBe("discard");
+  });
+});
+
+describe("following construction", () => {
+  const projection = {
+    viewportAspect: 1280 / 800,
+    verticalFovRadians: (43 * Math.PI) / 180,
+  };
+  // Desktop: the 342 px chat panel at left 20 leaves x 362..1280 clear.
+  const desktopSafe: WorldNavigationFrameViewport = {
+    left: (2 * 380) / 1280 - 1,
+    right: 1,
+    bottom: -1,
+    top: 1 - (2 * 70) / 800,
+  };
+  const seed = (x: number, z: number): WorldNavigationBounds => ({
+    min: [x - 0.5, 0, z - 0.5],
+    max: [x + 0.5, 1, z + 0.5],
+  });
+
+  it("does nothing while new objects already project inside the safe rect", () => {
+    const navigation = createWorldNavigationState();
+    expect(
+      followConstructionCommand({
+        navigation,
+        bounds: [seed(4, 0)],
+        ...projection,
+        frameViewport: desktopSafe,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("brings far reservations into the safe rect by zooming out or re-centering only", () => {
+    let navigation = createWorldNavigationState();
+    const reserved = [seed(-30, 0), seed(30, 0), seed(0, 8)];
+    for (const box of reserved.slice(0, 2))
+      expect(
+        worldNavigationBoundsInsideFrame(
+          navigation,
+          box,
+          projection.viewportAspect,
+          projection.verticalFovRadians,
+          desktopSafe,
+        ),
+      ).toBe(false);
+    const command = followConstructionCommand({
+      navigation,
+      bounds: reserved,
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    // The view starts centered behind the chat panel, so it re-centers.
+    expect(command?.type).toBe("frame_content");
+    const before = navigation;
+    navigation = applyWorldNavigationCommand(navigation, command!);
+    expect(navigation.distance).toBeGreaterThan(before.distance);
+    expect(navigation.heading).toBe(before.heading);
+    for (const box of reserved)
+      expect(
+        worldNavigationBoundsInsideFrame(
+          navigation,
+          box,
+          projection.viewportAspect,
+          projection.verticalFovRadians,
+          desktopSafe,
+        ),
+      ).toBe(true);
+    // Hysteresis: the framed result is stable.
+    expect(
+      followConstructionCommand({
+        navigation,
+        bounds: reserved,
+        ...projection,
+        frameViewport: desktopSafe,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("zooms out about a centered parcel instead of re-centering on a hidden seed", () => {
+    // Phone: the toolbar above and the open sheet below leave a short band.
+    const phone = {
+      viewportAspect: 390 / 844,
+      verticalFovRadians: projection.verticalFovRadians,
+    };
+    const phoneSafe: WorldNavigationFrameViewport = {
+      left: -1,
+      right: 1,
+      top: 0.57,
+      bottom: -0.12,
+    };
+    const origin: WorldNavigationBounds = { min: [0, 0, 0], max: [0, 0, 0] };
+    let navigation = applyWorldNavigationCommand(createWorldNavigationState(), {
+      type: "frame_content",
+      committedEntityBounds: [origin],
+      ...phone,
+      frameViewport: phoneSafe,
+      minimumDistance: 24,
+    });
+    const centered = (state: typeof navigation) => {
+      const ndc = worldNavigationProjectBounds(
+        state,
+        origin,
+        phone.viewportAspect,
+        phone.verticalFovRadians,
+      )!;
+      return [
+        (ndc.left - (phoneSafe.left + phoneSafe.right) / 2) /
+          (phoneSafe.right - phoneSafe.left),
+        (ndc.top - (phoneSafe.top + phoneSafe.bottom) / 2) /
+          (phoneSafe.top - phoneSafe.bottom),
+      ];
+    };
+    for (const offset of centered(navigation))
+      expect(Math.abs(offset)).toBeLessThan(0.01);
+    const near = seed(0, 8);
+    expect(
+      worldNavigationBoundsInsideFrame(
+        navigation,
+        near,
+        phone.viewportAspect,
+        phone.verticalFovRadians,
+        phoneSafe,
+      ),
+    ).toBe(false);
+    const command = followConstructionCommand({
+      navigation,
+      bounds: [near],
+      ...phone,
+      frameViewport: phoneSafe,
+    });
+    expect(command?.type).toBe("transform_view");
+    navigation = applyWorldNavigationCommand(navigation, command!);
+    expect(
+      worldNavigationBoundsInsideFrame(
+        navigation,
+        near,
+        phone.viewportAspect,
+        phone.verticalFovRadians,
+        phoneSafe,
+      ),
+    ).toBe(true);
+    for (const offset of centered(navigation))
+      expect(Math.abs(offset)).toBeLessThan(0.05);
+  });
+
+  it("never zooms in, honors an authored minimum, and ignores unframeable content", () => {
+    const far = createWorldNavigationState({ distance: 400 });
+    const recentered = followConstructionCommand({
+      navigation: far,
+      bounds: [seed(900, 0)],
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(recentered?.type).toBe("frame_content");
+    expect(applyWorldNavigationCommand(far, recentered!).distance).toBe(400);
+    const authored = followConstructionCommand({
+      navigation: createWorldNavigationState(),
+      bounds: [seed(200, 0)],
+      ...projection,
+      frameViewport: desktopSafe,
+      minimumDistance: 900,
+    });
+    expect(
+      applyWorldNavigationCommand(createWorldNavigationState(), authored!)
+        .distance,
+    ).toBe(900);
+    expect(
+      followConstructionCommand({
+        navigation: createWorldNavigationState(),
+        bounds: [seed(200, 0)],
+        ...projection,
+        viewportAspect: 0,
+        frameViewport: desktopSafe,
+      }),
+    ).toBeUndefined();
+    expect(
+      followConstructionCommand({
+        navigation: createWorldNavigationState(),
+        bounds: [],
+        ...projection,
+        frameViewport: desktopSafe,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("keeps a user-navigated view during a follow-up build", () => {
+    // The user framed one object, then asked for an addition far away.
+    const framed = createWorldNavigationState({
+      target: [10, 0, 10],
+      distance: 8,
+      heading: 0.4,
+    });
+    const plan = planFollowConstruction({
+      navigation: framed,
+      userNavigated: true,
+      newWorld: false,
+      recentered: false,
+      bounds: [seed(60, -40)],
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(plan).toEqual({});
+    // The same holds while a new world builds once the user takes the view.
+    expect(
+      planFollowConstruction({
+        navigation: createWorldNavigationState(),
+        userNavigated: true,
+        newWorld: true,
+        recentered: false,
+        bounds: [seed(30, 0)],
+        ...projection,
+        frameViewport: desktopSafe,
+      }),
+    ).toEqual({});
+  });
+
+  it("only zooms out for a follow-up build the user has not navigated", () => {
+    const overview = createWorldNavigationState({ target: [4, 0, 0] });
+    const nearby = planFollowConstruction({
+      navigation: overview,
+      userNavigated: false,
+      newWorld: false,
+      recentered: false,
+      bounds: [seed(-14, 0)],
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(nearby.centering).toBeUndefined();
+    expect(nearby.follow?.type).toBe("transform_view");
+    const zoomed = applyWorldNavigationCommand(overview, nearby.follow!);
+    expect(zoomed.distance).toBeGreaterThan(overview.distance);
+    expect(
+      worldNavigationBoundsInsideFrame(
+        zoomed,
+        seed(-14, 0),
+        projection.viewportAspect,
+        projection.verticalFovRadians,
+        desktopSafe,
+      ),
+    ).toBe(true);
+    // Too far for a modest zoom-out: the view is left alone, not re-centered.
+    expect(
+      planFollowConstruction({
+        navigation: overview,
+        userNavigated: false,
+        newWorld: false,
+        recentered: false,
+        bounds: [seed(400, 0)],
+        ...projection,
+        frameViewport: desktopSafe,
+      }),
+    ).toEqual({ centering: undefined, follow: undefined });
+    expect(
+      followConstructionCommand({
+        navigation: overview,
+        bounds: [seed(400, 0)],
+        ...projection,
+        frameViewport: desktopSafe,
+        recenter: false,
+      }),
+    ).toBeUndefined();
+  });
+
+  it("centers a new world's parcel in the safe rect before following it", () => {
+    const origin: WorldNavigationBounds = { min: [0, 0, 0], max: [0, 0, 0] };
+    const start = createWorldNavigationState();
+    const plan = planFollowConstruction({
+      navigation: start,
+      userNavigated: false,
+      newWorld: true,
+      recentered: false,
+      bounds: [],
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(plan.follow).toBeUndefined();
+    expect(plan.centering?.type).toBe("frame_content");
+    const centered = applyWorldNavigationCommand(start, plan.centering!);
+    expect(centered.distance).toBe(start.distance);
+    expect(centered.heading).toBe(start.heading);
+    const ndc = worldNavigationProjectBounds(
+      centered,
+      origin,
+      projection.viewportAspect,
+      projection.verticalFovRadians,
+    )!;
+    expect(ndc.left).toBeCloseTo((desktopSafe.left + desktopSafe.right) / 2, 6);
+    expect(ndc.top).toBeCloseTo((desktopSafe.bottom + desktopSafe.top) / 2, 6);
+    // Once centered (or after following re-centered), it stays put.
+    for (const [navigation, recentered] of [
+      [centered, false],
+      [start, true],
+    ] as const)
+      expect(
+        planFollowConstruction({
+          navigation,
+          userNavigated: false,
+          newWorld: true,
+          recentered,
+          bounds: [],
+          ...projection,
+          frameViewport: desktopSafe,
+        }).centering,
+      ).toBeUndefined();
+    // Hidden seeds are followed from the centered pose.
+    const following = planFollowConstruction({
+      navigation: start,
+      userNavigated: false,
+      newWorld: true,
+      recentered: false,
+      bounds: [seed(-30, 0), seed(30, 0)],
+      ...projection,
+      frameViewport: desktopSafe,
+    });
+    expect(following.centering?.type).toBe("frame_content");
+    expect(following.follow).toBeDefined();
+  });
+
+  it("projects bounds behind the camera as outside", () => {
+    const navigation = createWorldNavigationState({ distance: 10 });
+    expect(
+      worldNavigationProjectBounds(
+        navigation,
+        seed(0, 40),
+        projection.viewportAspect,
+        projection.verticalFovRadians,
+      ),
+    ).toBeUndefined();
   });
 });

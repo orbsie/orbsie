@@ -156,6 +156,7 @@ import {
   worldNavigationCameraPose,
   worldNavigationFarPlane,
   worldNavigationFollowState,
+  usesObjectInspection,
   type WorldNavigationState,
 } from "@/lib/world-navigation";
 import type { WorldNavigationCommand } from "@/lib/world-navigation";
@@ -3831,6 +3832,13 @@ export default function SoftwareWorld({
         verticalFovRadians: (camera.fov * Math.PI) / 180,
         distance: currentNavigation.distance,
         heading: currentNavigation.heading,
+        elevation:
+          currentNavigation.elevation ??
+          WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
+        // An inspected object is held about its own center, not the ground.
+        ...(usesObjectInspection(projectRef.current)
+          ? {}
+          : { targetHeight: currentNavigation.target[1] }),
       };
     };
     const hitNavigationObject = (event: PointerEvent) => {
@@ -3933,6 +3941,8 @@ export default function SoftwareWorld({
     const up = (event: PointerEvent) => {
       const result = navigationGestureController.pointerUp(event.pointerId);
       if (result.suppressClick) onNavigationClickSuppression(event.pointerId);
+      // A rotation released near north settles on it.
+      for (const command of result.commands) onNavigationCommand(command);
       if (rotatingPointers.delete(event.pointerId)) {
         pendingContextMenuPointer = event.pointerId;
         if (contextMenuTimeout !== undefined) clearTimeout(contextMenuTimeout);
@@ -3966,7 +3976,12 @@ export default function SoftwareWorld({
       const viewport = getViewport();
       if (!viewport) return;
       const result = navigationGestureController.wheel(
-        { deltaY: event.deltaY * pixelMultiplier },
+        {
+          deltaY: event.deltaY * pixelMultiplier,
+          x: event.clientX,
+          y: event.clientY,
+          ctrlKey: event.ctrlKey,
+        },
         viewport,
       );
       for (const command of result.commands) onNavigationCommand(command);

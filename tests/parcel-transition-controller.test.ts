@@ -117,6 +117,31 @@ describe("parcel transition controller", () => {
     controller.setUiLayout(false);
     expect(composer.style.getPropertyValue("translate")).toBe("");
     expect(composer.style.getPropertyValue("width")).toBe("");
+    expect(controller.uiDestination).toBeUndefined();
+  });
+
+  it("reports where the moving composer will rest", () => {
+    const controller = new ParcelTransitionController();
+    const composer = fakeComposer();
+    controller.attachRenderer();
+    controller.reset(0);
+    controller.attachUi(composer);
+    controller.setUiLayout(true);
+    expect(controller.uiDestination).toBeUndefined();
+    composer.setMode("workspace");
+    controller.setTarget(1);
+    controller.setUiLayout(false);
+    controller.step(0.1);
+    // Mid-move the box is interpolated; the destination is the workspace.
+    expect(composer.getBoundingClientRect().left).toBeGreaterThan(20);
+    expect(controller.uiDestination).toEqual({
+      x: 20,
+      y: 88,
+      width: 342,
+      height: 600,
+    });
+    for (let frame = 0; frame < 10; frame++) controller.step(0.1);
+    expect(controller.uiDestination).toBeUndefined();
   });
 
   it("finishes the composer and descent at the same wall-clock times on a slow renderer", () => {

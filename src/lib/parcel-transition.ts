@@ -200,6 +200,14 @@ export class ParcelTransitionController {
     return this.rendererAttachments.size > 0;
   }
 
+  /**
+   * The composer's resting box (viewport pixels) while it moves between the
+   * landing and workspace layouts; undefined when it is not moving.
+   */
+  get uiDestination(): Readonly<UiBox> | undefined {
+    return this.uiLegProgress < 1 ? this.uiTo : undefined;
+  }
+
   attachRenderer() {
     const token = Symbol("renderer");
     this.rendererAttachments.add(token);

@@ -13,8 +13,10 @@ export type EditorFrameViewport = Readonly<{
 }>;
 
 const editorSelector = ".app.is-workspace:not(.is-public)";
+// The camera slot sits inside the toolbar, except on narrow phones where it
+// moves up into the heading's row.
 const overlaySelector =
-  ".chat-panel, .world-navigation-controls, .workspace-heading, .play-toolbar, .topbar > *";
+  ".chat-panel, .world-navigation-controls, .workspace-heading, .play-toolbar, .editor-camera-slot, .topbar > *";
 const geometrySelector = `${overlaySelector}, canvas`;
 
 function intersect(a: FrameRect, b: FrameRect): FrameRect | null {
@@ -75,7 +77,15 @@ export function editorFrameViewport(
   };
 }
 
-export function measureEditorFrameViewport(host: HTMLElement) {
+/**
+ * Measure the unobscured canvas. `restingRect` may report where a moving
+ * overlay will come to rest (such as the composer during the descent), so
+ * the result does not depend on how far that move has progressed.
+ */
+export function measureEditorFrameViewport(
+  host: HTMLElement,
+  restingRect?: (element: Element) => FrameRect | undefined,
+) {
   const canvas = (host.querySelector("canvas") ?? host).getBoundingClientRect();
   const editor = host.closest(editorSelector);
   if (!editor) return editorFrameViewport(canvas, canvas, []);
@@ -95,7 +105,7 @@ export function measureEditorFrameViewport(host: HTMLElement) {
     (element) => {
       const style = getComputedStyle(element);
       return style.visibility === "visible" && Number(style.opacity) > 0
-        ? [element.getBoundingClientRect()]
+        ? [restingRect?.(element) ?? element.getBoundingClientRect()]
         : [];
     },
   );
