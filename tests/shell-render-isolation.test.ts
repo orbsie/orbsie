@@ -22,6 +22,11 @@ declare global {
       operation: (index: number) => void;
       saveDuringBuild: () => void;
       finishBuild: () => void;
+      openCampaign: (built?: boolean) => void;
+      playUpdate: (index: number) => void;
+      setGameScore: (score: number) => void;
+      winLevel: () => void;
+      finishNextLevel: () => void;
     };
     cameraControlsHost?: Element | null;
   }
@@ -127,7 +132,8 @@ const renderCounter = `
 const fixture = `
 import { createRoot } from "react-dom/client";
 import Orbsie from "./src/components/orbsie";
-import { blankProject } from "./src/lib/protocol";
+import { GameSession } from "./src/lib/game-session";
+import { blankProject, projectSchema } from "./src/lib/protocol";
 import { useOrb } from "./src/lib/store";
 
 const entity = (id, label, index) => ({
@@ -212,6 +218,90 @@ window.shellFixture = {
     });
   },
 };
+/** A two-level campaign whose first level plays in the editor. */
+const crystal = (id) => ({
+  id, label: id, stage: "ready", position: [0, 0.5, -1.5],
+  scale: [1, 1, 1], color: "#cc6633", geometry: { kind: "crystal" },
+});
+const campaign = projectSchema.parse({
+  ...blankProject(),
+  id: "shell-campaign-fixture",
+  title: "Lantern voyage",
+  revision: 2,
+  entities: [crystal("ferry")],
+  game: {
+    spawn: [0, 0.45, 0],
+    rules: [{
+      id: "board",
+      trigger: { type: "click", entityId: "ferry" },
+      actions: [{ type: "add_score", amount: 10 }, { type: "win" }],
+    }],
+  },
+  campaign: {
+    manifest: {
+      version: 1,
+      startLevelId: "harbor",
+      levels: [
+        { id: "harbor", label: "Lantern Harbor" },
+        { id: "tower", label: "Lantern Tower" },
+      ],
+      transitions: [{ id: "passage", fromLevelId: "harbor", toLevelId: "tower" }],
+      finishLevelIds: ["tower"],
+      carry: { score: true, moduleIds: [] },
+    },
+    levels: [],
+  },
+});
+const towerLevel = {
+  id: "tower",
+  revision: 1,
+  scene: {
+    entities: [crystal("door")],
+    environment: blankProject().environment,
+    game: { rules: [{
+      id: "open",
+      trigger: { type: "click", entityId: "door" },
+      actions: [{ type: "win" }],
+    }] },
+  },
+};
+const withTower = (project) => projectSchema.parse({
+  ...project,
+  revision: project.revision + 1,
+  campaign: { ...project.campaign, levels: [towerLevel] },
+});
+Object.assign(window.shellFixture, {
+  openCampaign(built = true) {
+    localStorage.clear();
+    useOrb.setState({
+      project: built ? withTower(campaign) : campaign, phase: "editing",
+      selected: undefined, saved: true, playing: false,
+      campaignPlayback: undefined,
+    });
+  },
+  /** Wins the playing level the way the world's game frame does. */
+  winLevel() {
+    const view = useOrb.getState().campaignPlayback;
+    const session = new GameSession();
+    session.sync(view.project.id, view.project.game, 0, view.entry, view.checkpoint);
+    session.queueClick("ferry");
+    view.onWin(session.advance(1 / 60));
+  },
+  /** The next level's build lands while its intermission is open. */
+  finishNextLevel() {
+    useOrb.setState({ project: withTower(useOrb.getState().project) });
+  },
+  /** Play-time store updates that nothing in the shell shows. */
+  playUpdate(index) {
+    useOrb.setState({ score: index % 2 ? ["ferry"] : [] });
+    useOrb.setState((state) => ({
+      ruleRestartCount: state.ruleRestartCount + 1,
+    }));
+  },
+  setGameScore(score) {
+    useOrb.setState({ gameScore: score });
+  },
+});
 createRoot(document.getElementById("root")).render(<Orbsie />);
 `;
 
@@ -443,5 +533,56 @@ describe("editor shell render isolation in a browser", () => {
     expect(
       await page.locator(".authoring-activity-latest p").textContent(),
     ).toBe("Generation complete.");
+  });
+  it("plays a campaign without rendering the shell for store updates it does not show", async () => {
+    await page.evaluate(() => window.shellFixture.openCampaign());
+    const playButton = page.locator(".play-toolbar button", {
+      hasText: /^Play/,
+    });
+    const level = page.locator("[data-campaign-level]");
+    await playButton.click();
+    // Playback publishes its level through the hook, not the store.
+    await expect.poll(() => level.textContent()).toBe("Lantern Harbor");
+    const counts = await renders(async () => {
+      for (let index = 0; index < 12; index++) {
+        await page.evaluate(
+          (index) => window.shellFixture.playUpdate(index),
+          index,
+        );
+        await page.waitForTimeout(16);
+      }
+    });
+    expect(counts.Orbsie ?? 0).toBe(0);
+    // The score the HUD shows still renders it, once.
+    const scored = await renders(() =>
+      page.evaluate(() => window.shellFixture.setGameScore(10)),
+    );
+    expect(scored.Orbsie).toBe(1);
+    expect(await page.locator(".game-hud strong").textContent()).toBe("10");
+    expect(await level.textContent()).toBe("Lantern Harbor");
+    // Leaving play hides the level; playing again shows it at once.
+    await page.locator(".play-toolbar button", { hasText: /^Edit/ }).click();
+    await expect.poll(() => level.count()).toBe(0);
+    await playButton.click();
+    await expect.poll(() => level.textContent()).toBe("Lantern Harbor");
+  });
+  it("shows campaign progress that changes without a store field the shell reads", async () => {
+    await page.locator(".play-toolbar button", { hasText: /^Edit/ }).click();
+    await page.evaluate(() => window.shellFixture.openCampaign(false));
+    await page.locator(".play-toolbar button", { hasText: /^Play/ }).click();
+    const level = page.locator("[data-campaign-level]");
+    await expect.poll(() => level.textContent()).toBe("Lantern Harbor");
+    await page.evaluate(() => window.shellFixture.winLevel());
+    const result = page.locator(".win-card");
+    await expect
+      .poll(() => result.locator("h2").textContent())
+      .toBe("Lantern Harbor complete");
+    const proceed = result.getByRole("button", {
+      name: "Continue to Lantern Tower",
+    });
+    expect(await proceed.count()).toBe(0);
+    // Readiness lives in playback progress only; the hook renders the shell.
+    await page.evaluate(() => window.shellFixture.finishNextLevel());
+    await expect.poll(() => proceed.count()).toBe(1);
   });
 });

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef } from "react";
+import { useLayoutEffect, useRef, useState } from "react";
 import { activeCampaignView } from "./campaign-world";
 import {
   CampaignPlayback,
@@ -25,6 +25,19 @@ function saveCampaignProgress(key: string, save: unknown) {
   }
 }
 
+function sameProgress(
+  a: CampaignPlaybackProgress | undefined,
+  b: CampaignPlaybackProgress | undefined,
+) {
+  return (
+    a === b ||
+    (a?.status === b?.status &&
+      a?.label === b?.label &&
+      a?.nextLevel?.label === b?.nextLevel?.label &&
+      a?.nextLevel?.ready === b?.nextLevel?.ready)
+  );
+}
+
 export function useCampaignPlayback(
   project: Project,
   playing: boolean,
@@ -33,6 +46,16 @@ export function useCampaignPlayback(
   const active = useRef<CampaignPlayback | undefined>(undefined);
   const visible = useRef<CampaignPlaybackProgress | undefined>(undefined);
   const wasPlaying = useRef(false);
+  // Renders read the latest published progress; this state renders the
+  // component using the hook when it changes, so it needs no subscription to
+  // every play-time store update.
+  const [, setShownProgress] = useState<CampaignPlaybackProgress>();
+  const show = (progress: CampaignPlaybackProgress | undefined) => {
+    visible.current = progress;
+    setShownProgress((shown) =>
+      sameProgress(shown, progress) ? shown : progress,
+    );
+  };
 
   const publish = (
     playback: CampaignPlayback,
@@ -40,7 +63,7 @@ export function useCampaignPlayback(
     rulesChanged = false,
   ) => {
     const state = useOrb.getState();
-    visible.current = playback.progress;
+    show(playback.progress);
     const view = playback.view;
     state.set({
       campaignPlayback: view,
@@ -64,7 +87,7 @@ export function useCampaignPlayback(
   const sync = (draft: Project) => {
     if (!playableCampaign(draft)) {
       active.current = undefined;
-      visible.current = undefined;
+      show(undefined);
       return false;
     }
     const update = active.current?.updateProject(draft);
@@ -119,7 +142,7 @@ export function useCampaignPlayback(
         useOrb.getState().set({ campaignPlayback: undefined });
     } else if (wasPlaying.current) {
       active.current?.suspend();
-      visible.current = undefined;
+      show(undefined);
     }
     wasPlaying.current = playing;
   }, [project, playing]);
