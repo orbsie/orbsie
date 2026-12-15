@@ -88,6 +88,7 @@ import {
   planetPlayerQuaternion,
 } from "@/lib/planet-controller";
 import {
+  INTERACTIVE_GAMEPLAY_OPTIONS,
   clearGridPressBuffer,
   gameplayEntityForVisualState,
   isTextEntryTarget,
@@ -3523,6 +3524,7 @@ export default function SoftwareWorld({
                 session.collisionTargets,
                 matrices,
                 controller,
+                INTERACTIVE_GAMEPLAY_OPTIONS,
               )
             : settledGameplayFrame(playerRef.current, collected);
           playerRef.current = result;

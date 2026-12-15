@@ -252,6 +252,7 @@ import {
 } from "@/lib/catalog-detail-selection";
 import { GENERATED_SURFACE_ATTRIBUTE } from "@/lib/generated-materials";
 import {
+  INTERACTIVE_GAMEPLAY_OPTIONS,
   clearGridPressBuffer,
   isTextEntryTarget,
   movingEntityPosition,
@@ -3590,6 +3591,7 @@ function Player({
           session.collisionTargets,
           worldMatrices,
           controller,
+          INTERACTIVE_GAMEPLAY_OPTIONS,
         )
       : settledGameplayFrame(state.current, collected);
     const facingX =
