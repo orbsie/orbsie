@@ -17,3 +17,41 @@ export function resolvedEntityLightIntensity(
   if (!entity.light || override?.visible === false) return 0;
   return override?.lightIntensity ?? entity.light.intensity;
 }
+
+/** Coarse-pointer devices pay for fewer per-fragment point-light loops. */
+export const COARSE_POINTER_ENTITY_LIGHTS = 4;
+
+export function entityLightPoolSize(coarsePointer: boolean): number {
+  return coarsePointer
+    ? Math.min(COARSE_POINTER_ENTITY_LIGHTS, MAX_ENTITY_LIGHTS)
+    : MAX_ENTITY_LIGHTS;
+}
+
+export type EntityLightCandidate = Readonly<{
+  id: string;
+  /** Squared distance from the viewer. */
+  distanceSquared: number;
+  /** A full formation wins over a proxy shown for the same entity. */
+  primary: boolean;
+}>;
+
+/**
+ * Lit entities that get a pool light this frame: nearest first, one per
+ * entity id, at most `size`. Ties keep registration order, so assignment
+ * does not flicker between equally distant lamps.
+ */
+export function assignEntityLights<T extends EntityLightCandidate>(
+  candidates: readonly T[],
+  size: number,
+): T[] {
+  const byId = new Map<string, T>();
+  for (const candidate of candidates) {
+    if (!Number.isFinite(candidate.distanceSquared)) continue;
+    const current = byId.get(candidate.id);
+    if (!current || (candidate.primary && !current.primary))
+      byId.set(candidate.id, candidate);
+  }
+  return [...byId.values()]
+    .sort((a, b) => a.distanceSquared - b.distanceSquared)
+    .slice(0, Math.max(0, size));
+}

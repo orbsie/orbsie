@@ -80,7 +80,8 @@ import {
 } from "./catalog-static-batch";
 import { advanceCatalogSceneClock } from "@/lib/catalog-scene-clock";
 import { sampleCatalogPresentation } from "@/lib/catalog-animation-playback";
-import { EntityLight } from "./entity-light";
+import { EntityLight, EntityLightPool } from "./entity-light";
+import { entityLightPoolSize as entityLightPoolSizeForDevice } from "@/lib/entity-light";
 import { applyCatalogReflections } from "@/lib/catalog-reflections";
 import {
   applyCatalogSurface,
@@ -153,11 +154,19 @@ import { selectVisibleWorldEntityIds } from "@/lib/world-visibility";
 import { WorldNavigationGestureController } from "@/lib/world-navigation-gestures";
 import {
   formationProxyReviewSnapshot,
-  playbackFormationResidencyFocusCell,
+  playbackFormationResidencyFocus,
   formationProxyVisualBounds,
+  reconcileFormationProxyHandoffs,
+  releaseFormationProxyHandoffs,
   selectFormationResidencyPresentation,
+  type FormationProxyHandoffs,
   type FormationProxyVisualBounds,
 } from "@/lib/formation-residency-presentation";
+import {
+  FORMATION_PROMINENT_PROJECTED_PX,
+  formationProjectedSizePx,
+  formationResidentCeiling,
+} from "@/lib/formation-residency";
 import {
   formationCanHydrateComplete,
   formationRecipeIdentity,
@@ -2059,6 +2068,7 @@ function FormationProxy({
   session,
   onReviewState,
   consumeNavigationClick,
+  handoff = false,
 }: {
   entity: Entity;
   paletteColor?: string;
@@ -2073,6 +2083,11 @@ function FormationProxy({
   session: GameSession;
   onReviewState?: (id: string, state: FormationReviewState | undefined) => void;
   consumeNavigationClick: (pointerId?: number) => boolean;
+  /**
+   * Covers a promoted entity while its Formation loads. The Formation owns
+   * review state and draw records, so a handoff proxy reports neither.
+   */
+  handoff?: boolean;
 }) {
   const group = useRef<THREE.Group>(null);
   const mesh = useRef<THREE.Mesh>(null);
@@ -2100,6 +2115,18 @@ function FormationProxy({
       ? (entity.geometry.tint ?? entity.color)
       : entity.color);
   const baseNode = resolvedScene.entities.get(entity.id);
+  // The entity origin inside the unit box scaled to its visual bounds, so a
+  // lamp shown as a proxy keeps lighting from where its formation does.
+  const lightOffset = useMemo<[number, number, number] | undefined>(() => {
+    if (!entity.light || !baseNode) return undefined;
+    const axis = (index: 0 | 1 | 2) => {
+      const size = visualBounds.size[index];
+      return size > 1e-6
+        ? (baseNode.worldPosition[index] - visualBounds.center[index]) / size
+        : 0;
+    };
+    return [axis(0), axis(1), axis(2)];
+  }, [baseNode, entity.light, visualBounds]);
   const proxyPose = useMemo(
     () => ({
       inverseBase: baseNode?.worldMatrix.clone().invert(),
@@ -2113,7 +2140,7 @@ function FormationProxy({
   );
 
   useLayoutEffect(() => {
-    if (!baseNode || entity.stage !== "ready") return;
+    if (handoff || !baseNode || entity.stage !== "ready") return;
     const state: FormationReviewState = () =>
       formationProxyReviewSnapshot(
         revision,
@@ -2134,6 +2161,7 @@ function FormationProxy({
     entity,
     entity.id,
     entity.stage,
+    handoff,
     onReviewState,
     playing,
     recipeIdentity,
@@ -2244,7 +2272,9 @@ function FormationProxy({
     >
       <mesh
         ref={mesh}
+        userData={{ orbsieFormationProxy: entity.id }}
         onAfterRender={(renderer, _scene, renderCamera) => {
+          if (handoff) return;
           if (
             entity.stage === "seed" &&
             hasPendingAuthoringDraw(projectId, entity) &&
@@ -2311,6 +2341,14 @@ function FormationProxy({
           roughness={0.82}
         />
       </mesh>
+      {lightOffset && (
+        <EntityLight
+          entity={entity}
+          session={session}
+          offset={lightOffset}
+          proxy
+        />
+      )}
     </group>
   );
 }
@@ -3220,13 +3258,12 @@ function Scene({
     project.game?.controller?.type === "planet"
       ? project.game.controller
       : undefined;
-  const initialPlaybackFocus = playbackFormationResidencyFocusCell(
-    initialPlayerPosition,
+  // Play judges residency from the follow camera at the player, refreshed
+  // after short moves rather than from the centre of a 128 m cell.
+  const [playbackResidencyFocus, setPlaybackResidencyFocus] = useState(() =>
+    playbackFormationResidencyFocus(initialPlayerPosition, undefined),
   );
-  const [playbackResidencyFocus, setPlaybackResidencyFocus] = useState(
-    initialPlaybackFocus.focus,
-  );
-  const playbackResidencyFocusKey = useRef(initialPlaybackFocus.key);
+  const playbackResidencyFocusRef = useRef(playbackResidencyFocus);
   const navigationRaycaster = useMemo(() => new THREE.Raycaster(), []);
   const navigationNdc = useMemo(() => new THREE.Vector2(), []);
   const [followTerrainChunks, setFollowTerrainChunks] = useState<
@@ -3433,12 +3470,49 @@ function Scene({
     size.width,
     visibleEntityIds,
   ]);
+  // Visible objects tall enough on screen that a proxy box would show.
+  const residencyProminentIds = useMemo(() => {
+    const prominent = new Set<string>();
+    const viewer = worldNavigationCameraPose(
+      playing ? residencyNavigation : navigation,
+    ).position;
+    for (const id of residencyVisibleIds) {
+      const bounds = proxyBoundsByEntity.get(id);
+      if (
+        bounds &&
+        formationProjectedSizePx(
+          bounds,
+          viewer,
+          ORB_LANDING_FOV,
+          size.height,
+        ) >= FORMATION_PROMINENT_PROJECTED_PX
+      )
+        prominent.add(id);
+    }
+    return prominent;
+  }, [
+    navigation,
+    playing,
+    proxyBoundsByEntity,
+    residencyNavigation,
+    residencyVisibleIds,
+    size.height,
+  ]);
+  const [residentCeiling] = useState(() =>
+    formationResidentCeiling({
+      coarsePointer: matchMedia("(pointer: coarse)").matches,
+      deviceMemory: (navigator as Navigator & { deviceMemory?: number })
+        .deviceMemory,
+    }),
+  );
   const residencyPresentation = useMemo(
     () =>
       selectFormationResidencyPresentation({
         candidates: residencyCandidates,
         focus: residencyFocus,
         visibleIds: residencyVisibleIds,
+        prominentIds: residencyProminentIds,
+        hardMaxResidents: residentCeiling,
         requiredFullIds: resolvedScene?.attachmentFormationIds,
         selectedId,
         previousResidentIds:
@@ -3454,10 +3528,49 @@ function Scene({
       projectId,
       residencyCandidates,
       residencyFocus,
+      residencyProminentIds,
       residencyVisibleIds,
+      residentCeiling,
       resolvedScene,
       selectedId,
     ],
+  );
+  // Mounted with the first lit entity and kept: the fixed light count then
+  // never changes a program key as lamps form, hide, go proxy or are taken.
+  const hasEntityLights = entities.some(({ light }) => light);
+  const [entityLightPoolSize, setEntityLightPoolSize] = useState(0);
+  if (hasEntityLights && entityLightPoolSize === 0)
+    setEntityLightPoolSize(
+      entityLightPoolSizeForDevice(matchMedia("(pointer: coarse)").matches),
+    );
+  // A proxy that was on screen keeps drawing after its entity is promoted,
+  // until the Formation shows real geometry, so there is no empty frame
+  // while an asset lease loads (the software renderer's displayed-lease rule).
+  const [proxyHandoffs, setProxyHandoffs] = useState<FormationProxyHandoffs>(
+    () => ({ projectId, startedAt: new Map() }),
+  );
+  const [handoffPresentation, setHandoffPresentation] = useState({
+    projectId,
+    presentation: residencyPresentation,
+  });
+  if (handoffPresentation.presentation !== residencyPresentation) {
+    const shown = handoffPresentation;
+    setHandoffPresentation({ projectId, presentation: residencyPresentation });
+    setProxyHandoffs((current) =>
+      reconcileFormationProxyHandoffs(current, {
+        projectId,
+        shownProxyIds:
+          shown.projectId === projectId
+            ? shown.presentation.proxyIds
+            : undefined,
+        residentIds: residencyPresentation.residentIds,
+        nowMs: performance.now(),
+      }),
+    );
+  }
+  const entityById = useMemo(
+    () => new Map(entities.map((entity) => [entity.id, entity])),
+    [entities],
   );
   const catalogInstances = useMemo<CatalogInstanceRegistry>(
     () => new Map(),
@@ -3546,6 +3659,23 @@ function Scene({
     },
     [],
   );
+  useFrame(() => {
+    if (!proxyHandoffs.startedAt.size) return;
+    // Ready means the formation committed its geometry, so this frame draws
+    // it alongside the proxy and the next commit removes the proxy.
+    const displayed = (id: string) => {
+      const state = formationReviewStates.current.get(id)?.();
+      return Boolean(state && (state.ready || state.failed));
+    };
+    const nowMs = performance.now();
+    if (
+      releaseFormationProxyHandoffs(proxyHandoffs, displayed, nowMs) !==
+      proxyHandoffs
+    )
+      setProxyHandoffs((current) =>
+        releaseFormationProxyHandoffs(current, displayed, nowMs),
+      );
+  });
   useEffect(() => {
     reviewMounted.current = true;
     const source = {
@@ -4022,12 +4152,13 @@ function Scene({
   useFrame(({ gl }, dt) => {
     expectedWorkspaceRenderFrame.current = gl.info.render.frame + 1;
     if (playing && phase === "editing") {
-      const nextFocusCell = playbackFormationResidencyFocusCell(
+      const nextFocus = playbackFormationResidencyFocus(
         playerStateRef.current.position,
+        playbackResidencyFocusRef.current,
       );
-      if (nextFocusCell.key !== playbackResidencyFocusKey.current) {
-        playbackResidencyFocusKey.current = nextFocusCell.key;
-        setPlaybackResidencyFocus(nextFocusCell.focus);
+      if (nextFocus !== playbackResidencyFocusRef.current) {
+        playbackResidencyFocusRef.current = nextFocus;
+        setPlaybackResidencyFocus(nextFocus);
       }
     }
     gameplayVisibility.ready = false;
@@ -4391,6 +4522,32 @@ function Scene({
               />
             );
           })}
+          {[...proxyHandoffs.startedAt.keys()].map((id) => {
+            const e = entityById.get(id);
+            const visualBounds = proxyBoundsByEntity.get(id);
+            if (!e || !visualBounds || !resolvedScene) return null;
+            return (
+              <FormationProxy
+                key={`${projectId}/${id}/handoff`}
+                entity={e}
+                paletteColor={paletteColorForEntity(
+                  environment.artDirection,
+                  e,
+                )}
+                expectedWorkspaceRenderFrame={expectedWorkspaceRenderFrame}
+                recipeIdentity={recipeByEntity.get(id) ?? ""}
+                visualBounds={visualBounds}
+                resolvedScene={resolvedScene}
+                hierarchical={hierarchicalScene}
+                projectId={projectId}
+                revision={revision}
+                visible={residencyVisibleIds.has(id)}
+                session={session}
+                consumeNavigationClick={consumeNavigationClick}
+                handoff
+              />
+            );
+          })}
           {catalogInstanceGroups.map(({ assetId, ids }) => (
             <CatalogStaticBatch
               key={`${projectId}/${assetId}`}
@@ -4398,6 +4555,9 @@ function Scene({
               registry={catalogInstances}
             />
           ))}
+          {entityLightPoolSize > 0 && (
+            <EntityLightPool size={entityLightPoolSize} />
+          )}
           <Player
             session={session}
             resume={resumedPlayer}

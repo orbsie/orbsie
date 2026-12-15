@@ -98,9 +98,15 @@ async function waitForWebGLResidency(page, cluster, selectedId, viewport) {
               (id) => id === selectedId || id.startsWith(`${cluster}-visible-`),
             )) &&
           (!selectedId || sample.selectedFullIds.includes(selectedId)) &&
+          // Adaptive resolution keeps its reduced pixel ratio across a
+          // resize, so the drawing buffer follows the viewport at one scale.
           (!viewport ||
-            (sample.canvas.width === viewport.width &&
-              sample.canvas.height === viewport.height)) &&
+            (sample.canvas.width > 0 &&
+              sample.canvas.width <= viewport.width * 2 &&
+              Math.abs(
+                sample.canvas.height -
+                  (viewport.height * sample.canvas.width) / viewport.width,
+              ) <= 1.5)) &&
           sample
         );
       },

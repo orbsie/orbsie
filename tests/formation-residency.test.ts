@@ -1,6 +1,11 @@
 import { describe, expect, it } from "vitest";
 import {
+  COARSE_POINTER_FORMATION_RESIDENT_CEILING,
   DEFAULT_FORMATION_RESIDENT_CAP,
+  DESKTOP_FORMATION_RESIDENT_CEILING,
+  FORMATION_PROMINENT_PROJECTED_PX,
+  formationProjectedSizePx,
+  formationResidentCeiling,
   selectFormationResidents,
   type FormationResidencyCandidate,
 } from "../src/lib/formation-residency";
@@ -163,5 +168,90 @@ describe("ready formation residency", () => {
     expect([...result.residentIds]).toEqual(["ready"]);
     expect(result.placeholderIds.has("forming")).toBe(false);
     expect(result.reasonById.get("forming")).toBe("not-ready");
+  });
+
+  it("never boxes 60 visible, in-frame objects above the size threshold", () => {
+    // A grove of 60 trees (2 m wide, 4 m tall) seen from 30 m at 800 px.
+    const camera = [0, 12, 30] as const;
+    const trees = Array.from({ length: 60 }, (_, index) => ({
+      id: `tree-${String(index).padStart(2, "0")}`,
+      center: [
+        (index % 10) * 3 - 13.5,
+        2,
+        Math.floor(index / 10) * 3 - 7.5,
+      ] as const,
+      size: [2, 4, 2] as const,
+    }));
+    const prominentIds = new Set(
+      trees
+        .filter(
+          (tree) =>
+            formationProjectedSizePx(tree, camera, 43, 800) >=
+            FORMATION_PROMINENT_PROJECTED_PX,
+        )
+        .map(({ id }) => id),
+    );
+    expect(prominentIds.size).toBe(60);
+    const selection = selectFormationResidents({
+      candidates: trees.map(({ id, center }) => ready(id, center)),
+      focus: [0, 0, 0],
+      visibleIds: new Set(trees.map(({ id }) => id)),
+      prominentIds,
+      hardMaxResidents: DESKTOP_FORMATION_RESIDENT_CEILING,
+    });
+    expect(selection.placeholderCount).toBe(0);
+    expect(selection.residentCount).toBe(60);
+    expect(selection.reasonById.get("tree-59")).toBe("resident-prominent");
+  });
+
+  it("keeps the soft cap for small or offscreen objects and stops at the hard ceiling", () => {
+    const candidates = Array.from({ length: 160 }, (_, index) =>
+      ready(`entity-${String(index).padStart(3, "0")}`, [index * 0.1, 0, 0]),
+    );
+    const visibleIds = new Set(candidates.slice(0, 120).map(({ id }) => id));
+    const prominentIds = new Set(candidates.slice(0, 80).map(({ id }) => id));
+    const coarse = selectFormationResidents({
+      candidates,
+      focus: [0, 0, 0],
+      visibleIds,
+      prominentIds,
+      hardMaxResidents: COARSE_POINTER_FORMATION_RESIDENT_CEILING,
+    });
+    // Prominent objects fill the 64-object ceiling; small visible ones and
+    // offscreen ones get no slot past the soft cap of 48.
+    expect(coarse.residentCount).toBe(64);
+    expect(coarse.residentIds.has("entity-063")).toBe(true);
+    expect(coarse.reasonById.get("entity-064")).toBe("placeholder-capacity");
+    expect(coarse.reasonById.get("entity-100")).toBe("placeholder-capacity");
+
+    const softOnly = selectFormationResidents({
+      candidates,
+      focus: [0, 0, 0],
+      visibleIds,
+    });
+    expect(softOnly.residentCount).toBe(DEFAULT_FORMATION_RESIDENT_CAP);
+  });
+
+  it("tiers the hard ceiling by pointer and memory", () => {
+    expect(formationResidentCeiling({ coarsePointer: false })).toBe(96);
+    expect(formationResidentCeiling({ coarsePointer: true })).toBe(64);
+    expect(
+      formationResidentCeiling({ coarsePointer: true, deviceMemory: 2 }),
+    ).toBe(DEFAULT_FORMATION_RESIDENT_CAP);
+    expect(
+      formationResidentCeiling({ coarsePointer: false, deviceMemory: 8 }),
+    ).toBe(96);
+  });
+
+  it("estimates projected size from the bounding sphere", () => {
+    const box = { center: [0, 0, 0] as const, size: [0, 2, 0] as const };
+    // A 1 m radius at 10 m with a 90 degree view fills a tenth of the height.
+    expect(formationProjectedSizePx(box, [0, 0, 10], 90, 1000)).toBeCloseTo(
+      100,
+    );
+    expect(formationProjectedSizePx(box, [0, 0, 0.5], 90, 1000)).toBe(
+      Number.POSITIVE_INFINITY,
+    );
+    expect(formationProjectedSizePx(box, [0, 0, 10], 0, 1000)).toBe(0);
   });
 });
