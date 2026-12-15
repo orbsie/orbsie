@@ -95,7 +95,7 @@ try {
   await page
     .locator("#prompt")
     .fill("Recolor the tree pink and preserve all rules.");
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(
     page.getByText("Tree recolored.", { exact: true }),
   ).toBeVisible();
@@ -104,7 +104,7 @@ try {
   await page
     .locator("#prompt")
     .fill("Change the right input to add five points.");
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(page.getByText("Rules updated.", { exact: true })).toBeVisible();
   await expect(page.locator(".game-hud strong")).toHaveText("0");
   report.changedRulesResetScore = true;

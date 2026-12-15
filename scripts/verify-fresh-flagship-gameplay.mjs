@@ -1751,9 +1751,7 @@ async function runRenderer(browser, renderer) {
       "Friendly mushroom",
     );
     await page.locator("#prompt").fill("Make this a giant pink mushroom.");
-    await page
-      .getByRole("button", { name: "Change this", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
     await expect(
       page.getByText("Fixture mushroom revision committed.", { exact: true }),
     ).toBeVisible({ timeout: 30000 });
@@ -1783,9 +1781,7 @@ async function runRenderer(browser, renderer) {
     await page
       .locator("#prompt")
       .fill("Make the middle platform slower and add two more crystals.");
-    await page
-      .getByRole("button", { name: "Change this", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
     await expect(
       page.getByText("Fixture seven-crystal revision committed.", {
         exact: true,

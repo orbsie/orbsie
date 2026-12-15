@@ -401,7 +401,7 @@ async function assertToastLayout(page, result, mode) {
           headerButtons: buttonsBySpec(headerLabels),
           restart: hitFor(buttonByLabel("Restart game")),
           prompt: boxFor(document.querySelector("#prompt")),
-          submit: hitFor(buttonByText("Change this")),
+          submit: hitFor(buttonByText("Change this") ?? buttonByText("Send")),
           actions: Object.fromEntries(
             [
               "Try again",
@@ -558,7 +558,7 @@ async function assertToastLayout(page, result, mode) {
       throw Error(
         `Prompt or submit is outside the open ${mode} viewport: ${JSON.stringify({ prompt, submit })}`,
       );
-    if (!expected(submit, "Change this"))
+    if (!expected(submit, "Change this") && !expected(submit, "Send"))
       throw Error(`Submit control is not hit-testable in ${mode}.`);
     if (requiredTouch.some((label) => overlaps(submit.box, touch[label].box)))
       throw Error(`Submit overlaps a touch control in ${mode}.`);

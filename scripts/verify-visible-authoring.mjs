@@ -519,7 +519,7 @@ try {
   await page.setViewportSize({ width: 320, height: 568 });
   await page.locator("#prompt").fill("Warm the lantern");
   const narrowStartedAt = performance.now();
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(latestText).toHaveText("Waiting for a response…");
   await expect(waitTime).toHaveCount(0);
   const secondRunId = await latest.getAttribute("data-run-id");

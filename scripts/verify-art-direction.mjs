@@ -368,7 +368,7 @@ try {
       if (variant === "terracotta") {
         await page.locator("#prompt").fill(ownerPrompt);
         await page
-          .getByRole("button", { name: "Change this", exact: true })
+          .getByRole("button", { name: /^(?:Change this|Send)$/ })
           .click();
         await expect(page.getByText(editMessage, { exact: true })).toBeVisible({
           timeout: 20_000,

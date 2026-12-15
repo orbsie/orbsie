@@ -239,7 +239,7 @@ try {
     "Friendly tree is the expected stable entity",
   );
   await page.locator("#prompt").fill(MUSHROOM_PROMPT);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(
     page.getByText("Done. I kept the rest", { exact: false }),
   ).toBeVisible({
@@ -287,7 +287,7 @@ try {
     .click();
   await expect(page.locator(".selection-chip")).toHaveCount(0);
   await page.locator("#prompt").fill(PLATFORM_PROMPT);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(
     page.getByText("Done. I kept the rest", { exact: false }),
   ).toBeVisible({

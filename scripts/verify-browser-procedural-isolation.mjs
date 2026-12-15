@@ -159,7 +159,7 @@ async function waitForRecipeRevision(revision) {
 
 async function changeObject(prompt) {
   await page.locator("#prompt").fill(prompt);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
 }
 
 async function dismissErrorToast() {

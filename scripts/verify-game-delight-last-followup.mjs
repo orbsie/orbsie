@@ -487,7 +487,7 @@ try {
         return new Promise(() => {});
       }),
     ]),
-    page.getByRole("button", { name: "Change this", exact: true }).click(),
+    page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click(),
   ]);
   requireCondition(report.request, "missing-generation-reservation");
   report.httpStatus = response.status();

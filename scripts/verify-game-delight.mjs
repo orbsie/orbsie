@@ -695,7 +695,7 @@ async function explicitModel(page) {
   await button(page, "Show objects").click();
   await page.getByText(original.label, { exact: true }).click();
   await expect(button(page, "Clear selected object")).toBeVisible();
-  await submit(page, selectionPrompt, "Change this");
+  await submit(page, selectionPrompt, /^(?:Change this|Send)$/);
   await expect(stop(page)).toBeHidden({ timeout });
   await expect
     .poll(

@@ -361,7 +361,7 @@ try {
   await page
     .locator("#prompt")
     .fill("Build three new models using local Blender");
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect.poll(() => jobs.length, { timeout: 15000 }).toBe(1);
   await page.getByRole("button", { name: "Show objects", exact: true }).click();
   await page
@@ -462,7 +462,7 @@ try {
   };
   // Exercise actual cancellation through the editor after a fourth Blender job starts.
   await page.locator("#prompt").fill("Build another new local model");
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect.poll(() => jobs.length, { timeout: 15000 }).toBe(4);
   await expect
     .poll(

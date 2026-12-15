@@ -566,7 +566,7 @@ try {
                         : "Make the opening wider",
     );
   const editStarted = performance.now();
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   const edited = await saved(1);
   report.checks.followUpCommittedMs = Math.round(
     performance.now() - editStarted,
@@ -770,9 +770,7 @@ try {
                         ? "Extend the wall beyond a full turn"
                         : "Try an invalid inverted mesh revision",
       );
-    await page
-      .getByRole("button", { name: "Change this", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
     await expect(page.locator(".toast.error")).toBeVisible({ timeout: 45000 });
     const afterFailure = (await storageSnapshot(page)).project;
     assert.deepEqual(afterFailure.entities, edited.entities);

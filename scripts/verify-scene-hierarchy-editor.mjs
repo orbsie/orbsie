@@ -441,7 +441,7 @@ try {
     .fill(
       "Move the display group while I play, preserving its box prop and collectible",
     );
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   const moved = await waitProject(
     (project) =>
       project.groups?.find((group) => group.id === ids.group)?.position?.[0] ===
@@ -523,7 +523,7 @@ try {
     .fill(
       "Widen this selected box prop while preserving every other object and the group pose",
     );
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   const edited = await waitProject(
     (project) =>
       project.entities.find((entity) => entity.id === ids.prop)?.geometry?.job

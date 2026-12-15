@@ -155,7 +155,7 @@ async function withEditor(mobile, action) {
     const send = async (text) => {
       await prompt.fill(text);
       await page
-        .getByRole("button", { name: "Change this", exact: true })
+        .getByRole("button", { name: /^(?:Change this|Send)$/ })
         .click();
       await expect(busy).toBeVisible();
     };

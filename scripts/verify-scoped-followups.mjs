@@ -155,7 +155,7 @@ const snapshot = async () => (await storageSnapshot(page)).project;
 const screenshot = (name) =>
   page.screenshot({ path: join(output, `${name}.png`) });
 const textbox = page.locator("#prompt");
-const send = async (prompt, name = "Change this") => {
+const send = async (prompt, name = /^(?:Change this|Send)$/) => {
   await textbox.fill(prompt);
   await page.getByRole("button", { name, exact: true }).click();
 };

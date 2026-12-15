@@ -572,7 +572,7 @@ async function createGame() {
           candidate.request().method() === "POST",
         { timeout },
       ),
-      button(page, "Change this").click(),
+      button(page, /^(?:Change this|Send)$/).click(),
     ]);
     assert.equal(response.status(), 200);
     const requestId = response.headers()["x-orbsie-request-id"];

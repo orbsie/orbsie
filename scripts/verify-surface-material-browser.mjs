@@ -324,7 +324,7 @@ try {
     ? "Rotate the oak grain 90 degrees and fit the atlas strip to the tabletop band."
     : `Apply ${finishLabel} to this plinth.`;
   await page.locator("#prompt").fill(editPrompt);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   const after = await savedSurface(edited, trim);
   if (editResponse) await verifyMaterialResponse(editResponse);
   assert.deepEqual(

@@ -507,9 +507,7 @@ async function runEditorJourney(browser, rendererName, forceSoftware) {
     await page
       .locator("#prompt")
       .fill("Change the selected far world marker into a low platform");
-    await page
-      .getByRole("button", { name: "Change this", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
     const edited = await waitForProject(
       page,
       (project) =>

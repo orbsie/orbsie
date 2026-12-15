@@ -423,9 +423,7 @@ async function runRenderer(renderer) {
       return fixture.read();
     }, renderer);
     await page.locator("#prompt").fill("Replace the lantern");
-    await page
-      .getByRole("button", { name: "Change this", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
     await expect(page.locator(".authoring-activity-latest")).toContainText(
       "Generation complete. Changes are applied.",
       { timeout: 15_000 },

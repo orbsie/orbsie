@@ -368,7 +368,7 @@ async function main() {
       .poll(() => inferenceResponses.length, { timeout: 5000 })
       .toBe(1);
     await expect(
-      page.getByRole("button", { name: "Change this", exact: true }),
+      page.getByRole("button", { name: /^(?:Change this|Send)$/ }),
     ).toBeEnabled({ timeout: 180000 });
     await expect
       .poll(() => readDraft(page), { timeout: 15000 })
@@ -406,7 +406,7 @@ async function main() {
       .getByRole("button", { name: "Continue your saved world" })
       .click();
     await expect(
-      page.getByRole("button", { name: "Change this", exact: true }),
+      page.getByRole("button", { name: /^(?:Change this|Send)$/ }),
     ).toBeEnabled({ timeout: 30000 });
     const recoveredInitial = await readDraft(page);
     assert.equal(recoveredInitial?.id, savedInitial.id);
@@ -436,9 +436,7 @@ async function main() {
       { timeout: 180000 },
     );
     await page.locator("#prompt").fill(EDIT_PROMPT);
-    await page
-      .getByRole("button", { name: "Change this", exact: true })
-      .click();
+    await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
     const secondStatus = await secondResponse;
     assert.equal(
       secondStatus.status(),
@@ -449,7 +447,7 @@ async function main() {
       .poll(() => inferenceResponses.length, { timeout: 5000 })
       .toBe(2);
     await expect(
-      page.getByRole("button", { name: "Change this", exact: true }),
+      page.getByRole("button", { name: /^(?:Change this|Send)$/ }),
     ).toBeEnabled({ timeout: 180000 });
     const edited = await readDraft(page);
     assert.equal(edited?.id, savedInitial.id);

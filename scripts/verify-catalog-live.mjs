@@ -369,7 +369,7 @@ async function live() {
         ]),
         page
           .getByRole("button", {
-            name: previous ? "Change this" : "Create",
+            name: previous ? /^(?:Change this|Send)$/ : "Create",
             exact: true,
           })
           .click(),

@@ -373,7 +373,7 @@ try {
   await page
     .locator("#prompt")
     .fill("Build this model from scratch with original geometry");
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   await expect(
     page.getByText(/scene change that could not be applied/),
   ).toBeVisible();

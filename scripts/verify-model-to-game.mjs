@@ -293,7 +293,7 @@ async function runEditor(failedConversion) {
 
     const followUpStarted = clock();
     await page.locator("#prompt").fill(gamePrompt);
-    await button(page, "Change this").click();
+    await button(page, /^(?:Change this|Send)$/).click();
     if (failedConversion) {
       await expect(status(page)).toHaveText(outputLimitCopy, { timeout });
       await expect(button(page, "Stop")).toBeHidden();

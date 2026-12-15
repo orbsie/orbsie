@@ -226,7 +226,7 @@ try {
   await page.getByRole("button", { name: "Show objects", exact: true }).click();
   await page.getByRole("button", { name: /^Magenta sticker/ }).click();
   await page.locator("#prompt").fill(edit);
-  await page.getByRole("button", { name: "Change this", exact: true }).click();
+  await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
   const after = await savedDecal("ring");
   const find = (project, id) =>
     project.entities.find((entity) => entity.id === id);
