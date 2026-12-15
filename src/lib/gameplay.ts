@@ -1008,6 +1008,14 @@ const MAX_PLANET_RADIAL_SPEED = 9;
 const PLANET_COLLISION_SEARCH_STEPS = 9;
 const CONTACT_AXIS_HALF_LENGTH =
   PLAYER_HALF_HEIGHT - CONTACT_HORIZONTAL_TOLERANCE;
+// A planet's walking arc rises above a flat solid top toward the top's center
+// and dips into it beyond. A walk that starts on a solid therefore follows
+// that support: it lifts back out of it, or settles onto what lies below,
+// within this rise per meter walked (about 50 degrees from the local
+// horizon). Box sides are steeper, so they still block.
+const PLANET_WALKABLE_RISE_PER_METER = 1.2;
+const PLANET_SUPPORT_PROBE = 0.002;
+const PLANET_SUPPORT_SEARCH_STEPS = 16;
 
 function planetCollider(
   entity: Entity,
@@ -1116,6 +1124,52 @@ function advancePlanetPose(
   return { pose, blockedBy: hit.entity.id };
 }
 
+function planetPoseAt(
+  center: Vector3,
+  frame: PlanetMotionFrame,
+  radius: number,
+): PlanetPose {
+  return { position: center.clone().addScaledVector(frame.up, radius), frame };
+}
+
+function planetPoseBelow(pose: PlanetPose, distance: number): PlanetPose {
+  return {
+    position: pose.position.clone().addScaledVector(pose.frame.up, -distance),
+    frame: pose.frame,
+  };
+}
+
+/**
+ * The lowest pose on the same radial line, at most `limit` higher, that
+ * clears the support the walk dipped into. Undefined when the support is too
+ * steep to clear or the lift would push the avatar into another solid.
+ */
+function liftOutOfPlanetSupport(
+  pose: PlanetPose,
+  center: Vector3,
+  support: PlanetCollider,
+  limit: number,
+  others: readonly PlanetCollider[],
+): PlanetPose | undefined {
+  const radius = pose.position.distanceTo(center);
+  const lifted = (lift: number) =>
+    planetPoseAt(center, pose.frame, radius + lift);
+  if (planetCapsuleTouches(support, lifted(limit))) return undefined;
+  let low = 0;
+  let high = limit;
+  for (let i = 0; i < PLANET_SUPPORT_SEARCH_STEPS; i++) {
+    const mid = (low + high) / 2;
+    if (planetCapsuleTouches(support, lifted(mid))) low = mid;
+    else high = mid;
+  }
+  const path = advancePlanetPose(
+    pose,
+    (fraction) => lifted(high * fraction),
+    others,
+  );
+  return path.blockedBy ? undefined : path.pose;
+}
+
 function stepPlanetGameplay(
   state: PlayerState,
   input: PlayerInput,
@@ -1207,43 +1261,98 @@ function stepPlanetGameplay(
         );
   const newRadius = radial.pose.position.distanceTo(center);
   const angle = (MOVE_SPEED * dt) / newRadius;
-  const walk =
-    angle && (input.x || input.z)
-      ? advancePlanetPose(
-          radial.pose,
-          (fraction) => {
-            const frame = traversePlanetArc(
-              motionFrame,
-              input.x,
-              input.z,
-              angle * fraction,
-            );
-            return {
-              position: center.clone().addScaledVector(frame.up, newRadius),
-              frame,
-            };
-          },
-          solids,
-        )
-      : { pose: radial.pose };
+  const walkArc =
+    (arcRadius: number) =>
+    (fraction: number): PlanetPose => {
+      const frame = traversePlanetArc(
+        motionFrame,
+        input.x,
+        input.z,
+        angle * fraction,
+      );
+      return {
+        position: center.clone().addScaledVector(frame.up, arcRadius),
+        frame,
+      };
+    };
+  const moving = Boolean(angle && (input.x || input.z));
 
   const descending = radialVelocity <= 0;
   const landedOn =
     descending && radial.blockedBy
       ? solids.find(({ entity }) => entity.id === radial.blockedBy)
       : undefined;
+  // Landed this frame, or still resting within the probe of last frame's top.
+  const restingOn =
+    landedOn ??
+    (descending &&
+    support &&
+    planetCapsuleTouches(
+      support,
+      planetPoseBelow(radial.pose, PLANET_SUPPORT_PROBE),
+    )
+      ? support
+      : undefined);
+  let walk: { pose: PlanetPose; blockedBy?: string } = { pose: radial.pose };
+  let supportedBy = restingOn;
+  let followedSupport = false;
+  if (moving && restingOn) {
+    followedSupport = true;
+    const others = solids.filter((solid) => solid !== restingOn);
+    const across = advancePlanetPose(radial.pose, walkArc(newRadius), others);
+    const limit = PLANET_WALKABLE_RISE_PER_METER * MOVE_SPEED * dt;
+    if (planetCapsuleTouches(restingOn, across.pose)) {
+      const lifted = liftOutOfPlanetSupport(
+        across.pose,
+        center,
+        restingOn,
+        limit,
+        others,
+      );
+      // Too steep to follow: the support blocks this walk like a wall.
+      walk = lifted
+        ? { pose: lifted, blockedBy: across.blockedBy }
+        : advancePlanetPose(radial.pose, walkArc(newRadius), solids);
+    } else {
+      const lowest = Math.max(floor, newRadius - limit);
+      const settle = advancePlanetPose(
+        across.pose,
+        (fraction) =>
+          planetPoseAt(
+            center,
+            across.pose.frame,
+            newRadius + (lowest - newRadius) * fraction,
+          ),
+        solids,
+      );
+      // Settle onto a top or the ground within reach; otherwise walk off it.
+      walk = {
+        pose:
+          settle.blockedBy || lowest <= floor + 1e-7
+            ? settle.pose
+            : across.pose,
+        blockedBy: across.blockedBy,
+      };
+      supportedBy = settle.blockedBy
+        ? solids.find(({ entity }) => entity.id === settle.blockedBy)
+        : undefined;
+    }
+  } else if (moving)
+    walk = advancePlanetPose(radial.pose, walkArc(newRadius), solids);
+
   const standingOn =
-    landedOn &&
-    planetCapsuleTouches(landedOn, {
-      position: walk.pose.position
-        .clone()
-        .addScaledVector(walk.pose.frame.up, -0.002),
-      frame: walk.pose.frame,
-    })
-      ? landedOn.entity.id
+    supportedBy &&
+    planetCapsuleTouches(
+      supportedBy,
+      planetPoseBelow(walk.pose, PLANET_SUPPORT_PROBE),
+    )
+      ? supportedBy.entity.id
       : undefined;
-  const onSurface = descending && newRadius <= floor + 1e-7;
-  if (radial.blockedBy || onSurface) radialVelocity = 0;
+  const finalRadius = followedSupport
+    ? walk.pose.position.distanceTo(center)
+    : newRadius;
+  const onSurface = descending && finalRadius <= floor + 1e-7;
+  if (radial.blockedBy || onSurface || standingOn) radialVelocity = 0;
 
   const collected = new Set(collectedBefore);
   const contacts = new Set<string>();

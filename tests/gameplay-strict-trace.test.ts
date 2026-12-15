@@ -269,7 +269,10 @@ const RECORDED_DIGESTS: Record<string, string> = {
     "86e7bc02ac91acdc3d5e0a420c740f0761617af5954aeb02002eaf27f204413f",
   "matrix-posed island":
     "9e89678ca87c95592cc1ebf29b88bfc53977fcb67b60a2d3464cd4df6592a573",
-  planet: "68206d839a0c75ac655300fd36832d5690289b4422a6872ac3cbb5b8c5443a2c",
+  // Re-recorded when planet walks began following a solid's flat top (WP22).
+  // Every planet divergence starts on a frame that lands on or walks across
+  // the "step" box; the four flat scenarios are unchanged.
+  planet: "a4bc98577df0a15e743c81e8982890ded2dae480f7c6957f6021478075e14e6a",
 };
 
 describe("strict gameplay step trace", () => {
