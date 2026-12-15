@@ -39,6 +39,67 @@ function digest(value: string) {
     .update(`orbsie-trial:${value}`)
     .digest("hex");
 }
+function positiveLimit(value: string | undefined, fallback: number) {
+  const configured = Number(value ?? fallback);
+  return Number.isSafeInteger(configured) && configured > 0
+    ? configured
+    : fallback;
+}
+/** Free prompts one visitor cookie may start per UTC day. */
+export function freeVisitorDailyLimit() {
+  return positiveLimit(process.env.FREE_PROMPTS_VISITOR_DAILY_LIMIT, 10);
+}
+/** Free prompts one network (IPv4 address or IPv6 /64) may start per UTC day. */
+export function freeNetworkDailyLimit() {
+  return positiveLimit(process.env.FREE_PROMPTS_NETWORK_DAILY_LIMIT, 25);
+}
+/** Start of the next UTC day, when every daily free bucket resets. */
+export function nextTrialReset(now = new Date()) {
+  return new Date(
+    Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1),
+  ).toISOString();
+}
+function expandIPv6(address: string) {
+  const [head, tail = ""] = address.toLowerCase().split("::");
+  const parse = (part: string) => (part ? part.split(":") : []);
+  const left = parse(head);
+  const right = parse(tail);
+  // An embedded IPv4 suffix occupies the last two hextets.
+  const last = (right.length ? right : left).at(-1);
+  if (last?.includes(".")) {
+    const octets = last.split(".").map(Number);
+    const hextets = [
+      ((octets[0] << 8) | octets[1]).toString(16),
+      ((octets[2] << 8) | octets[3]).toString(16),
+    ];
+    if (right.length) right.splice(-1, 1, ...hextets);
+    else left.splice(-1, 1, ...hextets);
+  }
+  const missing = address.includes("::") ? 8 - left.length - right.length : 0;
+  return [...left, ...Array<string>(missing).fill("0"), ...right].map((part) =>
+    part.padStart(4, "0"),
+  );
+}
+/**
+ * One network for per-day free prompts: the exact IPv4 address, or the /64
+ * prefix that a single IPv6 subscriber normally controls.
+ */
+export function trialNetworkKey(ip: string) {
+  if (isIP(ip) !== 6) return ip;
+  const hextets = expandIPv6(ip);
+  // An IPv4-mapped IPv6 address is the IPv4 client itself.
+  if (
+    hextets.slice(0, 5).every((part) => part === "0000") &&
+    hextets[5] === "ffff"
+  )
+    return [
+      parseInt(hextets[6], 16) >> 8,
+      parseInt(hextets[6], 16) & 255,
+      parseInt(hextets[7], 16) >> 8,
+      parseInt(hextets[7], 16) & 255,
+    ].join(".");
+  return `${hextets.slice(0, 4).join(":")}::/64`;
+}
 export function trialIdentity(request: Request) {
   const value = request.headers
     .get("cookie")
@@ -66,18 +127,32 @@ export function trialIdentity(request: Request) {
       "Free prompts are temporarily unavailable. Connect your provider to continue.",
     );
   const day = new Date().toISOString().slice(0, 10);
-  const configured = Number(process.env.FREE_PROMPTS_DAILY_LIMIT ?? 100);
-  const dailyLimit =
-    Number.isSafeInteger(configured) && configured > 0 ? configured : 100;
+  const dailyLimit = positiveLimit(process.env.FREE_PROMPTS_DAILY_LIMIT, 100);
   return {
     identityHash: digest(id),
     cookie: `${COOKIE}=${id}.${digest(id)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=31536000${new URL(request.url).protocol === "https:" ? "; Secure" : ""}`,
+    // Order is stable for callers that read the first two buckets; claims
+    // and refunds lock every bucket in sorted key order.
     buckets: [
       { key: `visitor:${digest(id)}`, limit: TRIAL_LIMIT },
-      { key: `network:${day}:${digest(rawIP)}`, limit: TRIAL_LIMIT },
+      {
+        key: `network:${day}:${digest(trialNetworkKey(rawIP))}`,
+        limit: freeNetworkDailyLimit(),
+      },
       { key: `global:${day}`, limit: dailyLimit },
+      // Shares the visitor: prefix so the administrative reset clears it.
+      { key: `visitor:${day}:${digest(id)}`, limit: freeVisitorDailyLimit() },
     ],
   };
+}
+/** The cap a visitor sees in the composer: the tightest personal bucket. */
+export function trialDisplayLimit(identity?: TrialIdentity) {
+  const personal = identity?.buckets
+    .filter(({ key }) => !key.startsWith("global:"))
+    .map(({ limit }) => limit);
+  return personal?.length
+    ? Math.min(...personal)
+    : Math.min(TRIAL_LIMIT, freeNetworkDailyLimit(), freeVisitorDailyLimit());
 }
 // The legacy one-call API accepts the small test/adapter shape that predates
 // the ledger. New authoring-run issuance always receives identityHash from the
@@ -89,12 +164,30 @@ export type TrialIdentity = Omit<
   identityHash?: string;
 };
 export class TrialExhausted extends HttpError {
-  constructor() {
+  /** ISO time when a daily allowance resets; absent for the lifetime cap. */
+  readonly resetAt?: string;
+  constructor(
+    message = "Your free prompts are used. Connect a provider or join the Orbsie Plus waitlist.",
+    resetAt?: string,
+  ) {
+    super(429, message);
+    if (resetAt) this.resetAt = resetAt;
+  }
+}
+/** The shared daily pool is empty although this visitor still has prompts. */
+export class FreePoolAtCapacity extends TrialExhausted {
+  constructor(resetAt = nextTrialReset()) {
     super(
-      429,
-      "Your free prompts are used. Connect a provider or join the Orbsie Plus waitlist.",
+      `Free building is at capacity today. It resets at 00:00 UTC (${resetAt.slice(11, 16)} UTC). Connect a provider to keep building now.`,
+      resetAt,
     );
   }
+}
+function dailyLimitReached(resetAt = nextTrialReset()) {
+  return new TrialExhausted(
+    "You've used today's free prompts. They reset at 00:00 UTC; connect a provider to keep building now.",
+    resetAt,
+  );
 }
 function assertGlobalUnits(globalUnits: number) {
   if (
@@ -139,6 +232,27 @@ export async function trialRemaining(identity: TrialIdentity, globalUnits = 1) {
   return trialRemainingFromCounts(identity, counts, globalUnits);
 }
 /**
+ * Remaining prompts plus whether only the shared daily pool is binding, for
+ * the composer's allowance display.
+ */
+export async function trialAllowance(identity: TrialIdentity) {
+  const result = await database().query<{ bucket: string; used: number }>(
+    "SELECT bucket, used FROM orbsie_trial_usage WHERE bucket = ANY($1::text[])",
+    [identity.buckets.map((b) => b.key)],
+  );
+  const counts = new Map(result.rows.map((row) => [row.bucket, row.used]));
+  const remaining = trialRemainingFromCounts(identity, counts, 1);
+  const personal = trialRemainingFromCounts(
+    {
+      ...identity,
+      buckets: identity.buckets.filter(({ key }) => !key.startsWith("global:")),
+    },
+    counts,
+    1,
+  );
+  return { remaining, capacity: remaining < 1 && personal > 0 };
+}
+/**
  * Claim the legacy visitor/network buckets using a caller-owned transaction.
  * Global inference units are deliberately separate from prompt units: a free
  * authoring run charges one visitor and network prompt while reserving up to
@@ -148,12 +262,14 @@ export async function claimTrialInTransaction(
   client: PoolClient,
   identity: TrialIdentity,
   globalUnits = 1,
+  onClaimed?: (counts: Map<string, number>) => void,
 ) {
   assertGlobalUnits(globalUnits);
   // Every caller takes locks in the same order, including the daily shared-spend ceiling.
   const buckets = [...identity.buckets].sort((a, b) =>
     a.key.localeCompare(b.key),
   );
+  const exhausted: string[] = [];
   for (const bucket of buckets) {
     await client.query(
       "INSERT INTO orbsie_trial_usage(bucket) VALUES ($1) ON CONFLICT DO NOTHING",
@@ -165,14 +281,36 @@ export async function claimTrialInTransaction(
     );
     const increment = bucket.key.startsWith("global:") ? globalUnits : 1;
     if (!result.rows[0] || result.rows[0].used + increment > bucket.limit)
-      throw new TrialExhausted();
+      exhausted.push(bucket.key);
   }
+  if (exhausted.length) throw trialExhaustion(exhausted);
   const updated = await client.query<{ bucket: string; used: number }>(
     "UPDATE orbsie_trial_usage SET used=used+CASE WHEN bucket LIKE 'global:%' THEN $2 ELSE 1 END, updated_at=now() WHERE bucket = ANY($1::text[]) RETURNING bucket, used",
     [buckets.map((b) => b.key), globalUnits],
   );
   const counts = new Map(updated.rows.map((row) => [row.bucket, row.used]));
+  onClaimed?.(counts);
   return trialRemainingFromCounts(identity, counts, globalUnits);
+}
+/** Shared daily inference units still unclaimed after a claim. */
+export function trialGlobalHeadroomFromCounts(
+  identity: TrialIdentity,
+  counts: Map<string, number>,
+) {
+  const global = identity.buckets.find(({ key }) => key.startsWith("global:"));
+  return global ? Math.max(0, global.limit - (counts.get(global.key) ?? 0)) : 0;
+}
+/**
+ * Name the binding limit: a personal lifetime cap, a personal or network
+ * daily cap, or only the shared daily pool.
+ */
+export function trialExhaustion(exhaustedKeys: string[]) {
+  const personal = exhaustedKeys.filter((key) => !key.startsWith("global:"));
+  if (!personal.length) return new FreePoolAtCapacity();
+  // A lifetime visitor key has no day segment.
+  if (personal.some((key) => /^visitor:[0-9a-f]{64}$/.test(key)))
+    return new TrialExhausted();
+  return dailyLimitReached();
 }
 export async function withDatabaseTransaction<T>(
   work: (client: PoolClient) => Promise<T>,
@@ -306,9 +444,19 @@ function boundedTimeout(value: number) {
     throw new RangeError("Database transaction timeout is invalid.");
   return value;
 }
-export async function claimTrial(identity: TrialIdentity) {
+export async function claimTrial(
+  identity: TrialIdentity,
+  options: {
+    /** Receives the shared units left for continuations and lookups. */
+    onGlobalHeadroom?: (units: number) => void;
+  } = {},
+) {
   return withDatabaseTransaction((client) =>
-    claimTrialInTransaction(client, identity, 1),
+    claimTrialInTransaction(client, identity, 1, (counts) =>
+      options.onGlobalHeadroom?.(
+        trialGlobalHeadroomFromCounts(identity, counts),
+      ),
+    ),
   );
 }
 /** An extra inference within a claimed prompt uses shared capacity only. */

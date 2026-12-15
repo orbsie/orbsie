@@ -66,6 +66,10 @@ describe("free authoring-run accounting", () => {
     vi.stubEnv("BETTER_AUTH_SECRET", "synthetic");
     vi.stubEnv("VERCEL", "0");
     vi.stubEnv("FREE_PROMPTS_DAILY_LIMIT", "1000");
+    // Pin the per-network daily cap to the lifetime cap and lift the
+    // per-visitor daily cap so this checks the lifetime and network buckets.
+    vi.stubEnv("FREE_PROMPTS_NETWORK_DAILY_LIMIT", "100");
+    vi.stubEnv("FREE_PROMPTS_VISITOR_DAILY_LIMIT", "1000");
     const request = new Request("https://orbsie.test/api/trial");
     const subject = trialIdentity(request);
     const [visitor, network] = subject.buckets;

@@ -424,10 +424,15 @@ export function createOpenAIResponsesToChatStream(
       const incompleteReason = isRecord(response?.incomplete_details)
         ? response.incomplete_details.reason
         : undefined;
+      // An incomplete response never reports a clean stop: a filtered or
+      // otherwise cut response must not be mistaken for a finished turn.
       const finishReason =
-        type === "response.incomplete" &&
-        incompleteReason === "max_output_tokens"
-          ? "length"
+        type === "response.incomplete"
+          ? incompleteReason === "max_output_tokens"
+            ? "length"
+            : incompleteReason === "content_filter"
+              ? "content_filter"
+              : "other"
           : sawToolCall
             ? "tool_calls"
             : sawRefusal

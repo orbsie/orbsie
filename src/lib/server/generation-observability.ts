@@ -44,6 +44,36 @@ export function createGenerationObservation(
   });
 }
 
+export type GenerationRoundKind =
+  "initial" | "catalog-lookup" | "compaction" | "repair" | "add-on-repair";
+
+/** One bounded server log line per provider round with the time still left. */
+export function logGenerationRoundStart(event: {
+  requestId?: string;
+  round: number;
+  kind: GenerationRoundKind;
+  remainingMs?: number;
+}) {
+  console.info(
+    JSON.stringify({
+      event: "generation-round-start",
+      ...(validatedGenerationRequestId(event.requestId)
+        ? { requestId: event.requestId }
+        : {}),
+      round: Math.max(0, Math.min(100, Math.trunc(event.round))),
+      kind: event.kind,
+      ...(event.remainingMs === undefined || !Number.isFinite(event.remainingMs)
+        ? {}
+        : {
+            remainingMs: Math.max(
+              0,
+              Math.min(3_600_000, Math.round(event.remainingMs)),
+            ),
+          }),
+    }),
+  );
+}
+
 export function withGenerationRequestId(response: Response, requestId: string) {
   const headers = new Headers(response.headers);
   headers.set(

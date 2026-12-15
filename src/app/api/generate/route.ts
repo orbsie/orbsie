@@ -1,6 +1,7 @@
 import {
   editorSceneStreamUnsupported,
   editorSceneStreamUpdateResponse,
+  requestedEditorStreamFeatures,
 } from "@/lib/editor-scene-stream";
 import {
   CATALOG_DETAIL_FAMILY,
@@ -27,7 +28,10 @@ import { AUTHORING_NOTES_HEADER } from "@/lib/authoring-activity";
 import { CATALOG_PLAYBACK_STREAM_HEADER } from "@/lib/asset-playback-catalog";
 import { isRecommendedModel } from "@/lib/model-modes";
 import { OPENAI_DEFAULT_MODEL } from "@/lib/openai-model-catalog";
-import { MAX_ADDITIONAL_GENERATION_ROUNDS } from "@/lib/generation-rounds";
+import {
+  MAX_ADDITIONAL_GENERATION_ROUNDS,
+  MAX_CATALOG_LOOKUP_ROUNDS,
+} from "@/lib/generation-rounds";
 import { PARAMETRIC_ASSEMBLY_STREAM_HEADER } from "@/lib/parametric-assembly-templates";
 import { ensureCatalogRelease } from "@/lib/server/catalog-release";
 import { requireGenerationModel } from "../../../lib/server/model-preflight";
@@ -71,6 +75,7 @@ import {
   claimTrialContinuation,
   refundTrial,
   TrialExhausted,
+  FreePoolAtCapacity,
   FreeProviderUnavailable,
   FREE_PROVIDER_UNAVAILABLE_MESSAGE,
   type TrialIdentity,
@@ -162,6 +167,23 @@ export async function POST(request: Request) {
   let identity: TrialIdentity | undefined;
   let remaining: number | undefined;
   let legacyTrialClaimed = false;
+  let globalHeadroom: number | undefined;
+  /**
+   * Return one legacy free prompt at most once, only for a provider-side
+   * failure before any scene command reached the visitor. Deadlines, client
+   * aborts and model output are never refunded.
+   */
+  let legacyTrialRefunded = false;
+  const refundLegacyPrompt = async () => {
+    if (!identity || !legacyTrialClaimed) return;
+    legacyTrialClaimed = false;
+    try {
+      remaining = await refundTrial(identity);
+      legacyTrialRefunded = true;
+    } catch {
+      remaining = undefined;
+    }
+  };
   let admittedModelId: string | undefined;
   let admittedReviewImageInput = false;
   let authoringAdmission: InitialAuthoringAdmission | undefined;
@@ -344,7 +366,11 @@ export async function POST(request: Request) {
     if (free) {
       identity = trialIdentity(request);
       if (!parsed.data.authoringReview) {
-        remaining = await claimTrial(identity);
+        remaining = await claimTrial(identity, {
+          onGlobalHeadroom: (units) => {
+            globalHeadroom = units;
+          },
+        });
         legacyTrialClaimed = true;
       }
     }
@@ -460,13 +486,22 @@ export async function POST(request: Request) {
           ? (signal: AbortSignal) => claimTrialContinuation(identity!, signal)
           : async () => false
         : async () => true;
+    // Each sponsored lookup claims one shared unit. Offer only the lookups
+    // the shared pool can still pay for, so a lookup never strands a prompt.
+    const catalogLookupRounds = authoringAdmission
+      ? MAX_ADDITIONAL_GENERATION_ROUNDS
+      : free && globalHeadroom !== undefined
+        ? Math.min(MAX_CATALOG_LOOKUP_ROUNDS, globalHeadroom)
+        : undefined;
     const enableCatalogLookup =
       connection.provider === "openai" &&
       admittedModelId === OPENAI_DEFAULT_MODEL &&
       catalogModel.capabilities?.tools?.supported === true &&
       outputFormat !== "ndjson" &&
+      (catalogLookupRounds === undefined || catalogLookupRounds > 0) &&
       (!authoringAdmission ||
         authoringAdmission.claimInitialContinuation !== undefined);
+    const streamFeatures = requestedEditorStreamFeatures(request.headers);
     const stream = await generateCommands({
       ...parsed.data,
       ...connection,
@@ -506,7 +541,9 @@ export async function POST(request: Request) {
           ? request.headers.get(EXTENDED_REPAIR_HEADER) === "1"
             ? authoringAdmission?.claimInitialRepair
             : undefined
-          : provider === "openai" &&
+          : // Sponsored Astra (free over OpenAI) repairs like paid OpenAI,
+            // charging the shared pool through claimOutputContinuation.
+            connection.provider === "openai" &&
               process.env.ORBSIE_GENERATION_CONTINUATIONS !== "0"
             ? claimOutputContinuation
             : deepSeek && !free && !authoringAdmission
@@ -517,10 +554,20 @@ export async function POST(request: Request) {
         ? {
             catalogTools: true,
             claimCatalogContinuation: claimOutputContinuation,
-            ...(authoringAdmission
-              ? { catalogLookupRounds: MAX_ADDITIONAL_GENERATION_ROUNDS }
+            ...(catalogLookupRounds !== undefined
+              ? { catalogLookupRounds }
               : {}),
           }
+        : {}),
+      deadlineAt:
+        Date.now() +
+        Math.max(
+          0,
+          GENERATION_REQUEST_DEADLINE_MS - (performance.now() - started),
+        ),
+      streamFeatures,
+      ...(identity && legacyTrialClaimed
+        ? { onProviderFailureBeforeOutput: refundLegacyPrompt }
         : {}),
       observability: providerObservation,
       retainTrace:
@@ -570,22 +617,16 @@ export async function POST(request: Request) {
       ),
     );
   } catch (e) {
-    if (
-      identity &&
-      legacyTrialClaimed &&
-      e instanceof GenerationProviderError &&
-      e.providerStatus === 402
-    ) {
-      // This catch only runs before the NDJSON response is returned, so no
-      // partial stream can earn a refund. Keep the provider's 402 response if
-      // reconciliation fails, and omit a stale remaining-count header.
-      legacyTrialClaimed = false;
-      try {
-        remaining = await refundTrial(identity);
-      } catch {
-        remaining = undefined;
-      }
-    }
+    // This catch only runs before the NDJSON response is returned, so no
+    // partial stream can earn a refund. A provider rejection (402, 429, 5xx,
+    // 401/403) or an unreachable provider produced nothing; a client abort or
+    // the request deadline never qualifies. Keep the provider's response if
+    // reconciliation fails, and omit a stale remaining-count header.
+    // fetch() reports an unreachable provider as a TypeError ("fetch failed").
+    const freeProviderFailed =
+      e instanceof GenerationProviderError || e instanceof TypeError;
+    if (freeProviderFailed && !generationSignal.aborted)
+      await refundLegacyPrompt();
     if (authoringAdmission) await authoringAdmission.fail(e);
     if (providerObservation) {
       const providerAborted = generationSignal.aborted;
@@ -634,7 +675,15 @@ export async function POST(request: Request) {
     if (e instanceof TrialExhausted)
       return respond(
         Response.json(
-          { error: e.message, code: "FREE_LIMIT_REACHED", remaining: 0 },
+          {
+            error: e.message,
+            code:
+              e instanceof FreePoolAtCapacity
+                ? "FREE_POOL_AT_CAPACITY"
+                : "FREE_LIMIT_REACHED",
+            remaining: 0,
+            ...(e.resetAt ? { resetAt: e.resetAt } : {}),
+          },
           {
             status: 429,
             headers: {
@@ -664,6 +713,35 @@ export async function POST(request: Request) {
             code: "FREE_PROVIDER_UNAVAILABLE",
           },
           { status: 402, headers },
+        ),
+      );
+    }
+    if (identity && freeProviderFailed && !generationSignal.aborted) {
+      // Say whether the prompt was counted and offer the next step.
+      const headers = new Headers({ "Cache-Control": "no-store" });
+      headers.set(
+        "Set-Cookie",
+        authoringAdmission?.trialCookie ?? identity.cookie,
+      );
+      if (remaining !== undefined)
+        headers.set("X-Orbsie-Trial-Remaining", String(remaining));
+      return respond(
+        Response.json(
+          {
+            error: legacyTrialRefunded
+              ? "The free AI provider is busy and didn't start your build. Your prompt wasn't counted; try again in a moment or connect a provider."
+              : "The free AI provider is busy and didn't start your build. Try again in a moment or connect a provider.",
+            code: "FREE_PROVIDER_UNAVAILABLE",
+          },
+          {
+            status:
+              e instanceof GenerationProviderError
+                ? e.status === 429
+                  ? 429
+                  : 503
+                : 503,
+            headers,
+          },
         ),
       );
     }

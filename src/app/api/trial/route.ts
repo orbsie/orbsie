@@ -3,8 +3,9 @@ import {
   trialEnabled,
   trialProviderAvailable,
   trialIdentity,
-  trialRemaining,
-  TRIAL_LIMIT,
+  trialAllowance,
+  trialDisplayLimit,
+  nextTrialReset,
 } from "@/lib/server/trial";
 export async function GET(request: Request) {
   try {
@@ -18,20 +19,26 @@ export async function GET(request: Request) {
       throw new HttpError(403, "Open Orbsie to use free prompts.");
     if (!trialEnabled())
       return Response.json(
-        { enabled: false, remaining: 0, limit: TRIAL_LIMIT },
+        { enabled: false, remaining: 0, limit: trialDisplayLimit() },
         { headers: { "Cache-Control": "no-store" } },
       );
     if (!(await trialProviderAvailable()))
       return Response.json(
-        { enabled: false, remaining: 0, limit: TRIAL_LIMIT },
+        { enabled: false, remaining: 0, limit: trialDisplayLimit() },
         { headers: { "Cache-Control": "no-store" } },
       );
     const identity = trialIdentity(request);
+    const allowance = await trialAllowance(identity);
     return Response.json(
       {
         enabled: true,
-        remaining: await trialRemaining(identity),
-        limit: TRIAL_LIMIT,
+        remaining: allowance.remaining,
+        // The tightest personal cap, so "X% left" reflects today's prompts.
+        limit: trialDisplayLimit(identity),
+        // Only the shared daily pool is empty: say so instead of "used up".
+        ...(allowance.capacity
+          ? { capacity: true, resetAt: nextTrialReset() }
+          : {}),
       },
       {
         headers: { "Cache-Control": "no-store", "Set-Cookie": identity.cookie },

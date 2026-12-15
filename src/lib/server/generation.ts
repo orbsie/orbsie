@@ -189,10 +189,18 @@ import {
   validateSceneReviewImage,
   type SceneReviewImage,
 } from "../review-image";
-import type {
-  GenerationObservation,
-  GenerationStreamFailureReason,
+import {
+  logGenerationRoundStart,
+  type GenerationObservation,
+  type GenerationRoundKind,
+  type GenerationStreamFailureReason,
 } from "./generation-observability";
+import {
+  dependentSceneCommandTypes,
+  isolatedSceneCommandTypes,
+  SCENE_COMMAND_REJECTED_RECORD,
+  type IsolatedSceneCommandType,
+} from "../editor-scene-stream";
 import {
   createAuthoringLifecycle,
   updateSceneProvenance,
@@ -487,6 +495,49 @@ const PROVIDER_FINISH_GRACE_MS = 1_000;
 const STREAM_KEEPALIVE_INTERVAL_MS = 10_000;
 const STREAM_KEEPALIVE_BYTES = new Uint8Array([0x0a]);
 const MAX_DEEPSEEK_ENVELOPE_BYTES = 2 * 1024 * 1024;
+/**
+ * A continuation round pays a full-prompt time to first token (8-40 s live)
+ * before it can stream useful output. Never start one with less time left.
+ */
+export const MIN_CONTINUATION_WINDOW_MS = 75_000;
+const MAX_REJECTED_ADD_ONS = 12;
+const isolatedCommandTypes = new Set<string>(isolatedSceneCommandTypes);
+const dependentCommandTypes = new Set<string>(dependentSceneCommandTypes);
+const gameProgramCommandTypes = new Set<string>([
+  "set_game",
+  "build_game_system",
+  "patch_game_module",
+  "set_grid_spawn",
+]);
+const SCENE_REFERENCE_KEY = /(?:^id$|Id$|Ids$)/;
+const SCENE_REFERENCE_VALUE = /^[A-Za-z][A-Za-z0-9_.:-]{0,95}$/;
+
+/** IDs a skipped add-on names that the current draft does not contain. */
+function sceneReferenceIds(value: unknown, depth = 0, key = ""): string[] {
+  if (depth > 12) return [];
+  if (typeof value === "string")
+    return SCENE_REFERENCE_KEY.test(key) && SCENE_REFERENCE_VALUE.test(value)
+      ? [value]
+      : [];
+  if (Array.isArray(value))
+    return value
+      .slice(0, 256)
+      .flatMap((entry) => sceneReferenceIds(entry, depth + 1, key));
+  if (value && typeof value === "object")
+    return Object.entries(value)
+      .slice(0, 256)
+      .flatMap(([entryKey, entry]) =>
+        sceneReferenceIds(entry, depth + 1, entryKey),
+      );
+  return [];
+}
+
+/** Thrown instead of starting a round that cannot finish before the deadline. */
+class ContinuationDeadlineError extends Error {
+  constructor() {
+    super("There was not enough time left to continue this build.");
+  }
+}
 
 type ProviderMessage = {
   role: "system" | "user";
@@ -800,6 +851,9 @@ export async function generateCommands({
   claimCatalogContinuation,
   reasoningEffort,
   keepaliveIntervalMs = STREAM_KEEPALIVE_INTERVAL_MS,
+  deadlineAt,
+  streamFeatures,
+  onProviderFailureBeforeOutput,
 }: {
   provider: "openai" | "openrouter" | "gateway";
   model: string;
@@ -851,6 +905,17 @@ export async function generateCommands({
   claimCatalogContinuation?: ClaimContinuation;
   reasoningEffort?: "low" | "medium" | "high" | "xhigh";
   keepaliveIntervalMs?: number;
+  /** Epoch milliseconds when the hosting request is aborted. */
+  deadlineAt?: number;
+  /** Opt-in records the requesting editor understands. */
+  streamFeatures?: { rejectedRecords?: boolean; pauseReasons?: boolean };
+  /**
+   * Server-only terminal hook, called at most once when the stream ends
+   * before any scene command was accepted because of a provider-side
+   * failure (upstream error, interrupted transport or catalog budget).
+   * Never called for deadlines, client aborts or model-behaviour failures.
+   */
+  onProviderFailureBeforeOutput?: () => void | Promise<void>;
 }) {
   const directOpenAI = provider === "openai";
   if (directOpenAI && !validOpenAIAPIKey(key)) throw providerFailure(401);
@@ -1160,7 +1225,18 @@ export async function generateCommands({
     reviewImage: validatedReviewImage,
     outputFormat,
   });
-  async function fetchProvider(body: string, requestSignal: AbortSignal) {
+  const remainingMs = () =>
+    deadlineAt === undefined ? undefined : deadlineAt - Date.now();
+  /** True when a new provider round can still finish before the deadline. */
+  const continuationWindowOpen = () => {
+    const remaining = remainingMs();
+    return remaining === undefined || remaining >= MIN_CONTINUATION_WINDOW_MS;
+  };
+  async function fetchProvider(
+    body: string,
+    requestSignal: AbortSignal,
+    kind: GenerationRoundKind = "initial",
+  ) {
     const wireBody = useOpenAIResponses
       ? JSON.stringify(
           buildOpenAIResponsesRequest(
@@ -1170,6 +1246,13 @@ export async function generateCommands({
         )
       : body;
     captureInput("provider-input", ++providerRound, wireBody);
+    if (deadlineAt !== undefined)
+      logGenerationRoundStart({
+        requestId: observation?.requestId,
+        round: providerRound,
+        kind,
+        remainingMs: remainingMs(),
+      });
     try {
       return await fetch(endpoint, {
         method: "POST",
@@ -1359,6 +1442,8 @@ export async function generateCommands({
         Extract<ModelCommand, { type: "commit_revision" }> | undefined;
       let ndjsonRecoveryBlocked = false;
       let repairedPendingCommit = false;
+      // The provider connection failed while a response was being read.
+      let providerTransportFailed = false;
       let refusalSeen = false;
       let finishReason: GenerationFinishReason = null;
       let cursor: Cursor = {
@@ -1377,14 +1462,40 @@ export async function generateCommands({
       let acceptedCampaignPlan: unknown;
       let outputAttempts = 0;
       let additionalRounds = 0;
+      let repairRounds = 0;
       const resumedCompletedSteps = new Set<string>(
         resumedAuthoring?.completedStepIds,
       );
       const reportedStepSequences = new Map<string, number>();
-      const acceptedCommands = claimCompaction
-        ? new Map<string, number>()
-        : undefined;
+      // Digest -> provider round of every accepted command. A later round
+      // (repair or compaction) that replays an identical accepted command is
+      // a no-op instead of a duplicate-scene-id rejection.
+      const acceptedCommands = new Map<string, number>();
       const acceptedPrefabBinds = new Map<string, number>();
+      // Opt-in add-on isolation: a rejected add-on command is skipped with a
+      // typed record instead of discarding the validated core scene.
+      // Selected-object edits stay one atomic transaction.
+      const isolateAddOns =
+        streamFeatures?.rejectedRecords === true &&
+        editScope.kind !== "selected";
+      const pauseReasons = streamFeatures?.pauseReasons === true;
+      type SkippedCommand = {
+        commandType: string;
+        failure: "rejected" | "dependency-rejected";
+        dependsOn?: IsolatedSceneCommandType;
+        validationFailure?: ReturnType<typeof safeSceneFailureDetails>;
+        rejectedCommand?: unknown;
+      };
+      const skippedCommands: SkippedCommand[] = [];
+      // Would-be outputs of skipped commands, mapped to the add-on that
+      // owned them, so later commands that use them are skipped too.
+      const skippedOutputs = new Map<string, IsolatedSceneCommandType>();
+      let unresolvedGameRejection = false;
+      let topLevelCommandType: string | undefined;
+      let topLevelInput: unknown;
+      // Cursor sequence when a top-level expansion started relaying, so a
+      // partly applied expansion is never skipped as a unit.
+      let expansionStartSequence: number | undefined;
       const commandDigest = (command: ModelCommand) =>
         createHash("sha256")
           .update(JSON.stringify(command))
@@ -1493,7 +1604,8 @@ export async function generateCommands({
         working = applied.project;
         latestProject = working;
         cursor = applied.cursor;
-        acceptedCommands?.set(commandDigest(command), providerRound);
+        acceptedCommands.set(commandDigest(command), providerRound);
+        if (command.type === "set_game") unresolvedGameRejection = false;
         updateSceneProvenance(provenance, command, working);
         lastCommandType = command.type;
         observation?.noteCommand();
@@ -1540,7 +1652,116 @@ export async function generateCommands({
           throw error;
         }
       }
+      function isolatableRejection(error: unknown) {
+        return (
+          error instanceof z.ZodError ||
+          error instanceof SceneApplicationError ||
+          (error instanceof SceneProtocolError &&
+            (error.protocolSubreason === "command-apply-rejected" ||
+              error.protocolSubreason === "unsupported-command" ||
+              error.protocolSubreason === "asset-policy-rejected" ||
+              error.protocolSubreason === "strict-schema-rejected" ||
+              error.protocolSubreason === "modeling-policy-rejected"))
+        );
+      }
+      /** Skip a rejected add-on, or a command that needs a skipped output. */
+      function skipRejectedCommand(error: unknown) {
+        const commandType = topLevelCommandType;
+        if (
+          !commandType ||
+          (expansionStartSequence !== undefined &&
+            cursor.sequence > expansionStartSequence) ||
+          pendingCommit ||
+          streamSignal.aborted ||
+          skippedCommands.length >= MAX_REJECTED_ADD_ONS ||
+          !isolatableRejection(error)
+        )
+          return false;
+        const references = sceneReferenceIds(topLevelInput);
+        let dependsOn: IsolatedSceneCommandType | undefined;
+        if (skippedOutputs.size && dependentCommandTypes.has(commandType))
+          for (const id of references) {
+            dependsOn =
+              skippedOutputs.get(id) ??
+              [...skippedOutputs].find(([output]) =>
+                id.startsWith(`${output}-`),
+              )?.[1];
+            if (dependsOn) break;
+          }
+        if (!dependsOn && !isolatedCommandTypes.has(commandType)) return false;
+        const owner = dependsOn ?? (commandType as IsolatedSceneCommandType);
+        const existing = new Set<string>([
+          ...working.entities.map(({ id }) => id),
+          ...(working.groups ?? []).map(({ id }) => id),
+        ]);
+        for (const id of references)
+          if (!existing.has(id) && !skippedOutputs.has(id))
+            skippedOutputs.set(id, owner);
+        if (gameProgramCommandTypes.has(owner)) unresolvedGameRejection = true;
+        const diagnostic = generationDiagnostic(error, count, finishReason);
+        const validationFailure =
+          diagnostic &&
+          safeSceneFailureDetails({
+            ...diagnostic.diagnostic,
+            code: diagnostic.code,
+            commandType,
+          });
+        const failure = dependsOn ? "dependency-rejected" : "rejected";
+        const rejectedCommand = topLevelInput;
+        skippedCommands.push({
+          commandType,
+          failure,
+          ...(dependsOn ? { dependsOn } : {}),
+          ...(validationFailure ? { validationFailure } : {}),
+          ...(rejectedCommand !== undefined &&
+          encoder.encode(JSON.stringify(rejectedCommand)).byteLength <=
+            MAX_REJECTED_COMMAND_CONTEXT_BYTES / 4
+            ? { rejectedCommand }
+            : {}),
+        });
+        if (validationFailure && !dependsOn) {
+          const values = generationRejectedValuesEvent(
+            observation?.requestId,
+            rejectedCommand,
+            validationFailure,
+            { finishReason },
+          );
+          if (values) console.warn(JSON.stringify(values));
+        }
+        const bytes = encoder.encode(
+          JSON.stringify({
+            type: SCENE_COMMAND_REJECTED_RECORD,
+            version: 1,
+            operation: count,
+            commandType,
+            failure,
+            ...(dependsOn ? { dependsOn } : {}),
+            ...(validationFailure ? { diagnostic: validationFailure } : {}),
+          }) + "\n",
+        );
+        observation?.noteOutputBytes(bytes.byteLength);
+        emitToEditor(bytes);
+        activeCommandInput = undefined;
+        commandTypeUnderValidation = undefined;
+        malformedCommandText = undefined;
+        modelBuildError = undefined;
+        return true;
+      }
       async function emit(line: string, compiledAssembly = false) {
+        if (!isolateAddOns || compiledAssembly)
+          return emitCommand(line, compiledAssembly);
+        topLevelCommandType = undefined;
+        topLevelInput = undefined;
+        expansionStartSequence = undefined;
+        try {
+          await emitCommand(line, compiledAssembly);
+        } catch (error) {
+          if (!skipRejectedCommand(error)) throw error;
+        } finally {
+          expansionStartSequence = undefined;
+        }
+      }
+      async function emitCommand(line: string, compiledAssembly = false) {
         if (line.length > MAX_SCENE_COMMAND_CHARS)
           throw Error("Scene command exceeded the size limit.");
         if (!line.trim()) return;
@@ -1595,6 +1816,10 @@ export async function generateCommands({
         commandTypeUnderValidation = safeSceneCommandType(
           objectRecord(input)?.type,
         );
+        if (!compiledAssembly) {
+          topLevelCommandType = commandTypeUnderValidation;
+          topLevelInput = input;
+        }
         const wireCandidate = objectRecord(input);
         const candidate =
           strictStructuredOutput &&
@@ -1639,7 +1864,6 @@ export async function generateCommands({
               const acceptedRound = acceptedPrefabBinds.get(acceptedBind);
               if (
                 acceptedRound !== undefined &&
-                outputAttempts &&
                 acceptedRound < providerRound
               ) {
                 count--;
@@ -1686,9 +1910,9 @@ export async function generateCommands({
                 draftPolicy,
                 editScope,
               );
-              const acceptedRound = outputAttempts
-                ? acceptedCommands?.get(commandDigest(validated))
-                : undefined;
+              const acceptedRound = acceptedCommands.get(
+                commandDigest(validated),
+              );
               if (acceptedRound !== undefined && acceptedRound < providerRound)
                 continue;
               pendingCommands.push(command);
@@ -1746,6 +1970,8 @@ export async function generateCommands({
             });
           }
           count -= 1;
+          // A partly relayed expansion can no longer be skipped as a unit.
+          if (!compiledAssembly) expansionStartSequence = cursor.sequence;
           for (const command of pendingCommands)
             await emit(JSON.stringify(command), true);
           if (acceptedBind)
@@ -1960,9 +2186,7 @@ export async function generateCommands({
           commandTypeUnderValidation = undefined;
           return;
         }
-        const acceptedRound = outputAttempts
-          ? acceptedCommands?.get(commandDigest(command))
-          : undefined;
+        const acceptedRound = acceptedCommands.get(commandDigest(command));
         if (acceptedRound !== undefined && acceptedRound < providerRound) {
           activeCommandInput = undefined;
           commandTypeUnderValidation = undefined;
@@ -2212,8 +2436,10 @@ export async function generateCommands({
                 !hasRecoverableFinish() ||
                 eventLine !== "empty" ||
                 (buffer + decoder.decode()).trim()
-              )
+              ) {
+                providerTransportFailed = true;
                 throw error;
+              }
               observation?.phase("provider-read-failed-after-stop");
               return finishReason;
             }
@@ -2338,6 +2564,29 @@ export async function generateCommands({
           !refusalSeen,
         );
       }
+      let providerFailureNotified = false;
+      async function notifyProviderFailureBeforeOutput() {
+        if (providerFailureNotified || !onProviderFailureBeforeOutput) return;
+        providerFailureNotified = true;
+        try {
+          await onProviderFailureBeforeOutput();
+        } catch {
+          // Accounting reconciliation must not change the relayed outcome.
+        }
+      }
+      /** Announce that no further provider round will start. */
+      function emitContinuationPause(reason?: "deadline") {
+        const message = encoder.encode(
+          JSON.stringify({
+            type: "generation_continuation_paused",
+            version: 1,
+            attempts: outputAttempts,
+            ...(reason && pauseReasons ? { reason } : {}),
+          }) + "\n",
+        );
+        observation?.noteOutputBytes(message.byteLength);
+        emitToEditor(message);
+      }
       try {
         let firstRoundFailed = false;
         let firstRoundError: unknown;
@@ -2442,6 +2691,10 @@ export async function generateCommands({
           )
             throw invalidCatalogToolTurn();
           catalogDurationMs += performance.now() - started;
+          if (!continuationWindowOpen()) {
+            if (pauseReasons) emitContinuationPause("deadline");
+            throw new ContinuationDeadlineError();
+          }
           if (directOpenAI) {
             const admitted = await claimCatalogContinuation!(
               streamSignal,
@@ -2466,7 +2719,11 @@ export async function generateCommands({
           observation?.noteCatalogTools(catalogCalls, catalogDurationMs);
           observation?.phase("catalog-tool-continuation");
           streamSignal.throwIfAborted();
-          const followUp = await fetchProvider(continuationBody, streamSignal);
+          const followUp = await fetchProvider(
+            continuationBody,
+            streamSignal,
+            "catalog-lookup",
+          );
           if (!followUp.ok || !followUp.body) {
             await captureRejectedProviderResponse(
               followUp,
@@ -2482,7 +2739,15 @@ export async function generateCommands({
           if (structuredOutput) envelopeDecoder = newEnvelopeDecoder();
           catalogTurn =
             toolChoice === "auto" ? createCatalogProviderTurn(true) : undefined;
-          finishReason = await readProviderRound(followUp.body);
+          try {
+            finishReason = await readProviderRound(followUp.body);
+          } catch (error) {
+            // The scene round after a lookup is eligible for the same bounded
+            // repair as an initial scene round.
+            firstRoundFailed = true;
+            firstRoundError = error;
+            break;
+          }
           if (!catalogTurn && finishReason === "tool_calls")
             throw invalidCatalogToolTurn();
         }
@@ -2495,6 +2760,29 @@ export async function generateCommands({
           }
         }
 
+        // Repairs resend the scene without tools. Keep any assets that lookups
+        // found and drop the catalog-first instruction that asks for tools.
+        const repairMessages = () =>
+          catalogSession
+            ? buildProviderMessages({
+                ...messageOptions,
+                catalogInstruction: undefined,
+                assetCatalog:
+                  catalogSession.continuationShortlist(assetCatalog),
+              })
+            : messages;
+        /** Bounded, already-sanitized context for skipped add-on commands. */
+        const skippedCommandContext = () => {
+          const context: SkippedCommand[] = [];
+          let bytes = 0;
+          for (const skipped of skippedCommands) {
+            const size = encoder.encode(JSON.stringify(skipped)).byteLength;
+            if (bytes + size > MAX_REJECTED_COMMAND_CONTEXT_BYTES) break;
+            bytes += size;
+            context.push(skipped);
+          }
+          return context.length ? { skippedCommands: context } : {};
+        };
         async function readContinuation(body: ReadableStream<Uint8Array>) {
           continued = true;
           catalogTurn = undefined;
@@ -2522,17 +2810,7 @@ export async function generateCommands({
 
         async function continueAtOutputLimit() {
           if (!claimCompaction) return;
-          const pause = () => {
-            const message = encoder.encode(
-              JSON.stringify({
-                type: "generation_continuation_paused",
-                version: 1,
-                attempts: outputAttempts,
-              }) + "\n",
-            );
-            observation?.noteOutputBytes(message.byteLength);
-            emitToEditor(message);
-          };
+          const pause = (reason?: "deadline") => emitContinuationPause(reason);
           while (
             finishReason === "length" &&
             (!firstRoundFailed ||
@@ -2587,6 +2865,7 @@ export async function generateCommands({
               MAX_PROVIDER_REQUEST_BYTES
             )
               return pause();
+            if (!continuationWindowOpen()) return pause("deadline");
 
             const admitted = await claimCompaction(streamSignal).catch(
               () => false,
@@ -2609,7 +2888,11 @@ export async function generateCommands({
             observation?.noteOutputBytes(message.byteLength);
             emitToEditor(message);
             finishReason = null;
-            const followUp = await fetchProvider(compactedBody, streamSignal);
+            const followUp = await fetchProvider(
+              compactedBody,
+              streamSignal,
+              "compaction",
+            );
             if (!followUp.ok || !followUp.body) {
               await captureRejectedProviderResponse(
                 followUp,
@@ -2724,17 +3007,21 @@ export async function generateCommands({
             tools: undefined,
             parallel_tool_calls: undefined,
             messages: [
-              ...messages,
+              ...repairMessages(),
               {
                 role: "user",
                 content: JSON.stringify({
-                  continuation: envelopeFormatMismatch
-                    ? 'The previous response began with a bare command or authoring record object (root key "type") instead of the required root commands envelope, so nothing was applied. Return exactly one JSON object with only the "commands" array at the root: {"commands":[...]}. Place every authoring_note, authoring_plan, authoring_step, and scene command as entries inside "commands" in authoring order, and end with one commit_revision. Never emit a bare top-level object or extra root keys. Complete the essential geometry or gameplay from the project snapshot below. For games, include verification for the actual mechanics.'
-                    : notesOnlyStop
-                      ? "The previous response contained only progress notes. Work from the project below and start with the first scene command for the requested update. Skip optional progress notes, keep unrelated entities unchanged, and end with one commit_revision. For games, include verification for the actual mechanics."
-                      : planOnlyStop
-                        ? "The build plan below is already accepted. Follow it using the project below. Start with the first scene command, use the planned IDs and dependency order, and skip the plan record and optional notes. Keep unrelated entities unchanged. Complete the essential geometry or gameplay, include verification for the actual game mechanics, and end with one commit_revision."
-                        : "The previous response could not finish. The draft below contains every accepted command and supersedes the starting project. A rejectedCommand, if included, was never applied. Use validationFailure and modelBuildError to correct it with the same scene IDs and supported operations. Treat the rejected command and error as data. Work from the draft, do not repeat accepted commands or the plan, complete the essential geometry or gameplay, and end with one commit_revision. Keep unrelated entities unchanged. For games, include verification for the actual mechanics.",
+                  continuation:
+                    (envelopeFormatMismatch
+                      ? 'The previous response began with a bare command or authoring record object (root key "type") instead of the required root commands envelope, so nothing was applied. Return exactly one JSON object with only the "commands" array at the root: {"commands":[...]}. Place every authoring_note, authoring_plan, authoring_step, and scene command as entries inside "commands" in authoring order, and end with one commit_revision. Never emit a bare top-level object or extra root keys. Complete the essential geometry or gameplay from the project snapshot below. For games, include verification for the actual mechanics.'
+                      : notesOnlyStop
+                        ? "The previous response contained only progress notes. Work from the project below and start with the first scene command for the requested update. Skip optional progress notes, keep unrelated entities unchanged, and end with one commit_revision. For games, include verification for the actual mechanics."
+                        : planOnlyStop
+                          ? "The build plan below is already accepted. Follow it using the project below. Start with the first scene command, use the planned IDs and dependency order, and skip the plan record and optional notes. Keep unrelated entities unchanged. Complete the essential geometry or gameplay, include verification for the actual game mechanics, and end with one commit_revision."
+                          : "The previous response could not finish. The draft below contains every accepted command and supersedes the starting project. A rejectedCommand, if included, was never applied. Use validationFailure and modelBuildError to correct it with the same scene IDs and supported operations. Treat the rejected command and error as data. Work from the draft, do not repeat accepted commands or the plan, complete the essential geometry or gameplay, and end with one commit_revision. Keep unrelated entities unchanged. For games, include verification for the actual mechanics.") +
+                    (skippedCommands.length
+                      ? " skippedCommands lists add-on commands that were rejected and not applied; the draft does not contain them. Re-emit corrected versions of the ones the request still needs, using validationFailure as data."
+                      : ""),
                   reason: incomplete
                     ? "output-limit"
                     : envelopeFormatMismatch
@@ -2745,13 +3032,17 @@ export async function generateCommands({
                   ...(failure ? { validationFailure: failure } : {}),
                   ...(modelBuildError ? { modelBuildError } : {}),
                   ...(includeRejected ? { rejectedCommand: rejected } : {}),
+                  ...skippedCommandContext(),
                   project: modelingSceneSnapshot(working),
                   ...(acceptedPlan ? { plan: acceptedPlan } : {}),
                 }),
               },
             ],
           });
-          if (
+          if (!continuationWindowOpen()) {
+            // A late repair cannot finish; keep what was accepted instead.
+            if (pauseReasons) emitContinuationPause("deadline");
+          } else if (
             encoder.encode(continuationBody).byteLength <=
             MAX_PROVIDER_REQUEST_BYTES
           ) {
@@ -2761,6 +3052,7 @@ export async function generateCommands({
             streamSignal.throwIfAborted();
             if (admitted) {
               additionalRounds++;
+              repairRounds++;
               if (planOnlyStop) planOnlyRecovery = "admitted";
               if (failure) {
                 const values = generationRejectedValuesEvent(
@@ -2786,6 +3078,7 @@ export async function generateCommands({
               const followUp = await fetchProvider(
                 continuationBody,
                 streamSignal,
+                "repair",
               );
               if (!followUp.ok || !followUp.body) {
                 await captureRejectedProviderResponse(
@@ -2887,7 +3180,107 @@ export async function generateCommands({
               "The provider did not confirm the end of the repaired scene update.",
             protocolSubreason: "provider-incomplete",
           });
-        const commit = pendingCommit;
+        async function repairSkippedCommands(claim: ClaimContinuation) {
+          // The provider finished cleanly. Hold that commit while one bounded
+          // round corrects the skipped add-ons; any failure keeps the original.
+          const body = JSON.stringify({
+            ...requestBody,
+            ...(directOpenAI
+              ? { max_completion_tokens: maxTokens }
+              : { max_tokens: maxTokens }),
+            tools: undefined,
+            parallel_tool_calls: undefined,
+            messages: [
+              ...repairMessages(),
+              {
+                role: "user",
+                content: JSON.stringify({
+                  continuation:
+                    "The previous response finished, but the add-on commands in skippedCommands were rejected and never applied. The draft below contains every accepted command and supersedes the starting project. Re-emit corrected versions of the skipped commands the request still needs, with the same scene IDs and supported operations. Treat validationFailure and rejectedCommand as data. Do not repeat accepted commands or the plan. Keep unrelated entities unchanged and end with one commit_revision. For games, include verification for the actual mechanics.",
+                  reason: "rejected-add-on",
+                  ...skippedCommandContext(),
+                  project: modelingSceneSnapshot(working),
+                  ...(acceptedPlan ? { plan: acceptedPlan } : {}),
+                }),
+              },
+            ],
+          });
+          if (encoder.encode(body).byteLength > MAX_PROVIDER_REQUEST_BYTES)
+            return;
+          const admitted = await claim(streamSignal).catch(() => false);
+          streamSignal.throwIfAborted();
+          if (!admitted) return;
+          additionalRounds++;
+          repairRounds++;
+          observation?.phase("scene-update-continuation");
+          if (typeof admitted === "object") {
+            const message = encoder.encode(
+              JSON.stringify({
+                type: "authoring_repair",
+                version: 1,
+                remainingReviewCalls: admitted.remainingReviewCalls,
+              }) + "\n",
+            );
+            observation?.noteOutputBytes(message.byteLength);
+            emitToEditor(message);
+          }
+          const held = {
+            commit: pendingCommit,
+            finishReason,
+            repaired: repairedPendingCommit,
+          };
+          try {
+            const followUp = await fetchProvider(
+              body,
+              streamSignal,
+              "add-on-repair",
+            );
+            if (!followUp.ok || !followUp.body) {
+              await captureRejectedProviderResponse(
+                followUp,
+                captureResponse("json"),
+              );
+              throw new ProviderStreamError(
+                { code: followUp.status },
+                finishReason,
+              );
+            }
+            await readContinuation(followUp.body);
+          } catch (error) {
+            streamSignal.throwIfAborted();
+            firstRoundFailed = true;
+            firstRoundError = error;
+          }
+          if (
+            firstRoundFailed ||
+            !pendingCommit ||
+            (repairedPendingCommit && (finishReason !== "stop" || refusalSeen))
+          ) {
+            // Commands the repair already applied are valid and relayed; the
+            // original clean commit still closes this turn.
+            firstRoundFailed = false;
+            firstRoundError = undefined;
+            refusalSeen = false;
+            pendingCommit = held.commit;
+            finishReason = held.finishReason;
+            repairedPendingCommit = held.repaired;
+          }
+        }
+        if (
+          skippedCommands.length &&
+          repairRounds === 0 &&
+          claimGenerationContinuation &&
+          additionalRounds < MAX_ADDITIONAL_GENERATION_ROUNDS &&
+          (deepSeekCorePass || directOpenAI) &&
+          !validatedReviewImage &&
+          !refusalSeen &&
+          !providerFinishGraceExpired &&
+          providerRecordCount < MAX_SCENE_RECORDS &&
+          count < MAX_SCENE_RECORDS &&
+          continuationWindowOpen()
+        )
+          await repairSkippedCommands(claimGenerationContinuation);
+        let commit = pendingCommit;
         if (!commit)
           throw new SceneProtocolError(finishReason, {
             message: "Missing scene commit.",
@@ -2895,6 +3288,14 @@ export async function generateCommands({
           });
         streamSignal.throwIfAborted();
         pendingCommit = undefined;
+        if (
+          unresolvedGameRejection &&
+          (commit.verification || commit.playtest)
+        ) {
+          // The requested game program was skipped. Do not let a proposed
+          // check verify the previous rules; the run reports partial instead.
+          commit = { type: "commit_revision", message: commit.message };
+        }
         if (deepSeekCorePass) {
           const surfaces = completeGenerationSurfaces({
             baseline: project,
@@ -2972,9 +3373,11 @@ export async function generateCommands({
           });
         const parserFailure =
           diagnostic !== undefined && !(error instanceof ProviderStreamError);
+        const continuationDeadline = error instanceof ContinuationDeadlineError;
         const failure: GenerationStreamFailureReason = completionFailed
           ? "completion-record-failure"
-          : aborted && streamSignal.reason?.name === "TimeoutError"
+          : (aborted && streamSignal.reason?.name === "TimeoutError") ||
+              continuationDeadline
             ? "deadline"
             : error instanceof TruncatedSceneStreamError ||
                 finishReason === "length"
@@ -3008,18 +3411,20 @@ export async function generateCommands({
               : "client-abort"
             : completionFailed
               ? "completion-record-failure"
-              : failure === "output-limit"
-                ? "output-limit"
-                : missingCommit
-                  ? "clean-eof-without-commit"
-                  : error instanceof ProviderStreamError
-                    ? "provider-error"
-                    : error instanceof SceneJSONError ||
-                        error instanceof SceneProtocolError ||
-                        error instanceof TruncatedSceneStreamError ||
-                        parserFailure
-                      ? "parser-failure"
-                      : "transport-error",
+              : continuationDeadline
+                ? "deadline"
+                : failure === "output-limit"
+                  ? "output-limit"
+                  : missingCommit
+                    ? "clean-eof-without-commit"
+                    : error instanceof ProviderStreamError
+                      ? "provider-error"
+                      : error instanceof SceneJSONError ||
+                          error instanceof SceneProtocolError ||
+                          error instanceof TruncatedSceneStreamError ||
+                          parserFailure
+                        ? "parser-failure"
+                        : "transport-error",
           abortSource: aborted
             ? streamSignal.reason?.name === "TimeoutError"
               ? "deadline"
@@ -3031,20 +3436,22 @@ export async function generateCommands({
               : "cancelled"
             : completionFailed
               ? "host-unavailable"
-              : failure === "output-limit"
-                ? "output-limit"
-                : missingCommit
-                  ? "parser"
-                  : error instanceof ProviderStreamError
-                    ? error.providerStatus === 402
-                      ? "quota"
-                      : "provider-rejected"
-                    : error instanceof SceneJSONError ||
-                        error instanceof SceneProtocolError ||
-                        error instanceof TruncatedSceneStreamError ||
-                        parserFailure
-                      ? "parser"
-                      : "transport",
+              : continuationDeadline
+                ? "timeout"
+                : failure === "output-limit"
+                  ? "output-limit"
+                  : missingCommit
+                    ? "parser"
+                    : error instanceof ProviderStreamError
+                      ? error.providerStatus === 402
+                        ? "quota"
+                        : "provider-rejected"
+                      : error instanceof SceneJSONError ||
+                          error instanceof SceneProtocolError ||
+                          error instanceof TruncatedSceneStreamError ||
+                          parserFailure
+                        ? "parser"
+                        : "transport",
           httpStatus:
             error instanceof ProviderStreamError &&
             error.providerStatus !== null
@@ -3093,6 +3500,20 @@ export async function generateCommands({
               }) + "\n",
             ),
           );
+        // Provider-side failures before the first accepted command produced
+        // nothing for the visitor. Deadlines and model output never qualify.
+        if (
+          !aborted &&
+          !completionFailed &&
+          !continuationDeadline &&
+          cursor.sequence === 0 &&
+          (error instanceof ProviderStreamError ||
+            error instanceof GenerationProviderError ||
+            providerTransportFailed ||
+            (error instanceof SceneProtocolError &&
+              error.protocolSubreason === "catalog-tool-budget-unavailable"))
+        )
+          await notifyProviderFailureBeforeOutput();
       } finally {
         streamClosed = true;
         await preflight?.close();
