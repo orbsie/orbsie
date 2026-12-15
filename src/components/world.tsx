@@ -209,9 +209,15 @@ import { addFormationSource, captureFormationSnapshot } from "@/lib/geometry";
 import {
   instantiateProceduralGeometry,
   instantiateProceduralParticles,
+  prepareProceduralParticles,
+  prepareSeedPlaceholder,
   proceduralAppearance,
   proceduralGeometrySource,
 } from "@/lib/procedural-geometry-cache";
+import {
+  formationPreparation,
+  type FormationPreparationStep,
+} from "@/lib/formation-preparation";
 import {
   DEFAULT_LANDING_ORB_THEME,
   selectRandomLandingOrbTheme,
@@ -1993,6 +1999,11 @@ function Formation({
       committed: boolean;
     }>
   >(new Set());
+  // A finished shape being restored shows at once, without a morph.
+  const restoresComplete = useRef(hydrateComplete);
+  useLayoutEffect(() => {
+    restoresComplete.current = hydrateComplete;
+  }, [hydrateComplete]);
   useLayoutEffect(() => {
     if (assetRecipe && !asset?.geometry) return;
     if (pendingSurface && activeResource.current !== EMPTY_FORMATION_RESOURCE)
@@ -2003,114 +2014,178 @@ function Formation({
       allocations.current.delete(allocation);
       disposeFormationResource(allocation.resource);
     }
-    let source: THREE.BufferGeometry;
-    let sourceTexture: THREE.DataTexture | undefined;
-    let sourceSurface: CatalogSurfaceTextures | undefined;
-    let proceduralParticles: THREE.BufferGeometry | undefined;
-    if (assetRecipe && asset?.geometry) {
-      source = asset.geometry.clone();
-      if (!assetRecipe.tint && assetTexture)
-        sourceTexture = shareAssetDataTexture(assetTexture);
-      if (assetSurface) sourceSurface = createCatalogSurface(assetSurface);
-    } else {
-      // Identical recipes share one immutable build and particle sample. A
-      // recolor only rewrites this owned copy's colors.
-      const recipe = assetRecipe ? undefined : entity.geometry;
-      const shared = proceduralGeometrySource(recipe);
-      const appearance = proceduralAppearance(recipe, entity.color);
-      source = instantiateProceduralGeometry(shared, appearance);
-      source.userData.formationArea = shared.area;
-      if (!(wholeMaps && wholeSurface))
-        proceduralParticles = instantiateProceduralParticles(
-          shared,
-          appearance,
-          formationPointBudget(
-            formationWorldArea(shared.area, latestScale.current),
-          ),
-        );
-    }
-    if (wholeMaps && wholeSurface) {
-      source = prepareAssignedSurfaceMaterialGeometry(source, wholeSurface);
-      const loaded = surfaceMapsForAssignment(wholeMaps, wholeSurface);
-      sourceTexture = createAssetDataTexture(loaded.base);
-      sourceSurface = createCatalogSurface(loaded.surface);
-    }
-    if (assetRecipe?.tint && asset?.geometry && !catalog?.partsApplied) {
-      const tint = new THREE.Color(assetRecipe.tint);
-      const colors = source.getAttribute("color");
-      if (colors) {
-        for (let i = 0; i < colors.count; i++)
-          colors.setXYZ(i, tint.r, tint.g, tint.b);
-        colors.needsUpdate = true;
+    let prepared:
+      | { resource: FormationResource; cancelled: boolean; committed: boolean }
+      | undefined;
+    const prepare = () => {
+      let source: THREE.BufferGeometry;
+      let sourceTexture: THREE.DataTexture | undefined;
+      let sourceSurface: CatalogSurfaceTextures | undefined;
+      let proceduralParticles: THREE.BufferGeometry | undefined;
+      if (assetRecipe && asset?.geometry) {
+        source = asset.geometry.clone();
+        if (!assetRecipe.tint && assetTexture)
+          sourceTexture = shareAssetDataTexture(assetTexture);
+        if (assetSurface) sourceSurface = createCatalogSurface(assetSurface);
+      } else {
+        // Identical recipes share one immutable build and particle sample. A
+        // recolor only rewrites this owned copy's colors.
+        const recipe = assetRecipe ? undefined : entity.geometry;
+        const shared = proceduralGeometrySource(recipe);
+        const appearance = proceduralAppearance(recipe, entity.color);
+        source = instantiateProceduralGeometry(shared, appearance);
+        source.userData.formationArea = shared.area;
+        if (!(wholeMaps && wholeSurface))
+          proceduralParticles = instantiateProceduralParticles(
+            shared,
+            appearance,
+            formationPointBudget(
+              formationWorldArea(shared.area, latestScale.current),
+            ),
+          );
       }
-      const sampledColors = source.getAttribute("formationColor");
-      if (sampledColors) {
-        for (let i = 0; i < sampledColors.count; i++)
-          sampledColors.setXYZ(i, tint.r, tint.g, tint.b);
-        sampledColors.needsUpdate = true;
+      if (wholeMaps && wholeSurface) {
+        source = prepareAssignedSurfaceMaterialGeometry(source, wholeSurface);
+        const loaded = surfaceMapsForAssignment(wholeMaps, wholeSurface);
+        sourceTexture = createAssetDataTexture(loaded.base);
+        sourceSurface = createCatalogSurface(loaded.surface);
       }
-    }
+      if (assetRecipe?.tint && asset?.geometry && !catalog?.partsApplied) {
+        const tint = new THREE.Color(assetRecipe.tint);
+        const colors = source.getAttribute("color");
+        if (colors) {
+          for (let i = 0; i < colors.count; i++)
+            colors.setXYZ(i, tint.r, tint.g, tint.b);
+          colors.needsUpdate = true;
+        }
+        const sampledColors = source.getAttribute("formationColor");
+        if (sampledColors) {
+          for (let i = 0; i < sampledColors.count; i++)
+            sampledColors.setXYZ(i, tint.r, tint.g, tint.b);
+          sampledColors.needsUpdate = true;
+        }
+      }
+      if (
+        entity.geometry &&
+        entity.geometry.kind !== "asset" &&
+        entity.geometry.kind !== "generated"
+      ) {
+        source.computeBoundingBox();
+        const box = source.boundingBox;
+        if (box)
+          registerContactBounds(entity.geometry, {
+            min: box.min.toArray(),
+            max: box.max.toArray(),
+          });
+      }
+      const nextAppearance = {
+        geometry: source,
+        texture: sourceTexture,
+        surface: sourceSurface,
+        slotMaterials:
+          slotSpans && loadedSurfaceMaps
+            ? formationSlotMaterials(
+                source,
+                slotSpans,
+                loadedSurfaceMaps,
+                material,
+              )
+            : undefined,
+      } satisfies FormationAppearance;
+      let nextParticles: THREE.BufferGeometry;
+      try {
+        const area =
+          typeof source.userData.formationArea === "number"
+            ? source.userData.formationArea
+            : formationSurfaceArea(source);
+        nextParticles =
+          proceduralParticles ??
+          formationParticles(
+            source,
+            formationPointBudget(formationWorldArea(area, latestScale.current)),
+          );
+        nextParticles.userData.formationArea = area;
+      } catch (error) {
+        disposeFormationAppearance(nextAppearance);
+        throw error;
+      }
+      const nextResource: FormationResource = {
+        appearance: nextAppearance,
+        particleGeometry: nextParticles,
+        recipeIdentity: pendingSurface ? undefined : recipeIdentity,
+        disposed: false,
+      };
+      const allocation = {
+        resource: nextResource,
+        cancelled: false,
+        committed: false,
+      };
+      prepared = allocation;
+      allocations.current.add(allocation);
+      setResource((current) => (allocation.cancelled ? current : nextResource));
+    };
+    // The first shape and a restored finished one are prepared now, so they
+    // draw in their first frame (proxy handoffs rely on that). A shape that
+    // replaces one on screen is prepared in the formation queue, outside the
+    // commit that applied its record: building a new recipe and sampling its
+    // seed particles can take tens of milliseconds on a phone, and a burst of
+    // records replaces many shapes at once. The displayed shape keeps forming
+    // meanwhile, then morphs into its successor as before.
+    let cancel: (() => void) | undefined;
     if (
-      entity.geometry &&
-      entity.geometry.kind !== "asset" &&
-      entity.geometry.kind !== "generated"
-    ) {
-      source.computeBoundingBox();
-      const box = source.boundingBox;
-      if (box)
-        registerContactBounds(entity.geometry, {
-          min: box.min.toArray(),
-          max: box.max.toArray(),
-        });
+      activeResource.current === EMPTY_FORMATION_RESOURCE ||
+      restoresComplete.current
+    )
+      prepare();
+    else {
+      const finish: FormationPreparationStep = () => {
+        try {
+          prepare();
+        } catch (error) {
+          // Fail in render, like a failure inside this effect.
+          setResource(() => {
+            throw error;
+          });
+        }
+      };
+      const recipe = assetRecipe ? undefined : entity.geometry;
+      const sampled = !(wholeMaps && wholeSurface);
+      cancel = formationPreparation.enqueue(
+        assetRecipe
+          ? finish
+          : () => {
+              // Build the shared shape, sample its particles, then make this
+              // formation's copies: one budgeted step each. A failure is
+              // reported by `finish`, which repeats the failing step.
+              let shared: ReturnType<typeof proceduralGeometrySource>;
+              try {
+                shared = proceduralGeometrySource(recipe);
+              } catch {
+                return finish;
+              }
+              if (!sampled) return finish;
+              return () => {
+                try {
+                  prepareProceduralParticles(
+                    shared,
+                    formationPointBudget(
+                      formationWorldArea(shared.area, latestScale.current),
+                    ),
+                  );
+                } catch {
+                  // `finish` samples again and reports the failure.
+                }
+                return finish;
+              };
+            },
+      );
     }
-    const nextAppearance = {
-      geometry: source,
-      texture: sourceTexture,
-      surface: sourceSurface,
-      slotMaterials:
-        slotSpans && loadedSurfaceMaps
-          ? formationSlotMaterials(
-              source,
-              slotSpans,
-              loadedSurfaceMaps,
-              material,
-            )
-          : undefined,
-    } satisfies FormationAppearance;
-    let nextParticles: THREE.BufferGeometry;
-    try {
-      const area =
-        typeof source.userData.formationArea === "number"
-          ? source.userData.formationArea
-          : formationSurfaceArea(source);
-      nextParticles =
-        proceduralParticles ??
-        formationParticles(
-          source,
-          formationPointBudget(formationWorldArea(area, latestScale.current)),
-        );
-      nextParticles.userData.formationArea = area;
-    } catch (error) {
-      disposeFormationAppearance(nextAppearance);
-      throw error;
-    }
-    const nextResource: FormationResource = {
-      appearance: nextAppearance,
-      particleGeometry: nextParticles,
-      recipeIdentity: pendingSurface ? undefined : recipeIdentity,
-      disposed: false,
-    };
-    const allocation = {
-      resource: nextResource,
-      cancelled: false,
-      committed: false,
-    };
-    allocations.current.add(allocation);
-    setResource((current) => (allocation.cancelled ? current : nextResource));
     return () => {
-      allocation.cancelled = true;
-      allocations.current.delete(allocation);
-      if (!allocation.committed) disposeFormationResource(nextResource);
+      cancel?.();
+      if (!prepared) return;
+      prepared.cancelled = true;
+      allocations.current.delete(prepared);
+      if (!prepared.committed) disposeFormationResource(prepared.resource);
     };
   }, [
     entity.geometry,
@@ -4694,6 +4769,9 @@ const Scene = memo(function Scene({
         playResumeSource.current = undefined;
     };
   }, [clock, playResumeSource, projectId, session]);
+  // Every first seed shows the shared placeholder: prepare it after the
+  // first frames rather than inside the first streamed record.
+  useEffect(() => formationPreparation.enqueue(prepareSeedPlaceholder), []);
   const [completionEpoch, setCompletionEpoch] = useState(0);
   const completionRefreshPending = useRef(false);
   const notifyFormationComplete = useCallback(() => {
