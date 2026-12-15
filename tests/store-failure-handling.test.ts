@@ -265,3 +265,48 @@ it("leaves a spent free allowance to the connection dialog", async () => {
   expect(failed.phase).toBe("landing");
   expect(failed.generationRecovery?.prompt).toBe("Make a sunny island");
 });
+
+it("ends a build whose stream goes silent and says so", async () => {
+  const project = island();
+  await orb.getState().load(project);
+  await orb.getState().save();
+  let cancelled: unknown;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(
+      async () =>
+        new Response(
+          new ReadableStream({
+            cancel(reason) {
+              cancelled = reason;
+            },
+          }),
+        ),
+    ),
+  );
+  vi.useFakeTimers({
+    toFake: ["setTimeout", "clearTimeout"],
+    shouldAdvanceTime: true,
+  });
+  try {
+    const run = orb.getState().run("Add a lighthouse");
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalled(), {
+      timeout: 10_000,
+    });
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(orb.getState().building).toBe(true);
+    await vi.advanceTimersByTimeAsync(5_000);
+    await run;
+  } finally {
+    vi.useRealTimers();
+  }
+
+  const failed = orb.getState();
+  expect(failed.building).toBe(false);
+  expect(failed.project).toEqual(project);
+  expect(failed.error).toBe(
+    "The build stopped sending updates. Your last working scene is safe.",
+  );
+  expect(cancelled).toBeInstanceOf(Error);
+  expect(failed.generationRecovery?.prompt).toBe("Add a lighthouse");
+}, 20_000);

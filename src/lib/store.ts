@@ -174,6 +174,7 @@ import {
   generationStreamFailureForRecord,
   type GenerationFeedback,
 } from "./generation-feedback";
+import { StreamStalledError, watchStreamReader } from "./stream-watchdog";
 import {
   GenerationHttpError,
   generationHttpFailureCopy,
@@ -5758,6 +5759,26 @@ export const useOrb = create<State>((setState, getState) => ({
           throw Error("The provider response did not include a stream.");
         }
         const reader = response.body.getReader();
+        // A quiet stream says it is still working; a silent one (no bytes,
+        // not even keepalives) ends as a dropped connection.
+        const watchedReader = watchStreamReader(reader, {
+          onStillWorking(waitedMs) {
+            if (
+              signal.aborted ||
+              active !== controller ||
+              getState().initialAuthoringWait?.runId === runId
+            )
+              return;
+            setState({
+              initialAuthoringWait: {
+                runId,
+                startedAt: performance.now() - waitedMs,
+              },
+            });
+            publishActivity("waiting", "Still working…");
+          },
+          onResume: endInitialWait,
+        });
         const decoder = new TextDecoder();
         let pending = "";
         const classifyStreamError = (record: unknown) => {
@@ -6090,7 +6111,7 @@ export const useOrb = create<State>((setState, getState) => ({
           while (true) {
             let next: ReadableStreamReadResult<Uint8Array>;
             try {
-              next = await reader.read();
+              next = await watchedReader.read();
             } catch (error) {
               streamFailure = "transport-error";
               throw error;
@@ -6126,6 +6147,7 @@ export const useOrb = create<State>((setState, getState) => ({
             let sliceStartedAt = performance.now();
             for (const line of lines) {
               if (!line.trim()) continue;
+              watchedReader.record();
               if (performance.now() - sliceStartedAt >= RECORD_APPLY_SLICE_MS) {
                 await yieldToNextFrame();
                 sliceStartedAt = performance.now();
@@ -6803,22 +6825,24 @@ export const useOrb = create<State>((setState, getState) => ({
                                     freeAccess: connection.provider === "free",
                                     landing: rejectedFromLanding,
                                   })
-                              : requestUnreachable
-                                ? generationNetworkFailureCopy({
-                                    online:
-                                      typeof navigator === "undefined" ||
-                                      navigator.onLine !== false,
-                                    landing: rejectedFromLanding,
-                                  })
-                                : generationFailureCopy(
-                                    failureReason ?? "parser-failure",
-                                    sceneFailure?.application?.reason,
-                                    sceneFailure,
-                                    {
-                                      freeAccess:
-                                        connection.provider === "free",
-                                    },
-                                  );
+                              : error instanceof StreamStalledError
+                                ? "The build stopped sending updates. Your last working scene is safe."
+                                : requestUnreachable
+                                  ? generationNetworkFailureCopy({
+                                      online:
+                                        typeof navigator === "undefined" ||
+                                        navigator.onLine !== false,
+                                      landing: rejectedFromLanding,
+                                    })
+                                  : generationFailureCopy(
+                                      failureReason ?? "parser-failure",
+                                      sceneFailure?.application?.reason,
+                                      sceneFailure,
+                                      {
+                                        freeAccess:
+                                          connection.provider === "free",
+                                      },
+                                    );
         setState({
           phase: rejectedFromLanding
             ? "landing"
