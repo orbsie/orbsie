@@ -69,6 +69,7 @@ import {
 import { ShaderWarmup, type ShaderWarmupMaterials } from "@/lib/shader-warmup";
 import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
+import { PortalGates } from "./portal-gate";
 import {
   createGameProgramFeedbackSource,
   type GameProgramFeedbackListener,
@@ -6708,6 +6709,7 @@ const Scene = memo(function Scene({
             onReady={onReady}
             onInputLatency={onInputLatency}
           />
+          <PortalGates session={session} player={playerStateRef} />
         </group>
       </group>
     </>

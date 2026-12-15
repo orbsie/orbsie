@@ -33,7 +33,17 @@ import {
   GameCountdownHud,
   GameCountdownLossReason,
 } from "../components/game-countdown-hud";
-import { createGameCountdownHud } from "../lib/game-countdown-hud";
+import { createPlayHud, derivedObjective } from "../lib/game-progress";
+import {
+  PlayerScore,
+  PlayResultDetail,
+  PortalHint,
+} from "../components/game-progress-hud";
+import {
+  autoplayRequested,
+  PlayStartCard,
+  type PlayCardMode,
+} from "../components/play-start-card";
 import { installWorldPlaybackAssets } from "../lib/asset-playback-catalog";
 import {
   installWorldSurfaceMaterials,
@@ -74,6 +84,8 @@ const projectReferencesSchema = z.object({
 function ignoreHeldKey(event: React.KeyboardEvent) {
   if (event.repeat) event.preventDefault();
 }
+/** How long a level's objectives stay open after play starts. */
+const OBJECTIVES_OPEN_MS = 4000;
 const PLAYER_TOUCH_LABELS: TouchMovementLabels = {
   up: "Forward",
   left: "Left",
@@ -198,7 +210,9 @@ async function loadStandaloneProject(signal: AbortSignal) {
 
 function PlayerApp() {
   const s = useOrb();
-  const [countdownHud] = useState(createGameCountdownHud);
+  const [countdownHud] = useState(createPlayHud);
+  // A title card before play, and the pause card on Escape.
+  const [card, setCard] = useState<PlayCardMode | null>(null);
   const playProject = renderedProject(s);
   const objectInspection = usesObjectInspection(s.project);
   const campaign = useCampaignPlayback(s.project, s.playing, "player");
@@ -219,6 +233,8 @@ function PlayerApp() {
   );
   const resultOpen =
     intermission || campaignComplete || s.lost || (s.won && !campaignProgress);
+  // A finished round's card replaces the controls; campaigns keep theirs.
+  const controlsHidden = Boolean(card) || (resultOpen && !campaignProgress);
   const resultAction = useRef<HTMLButtonElement>(null);
   const [framed] = useState(() => {
     try {
@@ -260,7 +276,20 @@ function PlayerApp() {
     countdownHud.update();
     focusGameplayRegion();
   };
-  const ready = rendererReady && sceneReady;
+  const startPlay = () => {
+    setCard(null);
+    // The world reports ready on its first gameplay frame; the card already
+    // showed it drawn, so do not flash the loading message in between.
+    setSceneReady(true);
+    campaign.play();
+    focusGameplayRegion();
+  };
+  const restartFromPause = () => {
+    startPlay();
+    resetGame();
+  };
+  // Before play the scene is ready once drawn; play waits for its first frame.
+  const ready = rendererReady && (sceneReady || card !== null);
   const showHud =
     ready &&
     !objectInspection &&
@@ -319,7 +348,12 @@ function PlayerApp() {
           () => !controller.signal.aborted,
         );
         if (!opened || controller.signal.aborted) return;
-        s.set({ readOnly: true, playing: !usesObjectInspection(project) });
+        // Nothing runs, countdowns included, until the visitor presses Play.
+        // ?autoplay=1 skips the card for verification harnesses.
+        const inspection = usesObjectInspection(project);
+        const titleCard = !inspection && !autoplayRequested();
+        s.set({ readOnly: true, playing: !inspection && !titleCard });
+        setCard(titleCard ? "start" : null);
         setLoaded(true);
       })
       .catch((error) => {
@@ -331,6 +365,26 @@ function PlayerApp() {
           );
       });
     return () => controller.abort();
+  }, []);
+  // Escape pauses a running game and resumes a paused one.
+  const escape = useRef<(event: KeyboardEvent) => void>(undefined);
+  escape.current = (event) => {
+    if (event.key !== "Escape" || event.defaultPrevented || event.repeat)
+      return;
+    if (card === "paused") {
+      event.preventDefault();
+      startPlay();
+      return;
+    }
+    if (card || objectInspection || resultOpen || !s.playing || !ready) return;
+    event.preventDefault();
+    s.set({ playing: false });
+    setCard("paused");
+  };
+  useEffect(() => {
+    const pause = (event: KeyboardEvent) => escape.current?.(event);
+    window.addEventListener("keydown", pause);
+    return () => window.removeEventListener("keydown", pause);
   }, []);
   useEffect(() => {
     const media = window.matchMedia("(any-pointer: coarse)");
@@ -424,12 +478,14 @@ function PlayerApp() {
           </div>
         )
       )}
-      {showHud && (
+      {showHud && card !== "start" && (
         <div className="player-hud">
           {campaignGuidance && !s.lost && (
             <CampaignObjectives
               key={playProject.id}
               guidance={campaignGuidance}
+              initiallyOpen
+              autoCollapseMs={OBJECTIVES_OPEN_MS}
             />
           )}
           {!campaignProgress && playProject.game?.instructions && (
@@ -443,18 +499,16 @@ function PlayerApp() {
                 {campaignProgress.label}
               </span>
             )}
-            <div className="score">
-              {playProject.game ? (
-                `Score: ${s.gameScore}`
-              ) : collectibles.length ? (
-                <>
-                  ◆ {collectibles.filter((e) => s.score.includes(e.id)).length}{" "}
-                  / {collectibles.length}
-                </>
-              ) : (
-                "Explore freely"
-              )}
-            </div>
+            <PlayerScore
+              hud={countdownHud}
+              project={playProject}
+              gameScore={s.gameScore}
+              collected={
+                collectibles.filter((e) => s.score.includes(e.id)).length
+              }
+              total={collectibles.length}
+              noun={collectible.many}
+            />
             <GameCountdownHud store={countdownHud} />
             {campaignProgress?.status === "replay" && nextLevel?.ready && (
               <button
@@ -467,7 +521,8 @@ function PlayerApp() {
           </div>
         </div>
       )}
-      {!objectInspection && (
+      {showHud && <PortalHint placement="player" />}
+      {!objectInspection && !controlsHidden && (
         <>
           <footer>{playerControlsHelp(playProject, touchDevice)}</footer>
           {touchDevice && (
@@ -483,6 +538,23 @@ function PlayerApp() {
             />
           )}
         </>
+      )}
+      {card && ready && !error && (softwareRenderer || !graphicsError) && (
+        <PlayStartCard
+          mode={card}
+          title={s.project.title}
+          objective={
+            playProject.game?.instructions ?? derivedObjective(playProject)
+          }
+          controls={playerControlsHelp(playProject, touchDevice)}
+          note={
+            card === "paused" && s.project.campaign
+              ? "Resuming starts this level again from its last checkpoint."
+              : undefined
+          }
+          onPlay={startPlay}
+          onRestart={restartFromPause}
+        />
       )}
       {resultOpen && (
         <div
@@ -502,7 +574,7 @@ function PlayerApp() {
                   : s.lost
                     ? lossCountdownName
                       ? "Out of time — try again?"
-                      : "Try another adventure"
+                      : "So close! Try again?"
                     : "Adventure complete"}
           </h1>
           {s.lost && (
@@ -511,11 +583,18 @@ function PlayerApp() {
               program={playProject.game}
             />
           )}
-          <p id="player-result-detail">
-            {playProject.game
-              ? `Final score: ${s.gameScore}`
-              : `You found every ${collectible.one} and made it home.`}
-          </p>
+          {campaignProgress ? (
+            <p id="player-result-detail">{`Final score: ${s.gameScore}`}</p>
+          ) : (
+            <PlayResultDetail
+              id="player-result-detail"
+              hud={countdownHud}
+              project={playProject}
+              gameScore={s.gameScore}
+              won={s.won}
+              legacy={`You found every ${collectible.one} and made it home.`}
+            />
+          )}
           {intermission && nextLevel?.ready && (
             <button
               ref={resultAction}

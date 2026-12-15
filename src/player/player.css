@@ -103,6 +103,18 @@ button {
 header span {
   margin-right: auto;
 }
+/* The world's title stays legible over grass, sky or night. */
+header > span:not(:empty) {
+  min-width: 0;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: #fffff0e0;
+  color: #31594c;
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
 .player-hud {
   position: absolute;
   top: var(--player-hud-top);
@@ -254,6 +266,15 @@ footer {
 .win button {
   min-height: 44px;
   padding-inline: 18px;
+  border: 0;
+  background: #285d4d;
+  color: #fbfcf2;
+  font-weight: 600;
+}
+.win button:focus-visible,
+header :is(a, button):focus-visible {
+  outline: 3px solid #a184cc;
+  outline-offset: 3px;
 }
 .controls {
   display: none;
@@ -297,7 +318,7 @@ main.touch-layout header {
   right: calc(15px + var(--player-safe-right));
 }
 main.touch-layout header span {
-  font-size: 10px;
+  font-size: 12px;
 }
 /* Fingers need 44px targets even where the text is small. */
 main.touch-layout header :is(a, button),
@@ -337,7 +358,7 @@ main.touch-layout footer {
     right: calc(15px + var(--player-safe-right));
   }
   header span {
-    font-size: 10px;
+    font-size: 12px;
   }
   footer {
     font-size: 10px;
