@@ -1132,9 +1132,7 @@ function formationSlotMaterials(
 // back-face halo shell. Both fade out as the finished shape solidifies.
 const SEED_GLOW_COLOR = "#78f5d4";
 const SEED_EMISSIVE = new THREE.Color("#5fe8c6");
-const SELECTION_EMISSIVE = new THREE.Color("#497d6c");
 const SEED_RIM = new THREE.Color("#9af8e0");
-const SELECTION_RIM = new THREE.Color("#ffe39a");
 const ignoreRaycast = () => {};
 /** Linear-light vec3 components of an sRGB hex colour, for shader literals. */
 function glslColor(hex: string) {
@@ -1427,7 +1425,7 @@ function Formation({
   const gameTint = useMemo(() => ({ value: new THREE.Color() }), []);
   const gameTintEnabled = useRef({ value: 0 });
   const authoredSurface = useRef({ value: 0 });
-  // Fresnel rim for glowing seeds and the selected object (lit meshes only):
+  // Fresnel rim for glowing seeds (lit meshes only):
   // rgb is the rim light, w its falloff exponent.
   const rim = useMemo(() => ({ value: new THREE.Vector4(0, 0, 0, 2.6) }), []);
   const material = useMemo(() => {
@@ -2369,16 +2367,15 @@ varying vec3 vOrbsieNormal;`,
     const pulse = reduced()
       ? 0
       : Math.sin(clock.elapsedTime * 2.6 + entity.position[0]);
-    // Collectibles keep a soft inner light once formed.
+    // Collectibles keep a soft inner light once formed. A selected shape
+    // keeps its true colour: the outline and ground halo carry the selection,
+    // and a tint or sheen would misreport the colour the user may be editing.
     const collectible =
       entity.behavior?.type === "collect" && entity.stage === "ready";
     if (!surface?.emissive) {
       if (glow > 0) {
         material.emissive.copy(SEED_EMISSIVE);
         material.emissiveIntensity = glow * (0.72 + pulse * 0.1);
-      } else if (selected) {
-        material.emissive.copy(SELECTION_EMISSIVE);
-        material.emissiveIntensity = 0.18;
       } else if (collectible) {
         material.emissive.copy(collectibleEmissive);
         material.emissiveIntensity = 0.32 + pulse * 0.08;
@@ -2390,14 +2387,7 @@ varying vec3 vOrbsieNormal;`,
     if (glow > 0) {
       rim.value.set(SEED_RIM.r, SEED_RIM.g, SEED_RIM.b, 0);
       rim.value.multiplyScalar(glow * 1.1).setW(2.6);
-    } else if (selected)
-      // A faint gold sheen at grazing angles only; the outline and ground
-      // halo carry the selection, so large rounded shapes keep their colour.
-      rim.value
-        .set(SELECTION_RIM.r, SELECTION_RIM.g, SELECTION_RIM.b, 0)
-        .multiplyScalar(0.25)
-        .setW(3.0);
-    else rim.value.set(0, 0, 0, 2.6);
+    } else rim.value.set(0, 0, 0, 2.6);
     glowStrength.value = glow * (0.9 + pulse * 0.1);
     particleGlow.value = glow * (1.3 + pulse * 0.1);
     if (particles.current?.visible && camera instanceof THREE.PerspectiveCamera)
