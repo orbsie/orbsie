@@ -203,14 +203,62 @@ export function worldFogRange(distance: number): [near: number, far: number] {
  * Camera distances over which unfogged ground fades toward the horizon
  * colour: clear through the framed content around the focus, then a bright
  * band of haze toward the top of the view.
+ *
+ * Only the ground takes this haze, so it must also stay clear under every
+ * object: `contentReach` (the camera's distance to the far edge of the
+ * world's content) pushes the band, at its usual width, past the content.
  */
 export function terrainHazeRange(
   focusDistance: number,
+  contentReach = 0,
 ): [near: number, far: number] {
   const focus =
     Number.isFinite(focusDistance) && focusDistance > 0 ? focusDistance : 40;
   // A close play camera still sees a play area's worth of clear ground.
-  return [Math.max(focus * 1.1, 36), Math.max(focus * 1.6, 60)];
+  const near = Math.max(focus * 1.1, 36);
+  const far = Math.max(focus * 1.6, 60);
+  const push =
+    Number.isFinite(contentReach) && contentReach > near
+      ? contentReach - near
+      : 0;
+  return [near + push, far + push];
+}
+
+/** Horizontal circle around the world content, in world coordinates. */
+export type ContentFootprint = Readonly<{
+  center: readonly [number, number, number];
+  radius: number;
+}>;
+
+/**
+ * The smallest axis-aligned footprint's circumscribed circle around every
+ * finite bound, or undefined for an empty world.
+ */
+export function contentFootprint(
+  bounds: Iterable<
+    | { readonly min: readonly number[]; readonly max: readonly number[] }
+    | undefined
+  >,
+): ContentFootprint | undefined {
+  let minX = Infinity;
+  let minZ = Infinity;
+  let maxX = -Infinity;
+  let maxZ = -Infinity;
+  for (const bound of bounds) {
+    if (!bound) continue;
+    const [x0, , z0] = bound.min;
+    const [x1, , z1] = bound.max;
+    if (![x0, z0, x1, z1].every(Number.isFinite)) continue;
+    minX = Math.min(minX, x0, x1);
+    maxX = Math.max(maxX, x0, x1);
+    minZ = Math.min(minZ, z0, z1);
+    maxZ = Math.max(maxZ, z0, z1);
+  }
+  if (!(minX <= maxX && minZ <= maxZ)) return undefined;
+  return {
+    center: [(minX + maxX) / 2, 0, (minZ + maxZ) / 2],
+    radius: Math.hypot(maxX - minX, maxZ - minZ) / 2,
+  };
 }
 
 export function worldFogAmount(

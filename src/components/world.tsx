@@ -188,6 +188,8 @@ import { landingOrbArt, sculptedOrbSurface } from "@/lib/landing-orb-art";
 import { fernBoard, neonBoard } from "@/lib/landing-orb-composition";
 import { LandingOrbLandmarks } from "./landing-orb-landmarks";
 import {
+  contentFootprint,
+  type ContentFootprint,
   ENVIRONMENT_TWEEN_SECONDS,
   environmentTweenAmount,
   getWorldLighting,
@@ -608,7 +610,12 @@ function LandingSceneLights({
       tier,
       following: Boolean(follow),
     };
-    groundBounce.copy(landingGroundColor(theme)).lerp(current.ground, landed);
+    lerpColorPerceptual(
+      groundBounce,
+      landingGroundColor(theme),
+      current.ground,
+      landed,
+    );
     ambient.current.intensity = mix(light.ambient, current.ambient, blend);
     hemisphere.current.intensity = mix(
       light.hemisphere,
@@ -3436,6 +3443,30 @@ function WorldTerrainChunk({
   );
 }
 
+const perceptualFrom = { r: 0, g: 0, b: 0 };
+const perceptualTo = { r: 0, g: 0, b: 0 };
+/**
+ * Mix two colours in sRGB rather than linear light, so a dark planet ground
+ * settling into a bright project ground changes evenly to the eye instead of
+ * brightening almost at once.
+ */
+function lerpColorPerceptual(
+  out: THREE.Color,
+  from: THREE.Color,
+  to: THREE.Color,
+  amount: number,
+) {
+  from.getRGB(perceptualFrom, THREE.SRGBColorSpace);
+  to.getRGB(perceptualTo, THREE.SRGBColorSpace);
+  const mix = THREE.MathUtils.lerp;
+  return out.setRGB(
+    mix(perceptualFrom.r, perceptualTo.r, amount),
+    mix(perceptualFrom.g, perceptualTo.g, amount),
+    mix(perceptualFrom.b, perceptualTo.b, amount),
+    THREE.SRGBColorSpace,
+  );
+}
+
 const landingGroundColors = new WeakMap<LandingOrbTheme, THREE.Color>();
 /**
  * The planet colour under the landing parcel. The descent always lands on
@@ -3502,6 +3533,9 @@ class EnvironmentColorTween {
   }
 }
 
+/** Metres of clear ground kept around the content's footprint. */
+const TERRAIN_HAZE_CONTENT_MARGIN = 4;
+
 function WorkspaceTerrain({
   chunks,
   color,
@@ -3510,6 +3544,7 @@ function WorkspaceTerrain({
   landingTheme,
   progress,
   focus,
+  content,
 }: {
   chunks: readonly WorldTerrainChunkKey[];
   color: string;
@@ -3520,6 +3555,8 @@ function WorkspaceTerrain({
   landingTheme: LandingOrbTheme;
   progress: React.RefObject<number>;
   focus: React.RefObject<CameraFocus | undefined>;
+  /** World content footprint; the ground under it never takes haze. */
+  content: ContentFootprint | undefined;
 }) {
   const group = useRef<THREE.Group>(null);
   const { material, haze, distance, patches, horizonUniform } = useMemo(() => {
@@ -3612,25 +3649,42 @@ float orbsieTerrainPatch(vec2 p, float detail) {
   const sky = useMemo(() => new EnvironmentColorTween(), []);
   useEffect(() => () => material.dispose(), [material]);
   const focusPoint = useMemo(() => new THREE.Vector3(), []);
+  const contentPoint = useMemo(() => new THREE.Vector3(), []);
   useFrame(({ camera }, dt) => {
     if (!group.current) return;
     const p = progress.current;
     // Clear through the framed content, then a bright band of horizon haze
     // behind it, measured from the camera's real distance to its focus.
+    // Objects take no haze, so the band also starts past the content's far
+    // edge (with room for the player and moving pieces) and nothing stands
+    // on horizon-coloured ground.
     const target = focus.current?.target;
+    const contentReach = content
+      ? camera.position.distanceTo(
+          contentPoint
+            .set(...content.center)
+            .applyMatrix4(group.current.matrixWorld),
+        ) +
+        content.radius +
+        TERRAIN_HAZE_CONTENT_MARGIN
+      : 0;
     const [near, far] = terrainHazeRange(
       target
         ? camera.position.distanceTo(focusPoint.set(...target))
         : (focus.current?.distance ?? 0),
+      contentReach,
     );
     const landed = landingGroundBlend(p);
     distance.value.set(near, far, fogged ? 0 : 0.9 * landed);
     sky.step(horizon, dt).getRGB(horizonUniform.value, THREE.SRGBColorSpace);
     // The parcel lands in the planet's own colour, then settles into the
     // project's ground; environment changes ease in.
-    material.color
-      .copy(landingGroundColor(landingTheme))
-      .lerp(ground.step(color, dt), landed);
+    lerpColorPerceptual(
+      material.color,
+      landingGroundColor(landingTheme),
+      ground.step(color, dt),
+      landed,
+    );
     patches.value = landed;
     const opacity = smoothTransition(p, 0.5, 0.94);
     group.current.visible = opacity > 0;
@@ -3985,6 +4039,10 @@ function Scene({
   const boundsByEntity = useMemo(
     () => worldNavigationBoundsByEntity(project),
     [project],
+  );
+  const hazeContent = useMemo(
+    () => contentFootprint(boundsByEntity.values()),
+    [boundsByEntity],
   );
   const reviewBoundsByEntityRef = useRef(boundsByEntity);
   const visibleEntityIds = useMemo(() => {
@@ -5041,6 +5099,7 @@ function Scene({
               landingTheme={landingTheme}
               progress={progress}
               focus={cameraFocus}
+              content={hazeContent}
             />
           )}
           {entities.map((e) => {

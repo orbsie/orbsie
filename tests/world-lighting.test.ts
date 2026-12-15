@@ -3,6 +3,7 @@ import * as THREE from "three";
 import { DataTexture, MeshStandardMaterial } from "three";
 import { applyCatalogReflections } from "../src/lib/catalog-reflections";
 import {
+  contentFootprint,
   ENVIRONMENT_TWEEN_SECONDS,
   environmentTweenAmount,
   getWorldLighting,
@@ -169,6 +170,40 @@ describe("rendered environment transitions", () => {
     expect(terrainHazeRange(Number.NaN)).toEqual(terrainHazeRange(40));
     // A close chase camera keeps the surrounding play area clear.
     expect(terrainHazeRange(8)[0]).toBeGreaterThanOrEqual(36);
+  });
+
+  it("starts the ground haze past the content so no object stands on horizon-coloured ground", () => {
+    // Content inside the usual clear range leaves the band unchanged.
+    expect(terrainHazeRange(40, 30)).toEqual(terrainHazeRange(40));
+    expect(terrainHazeRange(8, Number.NaN)).toEqual(terrainHazeRange(8));
+    // A close play camera on a 120 m world: the band moves past the far edge
+    // of the content and keeps its width.
+    const [baseNear, baseFar] = terrainHazeRange(8);
+    const [near, far] = terrainHazeRange(8, 130);
+    expect(near).toBeGreaterThanOrEqual(130);
+    expect(far - near).toBeCloseTo(baseFar - baseNear, 9);
+  });
+
+  it("measures the content footprint around every finite bound", () => {
+    expect(contentFootprint([])).toBeUndefined();
+    expect(contentFootprint([undefined])).toBeUndefined();
+    const footprint = contentFootprint([
+      { min: [-50, 0, -10], max: [-46, 3, -6] },
+      undefined,
+      { min: [40, 0, 6], max: [44, 8, 10] },
+      { min: [Number.NaN, 0, 0], max: [1, 1, 1] },
+    ]);
+    expect(footprint?.center).toEqual([-3, 0, 0]);
+    // Every corner of every bound lies inside the circle.
+    for (const [x, z] of [
+      [-50, -10],
+      [44, 10],
+      [-50, 10],
+      [44, -10],
+    ])
+      expect(
+        Math.hypot(x - footprint!.center[0], z - footprint!.center[2]),
+      ).toBeLessThanOrEqual(footprint!.radius + 1e-9);
   });
 });
 
