@@ -28,6 +28,18 @@ main {
   inset: 0;
   pointer-events: none;
 }
+.orb-workspace-sky-layer {
+  position: absolute;
+  inset: 0;
+}
+.orb-workspace-sky-layer + .orb-workspace-sky-layer {
+  animation: orb-workspace-sky-in 0.7s ease both;
+}
+@keyframes orb-workspace-sky-in {
+  from {
+    opacity: 0;
+  }
+}
 main:has([data-world-lighting="night"]) header,
 main:has([data-world-lighting="night"]) footer {
   color: #f1f5ed;
@@ -475,6 +487,9 @@ main.touch-layout {
 @media (prefers-reduced-motion: reduce) {
   .world-navigation-north-arrow {
     transition: none;
+  }
+  .orb-workspace-sky-layer + .orb-workspace-sky-layer {
+    animation: none;
   }
 }
 .software-world canvas {
