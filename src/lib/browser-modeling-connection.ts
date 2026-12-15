@@ -141,7 +141,9 @@ export async function buildBrowserModel(
     );
   });
   signal?.throwIfAborted();
-  const bakeKey = `${modelKey}:${color.toLowerCase()}`;
+  // Evaluation ignores shading; the baked normals depend on it.
+  const crease = recipe.shading?.creaseDegrees;
+  const bakeKey = `${modelKey}:${color.toLowerCase()}${crease === undefined ? "" : `:crease-${crease}`}`;
   let baked = bakedModels.get(bakeKey);
   let freshEvaluation: BrowserModelEvaluation | undefined;
   if (!baked) {
@@ -166,7 +168,10 @@ export async function buildBrowserModel(
     }
     try {
       baked = {
-        glb: bakeBrowserModelGLB(evaluation, { color }),
+        glb: bakeBrowserModelGLB(evaluation, {
+          color,
+          ...(crease === undefined ? {} : { creaseDegrees: crease }),
+        }),
         bounds: evaluation.bounds,
       };
     } catch (error) {

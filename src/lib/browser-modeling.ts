@@ -598,7 +598,15 @@ function references(node: BrowserModelNode): string[] {
   if (node.kind === "compose") return node.inputs;
   return [];
 }
-export type BrowserModelRecipe = z.infer<typeof browserModelRecipeBaseSchema>;
+/**
+ * Bake-time normal shading. Faces that meet at more than creaseDegrees keep
+ * separate normals, so faceted rocks and crystals stay crisp. Omitting it
+ * keeps the default 60 degree crease and byte-identical GLBs.
+ */
+export const browserModelShadingSchema = z.strictObject({
+  creaseDegrees: z.number().finite().min(0).max(90),
+});
+export type BrowserModelRecipe = z.infer<typeof browserModelRecipeSchema>;
 
 function graphIssue(
   message: string,
@@ -617,7 +625,7 @@ function graphIssue(
  * A browser recipe is a directed acyclic graph. Primitive dimensions are
  * meters, positions are Y-up meters, and rotations are radians.
  */
-export const browserModelRecipeSchema =
+export const authoredBrowserModelRecipeSchema =
   browserModelRecipeBaseSchema.superRefine((recipe, context) => {
     const byId = new Map<string, BrowserModelNode>();
     recipe.nodes.forEach((node, index) => {
@@ -1031,6 +1039,16 @@ export const browserModelRecipeSchema =
         ),
       );
     });
+  });
+
+/**
+ * The stored recipe. Model-authored recipes keep the advertised wire shape
+ * above; `shading` is written only by server-side generators, so every
+ * advertised schema and system prompt stays unchanged.
+ */
+export const browserModelRecipeSchema =
+  authoredBrowserModelRecipeSchema.safeExtend({
+    shading: browserModelShadingSchema.optional(),
   });
 
 export function parseBrowserModelRecipe(input: unknown): BrowserModelRecipe {

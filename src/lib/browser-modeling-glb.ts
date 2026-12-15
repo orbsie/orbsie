@@ -14,6 +14,8 @@ const materialSchema = z
   .object({
     color: z.string().regex(/^#[0-9a-fA-F]{6}$/),
     roughness: z.number().finite().min(0).max(1).default(0.8),
+    /** Recipe shading crease; omitted keeps the default 60 degrees. */
+    creaseDegrees: z.number().finite().min(0).max(90).optional(),
   })
   .strict();
 
@@ -50,8 +52,14 @@ export function bakeBrowserModelGLB(
   try {
     geometry.setAttribute("position", new BufferAttribute(mesh.vertices, 3));
     geometry.setIndex(new BufferAttribute(mesh.indices, 1));
-    // Split hard edges while preserving smooth curved surfaces.
-    shaded = toCreasedNormals(geometry, Math.PI / 3);
+    // Split hard edges while preserving smooth curved surfaces. A recipe can
+    // lower the crease so faceted rocks and crystals keep crisp faces.
+    shaded = toCreasedNormals(
+      geometry,
+      material.creaseDegrees === undefined
+        ? Math.PI / 3
+        : (material.creaseDegrees * Math.PI) / 180,
+    );
     const vertices = shaded.getAttribute("position").array as Float32Array;
     const normals = shaded.getAttribute("normal").array as Float32Array;
     if (mesh.materialSpans) return bakeSpans(mesh, material, vertices, normals);
