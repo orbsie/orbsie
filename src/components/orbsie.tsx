@@ -2291,8 +2291,12 @@ export default function Orbsie() {
             tier: preference.tier,
             durationMs: performance.now() - startedAt,
           });
-          setUser(sessionUser);
-          void refreshCloud(sessionUser.id);
+          // The server refuses cloud features for guest sessions, so a guest
+          // stays signed out here instead of starting a cloud journal.
+          if (data.user.isAnonymous !== true) {
+            setUser(sessionUser);
+            void refreshCloud(sessionUser.id);
+          }
           setChatGPTStartupNeedsSession(false);
           beginChatGPTStartupRestore(
             preference,
@@ -3140,6 +3144,8 @@ export default function Orbsie() {
               const sessionUser = parseProviderSessionUser(d?.user);
               if (
                 sessionUser &&
+                // Guest sessions cannot save, upload or publish: stay signed out.
+                !sessionUser.isAnonymous &&
                 initialAccountGeneration === accountGeneration.current &&
                 (!startupPreference || startupStillCurrent())
               ) {
