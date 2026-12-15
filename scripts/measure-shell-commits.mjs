@@ -10,7 +10,8 @@
  * - SHELL_THROTTLE=4                CDP CPU throttling rate after load.
  * - SHELL_RENDERER=gpu|swiftshader  GL backend for headless Chromium.
  * - SHELL_OUT=path.json             also write the full report there.
- * - SHELL_CPU_PROFILE=path-prefix    save a V8 CPU profile of the build.
+ * - SHELL_CPU_PROFILE=path-prefix    save V8 CPU profiles of the build and
+ *                                   of the Back to planet click.
  *
  * Scenarios, each with counters reset before it starts:
  * - typing-landing / typing-workspace: 20 characters typed in the composer;
@@ -27,6 +28,10 @@
  * - `next build --profile --no-mangling` for names and React render time;
  * - plain `next build` for long tasks, frames and event timings.
  * Commit counts do not depend on the build flavour.
+ *
+ * Each summary also lists the commits inside every long task over 50 ms
+ * (longTaskCommits) and, on an unmangled build, the hooks whose state
+ * changed for each whole-shell render (fullShellReasons), by hook position.
  *
  * Requests to model, publication, account, cloud-write and non-loopback
  * endpoints are aborted.
@@ -121,12 +126,54 @@ function probeScript() {
       return name ? name.replace(/\\d+$/, "") : null;
     };
     const isComponent = (fiber) => COMPONENT_TAGS.has(fiber.tag);
+    const brief = (value) =>
+      value === undefined || value === null
+        ? String(value)
+        : typeof value === "function"
+          ? "function"
+          : Array.isArray(value)
+            ? "array(" + value.length + ")"
+            : typeof value === "object"
+              ? "object"
+              : JSON.stringify(value).slice(0, 48);
+    const isEffect = (state) =>
+      state !== null && typeof state === "object" && "create" in state &&
+      "tag" in state;
+    const isMemo = (state) =>
+      Array.isArray(state) && state.length === 2 &&
+      (state[1] === null || Array.isArray(state[1]));
+    const isPlain = (value) =>
+      value !== null && typeof value === "object" &&
+      Object.getPrototypeOf(value) === Object.prototype;
+    // Why the shell rendered: the hooks whose state changed, by position.
+    // A shallow-selected object lists its changed keys; memo and effect
+    // hooks are consequences, so they are left out.
+    const changedHooks = (next, previous) => {
+      const changes = [];
+      let a = next.memoizedState;
+      let b = previous.memoizedState;
+      for (let index = 0; a && b; index++, a = a.next, b = b.next) {
+        const x = a.memoizedState;
+        const y = b.memoizedState;
+        if (Object.is(x, y) || isEffect(x) || isMemo(x)) continue;
+        if (isPlain(x) && isPlain(y))
+          changes.push(
+            "#" + index + "{" +
+              Object.keys(x).filter((key) => !Object.is(x[key], y[key])).join(",") +
+              "}",
+          );
+        else changes.push("#" + index + " " + brief(y) + " -> " + brief(x));
+      }
+      return changes;
+    };
     const tally = (fiber, world, record) => {
       if (!isComponent(fiber)) return;
       const name = nameOf(fiber);
       if (!name) return;
       const bucket = world ? record.world : record.shell;
       bucket[name] = (bucket[name] ?? 0) + 1;
+      if (name === "Orbsie" && !world && fiber.alternate)
+        record.orbsieWhy = changedHooks(fiber, fiber.alternate);
     };
     const enters = (fiber, world) =>
       world || (isComponent(fiber) && nameOf(fiber) === "World");
@@ -300,6 +347,46 @@ function sortCounts(counts) {
   );
 }
 
+const sumRenderMs = (commits) => {
+  const values = commits
+    .map(({ renderMs }) => renderMs)
+    .filter((value) => typeof value === "number");
+  return values.length
+    ? Math.round(values.reduce((total, value) => total + value, 0) * 10) / 10
+    : null;
+};
+
+/**
+ * The React commits that finished inside each long task over 50 ms, so a
+ * long task can be put down to the shell, the world, or neither. Render
+ * times need a profiling build.
+ */
+function longTaskCommits(data, from, to) {
+  return data.longTasks
+    .filter(
+      ({ start, duration }) =>
+        duration > 50 && start + duration >= from && start <= to,
+    )
+    .map(({ start, duration }) => {
+      const inside = data.commits.filter(
+        ({ at }) => at >= start && at <= start + duration,
+      );
+      const dom = inside.filter(({ renderer }) => renderer === "react-dom");
+      const scene = inside.filter(({ renderer }) => renderer !== "react-dom");
+      const shell = dom.filter(({ shell }) => Object.keys(shell).length);
+      return {
+        startMs: Math.round(start - from),
+        durationMs: Math.round(duration),
+        shellCommits: shell.length,
+        fullShellCommits: dom.filter(({ shell }) => shell.Orbsie).length,
+        shellRenderMs: sumRenderMs(shell),
+        domRenderMs: sumRenderMs(dom),
+        sceneCommits: scene.length,
+        sceneRenderMs: sumRenderMs(scene),
+      };
+    });
+}
+
 /** Summarizes probe data between two performance.now() marks. */
 function summarize(data, from, to, { perUnit, unitName } = {}) {
   const commits = data.commits.filter(({ at }) => at >= from && at <= to);
@@ -363,6 +450,12 @@ function summarize(data, from, to, { perUnit, unitName } = {}) {
         : 0,
     },
     frames: quantiles(intervals),
+    longTaskCommits: longTaskCommits(data, from, to),
+    // Needs component names (an unmangled build).
+    fullShellReasons: fullShellCommits.map(({ at, orbsieWhy }) => ({
+      atMs: Math.round(at - from),
+      hooks: orbsieWhy ?? [],
+    })),
   };
   if (perUnit) {
     result.perUnit = {
@@ -652,11 +745,24 @@ async function measureViewport(browser, label) {
   // Back to planet.
   {
     const button = page.getByRole("button", { name: /Back to planet/ });
+    const profiling = process.env.SHELL_CPU_PROFILE;
+    if (profiling) {
+      await cdp.send("Profiler.enable");
+      await cdp.send("Profiler.setSamplingInterval", { interval: 100 });
+      await cdp.send("Profiler.start");
+    }
     const from = await start(page);
     await press(page, button, touch);
     await page.waitForTimeout(2500);
     const to = await now(page);
     const data = await collect(page);
+    if (profiling) {
+      const { profile } = await cdp.send("Profiler.stop");
+      await writeFile(
+        `${profiling}-${label}-back-to-planet.cpuprofile`,
+        JSON.stringify(profile),
+      );
+    }
     const events = data.events.filter(
       ({ start, name }) =>
         start >= from &&
