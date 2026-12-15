@@ -368,6 +368,7 @@ import {
 } from "@/lib/landing-orb-presentation";
 import { landingOrbVisualBase, ORB_DAYLIGHT } from "@/lib/landing-orb-visuals";
 import { GameplayFeedback } from "./gameplay-feedback";
+import { GameplayCues3D } from "./gameplay-cues-3d";
 import SoftwareWorld, { shouldHandleWorldKeyDown } from "./software-world";
 let motionPreference: MediaQueryList | undefined;
 declare const ORBSIE_STANDALONE_PLAYER: boolean | undefined;
@@ -6980,6 +6981,7 @@ const Scene = memo(function Scene({
             onInputLatency={onInputLatency}
           />
           <PortalGates session={session} player={playerStateRef} />
+          <GameplayCues3D session={session} player={playerStateRef} />
         </group>
       </group>
     </>

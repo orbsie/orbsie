@@ -17,6 +17,7 @@ import {
   HttpError,
 } from "@/lib/server/auth";
 import { projectSchema } from "@/lib/protocol";
+import { PLAYER_BOOT_SCRIPT_TAG } from "@/lib/player-boot";
 import { projectSnapshotToken } from "@/lib/server/project-snapshot-token";
 import {
   makeSurfaceMaterialIndex,
@@ -393,8 +394,7 @@ export async function POST(request: Request) {
       user.id,
       snapshot,
     );
-    const html =
-      '<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>Orbsie world</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>';
+    const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${PLAYER_BOOT_SCRIPT_TAG}<title>Orbsie world</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>`;
     const entities = projectPlaybackEntities(snapshot);
     const materials = referencedSurfaceMaterials(entities);
     const files: PublicationFile[] = [

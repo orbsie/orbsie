@@ -9,12 +9,27 @@ import { installFixtureGeneration } from "./fixture-generation.mjs";
 const appUrl = process.env.TEST_URL ?? "http://localhost:3031";
 const appOrigin = new URL(appUrl).origin;
 const appSourceCommit = process.env.ORBSIE_APP_SOURCE_COMMIT ?? null;
-const evidenceDirectory = "docs/evidence/garden-interaction";
+// The legacy garden toggles bloom flowers with no game program. The modern
+// garden (ORBSIE_FIXTURE_VARIANT=modern) scores each flower click through a
+// game program, and the flower must still open, in WebGL and in the Canvas2D
+// renderer the app uses without a GPU.
+const fixtureVariant = process.env.ORBSIE_FIXTURE_VARIANT ?? "legacy";
+const modern = fixtureVariant === "modern";
+const evidenceDirectory =
+  process.env.ORBSIE_GARDEN_EVIDENCE ??
+  (modern
+    ? "docs/evidence/garden-interaction-modern"
+    : "docs/evidence/garden-interaction");
+/** A program bloom must grow the flower's screen box this much in 600 ms. */
+const PROGRAM_BLOOM_MIN_GROWTH = 1.25;
+const PROGRAM_BLOOM_WINDOW_MS = 600;
 
 const report = {
   passed: false,
   scope:
     "One deterministic local garden generation, reload persistence, export, and standalone flower interaction run",
+  fixtureVariant,
+  webglRenderer: process.env.ORBSIE_GARDEN_RENDERER ?? "swiftshader",
   appUrl,
   appSourceCommit,
   sourceCommitSupplied: Boolean(appSourceCommit),
@@ -31,14 +46,45 @@ function flowerPixel(r, g, b) {
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
   if (max - min < 28 || max < 90) return false;
+  // Petal colors only: the garden's yellow flowers match the sandstone arch
+  // and sunlit grass too closely to tell apart by color.
   const pink = r > 115 && b > 95 && r > g * 1.12 && b > g * 1.04;
-  const yellow = r > 135 && g > 115 && b < 185 && r > b * 1.18;
   const lavender = b > 125 && b > r * 1.04 && r > g * 0.92;
-  return pink || yellow || lavender;
+  return pink || lavender;
+}
+
+const cdpSessions = new WeakMap();
+/**
+ * A PNG of the page straight from the compositor: no font or caret waits,
+ * so frames can be sampled quickly after a click.
+ */
+async function capture(page) {
+  let session = cdpSessions.get(page);
+  if (!session) {
+    session = await page.context().newCDPSession(page);
+    cdpSessions.set(page, session);
+  }
+  const { data } = await session.send("Page.captureScreenshot", {
+    format: "png",
+  });
+  return Buffer.from(data, "base64");
 }
 
 async function coloredComponents(page) {
-  const screenshot = await page.screenshot();
+  return componentsInImage(await capture(page));
+}
+
+/** Rendered flowers, waiting up to 10 s for the first ones to appear. */
+async function renderedFlowers(page) {
+  const deadline = Date.now() + 10_000;
+  for (;;) {
+    const components = await coloredComponents(page);
+    if (components.length || Date.now() > deadline) return components;
+    await page.waitForTimeout(250);
+  }
+}
+
+async function componentsInImage(screenshot) {
   const { data, info } = await sharp(screenshot)
     .ensureAlpha()
     .raw()
@@ -117,15 +163,25 @@ function nearestComponent(components, point) {
     .sort((a, b) => a.distance - b.distance)[0]?.component;
 }
 
-async function bloomFromRenderedFlower(page, beforePath, afterPath) {
-  const before = await coloredComponents(page);
+async function bloomFromRenderedFlower(page, beforePath, afterPath, target) {
+  const before = await renderedFlowers(page);
   assert.ok(before.length, "No rendered flower color was found before click.");
-  const candidate =
-    before.find(
-      (component) =>
-        component.maxX - component.minX <= 70 &&
-        component.maxY - component.minY <= 70,
-    ) ?? before[0];
+  const candidate = target
+    ? nearestComponent(
+        before.filter(({ area }) => area >= 60),
+        target,
+      )
+    : (before.find(
+        (component) =>
+          component.maxX - component.minX <= 70 &&
+          component.maxY - component.minY <= 70,
+      ) ?? before[0]);
+  assert.ok(
+    candidate &&
+      (!target ||
+        Math.hypot(candidate.x - target.x, candidate.y - target.y) < 60),
+    `No rendered flower near ${target?.id ?? "the target"}.`,
+  );
   await page.waitForTimeout(350);
   const baseline = nearestComponent(await coloredComponents(page), candidate);
   assert.ok(
@@ -179,6 +235,224 @@ async function bloomFromRenderedFlower(page, beforePath, afterPath) {
   };
 }
 
+const boxArea = ({ minX, maxX, minY, maxY }) =>
+  (maxX - minX + 1) * (maxY - minY + 1);
+
+/** The first number in the play HUD (editor `.game-hud`, player `.player-hud`). */
+async function hudScore(page) {
+  const text = await page
+    .locator(".game-hud, .player-hud")
+    .first()
+    .innerText()
+    .catch(() => "");
+  const match = /-?\d+/.exec(text);
+  return match ? Number(match[0]) : null;
+}
+
+/**
+ * Pause the page's fake clock, which follows real time until now. A busy
+ * page (Canvas2D on a loaded machine) can pass a near target before the
+ * pause lands, so retry further ahead.
+ */
+async function pauseSoon(page) {
+  for (let margin = 500; ; margin *= 4) {
+    const now = await page.evaluate(() => Date.now());
+    try {
+      await page.clock.pauseAt(now + margin);
+      return;
+    } catch (error) {
+      if (margin > 30_000 || !/the past/.test(String(error))) throw error;
+    }
+  }
+}
+
+/**
+ * A flower click in a world with a game program: the program scores it and
+ * the flower opens. The page runs on Playwright's fake clock, paused here,
+ * so frames are captured at fixed 50 ms steps of game time after the click
+ * however slow the renderer is.
+ */
+async function programBloomFromRenderedFlower(page, prefix, target) {
+  const before = await renderedFlowers(page);
+  assert.ok(before.length, "No rendered flower color was found before click.");
+  const candidate = target
+    ? nearestComponent(
+        before.filter(({ area }) => area >= 60),
+        target,
+      )
+    : (before.find(
+        (component) =>
+          component.maxX - component.minX <= 70 &&
+          component.maxY - component.minY <= 70,
+      ) ?? before[0]);
+  assert.ok(
+    candidate &&
+      (!target ||
+        Math.hypot(candidate.x - target.x, candidate.y - target.y) < 60),
+    `No rendered flower near ${target?.id ?? "the target"}.`,
+  );
+  const scoreBefore = await hudScore(page);
+  await pauseSoon(page);
+  await page.clock.runFor(100);
+  const baselineImage = await capture(page);
+  const baseline = nearestComponent(
+    await componentsInImage(baselineImage),
+    candidate,
+  );
+  assert.ok(
+    baseline &&
+      Math.hypot(baseline.x - candidate.x, baseline.y - candidate.y) < 3,
+    "Flower moved before click.",
+  );
+  await writeFile(`${prefix}-before.png`, baselineImage);
+  await page.mouse.click(candidate.x, candidate.y);
+  const samples = [];
+  for (let ms = 50; ms <= PROGRAM_BLOOM_WINDOW_MS; ms += 50) {
+    await page.clock.runFor(50);
+    const image = await capture(page);
+    const component = nearestComponent(
+      await componentsInImage(image),
+      baseline,
+    );
+    const near =
+      component &&
+      Math.hypot(component.x - baseline.x, component.y - baseline.y) < 80;
+    samples.push({
+      ms,
+      area: near ? boxArea(component) : 0,
+      growth: near
+        ? Number((boxArea(component) / boxArea(baseline)).toFixed(3))
+        : 0,
+    });
+    if (ms === 200 || ms === PROGRAM_BLOOM_WINDOW_MS)
+      await writeFile(`${prefix}-after-${ms}ms.png`, image);
+  }
+  const scoreAfter = await hudScore(page);
+  await page.clock.resume();
+  const growth = Math.max(0, ...samples.map((sample) => sample.growth));
+  assert.equal(
+    scoreAfter,
+    (scoreBefore ?? 0) + 1,
+    `The flower click did not score (${scoreBefore} -> ${scoreAfter}).`,
+  );
+  assert.ok(
+    growth >= PROGRAM_BLOOM_MIN_GROWTH,
+    `The flower did not open within ${PROGRAM_BLOOM_WINDOW_MS} ms (box area x${growth.toFixed(2)}).`,
+  );
+  return {
+    ...(target ? { entityId: target.id } : {}),
+    clicked: { x: Math.round(candidate.x), y: Math.round(candidate.y) },
+    baselineBoxArea: boxArea(baseline),
+    samples,
+    maxGrowth: growth,
+    scoreBefore,
+    scoreAfter,
+  };
+}
+
+/**
+ * Screen point of an entity's flower head in the editor's WebGL scene, from
+ * the opt-in look probe. Entities share the frame of the gameplay cue root.
+ */
+async function flowerHeadOnScreen(page, id) {
+  const point = await page.evaluate((id) => {
+    const probe = window.__orbsieLookProbe?.webgl;
+    if (!probe) return null;
+    const { scene, camera, size } = probe.three();
+    const frame = scene.getObjectByName("gameplay-cues")?.parent;
+    const entity = probe.project().entities.find((item) => item.id === id);
+    if (!frame || !entity) return null;
+    frame.updateWorldMatrix(true, false);
+    const head = camera.position.clone();
+    head.set(
+      entity.position[0],
+      entity.position[1] + 0.8 * (entity.scale?.[1] ?? 1),
+      entity.position[2],
+    );
+    frame.localToWorld(head).project(camera);
+    const canvas = document.querySelector(".gameplay-region canvas");
+    const rect = canvas?.getBoundingClientRect() ?? { left: 0, top: 0 };
+    return {
+      x: rect.left + ((head.x + 1) / 2) * size.width,
+      y: rect.top + ((1 - head.y) / 2) * size.height,
+    };
+  }, id);
+  assert.ok(point, `Could not locate ${id} on screen.`);
+  return { id, ...point };
+}
+
+/** Generate the modern garden and click a flower in Play, without a GPU. */
+async function canvas2dProgramBloom() {
+  const softwareBrowser = await chromium.launch({
+    headless: true,
+    args: ["--no-sandbox", "--disable-gpu"],
+  });
+  try {
+    const softwareContext = await softwareBrowser.newContext({
+      viewport: { width: 1440, height: 1000 },
+    });
+    await installFixtureGeneration(softwareContext);
+    await softwareContext.route("**/*", async (route) => {
+      const url = new URL(route.request().url());
+      if (url.origin === appOrigin || url.protocol === "data:")
+        return route.fallback();
+      report.externalRequests.push(url.href);
+      return route.abort();
+    });
+    await softwareContext.addInitScript(() => {
+      window.__ORBSIE_SOFTWARE_WORLD_DIAGNOSTICS_REQUESTED__ = true;
+      // Headless Chromium can still fall back to software WebGL without a
+      // GPU; refuse WebGL so the app takes its Canvas2D renderer, as on a
+      // machine with no WebGL at all (as in verify-oneshot-games.mjs).
+      const getContext = HTMLCanvasElement.prototype.getContext;
+      HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+        if (["webgl", "webgl2", "experimental-webgl"].includes(kind))
+          return null;
+        return getContext.call(this, kind, ...args);
+      };
+    });
+    const softwarePage = await softwareContext.newPage();
+    softwarePage.on("pageerror", (error) => {
+      // The refused context is the point of this pass.
+      if (
+        error.message !== "THREE.WebGLRenderer: Error creating WebGL context."
+      )
+        report.pageErrors.push(`canvas2d: ${error.message}`);
+    });
+    await softwarePage.clock.install();
+    await softwarePage.goto(appUrl);
+    await softwarePage.waitForSelector("canvas");
+    await softwarePage
+      .getByPlaceholder("What experience to build?")
+      .fill("A garden whose flowers open when clicked");
+    await softwarePage
+      .getByRole("button", { name: "Create", exact: true })
+      .click();
+    await expect(
+      softwarePage.getByText("Your little garden is ready.", { exact: false }),
+    ).toBeVisible({ timeout: 30000 });
+    await softwarePage
+      .getByRole("button", { name: "Play", exact: true })
+      .click();
+    await expect(
+      softwarePage.getByRole("button", { name: "Restart game" }),
+    ).toBeVisible();
+    await softwarePage.waitForTimeout(1200);
+    const renderer = await softwarePage.evaluate(
+      () => window.__ORBSIE_SOFTWARE_WORLD_DIAGNOSTICS_READ__?.().renderer,
+    );
+    assert.equal(renderer, "software", "The Canvas2D renderer did not run.");
+    const bloom = await programBloomFromRenderedFlower(
+      softwarePage,
+      `${evidenceDirectory}/canvas2d-flower`,
+    );
+    await softwareContext.close();
+    return { renderer, ...bloom };
+  } finally {
+    await softwareBrowser.close();
+  }
+}
+
 function contentType(path) {
   return (
     {
@@ -199,12 +473,22 @@ try {
   await mkdir(evidenceDirectory, { recursive: true });
   browser = await chromium.launch({
     headless: true,
-    args: [
-      "--no-sandbox",
-      "--use-gl=angle",
-      "--use-angle=swiftshader",
-      "--enable-unsafe-swiftshader",
-    ],
+    // ORBSIE_GARDEN_RENDERER=gpu uses the machine's GPU for WebGL.
+    args:
+      process.env.ORBSIE_GARDEN_RENDERER === "gpu"
+        ? [
+            "--use-gl=angle",
+            "--use-angle=vulkan",
+            "--enable-features=Vulkan",
+            "--ignore-gpu-blocklist",
+            "--enable-gpu",
+          ]
+        : [
+            "--no-sandbox",
+            "--use-gl=angle",
+            "--use-angle=swiftshader",
+            "--enable-unsafe-swiftshader",
+          ],
   });
   context = await browser.newContext({
     viewport: { width: 1440, height: 1000 },
@@ -226,6 +510,12 @@ try {
   });
   page = await context.newPage();
   page.on("pageerror", (error) => report.pageErrors.push(error.message));
+  // Opt-in editor look probe, used to find flower-0 on screen.
+  await page.addInitScript(() => {
+    window.__orbsieLookProbe = {};
+  });
+  // Modern bloom timing is stepped on a fake clock, installed before load.
+  if (modern) await page.clock.install();
   page.on("request", (request) => {
     const url = new URL(request.url());
     if (
@@ -252,11 +542,20 @@ try {
   await page.screenshot({ path: `${evidenceDirectory}/generated.png` });
 
   await page.reload();
-  await expect(
-    page.getByRole("button", { name: "Continue your saved world" }),
-  ).toBeVisible({ timeout: 15000 });
-  report.checks.reloadRecoveryPrompt = true;
-  await page.getByRole("button", { name: "Continue your saved world" }).click();
+  // A reload either offers the saved world or reopens it directly.
+  const resume = page.getByRole("button", {
+    name: "Continue your saved world",
+  });
+  const restoredMessage = page.getByText("Your little garden is ready.", {
+    exact: false,
+  });
+  await expect(resume.or(restoredMessage).first()).toBeVisible({
+    timeout: 15000,
+  });
+  if (await resume.isVisible()) {
+    report.checks.reloadRecoveryPrompt = true;
+    await resume.click();
+  } else report.checks.reloadReopenedSavedWorld = true;
   await expect(
     page.getByText("Your little garden is ready.", { exact: false }),
   ).toBeVisible({ timeout: 15000 });
@@ -272,11 +571,18 @@ try {
   ).toBeVisible();
   await page.waitForTimeout(1200);
   report.checks.playReady = true;
-  report.checks.editorBloom = await bloomFromRenderedFlower(
-    page,
-    `${evidenceDirectory}/editor-flower-before.png`,
-    `${evidenceDirectory}/editor-flower-after.png`,
-  );
+  report.checks.editorBloom = modern
+    ? await programBloomFromRenderedFlower(
+        page,
+        `${evidenceDirectory}/editor-flower`,
+        await flowerHeadOnScreen(page, "flower-0"),
+      )
+    : await bloomFromRenderedFlower(
+        page,
+        `${evidenceDirectory}/editor-flower-before.png`,
+        `${evidenceDirectory}/editor-flower-after.png`,
+        await flowerHeadOnScreen(page, "flower-0"),
+      );
 
   await page.getByRole("button", { name: "Share Orb", exact: true }).click();
   const downloadPromise = page.waitForEvent("download");
@@ -287,7 +593,14 @@ try {
   report.checks.exported = true;
   const files = unzipSync(await readFile(archivePath));
   const exportedProject = JSON.parse(strFromU8(files["project.json"]));
-  assert.equal(exportedProject.title, "The daydream garden");
+  // Fixture worlds are titled after the prompt; older builds used a name.
+  assert.ok(
+    [
+      "The daydream garden",
+      "A garden whose flowers open when clicked",
+    ].includes(exportedProject.title),
+    `Unexpected exported title ${JSON.stringify(exportedProject.title)}.`,
+  );
   assert.equal(
     exportedProject.entities.filter(
       (entity) => entity.behavior?.type === "bloom",
@@ -339,22 +652,30 @@ try {
   standalonePage.on("pageerror", (error) =>
     report.pageErrors.push(`standalone: ${error.message}`),
   );
+  if (modern) await standalonePage.clock.install();
   await standalonePage.goto(standaloneOrigin);
   await expect(standalonePage.locator("main[data-ready=true]")).toBeVisible({
     timeout: 20000,
   });
   report.checks.standaloneReady = true;
-  report.checks.standaloneBloom = await bloomFromRenderedFlower(
-    standalonePage,
-    `${evidenceDirectory}/standalone-flower-before.png`,
-    `${evidenceDirectory}/standalone-flower-after.png`,
-  );
+  report.checks.standaloneBloom = modern
+    ? await programBloomFromRenderedFlower(
+        standalonePage,
+        `${evidenceDirectory}/standalone-flower`,
+      )
+    : await bloomFromRenderedFlower(
+        standalonePage,
+        `${evidenceDirectory}/standalone-flower-before.png`,
+        `${evidenceDirectory}/standalone-flower-after.png`,
+      );
   await standalonePage.screenshot({
     path: `${evidenceDirectory}/standalone-settled.png`,
   });
   await standaloneContext.close();
   standalonePage = undefined;
+  if (modern) report.checks.canvas2dBloom = await canvas2dProgramBloom();
 
+  // The Canvas2D pass generates in its own browser, which is not counted.
   assert.equal(report.generationRequests, 1);
   assert.deepEqual(report.externalRequests, []);
   assert.deepEqual(report.standaloneExternalRequests, []);

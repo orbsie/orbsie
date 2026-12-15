@@ -29,6 +29,7 @@ import {
   surfaceMaterialPath,
 } from "./surface-materials";
 import { fetchSurfaceMaterial } from "./surface-material-loader";
+import { PLAYER_BOOT_SCRIPT_TAG } from "./player-boot";
 
 const MAX_PLAY_LINK_CHARACTERS = 50_000;
 const MAX_PLAY_LINK_JSON_BYTES = 1_000_000;
@@ -99,7 +100,7 @@ export function playerHTML(title: string) {
   // index.html would stay blank. Explain how to serve it; React replaces this
   // markup when the game mounts.
   const fileHelp = `<div id="orbsie-file-help" hidden style="max-width:34rem;margin:12vh auto;padding:24px;font:16px/1.5 system-ui,sans-serif;color:#31594c"><h1 style="font-size:24px;margin:0 0 12px">${safeTitle}</h1><p>This game runs from a small local web server. Opening index.html straight from your files does not work.</p><ol><li>Open a terminal in this folder.</li><li>Run <code>npx serve</code> (or <code>npm install</code>, then <code>npm run dev</code>).</li><li>Open the address it prints, such as http://localhost:3000.</li></ol></div>`;
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><title>${safeTitle} — Orbsie</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root">${fileHelp}</div><script>if(location.protocol==="file:")document.getElementById("orbsie-file-help").hidden=false</script><script type="module" src="runtime.js"></script></body></html>`;
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${PLAYER_BOOT_SCRIPT_TAG}<title>${safeTitle} — Orbsie</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root">${fileHelp}</div><script>if(location.protocol==="file:")document.getElementById("orbsie-file-help").hidden=false</script><script type="module" src="runtime.js"></script></body></html>`;
 }
 
 /** Already-compressed payloads are stored; deflating them again only costs time. */

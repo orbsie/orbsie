@@ -6,6 +6,11 @@ import type {
 } from "./game-feedback";
 import { GameAgentMotion } from "./game-agent-motion";
 import {
+  createGameBloomResponse,
+  gameBloomProgramForClick,
+  type GameBloomResponse,
+} from "./game-bloom";
+import {
   GameSessionRigidBody,
   loadGameRigidBody,
   type GameRigidBodyFactory,
@@ -101,6 +106,15 @@ export const GAME_SESSION_INPUTS = [
 ] as const;
 
 export type GameSessionInput = (typeof GAME_SESSION_INPUTS)[number];
+
+export type GameSessionOptions = Readonly<{
+  /**
+   * Step the built-in bloom click response (game-bloom.ts). On for play;
+   * generation verification turns it off so that it judges only the authored
+   * program, and a click rule with no effect is never passed by a bloom.
+   */
+  bloom?: boolean;
+}>;
 
 const MAX_QUEUED_CLICKS = 64;
 const MAX_CONTACTS = 256;
@@ -258,10 +272,16 @@ export class GameSession {
     objects: ReadonlyMap<string, ObjectSample>;
   };
   private objectEvents = NO_OBJECT_CONTACTS;
+  private bloom?: Readonly<{
+    program: GameProgram | undefined;
+    entities: readonly Entity[];
+    response: GameBloomResponse | undefined;
+  }>;
 
   constructor(
     private readonly loadPhysics: GameRigidBodyFactory = loadGameRigidBody,
     private readonly onFeedback?: GameProgramFeedbackListener,
+    private readonly options: GameSessionOptions = {},
   ) {}
 
   get physicsLoading(): boolean {
@@ -692,8 +712,48 @@ export class GameSession {
       if (allowQueuedClick?.(entityId) === false) continue;
       this.applyEvent({ type: "click", entityId });
       if (this.stopped || this.generation !== generationBeforeTick) break;
+      // Authored rules run first; a bloom target then opens or pulses.
+      const bloom = gameBloomProgramForClick(
+        this.bloomResponse(),
+        this.currentState,
+        entityId,
+      );
+      if (bloom) this.applyEvent({ type: "click", entityId }, undefined, bloom);
+      if (this.stopped || this.generation !== generationBeforeTick) break;
     }
     return this.currentState;
+  }
+
+  /**
+   * Install the runtime bloom responses for the rendered entities. They follow
+   * the parsed program and entity list, and never change the authored program.
+   */
+  private syncBloom(entities: readonly Entity[]): void {
+    if (
+      this.options.bloom === false ||
+      (this.bloom &&
+        this.bloom.program === this.program &&
+        this.bloom.entities === entities)
+    )
+      return;
+    this.bloom = {
+      program: this.program,
+      entities,
+      response: this.program
+        ? createGameBloomResponse(this.program, entities)
+        : undefined,
+    };
+  }
+
+  /**
+   * The bloom response for the installed program. A program installed since
+   * the world last advanced gets its own response from the last seen
+   * entities, so a click never meets rules built for a replaced program.
+   */
+  private bloomResponse(): GameBloomResponse | undefined {
+    if (this.bloom && this.bloom.program !== this.program)
+      this.syncBloom(this.bloom.entities);
+    return this.bloom?.response;
   }
 
   /** Advance the scene. A terminal outcome or reset ends this frame. */
@@ -704,6 +764,7 @@ export class GameSession {
     time: number,
     collected: readonly string[] = [],
   ): boolean {
+    this.syncBloom(project.entities);
     this.objectEvents = NO_OBJECT_CONTACTS;
     if (this.physicsLoading) return false;
     if (!this.currentState || !this.started)
@@ -921,15 +982,16 @@ export class GameSession {
   private applyEvent(
     event: GameProgramEvent,
     frameClock?: GameProgramFrameClock,
+    program = this.program,
   ): void {
-    if (this.stopped || !this.program || !this.currentState) return;
+    if (this.stopped || !program || !this.currentState) return;
     const previous = this.currentState;
     const impulses: GameProgramImpulse[] | undefined = this.physics
       ? []
       : undefined;
     try {
       const next = stepGameProgram(
-        this.program,
+        program,
         previous,
         event,
         frameClock,
@@ -959,11 +1021,13 @@ export class GameSession {
         this.projectId !== undefined &&
         (previous.entityOverrides !== next.entityOverrides ||
           previous.modules !== next.modules ||
-          previous.steering !== next.steering)
+          previous.steering !== next.steering ||
+          previous.score !== next.score)
       )
         this.notifyFeedback({
           type: "transition",
           projectId: this.projectId,
+          event: event.type,
           previous,
           current: next,
         });

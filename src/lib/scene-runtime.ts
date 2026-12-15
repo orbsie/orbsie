@@ -35,7 +35,10 @@ export function usesRuntimeSceneMatrices(
         (action) =>
           action.type === "animate_transform" && action.channel !== "position",
       ),
-    ) === true;
+    ) === true ||
+    // A program's session scales bloom entities on click (game-bloom.ts).
+    (snapshot.game !== undefined &&
+      snapshot.entities.some((entity) => entity.behavior?.type === "bloom"));
   matrixSnapshots.set(snapshot, enabled);
   return enabled;
 }

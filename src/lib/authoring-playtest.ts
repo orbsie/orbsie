@@ -275,7 +275,12 @@ export async function runAuthoringPlaytest(
   input: AuthoringPlaytestInput,
   signal: AbortSignal,
 ) {
-  const session = new GameSession(createVerificationRigidBodySession);
+  // Verification judges the authored rules alone, without built-in bloom.
+  const session = new GameSession(
+    createVerificationRigidBodySession,
+    undefined,
+    { bloom: false },
+  );
   try {
     return await runAuthoringPlaytestSession(project, input, signal, session);
   } finally {
@@ -454,7 +459,12 @@ export async function runGameVerification(
     for (const session of sessions.splice(0)) session.dispose();
   };
   const createSession = () => {
-    const session = new GameSession(createVerificationRigidBodySession);
+    // Verification judges the authored rules alone, without built-in bloom.
+    const session = new GameSession(
+      createVerificationRigidBodySession,
+      undefined,
+      { bloom: false },
+    );
     sessions.push(session);
     return session;
   };
