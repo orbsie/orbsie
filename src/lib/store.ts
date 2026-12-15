@@ -1736,6 +1736,24 @@ function clearActiveAuthoringRun() {
 function invalidatePendingLoad() {
   return ++loadEpoch;
 }
+/**
+ * Main-thread time from a streamed record's parse until the reader takes the
+ * next one, including the React commits it triggers, for measurement scripts
+ * that install the probe (scripts/measure-build-smoothness.mjs).
+ */
+function noteRecordCost(record: unknown, startedAt: number) {
+  const probe = (
+    globalThis as typeof globalThis & {
+      __orbsieRecordCostProbe?: { type: string; at: number; ms: number }[];
+    }
+  ).__orbsieRecordCostProbe;
+  if (!probe) return;
+  const type =
+    record && typeof record === "object" && "type" in record
+      ? String(record.type)
+      : "other";
+  probe.push({ type, at: startedAt, ms: performance.now() - startedAt });
+}
 // Names of the requests that undo and redo steps reverse or repeat. They
 // are cached per snapshot object for this tab and never saved.
 const undoLabels = new WeakMap<Project, string>();
@@ -6107,6 +6125,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 await yieldToNextFrame();
                 sliceStartedAt = performance.now();
               }
+              const recordStartedAt = performance.now();
               let record: unknown;
               try {
                 record = JSON.parse(line);
@@ -6126,7 +6145,9 @@ export const useOrb = create<State>((setState, getState) => ({
               ) {
                 classifyStreamError(record);
               }
-              if (!(await dispatchRecord(record))) {
+              const dispatched = await dispatchRecord(record);
+              noteRecordCost(record, recordStartedAt);
+              if (!dispatched) {
                 await reader.cancel().catch(() => undefined);
                 return;
               }
