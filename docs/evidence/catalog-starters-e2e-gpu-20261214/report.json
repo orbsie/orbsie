@@ -1,0 +1,670 @@
+{
+  "schemaVersion": "orbsie.catalog-starters-e2e-gpu/v1",
+  "startedAt": "2026-12-15T05:19:09.841Z",
+  "origin": "https://orbsie.com",
+  "catalogVersion": "2026-12-14.catalog-quality-c3",
+  "catalogSha256": "0d2369982117ba5239b986cebb3cdac7e40cee8fc33f457b7c49c921d71677f5",
+  "providerRequests": 0,
+  "hardware": {
+    "cpu": "AMD EPYC 9755 128-Core Emb Processor",
+    "cpuCores": 256,
+    "chromiumVersion": "153.0.8010.12",
+    "webgl": {
+      "vendor": "Google Inc. (NVIDIA)",
+      "renderer": "ANGLE (NVIDIA, Vulkan 1.4.329 (NVIDIA NVIDIA GeForce RTX 5080 (0x00002C02)), NVIDIA)",
+      "version": "WebGL 2.0 (OpenGL ES 3.0 Chromium)"
+    },
+    "gpuBaseline": [
+      {
+        "name": "NVIDIA GeForce RTX 5080",
+        "driver": "595.112.07",
+        "totalMiB": 16303,
+        "usedMiB": 3808
+      },
+      {
+        "name": "Quadro RTX 8000",
+        "driver": "595.112.07",
+        "totalMiB": 49152,
+        "usedMiB": 41970
+      }
+    ],
+    "gpuPeakActive": [
+      {
+        "name": "NVIDIA GeForce RTX 5080",
+        "driver": "595.112.07",
+        "totalMiB": 16303,
+        "usedMiB": 8523
+      },
+      {
+        "name": "Quadro RTX 8000",
+        "driver": "595.112.07",
+        "totalMiB": 49152,
+        "usedMiB": 42036
+      }
+    ]
+  },
+  "passed": true,
+  "starters": [
+    {
+      "id": "lantern-planet",
+      "label": "Lantern garden planet",
+      "entityCount": 12,
+      "pinnedAssetCount": 5,
+      "coldLoadMs": 4093,
+      "warmLoadMs": 1542,
+      "glbNetworkRequests": 5,
+      "glbDownloadBytes": 340520,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 12
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 60.2,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 82.4,
+          "totalHeapMB": 132.6
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2041577,
+        "exactAssetsCount": 5,
+        "sha256": "3079a5f2b042f3c4"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 12
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60.1,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 37.8,
+          "totalHeapMB": 48.1
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "forest-lookout",
+      "label": "Forest lookout trail",
+      "entityCount": 13,
+      "pinnedAssetCount": 6,
+      "coldLoadMs": 1961,
+      "warmLoadMs": 1564,
+      "glbNetworkRequests": 6,
+      "glbDownloadBytes": 362580,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 13
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 60,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 77.6,
+          "totalHeapMB": 117.3
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2057074,
+        "exactAssetsCount": 6,
+        "sha256": "334d70a60fd34855"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 13
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60.1,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 33.5,
+          "totalHeapMB": 48.1
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "village-farm",
+      "label": "Village farm and mill",
+      "entityCount": 21,
+      "pinnedAssetCount": 6,
+      "coldLoadMs": 3121,
+      "warmLoadMs": 2146,
+      "glbNetworkRequests": 6,
+      "glbDownloadBytes": 327496,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 21
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 59.9,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 33.3,
+        "memory": {
+          "usedHeapMB": 68.9,
+          "totalHeapMB": 132.6
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2057734,
+        "exactAssetsCount": 6,
+        "sha256": "5d4d30bd56ef199b"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 21
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60.2,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 40.1,
+          "totalHeapMB": 64.8
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "cozy-diner",
+      "label": "Cozy diner counter",
+      "entityCount": 12,
+      "pinnedAssetCount": 6,
+      "coldLoadMs": 2093,
+      "warmLoadMs": 1449,
+      "glbNetworkRequests": 6,
+      "glbDownloadBytes": 317184,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 12
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 60.1,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 54.2,
+          "totalHeapMB": 87.5
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2085845,
+        "exactAssetsCount": 6,
+        "sha256": "7ac359386445b950"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 12
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 37.8,
+          "totalHeapMB": 48.1
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "haunted-ruins",
+      "label": "Lantern-lit haunted ruins",
+      "entityCount": 10,
+      "pinnedAssetCount": 5,
+      "coldLoadMs": 2080,
+      "warmLoadMs": 1692,
+      "glbNetworkRequests": 5,
+      "glbDownloadBytes": 598864,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 10
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 60.3,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 104,
+          "totalHeapMB": 149.7
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2210975,
+        "exactAssetsCount": 5,
+        "sha256": "5ec30cc34dd6c798"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 10
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60.3,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 57.5,
+          "totalHeapMB": 82.4
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "cave-expedition",
+      "label": "Cave gate expedition",
+      "entityCount": 9,
+      "pinnedAssetCount": 4,
+      "coldLoadMs": 2078,
+      "warmLoadMs": 1672,
+      "glbNetworkRequests": 4,
+      "glbDownloadBytes": 1401516,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 9
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 60.3,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 104,
+          "totalHeapMB": 159.3
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2348085,
+        "exactAssetsCount": 4,
+        "sha256": "a6e94734ddaee0a4"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 9
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 61,
+          "totalHeapMB": 82.4
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "lunar-outpost",
+      "label": "Lunar exploration outpost",
+      "entityCount": 8,
+      "pinnedAssetCount": 4,
+      "coldLoadMs": 1900,
+      "warmLoadMs": 1348,
+      "glbNetworkRequests": 4,
+      "glbDownloadBytes": 258376,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 8
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 60.1,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 51,
+          "totalHeapMB": 98.2
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2016457,
+        "exactAssetsCount": 4,
+        "sha256": "e7195afc9168d0e6"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 8
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 24.8,
+          "totalHeapMB": 45.2
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "city-rail",
+      "label": "City rail terminal",
+      "entityCount": 18,
+      "pinnedAssetCount": 4,
+      "coldLoadMs": 1919,
+      "warmLoadMs": 1546,
+      "glbNetworkRequests": 4,
+      "glbDownloadBytes": 397980,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 18
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 60,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 77.6,
+          "totalHeapMB": 110.6
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2030583,
+        "exactAssetsCount": 4,
+        "sha256": "16cdc6bc8b38c75b"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 18
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60.1,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 35.6,
+          "totalHeapMB": 51
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "factory-workshop",
+      "label": "Factory inspection workshop",
+      "entityCount": 9,
+      "pinnedAssetCount": 4,
+      "coldLoadMs": 1902,
+      "warmLoadMs": 1306,
+      "glbNetworkRequests": 4,
+      "glbDownloadBytes": 255312,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 9
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 60.1,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 40.1,
+          "totalHeapMB": 110.6
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2024906,
+        "exactAssetsCount": 4,
+        "sha256": "27f8fe16ac9671d2"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 9
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 28,
+          "totalHeapMB": 45.2
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "underwater-garden",
+      "label": "Underwater creature garden",
+      "entityCount": 9,
+      "pinnedAssetCount": 3,
+      "coldLoadMs": 1838,
+      "warmLoadMs": 1694,
+      "glbNetworkRequests": 3,
+      "glbDownloadBytes": 250396,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 9
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 59.6,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 33.2,
+        "memory": {
+          "usedHeapMB": 77.6,
+          "totalHeapMB": 117.3
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2069351,
+        "exactAssetsCount": 3,
+        "sha256": "3246154ec7997db4"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 9
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60.1,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 35.6,
+          "totalHeapMB": 48.1
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "harbor-lantern",
+      "label": "Coastal harbor lights",
+      "entityCount": 12,
+      "pinnedAssetCount": 5,
+      "coldLoadMs": 1821,
+      "warmLoadMs": 1432,
+      "glbNetworkRequests": 5,
+      "glbDownloadBytes": 754432,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 12
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 60.7,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 82.4,
+          "totalHeapMB": 149.7
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2211504,
+        "exactAssetsCount": 5,
+        "sha256": "7bfcca3415f69abd"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 12
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 59.9,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.7,
+        "maxFrameMs": 33.4,
+        "memory": {
+          "usedHeapMB": 54.2,
+          "totalHeapMB": 82.4
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    },
+    {
+      "id": "arcade-maze",
+      "label": "Arcade hedge maze",
+      "entityCount": 12,
+      "pinnedAssetCount": 5,
+      "coldLoadMs": 1814,
+      "warmLoadMs": 1394,
+      "glbNetworkRequests": 5,
+      "glbDownloadBytes": 195020,
+      "reloadPassed": true,
+      "editorPlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 12
+      },
+      "editorFps": {
+        "frames": 120,
+        "avgFps": 60.1,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 73.1,
+          "totalHeapMB": 110.6
+        }
+      },
+      "export": {
+        "passed": true,
+        "bytes": 2009759,
+        "exactAssetsCount": 5,
+        "sha256": "0625c2cf5d01e9db"
+      },
+      "offlinePlay": {
+        "playing": true,
+        "renderer": "webgl",
+        "entitiesCount": 12
+      },
+      "offlineFps": {
+        "frames": 120,
+        "avgFps": 60.1,
+        "p50FrameMs": 16.7,
+        "p95FrameMs": 16.8,
+        "maxFrameMs": 16.8,
+        "memory": {
+          "usedHeapMB": 31.6,
+          "totalHeapMB": 45.2
+        }
+      },
+      "pageErrors": [],
+      "passed": true
+    }
+  ],
+  "finishedAt": "2026-12-15T05:21:11.159Z",
+  "summary": {
+    "total": 12,
+    "passed": 12,
+    "minEditorAvgFps": 59.6,
+    "minOfflineAvgFps": 59.9,
+    "maxColdLoadMs": 4093,
+    "maxWarmLoadMs": 2146
+  }
+}

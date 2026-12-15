@@ -1,0 +1,4064 @@
+{
+  "schemaVersion": "orbsie.catalog-role-retrieval-review/v2",
+  "rankerBlob": "983b7db983d10f4eae0caacbb525c90828970e83",
+  "catalogVersion": "2026-12-14.catalog-quality-c3",
+  "modelCount": 1530,
+  "snapshotSha256": "0d2369982117ba5239b986cebb3cdac7e40cee8fc33f457b7c49c921d71677f5",
+  "baselineLabelsSha256": "9d12a188c255136eec3371f9d2e3d083b696879b2c84d361bfbe353cef741515",
+  "expandedLabelsSha256": "cfc3de8ed5df8e61c849abe9aaa7e4a9173a98307efd9306f485a53a47cebfb6",
+  "externalRequests": 0,
+  "realModelCalls": 0,
+  "stats": {
+    "expandedSameLabels": {
+      "measured": 200,
+      "answerable": 29,
+      "descriptionHits": 27,
+      "roleHits": 27
+    },
+    "expandedRevisedLabels": {
+      "measured": 200,
+      "answerable": 56,
+      "descriptionHits": 54,
+      "roleHits": 54
+    },
+    "newlyAnswerable": {
+      "measured": 27,
+      "answerable": 27,
+      "descriptionHits": 26,
+      "roleHits": 26
+    },
+    "journeys": {
+      "game": {
+        "measured": 70,
+        "answerable": 28,
+        "descriptionHits": 27,
+        "roleHits": 27
+      },
+      "world": {
+        "measured": 70,
+        "answerable": 25,
+        "descriptionHits": 25,
+        "roleHits": 25
+      },
+      "hero": {
+        "measured": 60,
+        "answerable": 3,
+        "descriptionHits": 2,
+        "roleHits": 2
+      }
+    }
+  },
+  "rows": [
+    {
+      "caseId": "game-01-maze",
+      "roleId": "entrance",
+      "status": "accepted",
+      "query": "marked spawn entrance",
+      "ids": [
+        "kenney.conveyor.arrow",
+        "kenney.platformer.sign",
+        "kenney.nature.sign",
+        "kaykit.halloween.arch",
+        "kaykit.dungeon.stone-doorway"
+      ],
+      "roleIds": [
+        "kenney.conveyor.arrow",
+        "kenney.platformer.sign",
+        "kenney.nature.sign",
+        "kaykit.halloween.arch",
+        "kaykit.dungeon.stone-doorway"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-01-maze",
+      "roleId": "hedges",
+      "status": "accepted",
+      "query": "solid three-dimensional maze with branches and dead ends",
+      "ids": [
+        "kenney.fantasy-town.hedge-curved",
+        "kenney.platformer.hedge-corner",
+        "kenney.platformer.hedge",
+        "kenney.fantasy-town.hedge",
+        "kaykit.dungeon.stone-wall"
+      ],
+      "roleIds": [
+        "kenney.fantasy-town.hedge-curved",
+        "kenney.fantasy-town.hedge",
+        "kenney.platformer.hedge-corner",
+        "kenney.platformer.hedge",
+        "kaykit.dungeon.stone-wall"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-01-maze",
+      "roleId": "keys",
+      "status": "accepted",
+      "query": "three separately reachable brass keys",
+      "ids": [
+        "kenney.platformer.key",
+        "kaykit.dungeon.metal-key",
+        "polyhaven.realistic.brass-pan-01"
+      ],
+      "roleIds": [
+        "kenney.platformer.key",
+        "kaykit.dungeon.metal-key",
+        "polyhaven.realistic.brass-pan-01"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-01-maze",
+      "roleId": "gate",
+      "status": "accepted",
+      "query": "exit gate and threshold",
+      "ids": [
+        "kaykit.halloween.arch-gate",
+        "kenney.watercraft.gate-finish",
+        "kaykit.dungeon.gated-wall",
+        "kenney.nature.fence-gate",
+        "kaykit.halloween.arch"
+      ],
+      "roleIds": [
+        "kaykit.halloween.arch-gate",
+        "kenney.watercraft.gate-finish",
+        "kaykit.dungeon.gated-wall",
+        "kenney.nature.fence-gate",
+        "kaykit.halloween.arch"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-01-maze",
+      "roleId": "hud",
+      "status": "runtime-or-capability-gap",
+      "query": "key count, countdown, result and restart controls",
+      "ids": [
+        "kenney.platformer.key",
+        "kaykit.dungeon.metal-key"
+      ],
+      "roleIds": [
+        "kenney.platformer.key",
+        "kaykit.dungeon.metal-key"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-02-crystal-bounce",
+      "roleId": "islands",
+      "status": "accepted",
+      "query": "separated floating terrain and spawn",
+      "ids": [
+        "kenney.nature.platform-grass",
+        "kenney.mini-forest.platform",
+        "kenney.nature.rock-large-a",
+        "kaykit.space-base.rock-cluster",
+        "kaykit.hexagon.coast-tile"
+      ],
+      "roleIds": [
+        "kenney.mini-forest.platform",
+        "kenney.nature.platform-grass",
+        "kenney.nature.rock-large-a",
+        "kaykit.space-base.rock-cluster",
+        "kaykit.hexagon.coast-tile"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-02-crystal-bounce",
+      "roleId": "mushrooms",
+      "status": "accepted",
+      "query": "moving, bouncy mushroom platforms",
+      "ids": [
+        "kenney.platformer.mushrooms",
+        "assetquest.mushroom.fly-agaric-basic",
+        "kenney.pirate.platform",
+        "kenney.nature.mushroom-red",
+        "kenney.nature.platform-grass"
+      ],
+      "roleIds": [
+        "kenney.platformer.mushrooms",
+        "assetquest.mushroom.fly-agaric-basic",
+        "kenney.pirate.platform",
+        "kenney.nature.mushroom-red",
+        "kenney.nature.platform-grass"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-02-crystal-bounce",
+      "roleId": "crystals",
+      "status": "accepted",
+      "query": "five turquoise pickups",
+      "ids": [
+        "kaykit.dungeon.metal-key",
+        "kenney.platformer.jewel",
+        "kenney.platformer.star",
+        "kaykit.dungeon.coin-pile",
+        "kenney.platformer.key"
+      ],
+      "roleIds": [
+        "kaykit.dungeon.metal-key",
+        "kenney.platformer.jewel",
+        "kenney.platformer.star",
+        "kaykit.dungeon.coin-pile",
+        "kenney.platformer.key"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-02-crystal-bounce",
+      "roleId": "portal",
+      "status": "accepted",
+      "query": "ring exit locked until five crystals",
+      "ids": [
+        "kenney.space.gate",
+        "kenney.moonbase.gate-simple",
+        "kaykit.halloween.arch",
+        "kenney.city-roads.road-side-exit",
+        "kaykit.hexagon.farm-gate"
+      ],
+      "roleIds": [
+        "kenney.space.gate",
+        "kenney.moonbase.gate-simple",
+        "kaykit.halloween.arch",
+        "kaykit.hexagon.farm-gate",
+        "kenney.watercraft.gate-finish"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-02-crystal-bounce",
+      "roleId": "hud",
+      "status": "runtime-or-capability-gap",
+      "query": "score, result and restart",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-03-lantern-delivery",
+      "roleId": "courier",
+      "status": "accepted",
+      "query": "player with a stable hand grip",
+      "ids": [
+        "kenney.arcade.character-gamer",
+        "kenney.mini-forest.character-archer",
+        "polyhaven.realistic.vintage-hand-drill",
+        "polyhaven.realistic.hand-plane-no4",
+        "polyhaven.realistic.hand-truck"
+      ],
+      "roleIds": [
+        "kenney.arcade.character-gamer",
+        "kenney.mini-forest.character-archer",
+        "kaykit.adventurers.barbarian",
+        "kaykit.adventurers.knight",
+        "kaykit.adventurers.mage"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-03-lantern-delivery",
+      "roleId": "lantern",
+      "status": "accepted",
+      "query": "portable light with visible warm pool",
+      "ids": [
+        "kaykit.space-base.outpost-lights",
+        "kaykit.halloween.lantern-standing",
+        "kenney.city-roads.light-curved-cross",
+        "kaykit.halloween.post-lantern",
+        "kenney.city-roads.construction-light"
+      ],
+      "roleIds": [
+        "kaykit.halloween.lantern-standing",
+        "kaykit.space-base.outpost-lights",
+        "kaykit.halloween.post-lantern",
+        "kaykit.halloween.lantern-hanging",
+        "kenney.winter.lantern-hanging"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-03-lantern-delivery",
+      "roleId": "brackets",
+      "status": "component-only",
+      "query": "three ordered doorstep mounts",
+      "ids": [],
+      "roleIds": [
+        "kenney.fantasy-town.overhang",
+        "kaykit.halloween.post",
+        "kaykit.halloween.post-lantern"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-03-lantern-delivery",
+      "roleId": "clock",
+      "status": "component-only",
+      "query": "start and finish landmark",
+      "ids": [
+        "kenney.platformer.flag",
+        "kaykit.space-base.outpost-lights",
+        "kenney.factory.warning-orange",
+        "kenney.mini-forest.flag",
+        "kenney.castle.flag-wide"
+      ],
+      "roleIds": [
+        "kenney.platformer.flag",
+        "kaykit.space-base.outpost-lights",
+        "kenney.factory.warning-orange",
+        "kenney.mini-forest.flag",
+        "kenney.castle.flag-wide"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-03-lantern-delivery",
+      "roleId": "card",
+      "status": "runtime-or-capability-gap",
+      "query": "delivery progress and restart controls",
+      "ids": [
+        "kaykit.city-builder.street-box",
+        "kenney.car.delivery-flat",
+        "kenney.car.delivery",
+        "kenney.food.open-pizza-box",
+        "kenney.car.van"
+      ],
+      "roleIds": [
+        "kaykit.city-builder.street-box",
+        "kenney.car.delivery-flat",
+        "kenney.car.delivery",
+        "kenney.food.open-pizza-box",
+        "kenney.car.van"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-04-farm-crates",
+      "roleId": "rows",
+      "status": "component-only",
+      "query": "two readable tilled beds with paths",
+      "ids": [
+        "kaykit.dungeon.furnished-bed",
+        "kaykit.furniture.double-bed",
+        "kaykit.furniture.single-bed",
+        "kenney.furniture.bed-double",
+        "kenney.furniture.bed-single"
+      ],
+      "roleIds": [
+        "kaykit.dungeon.furnished-bed",
+        "kaykit.furniture.double-bed",
+        "kaykit.furniture.single-bed",
+        "kenney.furniture.bed-double",
+        "kenney.furniture.bed-single"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-04-farm-crates",
+      "roleId": "pumpkins",
+      "status": "accepted",
+      "query": "four individual carryable pumpkins",
+      "ids": [
+        "kenney.food.pumpkin",
+        "kaykit.halloween.pumpkin-orange-small",
+        "kenney.nature.crop-pumpkin",
+        "kaykit.halloween.pumpkin-orange-jackolantern"
+      ],
+      "roleIds": [
+        "kenney.food.pumpkin",
+        "kaykit.halloween.pumpkin-orange-small",
+        "kenney.nature.crop-pumpkin",
+        "kaykit.halloween.pumpkin-orange-jackolantern"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-04-farm-crates",
+      "roleId": "crate",
+      "status": "accepted",
+      "query": "wide receiving crate",
+      "ids": [
+        "kenney.pirate.crate",
+        "kaykit.space-base.cargo-crate",
+        "kaykit.dungeon.wood-crate",
+        "kaykit.space-base.cargo-stack",
+        "kaykit.city-builder.street-box"
+      ],
+      "roleIds": [
+        "kenney.pirate.crate",
+        "kaykit.space-base.cargo-crate",
+        "kaykit.dungeon.wood-crate",
+        "kaykit.space-base.cargo-stack",
+        "kaykit.city-builder.street-box"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-04-farm-crates",
+      "roleId": "gate",
+      "status": "accepted",
+      "query": "latched hinged gate and passage",
+      "ids": [
+        "polyhaven.realistic.gate-latch-01",
+        "kenney.building.wall-doorway-round",
+        "kenney.nature.fence-gate",
+        "kenney.building.wall-doorway-square",
+        "kaykit.hexagon.farm-gate"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.gate-latch-01",
+        "kenney.building.wall-doorway-round",
+        "kenney.nature.fence-gate",
+        "kenney.building.wall-doorway-square",
+        "kaykit.hexagon.farm-gate"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-04-farm-crates",
+      "roleId": "barn",
+      "status": "unresolved",
+      "query": "weathered awning and delivery landmark",
+      "ids": [
+        "kaykit.hexagon.market-canopy",
+        "kaykit.city-builder.street-box",
+        "kenney.office.detail-awning-wide",
+        "kenney.car.delivery-flat",
+        "polyhaven.realistic.wooden-crate-01"
+      ],
+      "roleIds": [
+        "kaykit.hexagon.market-canopy",
+        "kaykit.city-builder.street-box",
+        "kenney.office.detail-awning-wide",
+        "kenney.car.delivery-flat",
+        "gobkit.animal013.barnowl"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-05-orbital-repair",
+      "roleId": "modules",
+      "status": "accepted",
+      "query": "two visually distinct walkable modules",
+      "ids": [
+        "kenney.cave.corridor",
+        "kenney.moonbase.corridor",
+        "kenney.space.room-large",
+        "kenney.space.room-small",
+        "kenney.space.room-corner"
+      ],
+      "roleIds": [
+        "kenney.cave.corridor",
+        "kenney.moonbase.corridor",
+        "kenney.space.room-large",
+        "kenney.space.room-small",
+        "kenney.space.room-corner"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-05-orbital-repair",
+      "roleId": "cells",
+      "status": "unresolved",
+      "query": "two differentiated portable power cells",
+      "ids": [
+        "kenney.moonbase.machine-generator-large",
+        "kaykit.dungeon.gated-wall",
+        "polyhaven.realistic.metal-toolbox",
+        "polyhaven.realistic.folding-wooden-stool",
+        "kaykit.halloween.lantern-standing"
+      ],
+      "roleIds": [
+        "kenney.moonbase.machine-generator-large",
+        "kaykit.dungeon.gated-wall",
+        "polyhaven.realistic.metal-toolbox",
+        "polyhaven.realistic.folding-wooden-stool",
+        "kaykit.halloween.lantern-standing"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-05-orbital-repair",
+      "roleId": "consoles",
+      "status": "component-only",
+      "query": "matching colored sockets and lamps",
+      "ids": [
+        "kaykit.restaurant.pot-large",
+        "kaykit.space-base.outpost-lights",
+        "kaykit.city-builder.streetlight",
+        "kenney.winter.lights-colored",
+        "kaykit.halloween.lantern-standing"
+      ],
+      "roleIds": [
+        "kenney.moonbase.desk-computer-screen",
+        "kaykit.space-base.outpost-lights",
+        "kenney.moonbase.desk-computer",
+        "kaykit.city-builder.streetlight",
+        "kenney.moonbase.desk-computer-corner"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-05-orbital-repair",
+      "roleId": "door",
+      "status": "component-only",
+      "query": "pressure door with two-side controls and collision",
+      "ids": [
+        "kaykit.restaurant.door-a",
+        "kaykit.restaurant.fridge-a",
+        "kenney.building.barricade-doorway-a",
+        "kenney.moonbase.barrel",
+        "kenney.moonbase.barrels"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.door-a",
+        "kaykit.restaurant.fridge-a",
+        "kenney.building.barricade-doorway-a",
+        "kenney.moonbase.barrel",
+        "kenney.moonbase.barrels"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-05-orbital-repair",
+      "roleId": "beacon",
+      "status": "accepted",
+      "query": "amber finish landmark and success UI",
+      "ids": [
+        "kenney.platformer.flag",
+        "kenney.factory.warning-orange",
+        "kaykit.space-base.outpost-lights",
+        "kenney.mini-forest.flag",
+        "kenney.castle.flag-wide"
+      ],
+      "roleIds": [
+        "kenney.factory.warning-orange",
+        "kenney.city-roads.construction-light",
+        "kenney.platformer.flag",
+        "kaykit.space-base.outpost-lights",
+        "kaykit.city-builder.traffic-light"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-06-ferry-checkpoints",
+      "roleId": "ferry",
+      "status": "component-only",
+      "query": "drivable small ferry with visible bow",
+      "ids": [
+        "kenney.winter.wreath-decorated"
+      ],
+      "roleIds": [
+        "kenney.winter.wreath-decorated"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-06-ferry-checkpoints",
+      "roleId": "gates",
+      "status": "accepted",
+      "query": "four two-buoy checkpoints with numbers",
+      "ids": [
+        "kenney.watercraft.buoy",
+        "kenney.mini-forest.flag",
+        "kenney.watercraft.buoy-flag",
+        "polyhaven.realistic.lateral-sea-marker",
+        "kenney.conveyor.scanner-high"
+      ],
+      "roleIds": [
+        "kenney.watercraft.buoy",
+        "kenney.mini-forest.flag",
+        "kenney.nature.fence-gate",
+        "kenney.watercraft.gate-finish",
+        "kenney.conveyor.scanner-high"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-06-ferry-checkpoints",
+      "roleId": "pier",
+      "status": "accepted",
+      "query": "start and finish docking landmark",
+      "ids": [
+        "kenney.pirate.platform-planks",
+        "kenney.pirate.structure-fence",
+        "kenney.pirate.structure-platform-dock",
+        "kenney.watercraft.ramp",
+        "kenney.watercraft.ramp-wide"
+      ],
+      "roleIds": [
+        "kenney.pirate.structure-platform-dock",
+        "kenney.pirate.platform-planks",
+        "kenney.pirate.structure-fence",
+        "kenney.watercraft.ramp",
+        "kenney.watercraft.ramp-wide"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-06-ferry-checkpoints",
+      "roleId": "water",
+      "status": "component-only",
+      "query": "navigable basin and solid shoreline",
+      "ids": [
+        "kaykit.hexagon.coast-tile"
+      ],
+      "roleIds": [
+        "kaykit.hexagon.water-bucket",
+        "kaykit.hexagon.coast-tile",
+        "kaykit.hexagon.water-tile",
+        "kenney.nature.canoe",
+        "kaykit.hexagon.river-tile"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-06-ferry-checkpoints",
+      "roleId": "hud",
+      "status": "runtime-or-capability-gap",
+      "query": "touch steering, throttle, timer and restart",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-07-vault-plates",
+      "roleId": "rooms",
+      "status": "accepted",
+      "query": "three stone rooms and thresholds",
+      "ids": [
+        "kaykit.halloween.arch-gate",
+        "kenney.platformer.stones",
+        "kaykit.halloween.arch",
+        "kaykit.dungeon.gated-wall",
+        "kenney.crypt.room-large"
+      ],
+      "roleIds": [
+        "kaykit.halloween.arch-gate",
+        "kenney.platformer.stones",
+        "kaykit.halloween.arch",
+        "kaykit.dungeon.gated-wall",
+        "kenney.crypt.room-large"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-07-vault-plates",
+      "roleId": "cubes",
+      "status": "accepted",
+      "query": "two movable weighted cubes",
+      "ids": [
+        "kenney.pirate.crate",
+        "quaternius.scifi.prop-crate-4",
+        "kenney.winter.present-a-cube",
+        "kaykit.space-base.cargo-crate",
+        "kaykit.dungeon.wood-crate"
+      ],
+      "roleIds": [
+        "kenney.pirate.crate",
+        "quaternius.scifi.prop-crate-4",
+        "kenney.winter.present-a-cube",
+        "kaykit.space-base.cargo-crate",
+        "kaykit.dungeon.wood-crate"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-07-vault-plates",
+      "roleId": "plates",
+      "status": "component-only",
+      "query": "two floor plates with pressed positions",
+      "ids": [
+        "kaykit.restaurant.plate",
+        "kaykit.prototype.floor",
+        "kenney.survival.floor",
+        "kaykit.dungeon.food-plate",
+        "kenney.food.dinner-plate"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.plate",
+        "kaykit.prototype.floor",
+        "kenney.survival.floor",
+        "kaykit.dungeon.food-plate",
+        "kenney.food.dinner-plate"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-07-vault-plates",
+      "roleId": "door",
+      "status": "component-only",
+      "query": "final animated door and collision",
+      "ids": [
+        "kaykit.restaurant.door-a",
+        "kenney.car.debris-door",
+        "polyhaven.realistic.large-castle-door",
+        "kenney.fantasy-town.wall-door",
+        "kaykit.prototype.door-a"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.door-a",
+        "kenney.car.debris-door",
+        "polyhaven.realistic.large-castle-door",
+        "kenney.fantasy-town.wall-door",
+        "kaykit.prototype.door-a"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-07-vault-plates",
+      "roleId": "plinth",
+      "status": "accepted",
+      "query": "treasure and completion trigger",
+      "ids": [
+        "kaykit.dungeon.coin-pile",
+        "kaykit.restaurant.plate",
+        "kaykit.dungeon.treasure-chest",
+        "kenney.nature.statue-block",
+        "kaykit.dungeon.stone-foundation"
+      ],
+      "roleIds": [
+        "kenney.nature.statue-block",
+        "kaykit.dungeon.coin-pile",
+        "kaykit.restaurant.plate",
+        "kaykit.dungeon.stone-foundation",
+        "kaykit.dungeon.treasure-chest"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-08-conveyor-sort",
+      "roleId": "belt",
+      "status": "accepted",
+      "query": "moving and legible conveyor",
+      "ids": [
+        "kenney.conveyor.conveyor-bars-fence",
+        "kenney.conveyor.conveyor-bars-high",
+        "kenney.conveyor.conveyor-bars-sides",
+        "kenney.conveyor.conveyor-bars",
+        "kenney.conveyor.conveyor-long-sides"
+      ],
+      "roleIds": [
+        "kenney.platformer.conveyor-belt",
+        "kenney.conveyor.conveyor-bars-fence",
+        "kenney.conveyor.conveyor-bars-high",
+        "kenney.conveyor.conveyor-bars-sides",
+        "kenney.conveyor.conveyor-bars"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-08-conveyor-sort",
+      "roleId": "diverter",
+      "status": "unresolved",
+      "query": "switch-controlled junction with two routes",
+      "ids": [
+        "kaykit.city-builder.road-junction",
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.straight-road",
+        "kaykit.city-builder.traffic-light",
+        "kenney.city-roads.road-split"
+      ],
+      "roleIds": [
+        "kaykit.city-builder.road-junction",
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.straight-road",
+        "kaykit.city-builder.traffic-light",
+        "kenney.city-roads.road-split"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-08-conveyor-sort",
+      "roleId": "boxes",
+      "status": "accepted",
+      "query": "six red and blue packages",
+      "ids": [
+        "kenney.conveyor.box-large",
+        "kenney.conveyor.box-long",
+        "kenney.conveyor.box-small",
+        "kenney.conveyor.box-wide",
+        "kenney.food.carton"
+      ],
+      "roleIds": [
+        "kenney.conveyor.box-large",
+        "kenney.conveyor.box-long",
+        "kenney.conveyor.box-small",
+        "kenney.conveyor.box-wide",
+        "kaykit.dungeon.wood-crate"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-08-conveyor-sort",
+      "roleId": "bins",
+      "status": "accepted",
+      "query": "visibly labeled red and blue bins",
+      "ids": [
+        "kenney.pirate.crate",
+        "kaykit.prototype.cube-prototype-small",
+        "polyhaven.realistic.medical-box",
+        "kenney.survival.box-large-open",
+        "kaykit.space-base.cargo-crate"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.medical-box",
+        "kenney.survival.box-large-open",
+        "kaykit.prototype.cube-prototype-small",
+        "kenney.pirate.crate",
+        "kaykit.space-base.cargo-crate"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-08-conveyor-sort",
+      "roleId": "hud",
+      "status": "runtime-or-capability-gap",
+      "query": "correct/incorrect counts, finish and restart",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-09-frog-pond",
+      "roleId": "frog",
+      "status": "component-only",
+      "query": "frog character with visible hop pose",
+      "ids": [
+        "gobkit.animal012.glassfrog",
+        "kenney.arcade.character-employee",
+        "kenney.arcade.character-gamer",
+        "kenney.mini-forest.character-archer",
+        "kenney.platformer.character-oobi"
+      ],
+      "roleIds": [
+        "gobkit.animal012.glassfrog",
+        "kenney.arcade.character-employee",
+        "kenney.arcade.character-gamer",
+        "kenney.mini-forest.character-archer",
+        "kenney.platformer.character-oobi"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-09-frog-pond",
+      "roleId": "pads",
+      "status": "accepted",
+      "query": "standable lily pad route across pond",
+      "ids": [
+        "kenney.nature.lily-large",
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.road-junction",
+        "kaykit.city-builder.straight-road",
+        "kaykit.space-base.landing-pad"
+      ],
+      "roleIds": [
+        "kenney.nature.lily-large",
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.road-junction",
+        "kaykit.city-builder.straight-road",
+        "kaykit.space-base.landing-pad"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-09-frog-pond",
+      "roleId": "midges",
+      "status": "unresolved",
+      "query": "three collectible midges",
+      "ids": [
+        "kenney.food.banana"
+      ],
+      "roleIds": [
+        "kenney.food.banana"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-09-frog-pond",
+      "roleId": "landing",
+      "status": "component-only",
+      "query": "finish platform ringed with reeds",
+      "ids": [
+        "kenney.pirate.platform",
+        "kenney.nature.platform-grass",
+        "quaternius.scifi.platform-simple",
+        "kaykit.dungeon.stone-floor",
+        "kaykit.dungeon.small-stone-floor"
+      ],
+      "roleIds": [
+        "kaykit.space-base.landing-pad",
+        "kenney.pirate.platform",
+        "kenney.nature.platform-grass",
+        "kaykit.space-base.lander",
+        "kaykit.dungeon.small-stone-floor"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-09-frog-pond",
+      "roleId": "hud",
+      "status": "runtime-or-capability-gap",
+      "query": "hops, count, loss/win and replay",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-10-rail-junction",
+      "roleId": "track",
+      "status": "component-only",
+      "query": "visibly connected route with two branching points",
+      "ids": [
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.road-junction",
+        "kaykit.city-builder.straight-road",
+        "kenney.industrial.building-g",
+        "kaykit.hexagon.branching-road"
+      ],
+      "roleIds": [
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.road-junction",
+        "kaykit.city-builder.straight-road",
+        "kenney.railroad.track-detailed",
+        "kenney.railroad.railroad-straight-bump-down"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-10-rail-junction",
+      "roleId": "wagon",
+      "status": "component-only",
+      "query": "moving battery wagon with wheels",
+      "ids": [
+        "kenney.fantasy-town.wheel",
+        "kenney.car.wheel-default",
+        "kenney.car.wheel-tractor-back",
+        "kaykit.hexagon.watermill",
+        "kenney.car.wheel-tractor-front"
+      ],
+      "roleIds": [
+        "kenney.fantasy-town.wheel",
+        "kenney.car.wheel-default",
+        "kenney.car.wheel-tractor-back",
+        "kaykit.hexagon.watermill",
+        "kenney.car.wheel-tractor-front"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-10-rail-junction",
+      "roleId": "points",
+      "status": "runtime-or-capability-gap",
+      "query": "two operable track points and clear state",
+      "ids": [
+        "kenney.railroad.track-detailed",
+        "kenney.railroad.railroad-straight-bump-down",
+        "kenney.railroad.track-single",
+        "kenney.car.race",
+        "kenney.railroad.railroad-curve"
+      ],
+      "roleIds": [
+        "kenney.railroad.track-detailed",
+        "kenney.railroad.railroad-straight-bump-down",
+        "kenney.railroad.track-single",
+        "kenney.car.race",
+        "kenney.railroad.railroad-curve"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-10-rail-junction",
+      "roleId": "bay",
+      "status": "component-only",
+      "query": "charging bay and visible energy pickup",
+      "ids": [
+        "kenney.industrial.building-h",
+        "kaykit.dungeon.metal-key",
+        "kenney.platformer.jewel",
+        "kenney.platformer.star",
+        "kaykit.dungeon.coin-pile"
+      ],
+      "roleIds": [
+        "kenney.industrial.building-h",
+        "kaykit.dungeon.metal-key",
+        "kenney.platformer.jewel",
+        "kenney.platformer.star",
+        "kaykit.dungeon.coin-pile"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-10-rail-junction",
+      "roleId": "depot",
+      "status": "component-only",
+      "query": "blue destination plus wrong siding signal",
+      "ids": [
+        "kaykit.city-builder.traffic-light",
+        "kenney.factory.warning-traffic"
+      ],
+      "roleIds": [
+        "kaykit.space-base.cargo-depot",
+        "kaykit.city-builder.traffic-light",
+        "kenney.factory.warning-traffic"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-11-tidepool-cleanup",
+      "roleId": "pools",
+      "status": "component-only",
+      "query": "three distinct tidepools with traversable rock paths",
+      "ids": [
+        "kenney.survival.rock-a",
+        "kenney.nature.rock-large-a",
+        "polyhaven.realistic.moon-rock-01",
+        "kaykit.space-base.rock-cluster",
+        "kaykit.hexagon.faceted-boulder"
+      ],
+      "roleIds": [
+        "kenney.survival.rock-a",
+        "kenney.nature.rock-large-a",
+        "polyhaven.realistic.moon-rock-01",
+        "kaykit.space-base.rock-cluster",
+        "kaykit.hexagon.faceted-boulder"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-11-tidepool-cleanup",
+      "roleId": "litter",
+      "status": "accepted",
+      "query": "four identifiable pickable pieces",
+      "ids": [
+        "kenney.platformer.key",
+        "kenney.pirate.bottle",
+        "kaykit.city-builder.street-box",
+        "kenney.survival.bottle",
+        "polyhaven.realistic.cardboard-box-01"
+      ],
+      "roleIds": [
+        "kenney.food.can",
+        "kenney.pirate.bottle",
+        "kaykit.city-builder.street-box",
+        "kaykit.prototype.can-a",
+        "kenney.survival.bottle"
+      ],
+      "passed": false,
+      "rolePassed": false
+    },
+    {
+      "caseId": "game-11-tidepool-cleanup",
+      "roleId": "basket",
+      "status": "accepted",
+      "query": "collection basket with count trigger",
+      "ids": [
+        "kenney.food.steamer",
+        "kenney.mini-market.shopping-basket",
+        "polyhaven.realistic.wicker-basket-02",
+        "kenney.mini-market.display-bread",
+        "kaykit.furniture.book-row"
+      ],
+      "roleIds": [
+        "kenney.food.steamer",
+        "kenney.mini-market.shopping-basket",
+        "polyhaven.realistic.wicker-basket-02",
+        "kenney.mini-market.display-bread",
+        "kaykit.furniture.book-row"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-11-tidepool-cleanup",
+      "roleId": "ranger",
+      "status": "accepted",
+      "query": "small crab character and return marker",
+      "ids": [
+        "kenney.cube-pets.animal-crab",
+        "kenney.conveyor.arrow",
+        "kenney.platformer.flag",
+        "kenney.arcade.character-employee",
+        "kenney.platformer.sign"
+      ],
+      "roleIds": [
+        "kenney.cube-pets.animal-crab",
+        "kenney.conveyor.arrow",
+        "kenney.platformer.flag",
+        "kenney.arcade.character-employee",
+        "kenney.platformer.sign"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-11-tidepool-cleanup",
+      "roleId": "flags",
+      "status": "runtime-or-capability-gap",
+      "query": "cleanup flags and replay control",
+      "ids": [
+        "kenney.platformer.flag",
+        "kenney.mini-forest.flag",
+        "kenney.castle.flag-wide",
+        "kenney.castle.flag",
+        "kenney.pirate.flag-high"
+      ],
+      "roleIds": [
+        "kenney.platformer.flag",
+        "kenney.mini-forest.flag",
+        "kenney.castle.flag-wide",
+        "kenney.castle.flag",
+        "kenney.pirate.flag-high"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-12-observatory-orbits",
+      "roleId": "rings",
+      "status": "unresolved",
+      "query": "three separately rotating brass rings",
+      "ids": [
+        "polyhaven.realistic.brass-pan-01",
+        "kaykit.halloween.arch",
+        "kenney.space.gate",
+        "kenney.moonbase.gate-simple",
+        "kenney.conveyor.robot-arm-a"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.brass-pan-01",
+        "kaykit.halloween.arch",
+        "kenney.space.gate",
+        "kenney.moonbase.gate-simple",
+        "kenney.conveyor.robot-arm-a"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-12-observatory-orbits",
+      "roleId": "symbols",
+      "status": "unresolved",
+      "query": "moon alignment indicators on rings",
+      "ids": [
+        "kaykit.space-base.rock-cluster",
+        "kaykit.space-base.curved-terrain",
+        "kaykit.space-base.terrain-slope",
+        "kaykit.space-base.mining-terrain",
+        "kenney.factory.indicator-special-area"
+      ],
+      "roleIds": [
+        "kaykit.space-base.rock-cluster",
+        "kaykit.space-base.curved-terrain",
+        "kaykit.space-base.terrain-slope",
+        "kaykit.space-base.mining-terrain",
+        "kenney.factory.indicator-special-area"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-12-observatory-orbits",
+      "roleId": "iris",
+      "status": "runtime-or-capability-gap",
+      "query": "paneled ceiling shutter with separate control",
+      "ids": [
+        "kenney.conveyor.door-wide-closed",
+        "kenney.conveyor.door-wide-half",
+        "kenney.fantasy-town.wall-window-shutters",
+        "kenney.conveyor.door-wide-open",
+        "kenney.furniture.ceiling-fan"
+      ],
+      "roleIds": [
+        "kenney.conveyor.door-wide-closed",
+        "kenney.conveyor.door-wide-half",
+        "kenney.fantasy-town.wall-window-shutters",
+        "kenney.conveyor.door-wide-open",
+        "kenney.furniture.ceiling-fan"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-12-observatory-orbits",
+      "roleId": "stars",
+      "status": "unresolved",
+      "query": "visible constellation behind the iris",
+      "ids": [],
+      "roleIds": [
+        "kenney.platformer.star"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-12-observatory-orbits",
+      "roleId": "controls",
+      "status": "runtime-or-capability-gap",
+      "query": "feedback and reset control",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-13-library-return",
+      "roleId": "tags",
+      "status": "unresolved",
+      "query": "three discoverable borrowing tags",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-13-library-return",
+      "roleId": "books",
+      "status": "accepted",
+      "query": "three distinctly colored books",
+      "ids": [
+        "kaykit.furniture.book-row",
+        "kaykit.furniture.closed-book",
+        "kenney.furniture.books",
+        "kaykit.restaurant.pot-large",
+        "kenney.winter.lights-colored"
+      ],
+      "roleIds": [
+        "kaykit.furniture.book-row",
+        "kaykit.furniture.closed-book",
+        "kenney.furniture.books",
+        "kaykit.restaurant.pot-large",
+        "kenney.winter.lights-colored"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "game-13-library-return",
+      "roleId": "shelves",
+      "status": "component-only",
+      "query": "three labeled slots with single lamps",
+      "ids": [
+        "kaykit.space-base.outpost-lights",
+        "kaykit.city-builder.streetlight",
+        "kaykit.halloween.lantern-standing",
+        "kenney.factory.warning-traffic",
+        "kaykit.furniture.floor-lamp"
+      ],
+      "roleIds": [
+        "kaykit.dungeon.wood-shelves",
+        "kaykit.space-base.outpost-lights",
+        "kaykit.city-builder.streetlight",
+        "kaykit.halloween.lantern-standing",
+        "kenney.factory.warning-traffic"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-13-library-return",
+      "roleId": "trolley",
+      "status": "component-only",
+      "query": "start prop with book placements",
+      "ids": [
+        "kaykit.furniture.book-row",
+        "kaykit.furniture.closed-book",
+        "kenney.furniture.books"
+      ],
+      "roleIds": [
+        "kaykit.furniture.book-row",
+        "kaykit.furniture.closed-book",
+        "kenney.furniture.books",
+        "kenney.railroad.train-tram-classic",
+        "polyhaven.realistic.hand-truck"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-13-library-return",
+      "roleId": "desk",
+      "status": "unresolved",
+      "query": "bell and completion feedback",
+      "ids": [
+        "kaykit.hexagon.village-bell-tower",
+        "kenney.food.paprika",
+        "kenney.nature.flower-purple-a"
+      ],
+      "roleIds": [
+        "kenney.furniture.desk",
+        "kaykit.hexagon.village-bell-tower",
+        "kenney.food.paprika",
+        "kenney.nature.flower-purple-a",
+        "polyhaven.realistic.metal-office-desk"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-14-cliff-glider",
+      "roleId": "glider",
+      "status": "unresolved",
+      "query": "steerable wing and pilot viewpoint",
+      "ids": [
+        "kenney.suburban.house-type-03",
+        "kenney.suburban.house-type-11",
+        "kenney.car.debris-spoiler-a",
+        "kenney.car.debris-spoiler-b"
+      ],
+      "roleIds": [
+        "kenney.suburban.house-type-03",
+        "kenney.suburban.house-type-11",
+        "kenney.car.debris-spoiler-a",
+        "kenney.car.debris-spoiler-b"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-14-cliff-glider",
+      "roleId": "cliff",
+      "status": "component-only",
+      "query": "starting ledge and traversable air route",
+      "ids": [
+        "kaykit.furniture.wall-ledge",
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.road-junction",
+        "kenney.mini-forest.platform",
+        "kaykit.city-builder.straight-road"
+      ],
+      "roleIds": [
+        "kaykit.furniture.wall-ledge",
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.road-junction",
+        "kenney.mini-forest.platform",
+        "kaykit.city-builder.straight-road"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-14-cliff-glider",
+      "roleId": "hoops",
+      "status": "unresolved",
+      "query": "four ordered route hoops",
+      "ids": [
+        "kaykit.city-builder.road-junction",
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.straight-road"
+      ],
+      "roleIds": [
+        "kaykit.city-builder.road-junction",
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.straight-road"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-14-cliff-glider",
+      "roleId": "shelf",
+      "status": "unresolved",
+      "query": "safe landing zone with windsock",
+      "ids": [
+        "kaykit.space-base.lander",
+        "kenney.factory.indicator-special-area",
+        "kaykit.space-base.landing-pad"
+      ],
+      "roleIds": [
+        "kaykit.space-base.lander",
+        "kenney.factory.indicator-special-area",
+        "kaykit.space-base.landing-pad",
+        "kaykit.furniture.short-wall-shelf",
+        "kenney.mini-market.shelf-bags"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "game-14-cliff-glider",
+      "roleId": "feedback",
+      "status": "runtime-or-capability-gap",
+      "query": "gate progress and win/loss replay",
+      "ids": [
+        "kenney.nature.fence-gate",
+        "kaykit.hexagon.farm-gate",
+        "kenney.watercraft.gate-finish",
+        "kaykit.halloween.arch-gate",
+        "kaykit.halloween.fence-gate"
+      ],
+      "roleIds": [
+        "kenney.nature.fence-gate",
+        "kaykit.hexagon.farm-gate",
+        "kenney.watercraft.gate-finish",
+        "kaykit.halloween.arch-gate",
+        "kaykit.halloween.fence-gate"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-01-prince-night-switch",
+      "roleId": "planet",
+      "status": "runtime-or-capability-gap",
+      "query": "walkable detailed spherical planet with surface-aligned anchors",
+      "ids": [
+        "kenney.nature.rock-large-a",
+        "kenney.nature.platform-grass",
+        "polyhaven.realistic.metal-office-desk",
+        "polyhaven.realistic.painted-wooden-table",
+        "polyhaven.realistic.schooldesk-01"
+      ],
+      "roleIds": [
+        "kenney.nature.rock-large-a",
+        "kenney.nature.platform-grass",
+        "polyhaven.realistic.metal-office-desk",
+        "polyhaven.realistic.painted-wooden-table",
+        "polyhaven.realistic.schooldesk-01"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-01-prince-night-switch",
+      "roleId": "stargazer",
+      "status": "original-only",
+      "query": "original articulated character with coat and scarf",
+      "ids": [
+        "kenney.mini-forest.character-archer",
+        "kenney.platformer.character-oobi",
+        "kenney.arcade.character-employee",
+        "kenney.arcade.character-gamer",
+        "kenney.furniture.coat-rack"
+      ],
+      "roleIds": [
+        "kenney.mini-forest.character-archer",
+        "kenney.platformer.character-oobi",
+        "kenney.arcade.character-employee",
+        "kenney.arcade.character-gamer",
+        "kenney.furniture.coat-rack"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-01-prince-night-switch",
+      "roleId": "rose",
+      "status": "unresolved",
+      "query": "rose and bell-jar garden landmark",
+      "ids": [
+        "kenney.nature.flower-purple-a",
+        "kenney.food.honey",
+        "kaykit.hexagon.village-bell-tower",
+        "kaykit.restaurant.jar-a-large",
+        "kenney.food.paprika"
+      ],
+      "roleIds": [
+        "kenney.nature.flower-purple-a",
+        "kenney.food.honey",
+        "kaykit.hexagon.village-bell-tower",
+        "kaykit.restaurant.jar-a-large",
+        "kenney.food.paprika"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-01-prince-night-switch",
+      "roleId": "hand-lantern",
+      "status": "component-only",
+      "query": "lantern attached to the moving hand",
+      "ids": [
+        "kaykit.halloween.lantern-standing",
+        "kaykit.halloween.lantern-hanging",
+        "kenney.winter.lantern-hanging",
+        "kaykit.halloween.post-lantern",
+        "kenney.suburban.house-type-04"
+      ],
+      "roleIds": [
+        "kaykit.halloween.lantern-standing",
+        "kaykit.halloween.lantern-hanging",
+        "kenney.winter.lantern-hanging",
+        "kaykit.halloween.post-lantern",
+        "kenney.suburban.house-type-04"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-01-prince-night-switch",
+      "roleId": "post-lamp",
+      "status": "component-only",
+      "query": "post lamp with reachable switch, emission and ground-light pool",
+      "ids": [
+        "kaykit.space-base.outpost-lights",
+        "kaykit.halloween.post-lantern",
+        "kaykit.city-builder.streetlight",
+        "kenney.city-roads.light-curved-cross",
+        "kenney.city-roads.construction-light"
+      ],
+      "roleIds": [
+        "kaykit.space-base.outpost-lights",
+        "kaykit.halloween.post-lantern",
+        "kaykit.city-builder.streetlight",
+        "kenney.city-roads.light-curved-cross",
+        "kenney.city-roads.construction-light"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-02-forest-exploration",
+      "roleId": "birch",
+      "status": "unresolved",
+      "query": "easily distinguished birch grove",
+      "ids": [
+        "kenney.nature.tree-default"
+      ],
+      "roleIds": [
+        "kenney.nature.tree-default"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-02-forest-exploration",
+      "roleId": "conifers",
+      "status": "accepted",
+      "query": "dark, taller conifer stands",
+      "ids": [
+        "kaykit.halloween.tree-pine-orange-large",
+        "kaykit.hexagon.cut-tree",
+        "kenney.mini-forest.tree-high",
+        "kenney.mini-forest.tree",
+        "kenney.nature.tree-pine-tall-b"
+      ],
+      "roleIds": [
+        "kaykit.halloween.tree-pine-orange-large",
+        "kaykit.hexagon.cut-tree",
+        "kenney.mini-forest.tree-high",
+        "kenney.mini-forest.tree",
+        "kenney.nature.tree-pine-tall-b"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-02-forest-exploration",
+      "roleId": "bridge",
+      "status": "component-only",
+      "query": "walkable log bridge over a visible creek",
+      "ids": [
+        "kenney.nature.log",
+        "kenney.nature.bridge-wood",
+        "kaykit.hexagon.river-bridge",
+        "kenney.castle.tree-log",
+        "kenney.nature.campfire-logs"
+      ],
+      "roleIds": [
+        "kenney.nature.log",
+        "kenney.nature.bridge-wood",
+        "kaykit.hexagon.river-bridge",
+        "kenney.castle.tree-log",
+        "kenney.nature.campfire-logs"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-02-forest-exploration",
+      "roleId": "clearing",
+      "status": "component-only",
+      "query": "discoverable amber mushroom clearing",
+      "ids": [
+        "kenney.platformer.mushrooms",
+        "assetquest.mushroom.fly-agaric-basic",
+        "kenney.nature.mushroom-red",
+        "kenney.mini-forest.patch-dirt",
+        "kenney.nature.mushroom-red-group"
+      ],
+      "roleIds": [
+        "kenney.platformer.mushrooms",
+        "assetquest.mushroom.fly-agaric-basic",
+        "kenney.nature.mushroom-red",
+        "kenney.mini-forest.patch-dirt",
+        "kenney.nature.mushroom-red-group"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-02-forest-exploration",
+      "roleId": "deer",
+      "status": "accepted",
+      "query": "animated deer with two-tree walking route",
+      "ids": [
+        "kenney.cube-pets.animal-deer",
+        "gobkit.animal011.skulldeer",
+        "kenney.nature.tree-default",
+        "kaykit.city-builder.curved-road",
+        "kenney.nature.tree-pine-tall-a"
+      ],
+      "roleIds": [
+        "kenney.cube-pets.animal-deer",
+        "gobkit.animal011.skulldeer",
+        "kenney.nature.tree-default",
+        "kaykit.city-builder.curved-road",
+        "kenney.nature.tree-pine-tall-a"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-03-working-kitchen",
+      "roleId": "counter",
+      "status": "accepted",
+      "query": "oak workbench and functional-height counter",
+      "ids": [
+        "kenney.nature.tree-oak",
+        "kaykit.restaurant.kitchencounter-straight-a",
+        "kaykit.dungeon.long-table",
+        "kenney.building.gutter-vertical",
+        "kenney.survival.workbench-anvil"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.kitchencounter-straight-a",
+        "kenney.nature.tree-oak",
+        "kaykit.dungeon.long-table",
+        "kenney.building.gutter-vertical",
+        "kaykit.restaurant.kitchencounter-innercorner"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-03-working-kitchen",
+      "roleId": "cookware",
+      "status": "component-only",
+      "query": "recognizable kettle and skillet",
+      "ids": [
+        "kenney.food.frying-pan",
+        "kaykit.restaurant.pan-a"
+      ],
+      "roleIds": [
+        "kenney.food.frying-pan",
+        "kaykit.restaurant.pan-a",
+        "kenney.food.pot",
+        "kenney.food.steamer",
+        "polyhaven.realistic.brass-pan-01"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-03-working-kitchen",
+      "roleId": "prep",
+      "status": "accepted",
+      "query": "cutting board with onion",
+      "ids": [
+        "kenney.food.cutting-board",
+        "kenney.food.onion",
+        "kaykit.restaurant.cuttingboard",
+        "polyhaven.realistic.yellow-onion",
+        "kenney.food.cutting-board-round"
+      ],
+      "roleIds": [
+        "kenney.food.cutting-board",
+        "kaykit.restaurant.cuttingboard",
+        "kenney.food.onion",
+        "polyhaven.realistic.yellow-onion",
+        "kenney.food.cutting-board-round"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-03-working-kitchen",
+      "roleId": "cupboard",
+      "status": "component-only",
+      "query": "hinged cupboard and one visible plate on a shelf",
+      "ids": [
+        "polyhaven.realistic.gothiccabinet-01",
+        "kaykit.restaurant.plate",
+        "kaykit.dungeon.food-plate",
+        "kaykit.restaurant.kitchencabinet",
+        "kaykit.restaurant.stove-single"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.gothiccabinet-01",
+        "kaykit.restaurant.plate",
+        "kaykit.dungeon.food-plate",
+        "kaykit.restaurant.kitchencabinet",
+        "kaykit.restaurant.stove-single"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-03-working-kitchen",
+      "roleId": "pendant",
+      "status": "component-only",
+      "query": "warm hanging lamp, switch and light pool",
+      "ids": [
+        "kaykit.space-base.outpost-lights",
+        "kaykit.city-builder.streetlight",
+        "kenney.city-roads.light-curved-cross",
+        "polyhaven.realistic.chinese-chandelier",
+        "kaykit.halloween.post-lantern"
+      ],
+      "roleIds": [
+        "kaykit.space-base.outpost-lights",
+        "kenney.furniture.lamp-square-ceiling",
+        "kenney.city-roads.light-curved-cross",
+        "polyhaven.realistic.chinese-chandelier",
+        "kaykit.halloween.post-lantern"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-04-desert-ruin",
+      "roleId": "colonnade",
+      "status": "accepted",
+      "query": "shaded row of sandstone columns",
+      "ids": [
+        "kenney.building.column",
+        "kenney.arcade.column",
+        "kenney.building.column-wide",
+        "kenney.building.column-thin",
+        "kaykit.dungeon.stone-pillar"
+      ],
+      "roleIds": [
+        "kenney.building.column",
+        "kenney.arcade.column",
+        "kenney.building.column-wide",
+        "kenney.building.column-thin",
+        "kaykit.dungeon.stone-pillar"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-04-desert-ruin",
+      "roleId": "arch",
+      "status": "component-only",
+      "query": "broken but traversable archway",
+      "ids": [
+        "kaykit.halloween.arch"
+      ],
+      "roleIds": [
+        "kaykit.halloween.arch",
+        "kenney.platformer.door-large-open",
+        "kenney.factory.scanner-low",
+        "kaykit.halloween.arch-gate",
+        "kenney.fantasy-town.wall-arch"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-04-desert-ruin",
+      "roleId": "wheel",
+      "status": "component-only",
+      "query": "interactable stone wheel with visible rotation",
+      "ids": [
+        "kenney.fantasy-town.wheel",
+        "kenney.platformer.stones",
+        "kenney.car.wheel-default",
+        "kenney.car.wheel-tractor-back",
+        "kaykit.hexagon.watermill"
+      ],
+      "roleIds": [
+        "kenney.fantasy-town.wheel",
+        "kenney.platformer.stones",
+        "kenney.car.wheel-default",
+        "kenney.car.wheel-tractor-back",
+        "kaykit.hexagon.watermill"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-04-desert-ruin",
+      "roleId": "gate",
+      "status": "accepted",
+      "query": "lifting gate with matched collision",
+      "ids": [
+        "kaykit.halloween.arch-gate",
+        "kenney.nature.fence-gate",
+        "kenney.cave.gate-metal-bars",
+        "kenney.castle.metal-gate",
+        "kaykit.dungeon.gated-wall"
+      ],
+      "roleIds": [
+        "kaykit.halloween.arch-gate",
+        "kenney.nature.fence-gate",
+        "kenney.cave.gate-metal-bars",
+        "kenney.castle.metal-gate",
+        "kaykit.dungeon.gated-wall"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-04-desert-ruin",
+      "roleId": "courtyard",
+      "status": "accepted",
+      "query": "blue-tile courtyard with walkable floor",
+      "ids": [
+        "kaykit.dungeon.stone-floor",
+        "kaykit.dungeon.broken-floor",
+        "kaykit.prototype.floor",
+        "kenney.survival.floor",
+        "kenney.winter.floor-stone"
+      ],
+      "roleIds": [
+        "kaykit.dungeon.stone-floor",
+        "kaykit.dungeon.broken-floor",
+        "kaykit.prototype.floor",
+        "kenney.survival.floor",
+        "kenney.winter.floor-stone"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-05-underwater-lab",
+      "roleId": "lab",
+      "status": "component-only",
+      "query": "dry interior with visible sea through observation window",
+      "ids": [
+        "kenney.car.debris-door-window",
+        "kaykit.restaurant.wall-orderwindow",
+        "kenney.furniture.doorway",
+        "kenney.furniture.doorway-open",
+        "kaykit.dungeon.wall-shelves"
+      ],
+      "roleIds": [
+        "kenney.car.debris-door-window",
+        "kaykit.restaurant.wall-orderwindow",
+        "kenney.furniture.doorway",
+        "kenney.furniture.doorway-open",
+        "kaykit.dungeon.wall-shelves"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-05-underwater-lab",
+      "roleId": "airlock",
+      "status": "component-only",
+      "query": "controllable inner door with handwheel",
+      "ids": [
+        "kaykit.restaurant.door-a",
+        "kenney.car.debris-door",
+        "polyhaven.realistic.large-castle-door",
+        "kenney.fantasy-town.wall-door",
+        "kaykit.prototype.door-a"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.door-a",
+        "kenney.car.debris-door",
+        "polyhaven.realistic.large-castle-door",
+        "kenney.fantasy-town.wall-door",
+        "kaykit.prototype.door-a"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-05-underwater-lab",
+      "roleId": "kelp",
+      "status": "unresolved",
+      "query": "legible upright kelp silhouettes",
+      "ids": [
+        "kaykit.furniture.closed-book",
+        "kenney.furniture.books",
+        "kenney.arcade.arcade-machine",
+        "kenney.mini-market.freezers-standing",
+        "kenney.office.detail-awning-wide"
+      ],
+      "roleIds": [
+        "kaykit.furniture.closed-book",
+        "kenney.furniture.books",
+        "kenney.arcade.arcade-machine",
+        "kenney.mini-market.freezers-standing",
+        "kenney.office.detail-awning-wide"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-05-underwater-lab",
+      "roleId": "fish",
+      "status": "accepted",
+      "query": "visibly moving coordinated school",
+      "ids": [
+        "gobkit.animal008.parrotfish",
+        "gobkit.animal006.bluetang",
+        "gobkit.animal012.largemouthbass",
+        "kenney.food.fish",
+        "kenney.cube-pets.animal-fish"
+      ],
+      "roleIds": [
+        "kenney.cube-pets.animal-fish",
+        "gobkit.animal012.chimaera",
+        "gobkit.animal012.elephantnosefish",
+        "gobkit.animal008.parrotfish",
+        "gobkit.animal006.bluetang"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-05-underwater-lab",
+      "roleId": "beacon",
+      "status": "accepted",
+      "query": "external beacon and indoor switch console",
+      "ids": [
+        "kenney.city-roads.construction-light",
+        "kenney.moonbase.desk-computer-screen",
+        "kenney.moonbase.desk-computer",
+        "kenney.moonbase.desk-computer-corner",
+        "kenney.factory.warning-orange"
+      ],
+      "roleIds": [
+        "kenney.city-roads.construction-light",
+        "kenney.moonbase.desk-computer-screen",
+        "kenney.moonbase.desk-computer",
+        "kenney.moonbase.desk-computer-corner",
+        "kenney.factory.warning-orange"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-06-village-market",
+      "roleId": "bread-stall",
+      "status": "accepted",
+      "query": "canopy stall with bread",
+      "ids": [
+        "kaykit.hexagon.market-canopy",
+        "kenney.food.bread",
+        "kenney.food.loaf",
+        "kenney.food.loaf-baguette",
+        "kenney.office.detail-overhang-wide"
+      ],
+      "roleIds": [
+        "kaykit.hexagon.market-canopy",
+        "kenney.food.bread",
+        "kenney.food.loaf",
+        "kenney.food.loaf-baguette",
+        "kenney.office.detail-overhang-wide"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-06-village-market",
+      "roleId": "produce-stall",
+      "status": "accepted",
+      "query": "canopy stall with pumpkins",
+      "ids": [
+        "kenney.food.pumpkin",
+        "kaykit.hexagon.market-canopy",
+        "kaykit.halloween.pumpkin-orange-small",
+        "kenney.nature.crop-pumpkin",
+        "kenney.office.detail-overhang-wide"
+      ],
+      "roleIds": [
+        "kenney.food.pumpkin",
+        "kaykit.hexagon.market-canopy",
+        "kenney.food.beet",
+        "kenney.food.watermelon",
+        "polyhaven.realistic.yellow-onion"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-06-village-market",
+      "roleId": "pottery-stall",
+      "status": "accepted",
+      "query": "canopy stall with bowls",
+      "ids": [
+        "kaykit.restaurant.bowl",
+        "kaykit.hexagon.market-canopy",
+        "kenney.food.bowl",
+        "kenney.food.bowl-soup",
+        "kenney.office.detail-overhang-wide"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.bowl",
+        "kaykit.hexagon.market-canopy",
+        "kenney.food.bowl",
+        "kenney.food.bowl-soup",
+        "kenney.office.detail-overhang-wide"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-06-village-market",
+      "roleId": "well",
+      "status": "accepted",
+      "query": "raised well square and a visible path onto it",
+      "ids": [
+        "kaykit.hexagon.village-well",
+        "kenney.city-roads.road-intersection-path",
+        "kenney.suburban.path-long",
+        "kenney.suburban.path-short",
+        "kenney.nature.ground-path-straight"
+      ],
+      "roleIds": [
+        "kaykit.hexagon.village-well",
+        "kenney.city-roads.road-intersection-path",
+        "kenney.suburban.path-long",
+        "kenney.suburban.path-short",
+        "kenney.nature.ground-path-straight"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-06-village-market",
+      "roleId": "gate",
+      "status": "accepted",
+      "query": "operable pedestrian gate with real collision",
+      "ids": [
+        "kenney.nature.fence-gate",
+        "kaykit.city-builder.crosswalk",
+        "kaykit.hexagon.farm-gate",
+        "kenney.watercraft.gate-finish",
+        "kaykit.halloween.arch-gate"
+      ],
+      "roleIds": [
+        "kenney.nature.fence-gate",
+        "kaykit.city-builder.crosswalk",
+        "kaykit.hexagon.farm-gate",
+        "kenney.watercraft.gate-finish",
+        "kaykit.halloween.arch-gate"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-07-moon-base",
+      "roleId": "habitat",
+      "status": "component-only",
+      "query": "walkable base with interior and hatch",
+      "ids": [
+        "kenney.furniture.doorway",
+        "kenney.building.roof-flat-square",
+        "kenney.furniture.doorway-open",
+        "kenney.fantasy-town.planks-opening",
+        "kaykit.dungeon.wall-shelves"
+      ],
+      "roleIds": [
+        "kaykit.space-base.habitat",
+        "kenney.building.roof-flat-square",
+        "kenney.furniture.doorway",
+        "kenney.fantasy-town.planks-opening",
+        "kenney.furniture.doorway-open"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-07-moon-base",
+      "roleId": "pad",
+      "status": "accepted",
+      "query": "marked landing pad with wayfinding",
+      "ids": [
+        "kaykit.space-base.landing-pad",
+        "kaykit.dungeon.wall-torch",
+        "kaykit.space-base.lander",
+        "kenney.conveyor.arrow-basic",
+        "kenney.conveyor.arrow"
+      ],
+      "roleIds": [
+        "kaykit.space-base.landing-pad",
+        "kaykit.dungeon.wall-torch",
+        "kaykit.space-base.lander",
+        "kenney.conveyor.arrow-basic",
+        "kenney.conveyor.arrow"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-07-moon-base",
+      "roleId": "rover",
+      "status": "component-only",
+      "query": "steerable rover with wheels and seat mount",
+      "ids": [
+        "kenney.fantasy-town.wheel",
+        "kaykit.city-builder.park-bench",
+        "kaykit.space-base.utility-truck",
+        "kaykit.dungeon.wood-chair",
+        "kaykit.space-base.heavy-truck"
+      ],
+      "roleIds": [
+        "kenney.fantasy-town.wheel",
+        "kaykit.city-builder.park-bench",
+        "kaykit.space-base.utility-truck",
+        "kaykit.dungeon.wood-chair",
+        "kaykit.space-base.heavy-truck"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-07-moon-base",
+      "roleId": "flags",
+      "status": "accepted",
+      "query": "two separate survey poles",
+      "ids": [
+        "kenney.platformer.poles",
+        "kenney.castle.flag",
+        "kenney.winter.festivus-pole"
+      ],
+      "roleIds": [
+        "kenney.platformer.poles",
+        "kenney.platformer.flag",
+        "kenney.castle.flag",
+        "kenney.mini-forest.flag",
+        "kenney.castle.flag-wide"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-07-moon-base",
+      "roleId": "terrain",
+      "status": "accepted",
+      "query": "traversable low-gravity lunar overlook",
+      "ids": [
+        "polyhaven.realistic.moon-rock-01",
+        "kaykit.space-base.terrain-slope",
+        "polyhaven.realistic.moon-rock-06",
+        "kaykit.space-base.habitat",
+        "kaykit.space-base.cargo-crate"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.moon-rock-01",
+        "kaykit.space-base.rock-cluster",
+        "kaykit.space-base.terrain-slope",
+        "kaykit.hexagon.wooded-hills",
+        "kaykit.hexagon.wooded-mountain"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-08-rooftop-garden",
+      "roleId": "beds",
+      "status": "accepted",
+      "query": "raised planters with layered plants",
+      "ids": [
+        "kenney.platformer.plant",
+        "polyhaven.realistic.planter-box-01",
+        "kaykit.city-builder.street-bush",
+        "kenney.nature.pot-large",
+        "polyhaven.realistic.potted-plant-04"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.planter-box-01",
+        "kenney.platformer.plant",
+        "polyhaven.realistic.potted-plant-04",
+        "kaykit.city-builder.street-bush",
+        "kenney.furniture.potted-plant"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-08-rooftop-garden",
+      "roleId": "paths",
+      "status": "component-only",
+      "query": "walkable roof routes with safe railings",
+      "ids": [
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.road-junction",
+        "kaykit.city-builder.straight-road",
+        "kaykit.space-base.roof-solar",
+        "kenney.fantasy-town.balcony-wall-fence"
+      ],
+      "roleIds": [
+        "kaykit.city-builder.curved-road",
+        "kaykit.city-builder.road-junction",
+        "kaykit.city-builder.straight-road",
+        "kaykit.space-base.roof-solar",
+        "kenney.fantasy-town.balcony-wall-fence"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-08-rooftop-garden",
+      "roleId": "greenhouse",
+      "status": "unresolved",
+      "query": "structure with opening entry",
+      "ids": [
+        "kenney.city-roads.road-side-entry",
+        "kenney.suburban.house-type-05",
+        "kenney.suburban.house-type-17",
+        "kenney.fantasy-town.planks-opening",
+        "kenney.space.template-floor-layer-hole"
+      ],
+      "roleIds": [
+        "kenney.city-roads.road-side-entry",
+        "kenney.suburban.house-type-05",
+        "kenney.suburban.house-type-17",
+        "kenney.fantasy-town.planks-opening",
+        "kenney.space.template-floor-layer-hole"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-08-rooftop-garden",
+      "roleId": "valve",
+      "status": "unresolved",
+      "query": "switchable valve with visible active state",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-08-rooftop-garden",
+      "roleId": "sprinklers",
+      "status": "accepted",
+      "query": "two beds with visible water activity",
+      "ids": [
+        "kaykit.hexagon.water-bucket",
+        "polyhaven.realistic.garden-sprinkler-01",
+        "kaykit.hexagon.water-tile",
+        "kenney.nature.canoe",
+        "kaykit.hexagon.river-tile"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.garden-sprinkler-01",
+        "kaykit.hexagon.water-bucket",
+        "kaykit.hexagon.water-tile",
+        "kenney.nature.canoe",
+        "kaykit.hexagon.river-tile"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-09-mountain-station",
+      "roleId": "trail",
+      "status": "component-only",
+      "query": "continuous angled walking trail",
+      "ids": [
+        "kenney.mini-forest.flag",
+        "kenney.mini-forest.fence",
+        "kenney.building.border-high-corner",
+        "kenney.building.wall-doorway-round",
+        "quaternius.scifi.bottom-simple-corner-square-inner"
+      ],
+      "roleIds": [
+        "kenney.mini-forest.flag",
+        "kenney.mini-forest.fence",
+        "kenney.building.border-high-corner",
+        "kenney.building.wall-doorway-round",
+        "quaternius.scifi.bottom-simple-corner-square-inner"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-09-mountain-station",
+      "roleId": "station",
+      "status": "unresolved",
+      "query": "terminus structure and visible cable infrastructure",
+      "ids": [
+        "kenney.space.cables",
+        "kaykit.hexagon.road-tile",
+        "kaykit.hexagon.branching-road",
+        "kenney.city-roads.bridge-pillar",
+        "kenney.city-roads.bridge-pillar-wide"
+      ],
+      "roleIds": [
+        "kenney.space.cables",
+        "kaykit.hexagon.road-tile",
+        "kenney.mini-market.bottle-return",
+        "kaykit.hexagon.branching-road",
+        "kenney.moonbase.machine-wireless"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-09-mountain-station",
+      "roleId": "car",
+      "status": "unresolved",
+      "query": "suspended car following the cable",
+      "ids": [
+        "kaykit.city-builder.hatchback",
+        "kaykit.city-builder.station-wagon",
+        "kenney.space.cables",
+        "kaykit.city-builder.police-car",
+        "kenney.car.police"
+      ],
+      "roleIds": [
+        "kaykit.city-builder.hatchback",
+        "kaykit.city-builder.station-wagon",
+        "kenney.space.cables",
+        "kaykit.city-builder.police-car",
+        "kenney.car.police"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-09-mountain-station",
+      "roleId": "bell",
+      "status": "unresolved",
+      "query": "hand bell with user-triggered swing or sound",
+      "ids": [
+        "kaykit.hexagon.village-bell-tower",
+        "kenney.food.paprika",
+        "kenney.nature.flower-purple-a",
+        "polyhaven.realistic.vintage-hand-drill",
+        "polyhaven.realistic.hand-plane-no4"
+      ],
+      "roleIds": [
+        "kaykit.hexagon.village-bell-tower",
+        "kenney.food.paprika",
+        "kenney.nature.flower-purple-a",
+        "polyhaven.realistic.vintage-hand-drill",
+        "polyhaven.realistic.hand-plane-no4"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-09-mountain-station",
+      "roleId": "cabin",
+      "status": "component-only",
+      "query": "snowy cabin with separately controllable window light",
+      "ids": [
+        "kenney.winter.tree-decorated-snow",
+        "kenney.winter.cabin-window-a",
+        "kaykit.space-base.outpost-lights",
+        "kenney.car.debris-door-window",
+        "kenney.winter.cabin-fence"
+      ],
+      "roleIds": [
+        "kenney.winter.tree-decorated-snow",
+        "kenney.winter.cabin-window-a",
+        "kaykit.space-base.outpost-lights",
+        "kenney.car.debris-door-window",
+        "kenney.winter.cabin-fence"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-10-archive",
+      "roleId": "desk",
+      "status": "component-only",
+      "query": "semicircular Deco reading desk",
+      "ids": [
+        "kenney.furniture.desk",
+        "kaykit.furniture.closed-book",
+        "polyhaven.realistic.metal-office-desk",
+        "polyhaven.realistic.schooldesk-01",
+        "kaykit.furniture.armchair"
+      ],
+      "roleIds": [
+        "kenney.furniture.desk",
+        "kaykit.furniture.closed-book",
+        "polyhaven.realistic.metal-office-desk",
+        "polyhaven.realistic.schooldesk-01",
+        "kaykit.furniture.armchair"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-10-archive",
+      "roleId": "stacks",
+      "status": "accepted",
+      "query": "rows of books with walkable aisles",
+      "ids": [
+        "kaykit.furniture.book-row",
+        "kenney.furniture.books",
+        "kaykit.furniture.closed-book"
+      ],
+      "roleIds": [
+        "kaykit.furniture.book-row",
+        "kenney.furniture.books",
+        "kaykit.dungeon.coin-pile",
+        "kenney.nature.log-stack",
+        "kaykit.furniture.closed-book"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-10-archive",
+      "roleId": "windows",
+      "status": "component-only",
+      "query": "tall window silhouettes and directional light",
+      "ids": [
+        "kenney.car.debris-door-window",
+        "kaykit.space-base.outpost-lights",
+        "kenney.city-roads.construction-light",
+        "kaykit.dungeon.arched-window",
+        "kenney.city-roads.light-curved-cross"
+      ],
+      "roleIds": [
+        "kenney.car.debris-door-window",
+        "kaykit.space-base.outpost-lights",
+        "kenney.city-roads.construction-light",
+        "kaykit.dungeon.arched-window",
+        "kenney.city-roads.light-curved-cross"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-10-archive",
+      "roleId": "ladder",
+      "status": "component-only",
+      "query": "rolling ladder with clear range of motion",
+      "ids": [
+        "kenney.mini-forest.ladder",
+        "kenney.cave.ladder",
+        "kaykit.hexagon.ladder",
+        "kenney.platformer.ladder-long",
+        "kenney.food.rolling-pin"
+      ],
+      "roleIds": [
+        "kenney.mini-forest.ladder",
+        "kenney.cave.ladder",
+        "kaykit.hexagon.ladder",
+        "kenney.platformer.ladder-long",
+        "kenney.food.rolling-pin"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-10-archive",
+      "roleId": "door",
+      "status": "component-only",
+      "query": "relief door leading to walkable map room",
+      "ids": [
+        "kaykit.restaurant.door-a",
+        "kenney.car.debris-door",
+        "polyhaven.realistic.large-castle-door",
+        "kenney.fantasy-town.wall-door",
+        "kaykit.prototype.door-a"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.door-a",
+        "kenney.car.debris-door",
+        "polyhaven.realistic.large-castle-door",
+        "kenney.fantasy-town.wall-door",
+        "kaykit.prototype.door-a"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-11-night-tram",
+      "roleId": "street",
+      "status": "accepted",
+      "query": "rain-darkened walkable street and curb",
+      "ids": [
+        "kenney.city-roads.road-curve-pavement",
+        "kaykit.city-builder.straight-road",
+        "kenney.fantasy-town.road-curb-end",
+        "kenney.city-roads.road-straight",
+        "kenney.city-roads.road-bend-sidewalk"
+      ],
+      "roleIds": [
+        "kenney.city-roads.road-curve-pavement",
+        "kaykit.city-builder.straight-road",
+        "kenney.fantasy-town.road-curb-end",
+        "kenney.city-roads.road-straight",
+        "kenney.city-roads.road-bend-sidewalk"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-11-night-tram",
+      "roleId": "shops",
+      "status": "accepted",
+      "query": "cohesive shopfront strip",
+      "ids": [
+        "kenney.office.building-e",
+        "kaykit.city-builder.building-a",
+        "kaykit.city-builder.building-e",
+        "kenney.office.detail-overhang-wide",
+        "kenney.office.building-h"
+      ],
+      "roleIds": [
+        "kaykit.city-builder.building-a",
+        "kaykit.city-builder.building-e",
+        "kenney.office.building-e",
+        "kaykit.dungeon.wood-shelves",
+        "kaykit.hexagon.outdoor-market"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-11-night-tram",
+      "roleId": "tram",
+      "status": "accepted",
+      "query": "moving tram timed to stop at shelter",
+      "ids": [
+        "kenney.railroad.train-tram-classic",
+        "kenney.railroad.train-tram-modern",
+        "kenney.mini-forest.building-roof",
+        "kenney.pirate.structure-fence",
+        "kenney.moonbase.structure-closed"
+      ],
+      "roleIds": [
+        "kenney.railroad.train-tram-classic",
+        "kenney.railroad.train-tram-modern",
+        "kenney.mini-forest.building-roof",
+        "kenney.pirate.structure-fence",
+        "kenney.moonbase.structure-closed"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-11-night-tram",
+      "roleId": "shelter",
+      "status": "component-only",
+      "query": "distinctive station shelter and boarding location",
+      "ids": [
+        "kenney.mini-forest.building-roof",
+        "kenney.food.cutting-board",
+        "kenney.pirate.structure-fence",
+        "kenney.food.cutting-board-round",
+        "kenney.moonbase.structure-closed"
+      ],
+      "roleIds": [
+        "kenney.mini-forest.building-roof",
+        "kenney.food.cutting-board",
+        "kenney.pirate.structure-fence",
+        "kenney.food.cutting-board-round",
+        "kenney.moonbase.structure-closed"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-11-night-tram",
+      "roleId": "door",
+      "status": "component-only",
+      "query": "operable passenger door with readable lit interior",
+      "ids": [
+        "kaykit.restaurant.door-a",
+        "kenney.furniture.doorway",
+        "kenney.furniture.doorway-open",
+        "kaykit.dungeon.wall-shelves",
+        "kenney.furniture.bear"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.door-a",
+        "kenney.furniture.doorway",
+        "kenney.furniture.doorway-open",
+        "kaykit.dungeon.wall-shelves",
+        "kenney.furniture.bear"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-12-paper-theater",
+      "roleId": "frame",
+      "status": "component-only",
+      "query": "layered proscenium with visible borders",
+      "ids": [
+        "kenney.building.border-high",
+        "kenney.building.border",
+        "kenney.building.border-corner-diagonal",
+        "kenney.building.border-corner-round",
+        "kenney.building.border-corner-small"
+      ],
+      "roleIds": [
+        "kenney.building.border-high",
+        "kenney.building.border",
+        "kenney.building.border-corner-diagonal",
+        "kenney.building.border-corner-round",
+        "kenney.building.border-corner-small"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-12-paper-theater",
+      "roleId": "flats",
+      "status": "component-only",
+      "query": "overlapping painted forest silhouettes",
+      "ids": [
+        "kenney.mini-forest.bridge",
+        "kenney.mini-forest.building-platform",
+        "kenney.mini-forest.fence",
+        "kenney.mini-forest.flag",
+        "kenney.mini-forest.plant"
+      ],
+      "roleIds": [
+        "kenney.nature.tree-plateau",
+        "kenney.nature.plant-flat-tall",
+        "kenney.nature.rock-large-e",
+        "kenney.mini-forest.patch-dirt",
+        "kenney.nature.bridge-wood-narrow"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-12-paper-theater",
+      "roleId": "moon",
+      "status": "unresolved",
+      "query": "cut-paper moon on cable",
+      "ids": [
+        "kaykit.space-base.rock-cluster",
+        "kaykit.space-base.curved-terrain",
+        "kaykit.space-base.terrain-slope",
+        "kaykit.space-base.mining-terrain",
+        "kenney.space.cables"
+      ],
+      "roleIds": [
+        "kaykit.space-base.rock-cluster",
+        "kaykit.space-base.curved-terrain",
+        "kaykit.space-base.terrain-slope",
+        "kaykit.space-base.mining-terrain",
+        "kenney.space.cables"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-12-paper-theater",
+      "roleId": "lever",
+      "status": "runtime-or-capability-gap",
+      "query": "operable mechanism controlling the moon and light",
+      "ids": [
+        "kaykit.space-base.rock-cluster",
+        "kaykit.space-base.outpost-lights",
+        "kaykit.space-base.curved-terrain",
+        "kaykit.space-base.terrain-slope",
+        "kaykit.space-base.mining-terrain"
+      ],
+      "roleIds": [
+        "kaykit.space-base.rock-cluster",
+        "kaykit.space-base.outpost-lights",
+        "kaykit.space-base.curved-terrain",
+        "kaykit.space-base.terrain-slope",
+        "kaykit.space-base.mining-terrain"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-12-paper-theater",
+      "roleId": "backstage",
+      "status": "component-only",
+      "query": "traversable rear path with visible supports",
+      "ids": [
+        "kaykit.space-base.support-tower",
+        "kenney.car.wheel-tractor-back",
+        "kenney.city-roads.road-intersection-path",
+        "kenney.fantasy-town.wall-arch",
+        "kenney.moonbase.supports-high"
+      ],
+      "roleIds": [
+        "kaykit.space-base.support-tower",
+        "kenney.car.wheel-tractor-back",
+        "kenney.city-roads.road-intersection-path",
+        "kenney.fantasy-town.wall-arch",
+        "kenney.moonbase.supports-high"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-13-orchard-original",
+      "roleId": "trees",
+      "status": "original-only",
+      "query": "original crooked autumn trees in branching rows",
+      "ids": [
+        "kenney.nature.tree-default",
+        "kenney.nature.tree-pine-tall-a",
+        "kaykit.halloween.tree-dead-large",
+        "kaykit.hexagon.wooded-mountain",
+        "kaykit.halloween.tree-pine-orange-large"
+      ],
+      "roleIds": [
+        "kenney.nature.tree-default",
+        "kenney.nature.tree-pine-tall-a",
+        "kaykit.halloween.tree-dead-large",
+        "kaykit.hexagon.wooded-mountain",
+        "kaykit.halloween.tree-pine-orange-large"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-13-orchard-original",
+      "roleId": "fruit",
+      "status": "original-only",
+      "query": "identifiable original pear shapes",
+      "ids": [
+        "kenney.food.pear",
+        "polyhaven.realistic.food-pears-asian-01"
+      ],
+      "roleIds": [
+        "kenney.food.pear",
+        "polyhaven.realistic.food-pears-asian-01",
+        "kenney.food.apple",
+        "kenney.food.avocado",
+        "kenney.food.banana"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-13-orchard-original",
+      "roleId": "handcart",
+      "status": "original-only",
+      "query": "original handcart at the path edge",
+      "ids": [
+        "kenney.city-roads.road-intersection-path",
+        "kenney.suburban.path-long",
+        "kenney.suburban.path-short",
+        "kenney.nature.ground-path-straight",
+        "kenney.nature.ground-path-end"
+      ],
+      "roleIds": [
+        "kenney.city-roads.road-intersection-path",
+        "kenney.suburban.path-long",
+        "kenney.suburban.path-short",
+        "kenney.nature.ground-path-straight",
+        "kenney.nature.ground-path-end"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-13-orchard-original",
+      "roleId": "gate",
+      "status": "original-only",
+      "query": "original hinged gate and latch hit area",
+      "ids": [
+        "polyhaven.realistic.gate-latch-01",
+        "kenney.nature.fence-gate",
+        "kaykit.furniture.oval-rug",
+        "kaykit.hexagon.farm-gate",
+        "kaykit.furniture.striped-rug"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.gate-latch-01",
+        "kenney.nature.fence-gate",
+        "kaykit.furniture.oval-rug",
+        "kaykit.hexagon.farm-gate",
+        "kaykit.furniture.striped-rug"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-13-orchard-original",
+      "roleId": "wall",
+      "status": "original-only",
+      "query": "original low stone boundary with a real opening",
+      "ids": [
+        "kenney.platformer.stones",
+        "kenney.suburban.fence-open",
+        "kenney.nature.fence-gate",
+        "kenney.nature.campfire-stones",
+        "kaykit.hexagon.fortress-corner"
+      ],
+      "roleIds": [
+        "kenney.platformer.stones",
+        "kaykit.prototype.wall",
+        "kenney.furniture.wall",
+        "kaykit.restaurant.wall",
+        "kaykit.hexagon.stone-fence"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-14-dune-reflectors",
+      "roleId": "camp",
+      "status": "accepted",
+      "query": "tent with clear entrance and anchored supports",
+      "ids": [
+        "kenney.mini-forest.tent",
+        "kaykit.space-base.support-tower",
+        "kenney.nature.tent-detailed-open",
+        "kenney.fantasy-town.wall-arch",
+        "kenney.survival.tent-canvas"
+      ],
+      "roleIds": [
+        "kenney.survival.tent-canvas",
+        "kaykit.space-base.support-tower",
+        "kenney.survival.tent",
+        "kenney.fantasy-town.wall-arch",
+        "kenney.mini-forest.tent"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-14-dune-reflectors",
+      "roleId": "dunes",
+      "status": "component-only",
+      "query": "gently rolling navigable terrain",
+      "ids": [
+        "kenney.nature.rock-large-a",
+        "kenney.nature.platform-grass",
+        "kaykit.space-base.rock-cluster",
+        "kaykit.hexagon.coast-tile",
+        "kaykit.hexagon.river-tile"
+      ],
+      "roleIds": [
+        "kenney.nature.rock-large-a",
+        "kenney.nature.platform-grass",
+        "kaykit.space-base.rock-cluster",
+        "kaykit.hexagon.coast-tile",
+        "kaykit.hexagon.river-tile"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-14-dune-reflectors",
+      "roleId": "flag",
+      "status": "accepted",
+      "query": "high marker visible over the ridge",
+      "ids": [
+        "kenney.conveyor.arrow",
+        "kenney.platformer.flag",
+        "kenney.platformer.sign",
+        "kenney.nature.sign",
+        "polyhaven.realistic.lateral-sea-marker"
+      ],
+      "roleIds": [
+        "kenney.pirate.flag-high",
+        "kenney.platformer.flag",
+        "kenney.conveyor.arrow",
+        "kenney.mini-forest.flag",
+        "kenney.watercraft.buoy-flag"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "world-14-dune-reflectors",
+      "roleId": "reflectors",
+      "status": "component-only",
+      "query": "one user-aimable and one fixed reflector",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "world-14-dune-reflectors",
+      "roleId": "lights",
+      "status": "runtime-or-capability-gap",
+      "query": "visible target response and independent tent lantern",
+      "ids": [
+        "kaykit.prototype.target",
+        "kaykit.halloween.lantern-standing",
+        "kenney.mini-forest.target",
+        "kenney.mini-forest.tent",
+        "kenney.nature.tent-detailed-open"
+      ],
+      "roleIds": [
+        "kaykit.space-base.outpost-lights",
+        "kaykit.prototype.target",
+        "kaykit.halloween.lantern-standing",
+        "kaykit.halloween.post-lantern",
+        "kenney.city-roads.light-curved-cross"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-01-mechanical-closeup",
+      "roleId": "cage",
+      "status": "original-only",
+      "query": "dark cast-iron open gearbox frame",
+      "ids": [
+        "kenney.space.gate",
+        "kenney.moonbase.gate-simple",
+        "kaykit.halloween.arch",
+        "kenney.furniture.doorway-open",
+        "kenney.moonbase.structure"
+      ],
+      "roleIds": [
+        "kenney.space.gate",
+        "kenney.moonbase.gate-simple",
+        "kaykit.halloween.arch",
+        "kenney.furniture.doorway-open",
+        "kenney.moonbase.structure"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-01-mechanical-closeup",
+      "roleId": "pinion",
+      "status": "original-only",
+      "query": "first identifiable gear and tooth silhouette",
+      "ids": [
+        "kenney.factory.cog-a",
+        "polyhaven.realistic.medical-box",
+        "polyhaven.realistic.medical-tape"
+      ],
+      "roleIds": [
+        "kenney.factory.cog-a",
+        "polyhaven.realistic.medical-box",
+        "polyhaven.realistic.medical-tape"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-01-mechanical-closeup",
+      "roleId": "driven-gear",
+      "status": "original-only",
+      "query": "second meshing gear with larger diameter",
+      "ids": [
+        "kenney.factory.cog-a"
+      ],
+      "roleIds": [
+        "kenney.factory.cog-a"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-01-mechanical-closeup",
+      "roleId": "bearings",
+      "status": "original-only",
+      "query": "coaxial bearing and shaft supports",
+      "ids": [
+        "kenney.furniture.bear",
+        "kaykit.space-base.support-tower",
+        "kenney.fantasy-town.wall-arch",
+        "kenney.moonbase.supports-high",
+        "kenney.moonbase.monorail-track-support"
+      ],
+      "roleIds": [
+        "kenney.furniture.bear",
+        "kaykit.space-base.support-tower",
+        "kenney.fantasy-town.wall-arch",
+        "kenney.moonbase.supports-high",
+        "kenney.moonbase.monorail-track-support"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-01-mechanical-closeup",
+      "roleId": "crank",
+      "status": "original-only",
+      "query": "wooden grip on poseable crank about its true axis",
+      "ids": [
+        "kaykit.dungeon.wood-stairs",
+        "kaykit.dungeon.wood-crate",
+        "kaykit.dungeon.wood-chair",
+        "kaykit.hexagon.ladder",
+        "kaykit.hexagon.farm-fence"
+      ],
+      "roleIds": [
+        "kaykit.dungeon.wood-stairs",
+        "kaykit.dungeon.wood-crate",
+        "kaykit.dungeon.wood-chair",
+        "kaykit.hexagon.ladder",
+        "kaykit.hexagon.farm-fence"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-02-pocket-lamp",
+      "roleId": "loop",
+      "status": "component-only",
+      "query": "brass handle with proper joints",
+      "ids": [
+        "polyhaven.realistic.brass-pan-01"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.brass-pan-01"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-02-pocket-lamp",
+      "roleId": "diffuser",
+      "status": "component-only",
+      "query": "frosted translucent-looking inner light body",
+      "ids": [
+        "kaykit.space-base.outpost-lights",
+        "quaternius.scifi.short-wall-white-plate-2-corner-inner",
+        "kenney.city-roads.construction-light",
+        "kenney.city-roads.light-curved-cross",
+        "kenney.car.debris-plate-a"
+      ],
+      "roleIds": [
+        "kaykit.space-base.outpost-lights",
+        "quaternius.scifi.short-wall-white-plate-2-corner-inner",
+        "kenney.city-roads.construction-light",
+        "kenney.city-roads.light-curved-cross",
+        "kenney.car.debris-plate-a"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-02-pocket-lamp",
+      "roleId": "switch",
+      "status": "unresolved",
+      "query": "separately selectable knurled rotary control",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-02-pocket-lamp",
+      "roleId": "body",
+      "status": "component-only",
+      "query": "green painted main enclosure with cap seam",
+      "ids": [
+        "kenney.nature.fence-gate",
+        "kaykit.dungeon.wall-endcap",
+        "kenney.building.detail-pipe",
+        "kenney.crypt.template-wall-top",
+        "kenney.nature.bridge-side-stone"
+      ],
+      "roleIds": [
+        "kenney.nature.fence-gate",
+        "kaykit.dungeon.wall-endcap",
+        "kenney.building.detail-pipe",
+        "kenney.crypt.template-wall-top",
+        "kenney.nature.bridge-side-stone"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-02-pocket-lamp",
+      "roleId": "light-pool",
+      "status": "runtime-or-capability-gap",
+      "query": "light output visible on both diffuser and ground",
+      "ids": [
+        "kaykit.space-base.outpost-lights",
+        "kaykit.dungeon.weedy-ground",
+        "kenney.city-roads.construction-light",
+        "kenney.city-roads.tile-high",
+        "kenney.city-roads.light-curved-cross"
+      ],
+      "roleIds": [
+        "kaykit.space-base.outpost-lights",
+        "kaykit.dungeon.weedy-ground",
+        "kenney.city-roads.construction-light",
+        "kenney.city-roads.tile-high",
+        "kenney.city-roads.light-curved-cross"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-03-baker-mixer",
+      "roleId": "body",
+      "status": "unresolved",
+      "query": "enamel motor enclosure and base",
+      "ids": [
+        "kenney.nature.fence-gate",
+        "kenney.food.tagine-base",
+        "kenney.castle.tower-base",
+        "kaykit.hexagon.farm-fence",
+        "kenney.castle.tower-hexagon-base"
+      ],
+      "roleIds": [
+        "kenney.nature.fence-gate",
+        "kenney.food.tagine-base",
+        "kenney.car.debris-plate-a",
+        "kenney.castle.tower-base",
+        "kenney.car.debris-plate-b"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-03-baker-mixer",
+      "roleId": "head",
+      "status": "runtime-or-capability-gap",
+      "query": "articulated mixer head with hinge",
+      "ids": [
+        "kenney.nature.statue-head",
+        "kenney.furniture.bear"
+      ],
+      "roleIds": [
+        "kenney.nature.statue-head",
+        "kenney.furniture.bear"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-03-baker-mixer",
+      "roleId": "bowl",
+      "status": "component-only",
+      "query": "reflective bowl with readable wall thickness",
+      "ids": [
+        "kaykit.restaurant.bowl",
+        "kenney.food.bowl",
+        "kenney.food.bowl-soup",
+        "kaykit.prototype.wall",
+        "kenney.furniture.wall"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.bowl",
+        "kenney.food.bowl",
+        "kenney.food.bowl-soup",
+        "kaykit.prototype.wall",
+        "kenney.furniture.wall"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-03-baker-mixer",
+      "roleId": "whisk",
+      "status": "component-only",
+      "query": "visible wire whisk and attachment point",
+      "ids": [
+        "kenney.food.whisk"
+      ],
+      "roleIds": [
+        "kenney.food.whisk"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-03-baker-mixer",
+      "roleId": "controls",
+      "status": "runtime-or-capability-gap",
+      "query": "head movement and interlocked motor switch",
+      "ids": [
+        "kenney.nature.statue-head",
+        "kenney.furniture.bear"
+      ],
+      "roleIds": [
+        "kenney.nature.statue-head",
+        "kenney.furniture.bear"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-04-cabin-door",
+      "roleId": "frame",
+      "status": "accepted",
+      "query": "rounded structural frame and threshold",
+      "ids": [
+        "kaykit.halloween.arch",
+        "kenney.conveyor.structure-doorway-wide",
+        "kenney.conveyor.structure-doorway",
+        "kaykit.prototype.primitive-doorway",
+        "kenney.survival.fence-doorway"
+      ],
+      "roleIds": [
+        "kaykit.halloween.arch",
+        "kenney.conveyor.structure-doorway-wide",
+        "kenney.conveyor.structure-doorway",
+        "kaykit.prototype.primitive-doorway",
+        "kenney.survival.fence-doorway"
+      ],
+      "passed": false,
+      "rolePassed": false
+    },
+    {
+      "caseId": "hero-04-cabin-door",
+      "roleId": "leaf",
+      "status": "component-only",
+      "query": "separate timber door with inset window",
+      "ids": [
+        "kaykit.restaurant.door-a",
+        "kenney.car.debris-door-window",
+        "kenney.pirate.castle-door",
+        "kenney.building.roof-flat-corner-inner",
+        "kenney.crypt.template-wall-detail-a"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.door-a",
+        "kenney.car.debris-door-window",
+        "kenney.pirate.castle-door",
+        "kenney.mini-forest.plant",
+        "kenney.building.roof-flat-corner-inner"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-04-cabin-door",
+      "roleId": "hinge",
+      "status": "unresolved",
+      "query": "iron straps and plausible pivot",
+      "ids": [
+        "kaykit.halloween.arch-gate"
+      ],
+      "roleIds": [
+        "kaykit.halloween.arch-gate"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-04-cabin-door",
+      "roleId": "pull",
+      "status": "unresolved",
+      "query": "distinct copper handle and interaction target",
+      "ids": [
+        "kaykit.prototype.target",
+        "kaykit.restaurant.pot-large",
+        "kenney.mini-forest.target"
+      ],
+      "roleIds": [
+        "kaykit.prototype.target",
+        "kaykit.restaurant.pot-large",
+        "kenney.mini-forest.target"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-04-cabin-door",
+      "roleId": "opening",
+      "status": "runtime-or-capability-gap",
+      "query": "collision-aware traversable opening",
+      "ids": [
+        "kenney.fantasy-town.planks-opening",
+        "kenney.space.template-floor-layer-hole",
+        "kenney.survival.floor-hole",
+        "kenney.building.roof-flat-square",
+        "kenney.building.wall-doorway-round"
+      ],
+      "roleIds": [
+        "kenney.fantasy-town.planks-opening",
+        "kenney.space.template-floor-layer-hole",
+        "kenney.survival.floor-hole",
+        "kenney.building.roof-flat-square",
+        "kenney.building.wall-doorway-round"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-05-scout-beetle",
+      "roleId": "shell",
+      "status": "original-only",
+      "query": "separable paired shell plates",
+      "ids": [
+        "kaykit.restaurant.plate",
+        "kaykit.dungeon.food-plate",
+        "kenney.moonbase.hangar-round-a",
+        "quaternius.scifi.platform-rails-2",
+        "quaternius.scifi.platform-rails-4"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.plate",
+        "kaykit.dungeon.food-plate",
+        "kenney.moonbase.hangar-round-a",
+        "quaternius.scifi.platform-rails-2",
+        "quaternius.scifi.platform-rails-4"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-05-scout-beetle",
+      "roleId": "legs",
+      "status": "original-only",
+      "query": "six articulated leg chains with feet",
+      "ids": [
+        "kaykit.halloween.lantern-hanging"
+      ],
+      "roleIds": [
+        "kaykit.halloween.lantern-hanging"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-05-scout-beetle",
+      "roleId": "antennae",
+      "status": "original-only",
+      "query": "two antennae with clear silhouette",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-05-scout-beetle",
+      "roleId": "sensor",
+      "status": "original-only",
+      "query": "distinct copper sensor assembly",
+      "ids": [
+        "kaykit.restaurant.pot-large",
+        "kenney.car.debris-drivetrain-axle",
+        "kenney.car.debris-drivetrain",
+        "kenney.conveyor.robot-arm-a",
+        "kenney.conveyor.robot-arm-b"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.pot-large",
+        "kenney.car.debris-drivetrain-axle",
+        "kenney.car.debris-drivetrain",
+        "kenney.conveyor.robot-arm-a",
+        "kenney.conveyor.robot-arm-b"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-05-scout-beetle",
+      "roleId": "platform",
+      "status": "accepted",
+      "query": "short walkable staging surface and motion control",
+      "ids": [
+        "quaternius.scifi.platform-simple",
+        "kenney.nature.platform-grass",
+        "kenney.pirate.platform",
+        "kenney.building.floor-corner-diagonal",
+        "kenney.building.floor-corner-round"
+      ],
+      "roleIds": [
+        "kenney.nature.platform-grass",
+        "kaykit.dungeon.stone-floor",
+        "kaykit.dungeon.small-stone-floor",
+        "kenney.pirate.platform",
+        "quaternius.scifi.platform-simple"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "hero-06-camera",
+      "roleId": "body",
+      "status": "original-only",
+      "query": "leather camera housing with back detail",
+      "ids": [
+        "kenney.office.low-detail-building-b",
+        "kenney.suburban.house-type-01",
+        "kenney.suburban.house-type-02",
+        "kenney.suburban.house-type-04",
+        "kenney.suburban.house-type-05"
+      ],
+      "roleIds": [
+        "kenney.office.low-detail-building-b",
+        "kenney.car.debris-plate-a",
+        "kenney.car.debris-plate-b",
+        "kenney.car.debris-plate-small-a",
+        "kenney.car.debris-plate-small-b"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-06-camera",
+      "roleId": "front",
+      "status": "original-only",
+      "query": "articulated lens board and braces",
+      "ids": [
+        "kenney.food.cutting-board",
+        "kenney.platformer.platform-fortified",
+        "kenney.food.cutting-board-round",
+        "kenney.building.barricade-doorway-c",
+        "polyhaven.realistic.sungka-board"
+      ],
+      "roleIds": [
+        "kenney.food.cutting-board",
+        "kenney.platformer.platform-fortified",
+        "kenney.food.cutting-board-round",
+        "kenney.building.barricade-doorway-c",
+        "polyhaven.realistic.sungka-board"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-06-camera",
+      "roleId": "bellows",
+      "status": "original-only",
+      "query": "pleated expanding connector",
+      "ids": [
+        "kaykit.space-base.tunnel",
+        "kenney.fantasy-town.wall-corner-detail",
+        "kenney.railroad.train-connector"
+      ],
+      "roleIds": [
+        "kaykit.space-base.tunnel",
+        "kenney.fantasy-town.wall-corner-detail",
+        "kenney.railroad.train-connector"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-06-camera",
+      "roleId": "lens",
+      "status": "original-only",
+      "query": "layered round lens with visible rim",
+      "ids": [
+        "kenney.building.wall-doorway-round",
+        "kenney.building.wall-doorway-wide-round",
+        "kaykit.dungeon.arched-window",
+        "kenney.nature.bridge-stone-round",
+        "kenney.castle.door"
+      ],
+      "roleIds": [
+        "kenney.building.wall-doorway-round",
+        "kenney.building.wall-doorway-wide-round",
+        "kaykit.dungeon.arched-window",
+        "kenney.nature.bridge-stone-round",
+        "kenney.castle.door"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-06-camera",
+      "roleId": "rail",
+      "status": "original-only",
+      "query": "focusing rail and extension control",
+      "ids": [
+        "kenney.castle.metal-gate",
+        "kenney.suburban.house-type-13",
+        "kenney.mini-market.fence",
+        "kenney.pirate.structure-fence",
+        "kenney.moonbase.rail-end"
+      ],
+      "roleIds": [
+        "kenney.castle.metal-gate",
+        "kenney.suburban.house-type-13",
+        "kenney.mini-market.fence",
+        "kenney.pirate.structure-fence",
+        "kenney.moonbase.rail-end"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-07-enamel-kettle",
+      "roleId": "shell",
+      "status": "unresolved",
+      "query": "red enamel kettle body with hollow interior",
+      "ids": [
+        "kenney.furniture.doorway",
+        "kenney.furniture.doorway-open",
+        "kaykit.dungeon.wall-shelves",
+        "kenney.furniture.bear",
+        "kenney.furniture.desk"
+      ],
+      "roleIds": [
+        "kenney.moonbase.hangar-round-a",
+        "kenney.furniture.doorway",
+        "kenney.furniture.doorway-open",
+        "kaykit.dungeon.wall-shelves",
+        "kenney.furniture.bear"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-07-enamel-kettle",
+      "roleId": "spout",
+      "status": "unresolved",
+      "query": "connected curved spout and lip",
+      "ids": [
+        "kenney.industrial.building-g"
+      ],
+      "roleIds": [
+        "kenney.industrial.building-g"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-07-enamel-kettle",
+      "roleId": "grip",
+      "status": "unresolved",
+      "query": "black insulating grip and saddles",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-07-enamel-kettle",
+      "roleId": "lid",
+      "status": "component-only",
+      "query": "separately hinged lid",
+      "ids": [
+        "polyhaven.realistic.wicker-basket-02",
+        "kaykit.restaurant.jar-a-large",
+        "kaykit.restaurant.lid-a",
+        "polyhaven.realistic.water-manhole-cover"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.wicker-basket-02",
+        "kaykit.restaurant.jar-a-large",
+        "kaykit.restaurant.lid-a",
+        "polyhaven.realistic.water-manhole-cover"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-07-enamel-kettle",
+      "roleId": "rim",
+      "status": "unresolved",
+      "query": "silver top and spout detail",
+      "ids": [
+        "kenney.office.low-detail-building-b"
+      ],
+      "roleIds": [
+        "kenney.office.low-detail-building-b"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-08-potted-fern",
+      "roleId": "fronds",
+      "status": "component-only",
+      "query": "layered curved fronds with visibly split leaflets",
+      "ids": [
+        "kenney.suburban.house-type-09",
+        "kenney.city-roads.road-split",
+        "kenney.city-roads.road-split-barrier",
+        "kenney.nature.log-large"
+      ],
+      "roleIds": [
+        "kenney.suburban.house-type-09",
+        "kenney.city-roads.road-split",
+        "kenney.city-roads.road-split-barrier",
+        "kenney.nature.log-large"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-08-potted-fern",
+      "roleId": "stems",
+      "status": "unresolved",
+      "query": "recognizable stems emerging from soil",
+      "ids": [
+        "kenney.mini-forest.patch-dirt",
+        "assetquest.mushroom.fly-agaric-basic"
+      ],
+      "roleIds": [
+        "kenney.mini-forest.patch-dirt",
+        "assetquest.mushroom.fly-agaric-basic"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-08-potted-fern",
+      "roleId": "pot",
+      "status": "accepted",
+      "query": "worn terracotta pot with visible lip",
+      "ids": [
+        "polyhaven.realistic.planter-pot-clay",
+        "kenney.food.pot",
+        "kaykit.restaurant.pot-a-stew",
+        "kenney.furniture.plant-small2",
+        "kaykit.restaurant.pot-large"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.planter-pot-clay",
+        "kenney.food.pot",
+        "kaykit.restaurant.pot-a-stew",
+        "kenney.furniture.plant-small2",
+        "kaykit.restaurant.pot-large"
+      ],
+      "passed": true,
+      "rolePassed": true
+    },
+    {
+      "caseId": "hero-08-potted-fern",
+      "roleId": "soil",
+      "status": "unresolved",
+      "query": "damp soil surface inside pot",
+      "ids": [
+        "kenney.mini-forest.patch-dirt",
+        "kenney.food.pot",
+        "polyhaven.realistic.planter-pot-clay",
+        "kaykit.restaurant.pot-a-stew",
+        "kenney.furniture.plant-small2"
+      ],
+      "roleIds": [
+        "kenney.mini-forest.patch-dirt",
+        "kenney.food.pot",
+        "polyhaven.realistic.planter-pot-clay",
+        "kaykit.restaurant.pot-a-stew",
+        "kenney.furniture.plant-small2"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-08-potted-fern",
+      "roleId": "saucer",
+      "status": "component-only",
+      "query": "ceramic base and supported ground contact",
+      "ids": [
+        "kenney.food.tagine-base",
+        "kenney.building.stairs-sides-short",
+        "kenney.building.stairs-sides",
+        "polyhaven.realistic.jug-01",
+        "polyhaven.realistic.antique-ceramic-vase-01"
+      ],
+      "roleIds": [
+        "kenney.food.saucer",
+        "kenney.building.stairs-sides-short",
+        "kenney.food.tagine-base",
+        "kenney.building.stairs-sides",
+        "polyhaven.realistic.jug-01"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-09-survey-drone",
+      "roleId": "body",
+      "status": "original-only",
+      "query": "compact chassis with separate stand",
+      "ids": [
+        "kaykit.restaurant.menu",
+        "kenney.winter.festivus-pole",
+        "kaykit.restaurant.dishrack-plates",
+        "kaykit.furniture.side-table",
+        "kenney.building.border-high-corner-small"
+      ],
+      "roleIds": [
+        "kaykit.restaurant.menu",
+        "kenney.winter.festivus-pole",
+        "kenney.car.debris-plate-a",
+        "kenney.car.debris-plate-b",
+        "kenney.car.debris-plate-small-a"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-09-survey-drone",
+      "roleId": "arms",
+      "status": "original-only",
+      "query": "four hinged folding arms",
+      "ids": [
+        "kenney.conveyor.robot-arm-a",
+        "kenney.conveyor.robot-arm-b",
+        "kenney.moonbase.desk-chair-arms",
+        "kenney.factory.robot-arm-a",
+        "polyhaven.realistic.folding-wooden-stool"
+      ],
+      "roleIds": [
+        "kenney.conveyor.robot-arm-a",
+        "kenney.conveyor.robot-arm-b",
+        "kenney.moonbase.desk-chair-arms",
+        "kenney.factory.robot-arm-a",
+        "polyhaven.realistic.folding-wooden-stool"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-09-survey-drone",
+      "roleId": "rotors",
+      "status": "original-only",
+      "query": "four aligned rotary elements",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-09-survey-drone",
+      "roleId": "gimbal",
+      "status": "original-only",
+      "query": "two-axis underslung camera mount",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-09-survey-drone",
+      "roleId": "controls",
+      "status": "runtime-or-capability-gap",
+      "query": "distinct fold, spin and pan interactions",
+      "ids": [
+        "kenney.food.frying-pan",
+        "polyhaven.realistic.brass-pan-01",
+        "kaykit.restaurant.pan-a",
+        "polyhaven.realistic.dustpan",
+        "kaykit.restaurant.lid-a"
+      ],
+      "roleIds": [
+        "kenney.food.frying-pan",
+        "polyhaven.realistic.brass-pan-01",
+        "kaykit.restaurant.pan-a",
+        "polyhaven.realistic.dustpan",
+        "kaykit.restaurant.lid-a"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-10-wooden-fox",
+      "roleId": "fox",
+      "status": "original-only",
+      "query": "segmented wooden fox body and head",
+      "ids": [
+        "gobkit.animal006.fox",
+        "kenney.nature.statue-head",
+        "kenney.cube-pets.animal-fox",
+        "kenney.furniture.bear",
+        "kenney.factory.robot-arm-a"
+      ],
+      "roleIds": [
+        "gobkit.animal006.fox",
+        "kenney.nature.statue-head",
+        "kenney.cube-pets.animal-fox",
+        "kenney.furniture.bear",
+        "kenney.factory.robot-arm-a"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-10-wooden-fox",
+      "roleId": "tail",
+      "status": "original-only",
+      "query": "attached rotating tail section",
+      "ids": [
+        "kenney.suburban.house-type-04",
+        "kenney.building.gutter-vertical-wall",
+        "kenney.suburban.house-type-05",
+        "kenney.suburban.house-type-08",
+        "kenney.suburban.house-type-14"
+      ],
+      "roleIds": [
+        "kenney.suburban.house-type-04",
+        "kenney.building.gutter-vertical-wall",
+        "kenney.suburban.house-type-05",
+        "kenney.suburban.house-type-08",
+        "kenney.suburban.house-type-14"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-10-wooden-fox",
+      "roleId": "linkage",
+      "status": "original-only",
+      "query": "exposed rods between crank and moving parts",
+      "ids": [
+        "kenney.nature.tree-pine-tall-b"
+      ],
+      "roleIds": [
+        "kenney.nature.tree-pine-tall-b"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-10-wooden-fox",
+      "roleId": "crank",
+      "status": "original-only",
+      "query": "separate side crank with handle",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-10-wooden-fox",
+      "roleId": "base",
+      "status": "component-only",
+      "query": "stable wooden base with metal fasteners",
+      "ids": [
+        "kaykit.dungeon.metal-key",
+        "kaykit.dungeon.wood-stairs",
+        "kaykit.dungeon.wood-crate",
+        "kaykit.dungeon.wood-chair",
+        "kaykit.hexagon.ladder"
+      ],
+      "roleIds": [
+        "kaykit.dungeon.metal-key",
+        "kaykit.dungeon.wood-stairs",
+        "kaykit.dungeon.wood-crate",
+        "kaykit.dungeon.wood-chair",
+        "kaykit.hexagon.ladder"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-11-reference-vase",
+      "roleId": "body",
+      "status": "original-only",
+      "query": "original ribbed vessel with readable form",
+      "ids": [
+        "kenney.food.meat-ribs",
+        "kenney.moonbase.bones",
+        "kenney.building.plating-detailed-wide",
+        "kenney.building.plating-detailed",
+        "kenney.watercraft.boat-tug-b"
+      ],
+      "roleIds": [
+        "kenney.food.meat-ribs",
+        "kenney.moonbase.bones",
+        "kenney.building.plating-detailed-wide",
+        "kenney.building.plating-detailed",
+        "kenney.car.debris-plate-a"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-11-reference-vase",
+      "roleId": "neck",
+      "status": "original-only",
+      "query": "visibly bent neck shape",
+      "ids": [
+        "kenney.nature.tree-palm-bend",
+        "kenney.pirate.palm-bend"
+      ],
+      "roleIds": [
+        "kenney.nature.tree-palm-bend",
+        "kenney.pirate.palm-bend"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-11-reference-vase",
+      "roleId": "mouth",
+      "status": "original-only",
+      "query": "open lip and believable wall thickness",
+      "ids": [
+        "kaykit.prototype.wall",
+        "kenney.furniture.wall",
+        "kaykit.restaurant.wall",
+        "kaykit.hexagon.stone-fence",
+        "kaykit.dungeon.arched-window"
+      ],
+      "roleIds": [
+        "kaykit.prototype.wall",
+        "kenney.furniture.wall",
+        "kaykit.restaurant.wall",
+        "kaykit.hexagon.stone-fence",
+        "kaykit.dungeon.arched-window"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-11-reference-vase",
+      "roleId": "finish",
+      "status": "original-only",
+      "query": "asymmetric original indigo glaze",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-11-reference-vase",
+      "roleId": "turntable",
+      "status": "runtime-or-capability-gap",
+      "query": "isolating presentation with complete orbit",
+      "ids": [],
+      "roleIds": [],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-12-projection-clock",
+      "roleId": "case",
+      "status": "unresolved",
+      "query": "brushed brass housing with rear and side detail",
+      "ids": [
+        "kenney.suburban.house-type-03",
+        "kenney.office.low-detail-building-b",
+        "polyhaven.realistic.brass-pan-01",
+        "kenney.suburban.house-type-10",
+        "kenney.suburban.house-type-13"
+      ],
+      "roleIds": [
+        "kenney.mini-market.freezer",
+        "kenney.office.low-detail-building-b",
+        "kenney.mini-market.freezers-standing",
+        "kenney.suburban.house-type-03",
+        "polyhaven.realistic.brass-pan-01"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-12-projection-clock",
+      "roleId": "hands",
+      "status": "unresolved",
+      "query": "readable clock hands with silver hour hand",
+      "ids": [
+        "polyhaven.realistic.vintage-hand-drill",
+        "polyhaven.realistic.hand-plane-no4",
+        "polyhaven.realistic.hand-truck",
+        "kaykit.halloween.lantern-standing",
+        "kenney.mini-market.hand-truck"
+      ],
+      "roleIds": [
+        "polyhaven.realistic.vintage-hand-drill",
+        "polyhaven.realistic.hand-plane-no4",
+        "polyhaven.realistic.hand-truck",
+        "kaykit.halloween.lantern-standing",
+        "kenney.mini-market.hand-truck"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-12-projection-clock",
+      "roleId": "star-plate",
+      "status": "unresolved",
+      "query": "separately rotating star disk with engraved positions",
+      "ids": [
+        "kenney.platformer.star"
+      ],
+      "roleIds": [
+        "kenney.platformer.star",
+        "kaykit.restaurant.plate",
+        "kaykit.dungeon.food-plate",
+        "kenney.food.dinner-plate",
+        "kaykit.restaurant.dishrack-plates"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-12-projection-clock",
+      "roleId": "lamp",
+      "status": "component-only",
+      "query": "separate pointer lamp and visible light",
+      "ids": [
+        "kaykit.space-base.outpost-lights",
+        "kaykit.city-builder.streetlight",
+        "kenney.city-roads.light-curved-cross",
+        "kaykit.halloween.post-lantern",
+        "kenney.city-roads.construction-light"
+      ],
+      "roleIds": [
+        "kaykit.space-base.outpost-lights",
+        "kaykit.city-builder.streetlight",
+        "kenney.city-roads.light-curved-cross",
+        "kaykit.halloween.post-lantern",
+        "kenney.city-roads.construction-light"
+      ],
+      "passed": null,
+      "rolePassed": null
+    },
+    {
+      "caseId": "hero-12-projection-clock",
+      "roleId": "controls",
+      "status": "runtime-or-capability-gap",
+      "query": "distinct inputs for lamp toggle and star stepping",
+      "ids": [
+        "kaykit.space-base.outpost-lights",
+        "kenney.platformer.star",
+        "kaykit.city-builder.streetlight",
+        "kenney.nature.rock-large-e",
+        "kaykit.halloween.lantern-standing"
+      ],
+      "roleIds": [
+        "kaykit.space-base.outpost-lights",
+        "kenney.platformer.star",
+        "kaykit.city-builder.streetlight",
+        "kenney.nature.rock-large-e",
+        "kaykit.halloween.lantern-standing"
+      ],
+      "passed": null,
+      "rolePassed": null
+    }
+  ]
+}

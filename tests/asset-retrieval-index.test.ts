@@ -449,4 +449,116 @@ describe("asset retrieval index", () => {
     const treasureTop = index.search("treasure", 3).map(({ id }) => id);
     expect(treasureTop).toEqual(["fixture.item.chest"]);
   });
+
+  it("disambiguates garden beds, fish schools, and marine piers by query context", () => {
+    const candidates: Candidate[] = [
+      {
+        id: "fixture.furniture.double-bed",
+        label: "Double bed",
+        keywords: ["bed", "bedroom", "furniture"],
+        summary: "A wooden sleeping bed.",
+        useFor: [],
+      },
+      {
+        id: "fixture.garden.planter-box",
+        label: "Garden planter box",
+        keywords: ["planter box", "garden"],
+        summary: "A raised garden planter.",
+        useFor: [],
+      },
+      {
+        id: "fixture.garden.sprinkler",
+        label: "Garden sprinkler",
+        keywords: ["garden sprinkler", "irrigation"],
+        summary: "Watering sprinkler.",
+        useFor: [],
+      },
+      {
+        id: "fixture.classroom.schooldesk",
+        label: "School desk",
+        keywords: ["school", "desk", "classroom"],
+        summary: "A wooden classroom desk.",
+        useFor: [],
+      },
+      {
+        id: "fixture.ocean.bluetang",
+        label: "Blue tang",
+        keywords: ["tang", "fish", "animated creature"],
+        summary: "A reef fish.",
+        useFor: [],
+      },
+      {
+        id: "fixture.road.bridge-pier",
+        label: "Bridge pier",
+        keywords: ["bridge pier", "bridge pillar"],
+        summary: "An overpass concrete pier.",
+        useFor: [],
+      },
+      {
+        id: "fixture.harbor.dock-platform",
+        label: "Wooden dock platform",
+        keywords: ["dock", "harbor"],
+        summary: "A wooden boat dock.",
+        useFor: [],
+      },
+    ];
+    const index = createAssetRetrievalIndex(candidates);
+
+    expect(
+      index.search("two beds with visible water activity", 2)[0]?.id,
+    ).toBe("fixture.garden.sprinkler");
+    expect(index.search("bedroom double bed", 2)[0]?.id).toBe(
+      "fixture.furniture.double-bed",
+    );
+    expect(index.search("visibly moving coordinated school", 2)[0]?.id).toBe(
+      "fixture.ocean.bluetang",
+    );
+    expect(index.search("classroom school desk", 2)[0]?.id).toBe(
+      "fixture.classroom.schooldesk",
+    );
+    expect(
+      index.search("pier start and finish docking landmark", 2)[0]?.id,
+    ).toBe("fixture.harbor.dock-platform");
+  });
+
+  it("downweights subordinate unlock clauses and deduplicates repeated query tokens", () => {
+    const candidates: Candidate[] = [
+      {
+        id: "fixture.station.gate-frame",
+        label: "Hexagonal gate frame",
+        keywords: ["gate frame", "portal"],
+        summary: "Open ring exit gate.",
+        useFor: [],
+      },
+      {
+        id: "fixture.loot.crystal",
+        label: "Crystal",
+        keywords: ["crystal", "gem"],
+        summary: "Collectible crystal.",
+        useFor: [],
+      },
+      {
+        id: "fixture.factory.beacon",
+        label: "Orange factory beacon",
+        keywords: ["beacon", "factory"],
+        summary: "Warning beacon.",
+        useFor: [],
+      },
+      {
+        id: "fixture.city.traffic-light",
+        label: "Traffic signal",
+        keywords: ["signal", "light"],
+        summary: "Road signal.",
+        useFor: [],
+      },
+    ];
+    const index = createAssetRetrievalIndex(candidates);
+
+    expect(
+      index.search("ring exit locked until five crystals", 2)[0]?.id,
+    ).toBe("fixture.station.gate-frame");
+    expect(index.search("beacon external beacon", 2)[0]?.id).toBe(
+      "fixture.factory.beacon",
+    );
+  });
 });
