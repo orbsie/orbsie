@@ -36,6 +36,8 @@ const WIN_SECONDS = 1.2;
 const PICKUP_GLINT_SECONDS = 0.45;
 const WIN_GLINT_SECONDS = 0.8;
 const LABEL_SIZE = 0.5;
+/** Frames at the start of Play in which idle cue objects are drawn. */
+const PRIME_FRAMES = 2;
 /**
  * Bursts are sized for a camera that draws a scene unit at least this many
  * CSS pixels tall. Farther cameras (phones) scale them up, to at most
@@ -221,7 +223,8 @@ function createSprites(map: THREE.Texture, count: number, additive: boolean) {
 function nextSprite(sprites: Sprite[]) {
   let oldest = sprites[0];
   for (const candidate of sprites) {
-    if (!candidate.sprite.visible) return candidate;
+    if (!candidate.sprite.visible || candidate.age >= candidate.life)
+      return candidate;
     if (candidate.age / candidate.life > oldest.age / oldest.life)
       oldest = candidate;
   }
@@ -234,7 +237,10 @@ export class GameplayCuePool {
   private readonly confetti: Particles;
   private readonly labels: Sprite[];
   private readonly glints: Sprite[];
+  private readonly textures: THREE.Texture[];
   private readonly disposables: { dispose(): void }[];
+  /** Frames left in which every idle cue object is drawn, invisibly. */
+  private primeFrames = 0;
   private readonly random = createRandom(0x5eed);
   private readonly matrix = new THREE.Matrix4();
   private readonly quaternion = new THREE.Quaternion();
@@ -274,6 +280,7 @@ export class GameplayCuePool {
     );
     this.labels = createSprites(label, LABELS, false);
     this.glints = createSprites(glint, GLINTS, true);
+    this.textures = [label, glint];
     this.root.add(this.sparkles.mesh, this.confetti.mesh);
     for (const { sprite } of [...this.labels, ...this.glints])
       this.root.add(sprite);
@@ -289,7 +296,13 @@ export class GameplayCuePool {
     ];
   }
 
-  /** Compile every cue program now, so the first pickup never links one. */
+  /**
+   * Prepare every cue as Play starts, so the first pickup and the win cost
+   * no more than any later one: compile the programs and upload the
+   * textures now, then draw every cue object invisibly (empty instances,
+   * transparent sprites) for the first frames, which links anything the
+   * real render pass needs and uploads the instance buffers.
+   */
   warm(
     renderer: THREE.WebGLRenderer,
     camera: THREE.Camera,
@@ -299,21 +312,45 @@ export class GameplayCuePool {
     for (const child of this.root.children) child.visible = true;
     try {
       renderer.compile(this.root, camera, scene);
+      for (const texture of this.textures) renderer.initTexture(texture);
     } catch {
-      // A program that fails here links on first use instead.
+      // Anything that fails here is prepared on first use instead.
     } finally {
       this.root.children.forEach((child, index) => {
         child.visible = shown[index];
       });
     }
+    this.primeFrames = PRIME_FRAMES;
+    this.showIdle();
+  }
+
+  /** Once per frame, after the cues have advanced. */
+  prime() {
+    if (this.primeFrames <= 0) return;
+    this.primeFrames -= 1;
+    this.showIdle();
+  }
+
+  /** Idle cue objects are drawn, invisibly, only while priming. */
+  private showIdle() {
+    const priming = this.primeFrames > 0;
+    for (const particles of [this.sparkles, this.confetti])
+      if (particles.active === 0) particles.mesh.visible = priming;
+    for (const sprite of [...this.labels, ...this.glints])
+      if (sprite.age >= sprite.life) {
+        sprite.sprite.visible = priming;
+        if (priming) sprite.material.opacity = 0;
+      }
   }
 
   get busy(): boolean {
+    const live = ({ sprite, age, life }: Sprite) =>
+      sprite.visible && age < life;
     return (
       this.sparkles.active > 0 ||
       this.confetti.active > 0 ||
-      this.labels.some(({ sprite }) => sprite.visible) ||
-      this.glints.some(({ sprite }) => sprite.visible)
+      this.labels.some(live) ||
+      this.glints.some(live)
     );
   }
 
@@ -417,7 +454,7 @@ export class GameplayCuePool {
     this.advance(this.sparkles, dt, false);
     this.advance(this.confetti, dt, true);
     for (const label of this.labels) {
-      if (!label.sprite.visible) continue;
+      if (!label.sprite.visible || label.age >= label.life) continue;
       label.age += dt;
       const t = label.age / label.life;
       if (t >= 1) {
@@ -432,7 +469,7 @@ export class GameplayCuePool {
       label.material.opacity = t < 0.6 ? 1 : 1 - (t - 0.6) / 0.4;
     }
     for (const glint of this.glints) {
-      if (!glint.sprite.visible) continue;
+      if (!glint.sprite.visible || glint.age >= glint.life) continue;
       glint.age += dt;
       if (glint.age >= glint.life) glint.sprite.visible = false;
     }
@@ -724,7 +761,7 @@ export function GameplayCues3D({
     if (playing) pool.warm(gl, camera, scene);
   }, [camera, gl, playing, pool, scene]);
 
-  useFrame(({ clock }, delta) => {
+  const advanceCues = (clock: THREE.Clock, delta: number) => {
     const state = useOrb.getState();
     const project = renderedProject(state);
     const generation = session.resetGeneration;
@@ -803,6 +840,10 @@ export function GameplayCues3D({
     }
     round.won = state.won;
     if (pool.busy) pool.update(delta);
+  };
+  useFrame(({ clock }, delta) => {
+    advanceCues(clock, delta);
+    pool.prime();
   });
 
   return <primitive object={pool.root} />;
