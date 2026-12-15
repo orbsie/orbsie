@@ -43,50 +43,54 @@ function harness(budgetMs = FORMATION_PREPARATION_BUDGET_MS) {
 }
 
 describe("formation preparation queue", () => {
-  it("runs jobs in the order they were queued, within the frame budget", () => {
+  it("finishes jobs in the order they were queued, one per frame", () => {
     const { queue, spend, frame, drains } = harness();
     const ran: string[] = [];
-    const job = (name: string, ms: number) => () => {
+    const job = (name: string) => () => {
       ran.push(name);
-      spend(ms);
+      spend(1);
     };
-    queue.enqueue(job("a", 2));
-    queue.enqueue(job("b", 3));
-    queue.enqueue(job("c", 2));
-    queue.enqueue(job("d", 1));
+    queue.enqueue(job("a"));
+    queue.enqueue(job("b"));
+    queue.enqueue(job("c"));
     // One drain is requested however many jobs wait.
     expect(drains).toHaveLength(1);
     expect(ran).toEqual([]);
-
+    // A finished job hands its shape to React, whose render the budget does
+    // not see: the next job waits for the next frame.
     frame();
-    // a + b + c = 7 ms passes the 6 ms budget after c; d waits a frame.
-    expect(ran).toEqual(["a", "b", "c"]);
-    expect(queue.pending).toBe(1);
+    expect(ran).toEqual(["a"]);
+    expect(queue.pending).toBe(2);
     expect(drains).toHaveLength(1);
     frame();
-    expect(ran).toEqual(["a", "b", "c", "d"]);
+    expect(ran).toEqual(["a", "b"]);
+    frame();
+    expect(ran).toEqual(["a", "b", "c"]);
     expect(queue.pending).toBe(0);
     expect(drains).toHaveLength(0);
   });
 
   it("runs at least one step per frame however slow it is", () => {
     const { queue, spend, frame } = harness();
-    const ran: number[] = [];
-    for (let index = 0; index < 3; index++)
-      queue.enqueue(() => {
-        ran.push(index);
-        spend(40);
-      });
+    const ran: string[] = [];
+    let left = 3;
+    const step: FormationPreparationStep = () => {
+      ran.push(`step-${3 - left}`);
+      spend(40);
+      left -= 1;
+      if (left > 0) return step;
+    };
+    queue.enqueue(step);
     frame();
-    expect(ran).toEqual([0]);
+    expect(ran).toEqual(["step-0"]);
     frame();
-    expect(ran).toEqual([0, 1]);
+    expect(ran).toEqual(["step-0", "step-1"]);
     frame();
-    expect(ran).toEqual([0, 1, 2]);
+    expect(ran).toEqual(["step-0", "step-1", "step-2"]);
     expect(frame()).toBe(false);
   });
 
-  it("continues a multi-step job before starting the next one", () => {
+  it("runs a job's steps within the budget before starting the next job", () => {
     const { queue, spend, frame } = harness();
     const ran: string[] = [];
     const steps = (name: string, count: number, ms: number) => {
@@ -101,14 +105,16 @@ describe("formation preparation queue", () => {
     };
     queue.enqueue(steps("a", 3, 4));
     queue.enqueue(steps("b", 2, 2));
+    queue.enqueue(steps("c", 3, 1));
     frame();
     // a0 (4 ms) then a1 (8 ms) spends the budget; a2 continues next frame.
     expect(ran).toEqual(["a0", "a1"]);
     frame();
-    // a2 (4 ms) then b0 (6 ms) spends it again.
-    expect(ran).toEqual(["a0", "a1", "a2", "b0"]);
+    expect(ran).toEqual(["a0", "a1", "a2"]);
     frame();
     expect(ran).toEqual(["a0", "a1", "a2", "b0", "b1"]);
+    frame();
+    expect(ran).toEqual(["a0", "a1", "a2", "b0", "b1", "c0", "c1", "c2"]);
     expect(queue.pending).toBe(0);
   });
 

@@ -4,7 +4,7 @@ import { frameKeepAwake } from "./render-budget";
 /**
  * One slice of a formation's preparation. It returns the next slice, if any,
  * which runs after it in the same drain while the budget lasts, or first in
- * the next one.
+ * the next one. A job's last slice usually hands its shape to React.
  */
 export type FormationPreparationStep = () => FormationPreparationStep | void;
 
@@ -31,9 +31,11 @@ type Job = { step: FormationPreparationStep; state: "queued" | "ended" };
  * once. Formations that replace a shape already on screen queue that work
  * here instead of doing it inside the React commit that applied the record.
  * The queue drains in first-in, first-out order after each frame, within a
- * time budget, so every shape still forms, in the order its records arrived,
- * without one long task. The displayed shape keeps forming until its
- * successor is ready, then morphs into it as before.
+ * time budget, and at most one job finishes per drain: the shape it hands to
+ * React commits (and starts its morph) in a render the budget cannot see, so
+ * one per frame keeps that render small. Every shape still forms, in the
+ * order its records arrived, without one long task. The displayed shape
+ * keeps forming until its successor is ready, then morphs into it as before.
  */
 export class FormationPreparationQueue {
   private jobs: Job[] = [];
@@ -61,7 +63,7 @@ export class FormationPreparationQueue {
     return () => this.end(job);
   }
 
-  /** Runs queued steps in order until the budget is spent. */
+  /** Runs queued steps in order until the budget is spent or a job ends. */
   drain(): void {
     this.requested = false;
     const started = this.host.now();
@@ -77,8 +79,11 @@ export class FormationPreparationQueue {
           throw error;
         }
         if (job.state === "queued") {
-          if (typeof next === "function") job.step = next;
-          else this.end(job);
+          if (typeof next !== "function") {
+            this.end(job);
+            break;
+          }
+          job.step = next;
         }
         if (this.host.now() - started >= this.budgetMs) break;
       }
