@@ -926,27 +926,6 @@ html:has(.published-orb) body {
     min-height: 44px;
   }
 }
-/* Below about 360px seven 44px targets do not fit in one row. The camera
-   controls float under the toolbar as their own group, so Edit and Play stay
-   on screen and still never move between modes. */
-@media (max-width: 360px) and (pointer: coarse) {
-  .editor-camera-slot {
-    position: absolute;
-    top: calc(100% + 8px);
-    right: 0;
-    padding: 4px;
-    border: 1px solid #fff;
-    border-radius: 12px;
-    background: #fffff0c9;
-    box-shadow: var(--shadow);
-  }
-  .editor-camera-slot::before {
-    display: none;
-  }
-  .editor-camera-slot:has(> .editor-camera-controls[data-inactive]) {
-    visibility: hidden;
-  }
-}
 .scene-caption {
   position: absolute;
   z-index: 3;
@@ -1962,6 +1941,40 @@ kbd {
       font-size: 9px;
       line-height: 1.05;
       text-align: center;
+    }
+  }
+  /* Below about 360px seven 44px targets do not fit in one row. The camera
+     controls move up into the heading's row as their own group: Edit and Play
+     stay on screen and never move between modes, and the canvas loses no area
+     because framing already treats that row as covered. */
+  @media (max-width: 360px) and (pointer: coarse) {
+    .workspace-heading {
+      right: calc(max(17px, env(safe-area-inset-right)) + 144px);
+    }
+    .back-button {
+      font-size: 0;
+      gap: 0;
+      padding: 6px;
+    }
+    .editor-camera-slot {
+      position: absolute;
+      bottom: calc(100% + 3px);
+      right: -1px;
+      border: 1px solid #fff;
+      border-radius: 12px;
+      background: #fffff0c9;
+      box-shadow: var(--shadow);
+    }
+    .editor-camera-slot::before {
+      display: none;
+    }
+    .editor-camera-slot:has(> .editor-camera-controls[data-inactive]) {
+      visibility: hidden;
+    }
+    /* Keep the compass under the toolbar, where it sits at other widths: past
+       this group's 1px border, the 2px gap, the 54px toolbar and 7px more. */
+    .editor-camera-controls > .editor-camera-compass {
+      top: calc(100% + 64px);
     }
   }
   .chat-panel {

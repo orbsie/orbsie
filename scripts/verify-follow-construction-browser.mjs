@@ -536,20 +536,46 @@ try {
       check(lane, "Edit and Play stay fully on screen", Object.values(summary).every((value) => value.offscreenFrames === 0), Object.fromEntries(Object.entries(summary).map(([key, value]) => [key, value.offscreenFrames])));
       if (touch) {
         const sizes = await page.evaluate(() =>
-          [...document.querySelectorAll(".play-toolbar > button, .editor-camera-controls > button:not(.editor-camera-compass)")].map((button) => {
+          [...document.querySelectorAll(".play-toolbar > button, .editor-camera-controls > button, .workspace-heading .back-button")].map((button) => {
             const box = button.getBoundingClientRect();
             return [button.getAttribute("aria-label") ?? button.textContent.trim(), Math.round(box.width), Math.round(box.height)];
           }),
         );
         check(lane, "touch targets are at least 44 px", sizes.every(([, w, h]) => w >= 44 && h >= 44), sizes);
       }
-      const cameraBox = await page.evaluate(() => {
-        const controls = document.querySelector(".editor-camera-controls");
-        if (!controls) return null;
-        const box = controls.getBoundingClientRect();
-        return [box.left, box.right, box.top, box.bottom];
+      const layout = await page.evaluate(() => {
+        const rect = (element) => {
+          if (!element) return null;
+          const box = element.getBoundingClientRect();
+          return { left: box.left, right: box.right, top: box.top, bottom: box.bottom };
+        };
+        const heading = document.querySelector(".workspace-heading");
+        return {
+          camera: rect(document.querySelector(".editor-camera-controls")),
+          // The compass is laid out while hidden, so its resting box is known.
+          compass: rect(document.querySelector(".editor-camera-compass")),
+          toolbar: rect(document.querySelector(".play-toolbar")),
+          heading: [...(heading?.children ?? [])].map(rect),
+          title: heading?.querySelector("h2")?.textContent ?? "",
+        };
       });
-      check(lane, "camera controls are on screen in edit mode", Boolean(cameraBox) && cameraBox[0] >= 0 && cameraBox[1] <= width, cameraBox);
+      const overlaps = (a, b) =>
+        a.left < b.right && b.left < a.right && a.top < b.bottom && b.top < a.bottom;
+      const inside = (a, b) =>
+        a.left >= b.left && a.right <= b.right && a.top >= b.top && a.bottom <= b.bottom;
+      const { camera, compass, toolbar } = layout;
+      check(lane, "camera controls are on screen in edit mode", Boolean(camera) && camera.left >= 0 && camera.right <= width, camera);
+      check(
+        lane,
+        "camera controls, compass, heading and toolbar do not overlap",
+        Boolean(camera && compass && toolbar) &&
+          compass.top >= toolbar.bottom &&
+          compass.left >= 0 &&
+          compass.right <= width &&
+          (inside(camera, toolbar) || !overlaps(camera, toolbar)) &&
+          layout.heading.every((box) => box && !overlaps(box, camera) && !overlaps(box, toolbar)),
+        layout,
+      );
       await page.screenshot({ path: join(outputDirectory, `${lane}.png`) });
       check(lane, "no page errors or external requests", !run.pageErrors.length && !run.external.length, { pageErrors: run.pageErrors, external: run.external });
       report.lanes[lane].summary = summary;
