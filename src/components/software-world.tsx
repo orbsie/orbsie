@@ -3079,7 +3079,7 @@ export default function SoftwareWorld({
       previousPhase.current === "landing" &&
       !projectChanged;
     const transition = parcelTransitionController.snapshot;
-    const sameProject = landingOrbMotion.setProject(project.id);
+    const sameProject = landingOrbMotion.setProject(project.id, phase);
     const carryingLanding = phase === "landing" && transition.target === 0;
     if (
       firstMount &&

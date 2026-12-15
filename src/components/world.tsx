@@ -233,9 +233,8 @@ import {
   patchBlend,
   parcelTransitionController,
   smoothTransition,
-  type ParcelFrame,
 } from "@/lib/parcel-transition";
-import { landingOrbGeometry } from "@/lib/landing-orb-geometry";
+import { landingPlanetGeometry } from "@/lib/landing-orb-resource-cache";
 import {
   createOrbCloudTexture,
   createOrbEnvironmentTexture,
@@ -535,15 +534,20 @@ function LandingSceneLights({
   );
 }
 
+// The visible globe is the theme art turned by the landing roll about the
+// view axis, for every parcel frame: group·mesh = R(Z, roll)·art. Building it
+// in the art's own orientation keeps the meshes independent of the project,
+// so a submit never rebuilds or re-poses them.
+const PLANET_ROLL_AXIS = new THREE.Vector3(0, 0, 1);
+const PLANET_ART_FRAME = new THREE.Quaternion();
+
 function Planet({
   progress,
-  frame,
   spin,
   theme,
   tier,
 }: {
   progress: React.RefObject<number>;
-  frame: ParcelFrame;
   spin: React.RefObject<number>;
   theme: LandingOrbTheme;
   tier: LandingOrbTier;
@@ -615,25 +619,6 @@ function Planet({
     [art?.clouds, lightingReady, theme],
   );
   useEffect(() => () => cloudTexture?.dispose(), [cloudTexture]);
-  const alignment = useMemo(
-    () =>
-      new THREE.Quaternion().setFromUnitVectors(
-        new THREE.Vector3(...frame.normal),
-        new THREE.Vector3(0, 0, 1),
-      ),
-    [frame],
-  );
-  const spinAxis = useMemo(() => new THREE.Vector3(...frame.normal), [frame]);
-  const portrait = useMemo(
-    () =>
-      alignment
-        .clone()
-        .multiply(
-          new THREE.Quaternion().setFromAxisAngle(spinAxis, frame.spinPhase),
-        ),
-    [alignment, frame.spinPhase, spinAxis],
-  );
-  const inversePortrait = useMemo(() => portrait.clone().invert(), [portrait]);
   const accent = useMemo(() => {
     if (theme.id === "fern-archipelago")
       return createOrbSurfaceAccent(
@@ -642,7 +627,7 @@ function Planet({
         0.014,
         "#b7fff6",
         0.44,
-        portrait,
+        PLANET_ART_FRAME,
       );
     if (theme.id === "neon-circuitry")
       return createOrbSurfaceAccent(
@@ -651,16 +636,16 @@ function Planet({
         0.012,
         "#7fffe7",
         0.27,
-        portrait,
+        PLANET_ART_FRAME,
       );
-  }, [portrait, theme.id]);
+  }, [theme.id]);
 
-  const spinQuaternion = useMemo(() => new THREE.Quaternion(), []);
   const mapped = Boolean(visualBase);
   const geometry = useMemo(
-    () => landingOrbGeometry(theme, art, mapped, portrait, tier),
-    [art, mapped, portrait, theme, tier],
+    () => landingPlanetGeometry(theme, art, mapped, tier),
+    [art, mapped, theme, tier],
   );
+  // Frees GPU buffers only; the cached mesh uploads again when reused.
   useEffect(() => () => geometry.dispose(), [geometry]);
   useLayoutEffect(() => {
     const canvas = gl.domElement;
@@ -699,7 +684,7 @@ function Planet({
           cloudAxis,
           landingOrbMotion.time * art.clouds.speed,
         );
-        cloudsMesh.current.quaternion.copy(inversePortrait).multiply(cloudSpin);
+        cloudsMesh.current.quaternion.copy(cloudSpin);
         if (cloudsMat.current) {
           cloudsMat.current.opacity =
             art.clouds.opacity * detailOpacity.current;
@@ -710,8 +695,7 @@ function Planet({
     accent?.update(landingOrbMotion.time);
     if (atmosphere.current)
       atmosphere.current.uniforms.visibility.value = opacity * light.atmosphere;
-    spinQuaternion.setFromAxisAngle(spinAxis, frame.spinPhase + spin.current);
-    group.current.quaternion.copy(alignment).multiply(spinQuaternion);
+    group.current.quaternion.setFromAxisAngle(PLANET_ROLL_AXIS, spin.current);
     group.current.scale.setScalar(scale);
     group.current.position.y = offsetY;
     if (rings.current && ringShadow) {
@@ -746,12 +730,7 @@ function Planet({
         />
       </mesh>
       {art?.clouds && cloudTexture && (
-        <mesh
-          ref={cloudsMesh}
-          scale={art.clouds.scale}
-          renderOrder={-2}
-          quaternion={inversePortrait}
-        >
+        <mesh ref={cloudsMesh} scale={art.clouds.scale} renderOrder={-2}>
           <sphereGeometry
             args={
               tier === "compact"
@@ -796,7 +775,6 @@ function Planet({
         <LandingOrbLandmarks
           art={art}
           theme={theme}
-          inverse={inversePortrait}
           opacity={detailOpacity}
           tier={tier}
           envMap={envHandle?.texture}
@@ -804,25 +782,23 @@ function Planet({
         />
       )}
       {theme.hasRings && (
-        <group quaternion={inversePortrait}>
-          <group ref={rings} rotation={[...ORB_RING_ROTATION]}>
-            {ORB_RING_BANDS.map(([inner, outer], index) => (
-              <mesh key={inner}>
-                <ringGeometry
-                  args={[inner, outer, tier === "compact" ? 80 : 128]}
-                />
-                <shaderMaterial
-                  uniforms={ringUniforms[index]}
-                  vertexShader={ORB_RING_VERTEX_SHADER}
-                  fragmentShader={ORB_RING_FRAGMENT_SHADER}
-                  side={THREE.DoubleSide}
-                  transparent
-                  forceSinglePass
-                  depthWrite={false}
-                />
-              </mesh>
-            ))}
-          </group>
+        <group ref={rings} rotation={[...ORB_RING_ROTATION]}>
+          {ORB_RING_BANDS.map(([inner, outer], index) => (
+            <mesh key={inner}>
+              <ringGeometry
+                args={[inner, outer, tier === "compact" ? 80 : 128]}
+              />
+              <shaderMaterial
+                uniforms={ringUniforms[index]}
+                vertexShader={ORB_RING_VERTEX_SHADER}
+                fragmentShader={ORB_RING_FRAGMENT_SHADER}
+                side={THREE.DoubleSide}
+                transparent
+                forceSinglePass
+                depthWrite={false}
+              />
+            </mesh>
+          ))}
         </group>
       )}
     </group>
@@ -3654,7 +3630,7 @@ function Scene({
       previousPhase.current === "landing" &&
       !projectChanged;
     const transition = parcelTransitionController.snapshot;
-    const sameProject = landingOrbMotion.setProject(projectId);
+    const sameProject = landingOrbMotion.setProject(projectId, phase);
     const carryingLanding = phase === "landing" && transition.target === 0;
     if (
       firstMount &&
@@ -4232,7 +4208,6 @@ function Scene({
       {phase !== "editing" && (
         <Planet
           progress={progress}
-          frame={frame}
           spin={spin}
           theme={landingTheme}
           tier={orbTier}
