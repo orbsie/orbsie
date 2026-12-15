@@ -2743,3 +2743,366 @@ describe("authoring run ledger PostgreSQL contention", () => {
     30000,
   );
 });
+
+describe("free authoring run failure settlement in PostgreSQL", () => {
+  async function usage(keys: string[]) {
+    const result = await pool!.query<{ bucket: string; used: number }>(
+      "SELECT bucket,used FROM orbsie_trial_usage WHERE bucket = ANY($1::text[]) ORDER BY bucket",
+      [keys],
+    );
+    return Object.fromEntries(result.rows.map((row) => [row.bucket, row.used]));
+  }
+  async function cleanup(prefix: string, extra: string[] = []) {
+    await pool!.query("DELETE FROM orbsie_authoring_runs WHERE project_id=$1", [
+      `refund-${prefix}`,
+    ]);
+    await pool!.query(
+      "DELETE FROM orbsie_trial_usage WHERE bucket LIKE $1 OR bucket = ANY($2::text[])",
+      [`${prefix}%`, [`global:${prefix}`, ...extra]],
+    );
+  }
+  function freeRun(prefix: string) {
+    const trial = identity(prefix);
+    return {
+      trial,
+      keys: trial.buckets.map(({ key }) => key),
+      run: { ...binding(trial), projectId: `refund-${prefix}` },
+    };
+  }
+
+  run(
+    "refunds a provider failure before output exactly once when failures race a completion",
+    async () => {
+      const prefix = `ledger:${Date.now()}:refund-race`;
+      const { trial, keys, run: freeBinding } = freeRun(prefix);
+      try {
+        const issued = await issueAuthoringRun(freeBinding);
+        const initial = {
+          ...freeBinding,
+          runId: issued.runId,
+          phaseToken: issued.phaseToken,
+          revision: 0,
+          sceneBindingDigest: "c".repeat(64),
+        };
+        const fail = () =>
+          failAuthoringRun({ ...initial, providerFailedBeforeOutput: true });
+        const [first, completion, second] = await Promise.allSettled([
+          fail(),
+          completeInitialAuthoringRun({
+            ...initial,
+            revision: 1,
+            sceneBindingDigest: "d".repeat(64),
+          }),
+          fail(),
+        ]);
+        const failures = [first, second].filter(
+          (result) => result.status === "fulfilled",
+        );
+        expect(failures).toHaveLength(1);
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "failed",
+          remainingReviewSlots: 0,
+        });
+        if (completion.status === "fulfilled") {
+          // The visitor got a scene: only the three review units return.
+          expect(failures[0]).toMatchObject({
+            value: { promptRefunded: false, sharedUnitsReturned: 3 },
+          });
+          expect(await usage(keys)).toEqual({
+            [`${prefix}:visitor`]: 1,
+            [`${prefix}:network`]: 1,
+            [`global:${prefix}`]: 1,
+          });
+        } else {
+          expect(failures[0]).toMatchObject({
+            value: {
+              promptRefunded: true,
+              sharedUnitsReturned: FREE_AUTHORING_GLOBAL_UNITS,
+              trialRemaining: 3,
+            },
+          });
+          expect(await usage(keys)).toEqual({
+            [`${prefix}:visitor`]: 0,
+            [`${prefix}:network`]: 0,
+            [`global:${prefix}`]: 0,
+          });
+        }
+        expect(await trialRemaining(trial, FREE_AUTHORING_GLOBAL_UNITS)).toBe(
+          completion.status === "fulfilled" ? 2 : 3,
+        );
+      } finally {
+        await cleanup(prefix);
+      }
+    },
+    30000,
+  );
+
+  run(
+    "keeps a non-provider failure charged and releases only unspent review units",
+    async () => {
+      const prefix = `ledger:${Date.now()}:refund-release`;
+      const { keys, run: freeBinding } = freeRun(prefix);
+      try {
+        const issued = await issueAuthoringRun(freeBinding);
+        const initial = {
+          ...freeBinding,
+          runId: issued.runId,
+          phaseToken: issued.phaseToken,
+          revision: 0,
+          sceneBindingDigest: "c".repeat(64),
+        };
+        await expect(claimInitialContinuation(initial)).resolves.toEqual({
+          remainingReviewCalls: 2,
+        });
+        await expect(failAuthoringRun(initial)).resolves.toMatchObject({
+          promptRefunded: false,
+          sharedUnitsReturned: 2,
+        });
+        expect(await usage(keys)).toEqual({
+          [`${prefix}:visitor`]: 1,
+          [`${prefix}:network`]: 1,
+          [`global:${prefix}`]: 2,
+        });
+        await expect(
+          failAuthoringRun({ ...initial, providerFailedBeforeOutput: true }),
+        ).rejects.toMatchObject({ code: "token-mismatch" });
+        expect(await usage(keys)).toEqual({
+          [`${prefix}:visitor`]: 1,
+          [`${prefix}:network`]: 1,
+          [`global:${prefix}`]: 2,
+        });
+      } finally {
+        await cleanup(prefix);
+      }
+    },
+    30000,
+  );
+
+  run(
+    "returns a failed review's unused units to the shared bucket of the run's creation day",
+    async () => {
+      const prefix = `ledger:${Date.now()}:refund-claim-day`;
+      const claimDay = "2001-02-03";
+      const { keys, run: freeBinding } = freeRun(prefix);
+      try {
+        await pool!.query(
+          "INSERT INTO orbsie_trial_usage (bucket, used) VALUES ($1, 5)",
+          [`global:${claimDay}`],
+        );
+        const issued = await issueAuthoringRun(freeBinding);
+        const initial = {
+          ...freeBinding,
+          runId: issued.runId,
+          phaseToken: issued.phaseToken,
+        };
+        await completeInitialAuthoringRun({
+          ...initial,
+          revision: 1,
+          sceneBindingDigest: "d".repeat(64),
+        });
+        const review = await admitAuthoringReview({
+          ...freeBinding,
+          runId: issued.runId,
+          reviewPhase: "review",
+          expectedRevision: 1,
+          expectedSceneBindingDigest: "d".repeat(64),
+        });
+        // The review route has no claim identity; the row's creation day
+        // names the shared bucket its claim charged.
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET created_at=$2 WHERE run_id=$1",
+          [issued.runId, `${claimDay}T12:00:00Z`],
+        );
+        const { trialIdentity: _trial, ...withoutClaim } = freeBinding;
+        await expect(
+          failAuthoringRun({
+            ...withoutClaim,
+            runId: issued.runId,
+            phaseToken: review.phaseToken,
+            revision: 1,
+            sceneBindingDigest: "d".repeat(64),
+            providerFailedBeforeOutput: true,
+          }),
+        ).resolves.toMatchObject({
+          promptRefunded: false,
+          sharedUnitsReturned: 2,
+        });
+        expect(await usage([...keys, `global:${claimDay}`])).toEqual({
+          [`${prefix}:visitor`]: 1,
+          [`${prefix}:network`]: 1,
+          [`global:${prefix}`]: FREE_AUTHORING_GLOBAL_UNITS,
+          [`global:${claimDay}`]: 3,
+        });
+      } finally {
+        await cleanup(prefix, [`global:${claimDay}`]);
+      }
+    },
+    30000,
+  );
+
+  run(
+    "returns a finalized run's unspent review units once to its creation day's shared bucket",
+    async () => {
+      const prefix = `ledger:${Date.now()}:refund-finalized`;
+      const claimDay = "2001-02-03";
+      const { run: freeBinding } = freeRun(prefix);
+      try {
+        await pool!.query(
+          "INSERT INTO orbsie_trial_usage (bucket, used) VALUES ($1, 5)",
+          [`global:${claimDay}`],
+        );
+        const issued = await issueAuthoringRun(freeBinding);
+        await completeInitialAuthoringRun({
+          ...freeBinding,
+          runId: issued.runId,
+          phaseToken: issued.phaseToken,
+          revision: 1,
+          sceneBindingDigest: "d".repeat(64),
+        });
+        const review = await admitAuthoringReview({
+          ...freeBinding,
+          runId: issued.runId,
+          reviewPhase: "review",
+          expectedRevision: 1,
+          expectedSceneBindingDigest: "d".repeat(64),
+        });
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET created_at=$2 WHERE run_id=$1",
+          [issued.runId, `${claimDay}T12:00:00Z`],
+        );
+        const completion = {
+          ...freeBinding,
+          runId: issued.runId,
+          phaseToken: review.phaseToken,
+          revision: 1,
+          sceneBindingDigest: "d".repeat(64),
+        };
+        await expect(
+          completeAuthoringReview({
+            ...completion,
+            reviewPhase: "review",
+            accepted: true,
+          }),
+        ).resolves.toMatchObject({ phase: "finalized" });
+        await expect(failAuthoringRun(completion)).resolves.toMatchObject({
+          sharedUnitsReturned: 0,
+        });
+        expect(await usage([`global:${claimDay}`, `global:${prefix}`])).toEqual(
+          {
+            [`global:${claimDay}`]: 3,
+            [`global:${prefix}`]: FREE_AUTHORING_GLOBAL_UNITS,
+          },
+        );
+      } finally {
+        await cleanup(prefix, [`global:${claimDay}`]);
+      }
+    },
+    30000,
+  );
+
+  run(
+    "returns nothing for a run created within ten minutes of UTC midnight",
+    async () => {
+      const prefix = `ledger:${Date.now()}:refund-midnight`;
+      const { run: freeBinding } = freeRun(prefix);
+      const days = ["2001-02-03", "2001-02-04"];
+      try {
+        for (const day of days)
+          await pool!.query(
+            "INSERT INTO orbsie_trial_usage (bucket, used) VALUES ($1, 5)",
+            [`global:${day}`],
+          );
+        const issued = await issueAuthoringRun(freeBinding);
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET created_at=$2 WHERE run_id=$1",
+          [issued.runId, "2001-02-04T00:05:00Z"],
+        );
+        const { trialIdentity: _trial, ...withoutClaim } = freeBinding;
+        await expect(
+          failAuthoringRun({
+            ...withoutClaim,
+            runId: issued.runId,
+            phaseToken: issued.phaseToken,
+            revision: 0,
+            sceneBindingDigest: "c".repeat(64),
+          }),
+        ).resolves.toMatchObject({ sharedUnitsReturned: 0 });
+        expect(await usage(days.map((day) => `global:${day}`))).toEqual({
+          "global:2001-02-03": 5,
+          "global:2001-02-04": 5,
+        });
+      } finally {
+        await cleanup(
+          prefix,
+          days.map((day) => `global:${day}`),
+        );
+      }
+    },
+    30000,
+  );
+
+  run(
+    "releases a stale review's unused units when recovery reclaims it",
+    async () => {
+      const prefix = `ledger:${Date.now()}:refund-stale`;
+      const claimDay = "2001-02-03";
+      const { trial, run: freeBinding } = freeRun(prefix);
+      try {
+        await pool!.query(
+          "INSERT INTO orbsie_trial_usage (bucket, used) VALUES ($1, 5)",
+          [`global:${claimDay}`],
+        );
+        const issued = await issueAuthoringRun(freeBinding);
+        await completeInitialAuthoringRun({
+          ...freeBinding,
+          runId: issued.runId,
+          phaseToken: issued.phaseToken,
+          revision: 1,
+          sceneBindingDigest: "d".repeat(64),
+        });
+        await admitAuthoringReview({
+          ...freeBinding,
+          runId: issued.runId,
+          reviewPhase: "review",
+          expectedRevision: 1,
+          expectedSceneBindingDigest: "d".repeat(64),
+        });
+        await pool!.query(
+          "UPDATE orbsie_authoring_runs SET created_at=$2, updated_at=clock_timestamp()-interval '1 hour' WHERE run_id=$1",
+          [issued.runId, `${claimDay}T12:00:00Z`],
+        );
+        const child = await issueReviewOnlyAuthoringRun({
+          ...freeBinding,
+          trialIdentity: trial,
+          priorRunId: issued.runId,
+          reclaimStaleReview: true,
+          initialRevision: 1,
+          initialSceneDigest: "d".repeat(64),
+        });
+        expect(child.trialRemaining).toBe(1);
+        await expect(readAuthoringRun(issued.runId)).resolves.toMatchObject({
+          phase: "failed",
+          remainingReviewSlots: 0,
+        });
+        expect(
+          await usage([
+            `global:${claimDay}`,
+            `global:${prefix}`,
+            `${prefix}:visitor`,
+          ]),
+        ).toEqual({
+          [`global:${claimDay}`]: 3,
+          [`global:${prefix}`]: FREE_AUTHORING_GLOBAL_UNITS + 1,
+          [`${prefix}:visitor`]: 2,
+        });
+      } finally {
+        await pool!.query(
+          "DELETE FROM orbsie_authoring_runs WHERE recovered_from_run_id IN (SELECT run_id FROM orbsie_authoring_runs WHERE project_id=$1)",
+          [`refund-${prefix}`],
+        );
+        await cleanup(prefix, [`global:${claimDay}`]);
+      }
+    },
+    30000,
+  );
+});

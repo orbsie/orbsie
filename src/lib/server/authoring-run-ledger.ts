@@ -6,7 +6,9 @@ import {
 } from "../authoring-review-response";
 import {
   claimTrialInTransaction,
+  refundTrialUnitsInTransaction,
   type TrialIdentity,
+  trialRemainingFromCounts,
   withDatabaseTransaction,
 } from "./trial";
 import { database } from "./auth";
@@ -93,6 +95,33 @@ export type CompleteInitialAuthoringRunInput = AuthoringRunBinding & {
   signal?: AbortSignal;
 };
 
+export type FailAuthoringRunInput = CompleteInitialAuthoringRunInput & {
+  /**
+   * The TrialIdentity whose claim admitted this free run: the same object
+   * passed to issueAuthoringRun, so its day-stamped bucket keys are exactly
+   * the ones charged. Without it, unused shared units return to the shared
+   * bucket of the day the run was created, and the prompt is never refunded.
+   */
+  trialIdentity?: TrialIdentity;
+  /**
+   * The provider failed before any accepted scene command reached the
+   * visitor. Refunds the prompt only of an initial phase that never
+   * completed, and only with the claim's trialIdentity.
+   */
+  providerFailedBeforeOutput?: boolean;
+};
+
+export type AuthoringRunFailure = {
+  runId: string;
+  phase: "failed";
+  /** This failure returned the free run's prompt to its personal buckets. */
+  promptRefunded: boolean;
+  /** Shared daily units this failure returned. */
+  sharedUnitsReturned: number;
+  /** Free prompts left after a refund, counted like the run's admission. */
+  trialRemaining?: number;
+};
+
 export type AdmitAuthoringReviewInput = AuthoringRunBinding & {
   runId: string;
   reviewPhase: AuthoringReviewPhase;
@@ -172,6 +201,8 @@ type LedgerRow = {
   phase_token_expires_at: Date | string | null;
   completed_revision: number | null;
   completed_scene_digest: string | null;
+  recovered_from_run_id: string | null;
+  created_at: Date | string;
   extended_checkpoint_revision: number | null;
   extended_checkpoint_digest: string | null;
   extended_review_stale: boolean;
@@ -224,6 +255,11 @@ const DEEPSEEK_EXTENDED_REVIEW_LEASE_SECONDS =
 const EXPIRED_EXTENDED_REVIEW_CLEANUP_LIMIT = 32;
 const MAX_DETACHED_REVIEW_PAYLOAD_BYTES = 768 * 1024;
 const INITIAL_REVIEW_SAVE_WINDOW_SECONDS = 90;
+// A free claim's bucket keys carry the UTC day of the visitor's identity,
+// computed earlier in the same request (which lasts at most five minutes),
+// while created_at is the database clock at the claim. This close to
+// midnight, created_at cannot name the charged day, so nothing is returned.
+const CLAIM_DAY_MARGIN_MS = 10 * 60 * 1000;
 
 type ExtendedReviewResultRow = {
   call_ordinal: number;
@@ -495,6 +531,7 @@ async function lockedRun(client: PoolClient, runId: string) {
     `SELECT run_id,identity_hash,project_id,provider,model,effort,request_fingerprint,
       review_profile,initial_revision,initial_scene_digest,phase,remaining_review_slots,
       phase_token_hash,phase_token_expires_at,completed_revision,completed_scene_digest,
+      recovered_from_run_id,created_at,
       extended_checkpoint_revision,extended_checkpoint_digest,detached_review_job_id,
       detached_review_pending_save,
       (updated_at+$3 * interval '1 second' <= clock_timestamp()) AS detached_review_save_due,
@@ -598,6 +635,102 @@ async function failCancelledReview(
     revision,
     sceneBindingDigest,
   });
+}
+
+/** The UTC day whose shared bucket a free run's claim charged, when certain. */
+function claimDay(createdAt: Date | string | null | undefined) {
+  if (!createdAt) return undefined;
+  const time = new Date(createdAt).getTime();
+  if (!Number.isFinite(time)) return undefined;
+  const day = new Date(time).toISOString().slice(0, 10);
+  const sinceMidnight = time - Date.parse(`${day}T00:00:00.000Z`);
+  return sinceMidnight >= CLAIM_DAY_MARGIN_MS &&
+    sinceMidnight < 24 * 60 * 60 * 1000 - CLAIM_DAY_MARGIN_MS
+    ? day
+    : undefined;
+}
+
+/**
+ * Shared units a free run reserved and has not spent. An issued run reserved
+ * one unit per review slot on top of its initial call, and continuations and
+ * reviews spend slots, so its unspent units are its remaining slots. A
+ * review-only recovery run reserved a single unit, spent by its first review.
+ */
+function unusedReservedUnits(
+  row: Pick<LedgerRow, "remaining_review_slots" | "recovered_from_run_id">,
+) {
+  const remaining = Math.min(
+    Math.max(0, Number(row.remaining_review_slots)),
+    AUTHORING_RUN_REVIEW_SLOTS,
+  );
+  return row.recovered_from_run_id == null
+    ? remaining
+    : Math.max(0, remaining - (AUTHORING_RUN_REVIEW_SLOTS - 1));
+}
+
+/**
+ * Settle a free run that just became terminal (failed or finalized). Callers
+ * run this inside the transaction of the one-row UPDATE that made the run
+ * terminal and zeroed its slots, so it happens at most once per run: a retry,
+ * a duplicate request or a racing completion finds the phase already changed
+ * and rolls back before reaching here.
+ */
+async function settleTerminalFreeRun(
+  client: PoolClient,
+  row: Pick<
+    LedgerRow,
+    "phase" | "remaining_review_slots" | "recovered_from_run_id" | "created_at"
+  >,
+  claim: Pick<
+    FailAuthoringRunInput,
+    "trialIdentity" | "providerFailedBeforeOutput"
+  > = {},
+) {
+  const unused = unusedReservedUnits(row);
+  const identity = claim.trialIdentity;
+  if (!identity) {
+    const day = claimDay(row.created_at);
+    const released =
+      day && unused
+        ? await refundTrialUnitsInTransaction(client, {
+            global: { key: `global:${day}`, units: unused },
+          })
+        : undefined;
+    return {
+      promptRefunded: false,
+      sharedUnitsReturned: released?.globalUnits ?? 0,
+    };
+  }
+  // Only an initial phase that never completed can have failed before any
+  // scene reached the visitor. Its claim identity names the exact buckets.
+  const refundPrompt =
+    claim.providerFailedBeforeOutput === true && row.phase === "active";
+  const global = identity.buckets.find(({ key }) => key.startsWith("global:"));
+  const units = (refundPrompt ? 1 : 0) + unused;
+  const promptKeys = refundPrompt
+    ? identity.buckets
+        .filter(({ key }) => !key.startsWith("global:"))
+        .map(({ key }) => key)
+    : [];
+  if (!promptKeys.length && !(global && units))
+    return { promptRefunded: false, sharedUnitsReturned: 0 };
+  const refunded = await refundTrialUnitsInTransaction(client, {
+    promptKeys,
+    ...(global && units ? { global: { key: global.key, units } } : {}),
+  });
+  return {
+    promptRefunded: refunded.promptRefunded,
+    sharedUnitsReturned: refunded.globalUnits,
+    ...(refunded.promptRefunded
+      ? {
+          trialRemaining: trialRemainingFromCounts(
+            identity,
+            refunded.counts,
+            FREE_AUTHORING_GLOBAL_UNITS,
+          ),
+        }
+      : {}),
+  };
 }
 
 function assertIssueAuthoringRunInput(input: IssueAuthoringRunInput) {
@@ -714,11 +847,22 @@ export async function issueReviewOnlyAuthoringRun(
           "Extended authoring runs must resume in place.",
         );
       if (input.reclaimStaleReview) {
+        const stale = await client.query<
+          Pick<
+            LedgerRow,
+            "phase" | "provider" | "recovered_from_run_id" | "created_at"
+          > & { remaining_review_slots: number | string }
+        >(
+          "SELECT phase,provider,remaining_review_slots,recovered_from_run_id,created_at FROM orbsie_authoring_runs WHERE run_id=$1 FOR UPDATE",
+          [input.priorRunId],
+        );
         const reclaimed = await client.query(
           `UPDATE orbsie_authoring_runs
-            SET phase='failed',failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,updated_at=clock_timestamp()
+            SET phase='failed',failed_at=clock_timestamp(),phase_token_hash=NULL,phase_token_expires_at=NULL,
+            remaining_review_slots=CASE WHEN provider='free' THEN 0 ELSE remaining_review_slots END,
+            updated_at=clock_timestamp()
             WHERE run_id=$1 AND review_profile='standard' AND phase IN ('reviewing','final-review')
-              AND updated_at + CASE WHEN model=$2 THEN $4 ELSE $3 END * interval '1 second' <= clock_timestamp()`,
+              AND updated_at + CASE WHEN model=$2 THEN $4::integer ELSE $3::integer END * interval '1 second' <= clock_timestamp()`,
           [
             input.priorRunId,
             DEEPSEEK_FLASH_1017_MODEL,
@@ -731,6 +875,17 @@ export async function issueReviewOnlyAuthoringRun(
             "phase-conflict",
             "The stale authoring review changed before recovery.",
           );
+        // Fenced by the one-row reclaim. This request's identity may carry a
+        // later day than the stale claim, so the claim day comes from the
+        // row. Releasing before the new claim keeps bucket locks sorted.
+        const prior = stale.rows[0];
+        if (prior?.provider === "free")
+          await settleTerminalFreeRun(client, {
+            phase: prior.phase,
+            remaining_review_slots: Number(prior.remaining_review_slots),
+            recovered_from_run_id: prior.recovered_from_run_id,
+            created_at: prior.created_at,
+          });
       }
       const trialRemaining =
         input.provider === "free"
@@ -1121,11 +1276,19 @@ export async function resumeExtendedAuthoringRun(
 }
 
 export async function failAuthoringRun(
-  input: CompleteInitialAuthoringRunInput,
-) {
+  input: FailAuthoringRunInput,
+): Promise<AuthoringRunFailure> {
   assertBinding(input);
   assertRunId(input.runId);
   assertPrivateToken(input.phaseToken);
+  if (
+    input.trialIdentity &&
+    input.trialIdentity.identityHash !== input.identityHash
+  )
+    throw new AuthoringRunLedgerError(
+      "binding-mismatch",
+      "The trial identity does not own this authoring run.",
+    );
   return withDatabaseTransaction(
     async (client) => {
       const row = await lockedRun(client, input.runId);
@@ -1141,10 +1304,14 @@ export async function failAuthoringRun(
           "phase-conflict",
           "The authoring phase cannot be failed now.",
         );
+      // A failed free run keeps no reservation: its unused units are
+      // returned below, in this transaction, or forfeited.
       const updated = await client.query(
         `UPDATE orbsie_authoring_runs SET phase='failed',failed_at=clock_timestamp(),
           phase_token_hash=NULL,phase_token_expires_at=NULL,extended_review_lease_until=NULL,
-          detached_review_job_id=NULL,detached_review_payload=NULL,detached_review_pending_save=false,updated_at=clock_timestamp()
+          detached_review_job_id=NULL,detached_review_payload=NULL,detached_review_pending_save=false,
+          remaining_review_slots=CASE WHEN provider='free' THEN 0 ELSE remaining_review_slots END,
+          updated_at=clock_timestamp()
           WHERE run_id=$1 AND phase=$2 AND expires_at > clock_timestamp()`,
         [input.runId, row.phase],
       );
@@ -1153,7 +1320,12 @@ export async function failAuthoringRun(
           "phase-conflict",
           "Authoring phase changed before failure.",
         );
-      return { runId: input.runId, phase: "failed" as const };
+      // The one-row transition above fences the settlement to once per run.
+      const settlement =
+        row.provider === "free"
+          ? await settleTerminalFreeRun(client, row, input)
+          : { promptRefunded: false, sharedUnitsReturned: 0 };
+      return { runId: input.runId, phase: "failed" as const, ...settlement };
     },
     {
       acquireTimeoutMs: 5000,
@@ -1764,6 +1936,10 @@ export async function completeAuthoringReview(
             "phase-conflict",
             "Review phase changed before completion.",
           );
+        // Finalizing zeroed the slots above; return the free units they
+        // still reserved, once, in this transaction.
+        if (terminal && row.provider === "free")
+          await settleTerminalFreeRun(client, row);
         return {
           runId: input.runId,
           phase: nextPhase as "completed" | "finalized",

@@ -48,7 +48,15 @@ export type InitialReviewEvidence = {
   bakeColors: ReadonlyMap<string, string>;
 };
 
-export type SceneFailure = {
+export type SceneFailureCause = {
+  /**
+   * The provider failed before any accepted scene command reached the
+   * visitor: the same condition that refunds a legacy free prompt.
+   */
+  providerFailedBeforeOutput?: boolean;
+};
+
+export type SceneFailure = SceneFailureCause & {
   project: Project;
   provenance: ReadonlyMap<string, SceneProvenance>;
   error: unknown;
@@ -62,7 +70,7 @@ export type AuthoringLifecycleHooks = {
 
 export type AuthoringLifecycleController = {
   complete(): Promise<void>;
-  fail(error: unknown): Promise<void>;
+  fail(error: unknown, cause?: SceneFailureCause): Promise<void>;
   completionFailed(): boolean;
 };
 
@@ -118,7 +126,7 @@ export function createAuthoringLifecycle(
     }
   }
 
-  const fail = (error: unknown): Promise<void> => {
+  const fail = (error: unknown, cause?: SceneFailureCause): Promise<void> => {
     if (state === "completed" || state === "failed")
       return failurePromise ?? Promise.resolve();
     if (!failurePromise) {
@@ -133,6 +141,9 @@ export function createAuthoringLifecycle(
                 provenance: copySceneProvenance(snapshot.provenance),
                 error,
                 signal,
+                ...(cause?.providerFailedBeforeOutput
+                  ? { providerFailedBeforeOutput: true }
+                  : {}),
               }),
             ),
           );

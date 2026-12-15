@@ -184,6 +184,8 @@ export async function POST(request: Request) {
       remaining = undefined;
     }
   };
+  /** The authoring ledger refunded this run's prompt with its failure. */
+  let authoringPromptRefunded = false;
   let admittedModelId: string | undefined;
   let admittedReviewImageInput = false;
   let authoringAdmission: InitialAuthoringAdmission | undefined;
@@ -629,7 +631,18 @@ export async function POST(request: Request) {
     const freeProviderFailed = e instanceof GenerationProviderError;
     if (freeProviderFailed && !generationSignal.aborted)
       await refundLegacyPrompt();
-    if (authoringAdmission) await authoringAdmission.fail(e);
+    if (authoringAdmission) {
+      // The ledger applies the same policy, once, with the run's failure.
+      await authoringAdmission.fail(e, {
+        providerFailedBeforeOutput:
+          freeProviderFailed && !generationSignal.aborted,
+      });
+      const settlement = await authoringAdmission.failureSettlement();
+      if (settlement?.promptRefunded) {
+        authoringPromptRefunded = true;
+        remaining = settlement.trialRemaining;
+      }
+    }
     if (providerObservation) {
       const providerAborted = generationSignal.aborted;
       providerObservation.terminal({
@@ -730,9 +743,10 @@ export async function POST(request: Request) {
       return respond(
         Response.json(
           {
-            error: legacyTrialRefunded
-              ? "The free AI provider is busy and didn't start your build. Your prompt wasn't counted; try again in a moment or connect a provider."
-              : "The free AI provider is busy and didn't start your build. Try again in a moment or connect a provider.",
+            error:
+              legacyTrialRefunded || authoringPromptRefunded
+                ? "The free AI provider is busy and didn't start your build. Your prompt wasn't counted; try again in a moment or connect a provider."
+                : "The free AI provider is busy and didn't start your build. Try again in a moment or connect a provider.",
             code: "FREE_PROVIDER_UNAVAILABLE",
           },
           {
