@@ -2130,7 +2130,9 @@ function Formation({
     // commit that applied its record: building a new recipe and sampling its
     // seed particles can take tens of milliseconds on a phone, and a burst of
     // records replaces many shapes at once. The displayed shape keeps forming
-    // meanwhile, then morphs into its successor as before.
+    // meanwhile, then morphs into its successor as before. The queue commits
+    // `finish`'s shape before its drain ends, so no later record can
+    // supersede (and dispose) it before React shows it.
     let cancel: (() => void) | undefined;
     if (
       activeResource.current === EMPTY_FORMATION_RESOURCE ||

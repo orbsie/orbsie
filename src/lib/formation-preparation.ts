@@ -1,3 +1,4 @@
+import { flushSync } from "@react-three/fiber";
 import { afterNextFrame } from "./main-thread-yield";
 import { frameKeepAwake } from "./render-budget";
 
@@ -14,12 +15,19 @@ export interface FormationPreparationHost {
   requestDrain(drain: () => void): void;
   /** Keeps every display frame while work waits; returns the release. */
   hold?(): () => void;
+  /**
+   * Runs one step and commits the React updates it scheduled before
+   * returning. A shape handed to React is then on screen before any other
+   * task can supersede (and dispose) it, and its render, commit and morph
+   * start count against the budget like the rest of the step.
+   */
+  commit?<T>(step: () => T): T;
 }
 
 /**
- * Wall time one drain may spend on preparation before it yields to the next
- * frame. At least one step runs per drain, so a slow device still advances
- * one shape per frame.
+ * Wall time one drain may spend on preparation, including the commits of
+ * the shapes it finishes, before it yields to the next frame. At least one
+ * step runs per drain, so a slow device still advances one step per frame.
  */
 export const FORMATION_PREPARATION_BUDGET_MS = 6;
 
@@ -31,11 +39,12 @@ type Job = { step: FormationPreparationStep; state: "queued" | "ended" };
  * once. Formations that replace a shape already on screen queue that work
  * here instead of doing it inside the React commit that applied the record.
  * The queue drains in first-in, first-out order after each frame, within a
- * time budget, and at most one job finishes per drain: the shape it hands to
- * React commits (and starts its morph) in a render the budget cannot see, so
- * one per frame keeps that render small. Every shape still forms, in the
- * order its records arrived, without one long task. The displayed shape
- * keeps forming until its successor is ready, then morphs into it as before.
+ * time budget. Each step's React updates commit inside the drain (see
+ * `commit`), so the budget sees the render that starts a finished shape's
+ * morph, and shapes that finish in one drain start their morphs together.
+ * Every shape still forms, in the order its records arrived, without one
+ * long task. The displayed shape keeps forming until its successor is
+ * ready, then morphs into it as before.
  */
 export class FormationPreparationQueue {
   private jobs: Job[] = [];
@@ -63,7 +72,7 @@ export class FormationPreparationQueue {
     return () => this.end(job);
   }
 
-  /** Runs queued steps in order until the budget is spent or a job ends. */
+  /** Runs queued steps in order until the budget is spent. */
   drain(): void {
     this.requested = false;
     const started = this.host.now();
@@ -73,17 +82,14 @@ export class FormationPreparationQueue {
         if (!job) break;
         let next: FormationPreparationStep | void;
         try {
-          next = job.step();
+          next = this.host.commit ? this.host.commit(job.step) : job.step();
         } catch (error) {
           this.end(job);
           throw error;
         }
         if (job.state === "queued") {
-          if (typeof next !== "function") {
-            this.end(job);
-            break;
-          }
-          job.step = next;
+          if (typeof next === "function") job.step = next;
+          else this.end(job);
         }
         if (this.host.now() - started >= this.budgetMs) break;
       }
@@ -111,9 +117,20 @@ export class FormationPreparationQueue {
   }
 }
 
-/** The page's queue: drains in a task of its own right after a frame. */
-export const formationPreparation = new FormationPreparationQueue({
+/**
+ * The page's queue host: drains in a task of its own right after a frame and
+ * commits each step's updates to the Canvas root synchronously. Without that
+ * commit, a shape set in a drain waits for React's own task, and a record
+ * applied in between re-runs the formation's effect, whose cleanup disposes
+ * the not-yet-committed shape that React then commits anyway.
+ */
+export const formationPreparationHost: FormationPreparationHost = {
   now: () => performance.now(),
   requestDrain: afterNextFrame,
   hold: () => frameKeepAwake.hold(),
-});
+  commit: flushSync,
+};
+
+export const formationPreparation = new FormationPreparationQueue(
+  formationPreparationHost,
+);

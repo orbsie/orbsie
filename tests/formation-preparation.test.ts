@@ -13,7 +13,10 @@ import {
 import { FrameKeepAwake } from "../src/lib/render-budget";
 
 /** A queue whose drains run when the test says a frame has been drawn. */
-function harness(budgetMs = FORMATION_PREPARATION_BUDGET_MS) {
+function harness(
+  budgetMs = FORMATION_PREPARATION_BUDGET_MS,
+  commit?: <T>(step: () => T) => T,
+) {
   let clock = 0;
   const drains: (() => void)[] = [];
   const keepAwake = new FrameKeepAwake();
@@ -22,6 +25,7 @@ function harness(budgetMs = FORMATION_PREPARATION_BUDGET_MS) {
       now: () => clock,
       requestDrain: (drain) => drains.push(drain),
       hold: () => keepAwake.hold(),
+      commit,
     },
     budgetMs,
   );
@@ -43,31 +47,84 @@ function harness(budgetMs = FORMATION_PREPARATION_BUDGET_MS) {
 }
 
 describe("formation preparation queue", () => {
-  it("finishes jobs in the order they were queued, one per frame", () => {
+  it("finishes jobs in the order they were queued, as many per frame as the budget allows", () => {
     const { queue, spend, frame, drains } = harness();
     const ran: string[] = [];
-    const job = (name: string) => () => {
+    const job = (name: string, ms: number) => () => {
       ran.push(name);
+      spend(ms);
+    };
+    queue.enqueue(job("a", 1));
+    queue.enqueue(job("b", 1));
+    queue.enqueue(job("c", 1));
+    // One drain is requested however many jobs wait.
+    expect(drains).toHaveLength(1);
+    expect(ran).toEqual([]);
+    // Cheap shapes (an undo, a recolor) finish together in one frame, so
+    // their morphs start together.
+    frame();
+    expect(ran).toEqual(["a", "b", "c"]);
+    expect(queue.pending).toBe(0);
+    expect(drains).toHaveLength(0);
+    // Expensive ones spread over frames, still in order.
+    queue.enqueue(job("d", 4));
+    queue.enqueue(job("e", 4));
+    queue.enqueue(job("f", 4));
+    frame();
+    expect(ran.slice(3)).toEqual(["d", "e"]);
+    expect(queue.pending).toBe(1);
+    frame();
+    expect(ran.slice(3)).toEqual(["d", "e", "f"]);
+    expect(queue.pending).toBe(0);
+  });
+
+  it("commits each step's updates inside the drain, within the budget", () => {
+    const events: string[] = [];
+    let spendInCommit: (ms: number) => void = () => {};
+    const { queue, spend, frame } = harness(
+      FORMATION_PREPARATION_BUDGET_MS,
+      (step) => {
+        events.push("commit:start");
+        const result = step();
+        // React renders and commits what the step handed it: that time
+        // counts against the budget like the step's own.
+        events.push("commit:end");
+        spendInCommit(2);
+        return result;
+      },
+    );
+    spendInCommit = spend;
+    const job = (name: string) => () => {
+      events.push(name);
       spend(1);
     };
     queue.enqueue(job("a"));
     queue.enqueue(job("b"));
     queue.enqueue(job("c"));
-    // One drain is requested however many jobs wait.
-    expect(drains).toHaveLength(1);
-    expect(ran).toEqual([]);
-    // A finished job hands its shape to React, whose render the budget does
-    // not see: the next job waits for the next frame.
     frame();
-    expect(ran).toEqual(["a"]);
-    expect(queue.pending).toBe(2);
-    expect(drains).toHaveLength(1);
+    // a and b take 3 ms each with their commits; c waits for the next frame.
+    expect(events).toEqual([
+      "commit:start",
+      "a",
+      "commit:end",
+      "commit:start",
+      "b",
+      "commit:end",
+    ]);
+    expect(queue.pending).toBe(1);
     frame();
-    expect(ran).toEqual(["a", "b"]);
+    expect(events.slice(6)).toEqual(["commit:start", "c", "commit:end"]);
+    // A multi-step job's next step comes back through the commit.
+    const steps: string[] = [];
+    queue.enqueue(() => {
+      steps.push("build");
+      return () => {
+        steps.push("finish");
+      };
+    });
     frame();
-    expect(ran).toEqual(["a", "b", "c"]);
+    expect(steps).toEqual(["build", "finish"]);
     expect(queue.pending).toBe(0);
-    expect(drains).toHaveLength(0);
   });
 
   it("runs at least one step per frame however slow it is", () => {
@@ -110,10 +167,10 @@ describe("formation preparation queue", () => {
     // a0 (4 ms) then a1 (8 ms) spends the budget; a2 continues next frame.
     expect(ran).toEqual(["a0", "a1"]);
     frame();
-    expect(ran).toEqual(["a0", "a1", "a2"]);
+    // a2 (4 ms) and b0 (2 ms) spend the next frame's budget.
+    expect(ran).toEqual(["a0", "a1", "a2", "b0"]);
     frame();
-    expect(ran).toEqual(["a0", "a1", "a2", "b0", "b1"]);
-    frame();
+    // b1 (2 ms), then all of c (3 ms) within the budget.
     expect(ran).toEqual(["a0", "a1", "a2", "b0", "b1", "c0", "c1", "c2"]);
     expect(queue.pending).toBe(0);
   });
