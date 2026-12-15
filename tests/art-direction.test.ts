@@ -24,6 +24,7 @@ import {
 } from "../src/lib/world-navigation";
 import { worldTerrainGroundViewRadius } from "../src/lib/world-terrain";
 import {
+  authoredFill,
   getWorldLighting,
   worldFogAmount,
   worldFogRange,
@@ -233,10 +234,13 @@ describe("saved art direction", () => {
     expect(lighting).toMatchObject({
       horizon: "#51415f",
       fogColor: "#51415f",
-      ambient: 0.72,
       keyIntensity: 0.8,
       keyColor: "#6efafb",
     });
+    // Authored light is key-dominant (AUTHORED_LIGHTING_MODEL 2): the
+    // authored ambient sets a modest fill instead of the ambient light itself.
+    expect(lighting.ambient).toBeLessThanOrEqual(authoredFill(0.72).ambient);
+    expect(lighting.ambient).toBeGreaterThan(0);
     expect(lighting.softwareExposure).toBeLessThan(legacy.softwareExposure);
     expect(lighting.softwareKeyTint?.[0]).toBeLessThan(
       lighting.softwareKeyTint![2],

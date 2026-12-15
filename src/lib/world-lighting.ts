@@ -39,7 +39,8 @@ const TERRAIN_STAGE_STRENGTH = 0.6;
 /**
  * Unauthored worlds get a warm sun over a modest fill so lit and shadowed
  * faces read apart. Worlds whose art direction sets light intensities were
- * tuned against the earlier, fill-heavy balance and keep it unchanged.
+ * tuned against the earlier, fill-heavy balance (`BALANCE.authored`); see
+ * AUTHORED_LIGHTING_MODEL for how that balance is rendered now.
  */
 // ACES tone mapping in three.js scales scene light by 1/0.6 before its
 // curve, so a modest fill plus the key renders the ground close to its
@@ -62,6 +63,47 @@ const BALANCE = {
     shadowRadius: [2.2, 3.4],
   },
 } as const;
+
+/**
+ * How worlds with authored light intensities are lit (owner sign-off; set
+ * to 1 to revert).
+ *
+ * 1: the earlier fill-heavy balance. Ambient, hemisphere and image-based
+ *    fill swamp the key, so a wall facing the key is only about 1.3x as
+ *    bright as one facing away and forms read flat.
+ * 2: key-dominant. The authored ambient (schema range 0.45-1.7) maps
+ *    linearly onto a modest fill (AUTHORED_FILL), dimmed further only where
+ *    a weak key under a bright sky and ground would still read flat
+ *    (AUTHORED_MIN_KEY_CONTRAST). The authored key intensity and every
+ *    authored hue stay as written. Unauthored (sunlit) worlds are unaffected.
+ */
+export const AUTHORED_LIGHTING_MODEL: 1 | 2 = 2;
+
+/** Model 2's fill, from the lowest to the highest authored ambient. */
+export const AUTHORED_FILL = {
+  authoredAmbient: [0.45, 1.7],
+  ambient: [0.18, 0.4],
+  hemisphere: [0.3, 0.6],
+  environment: 0.42,
+} as const;
+
+/**
+ * Model 2 keeps a wall facing the key at least this many times as bright as
+ * a wall facing away from it (estimated as below), so forms always model.
+ */
+export const AUTHORED_MIN_KEY_CONTRAST = 1.8;
+
+/** Model 2 never dims the mapped fill below this share to reach that contrast. */
+const AUTHORED_FILL_MIN_SCALE = 0.5;
+
+/**
+ * N·L on a wall facing the key: the horizontal share of the workspace key
+ * direction, ORB_DAYLIGHT.keyPosition [-8, 14, 7].
+ */
+export const KEY_WALL_COSINE = Math.hypot(8, 7) / Math.hypot(8, 14, 7);
+
+/** Formations take this share of the image-based fill (their envMapIntensity). */
+const FORMATION_ENVIRONMENT_RESPONSE = 0.9;
 
 function parseHexColor(value: string, fallback: string): Rgb {
   const hex =
@@ -123,6 +165,58 @@ function between(
   return lerp(from, to, amount);
 }
 
+/**
+ * AUTHORED_LIGHTING_MODEL 2's fill for an authored ambient: a linear map of
+ * the schema's ambient range onto AUTHORED_FILL, clamped at its ends.
+ */
+export function authoredFill(authoredAmbient: number): {
+  ambient: number;
+  hemisphere: number;
+  environment: number;
+} {
+  const [low, high] = AUTHORED_FILL.authoredAmbient;
+  const amount = Number.isFinite(authoredAmbient)
+    ? Math.max(0, Math.min(1, (authoredAmbient - low) / (high - low)))
+    : 0;
+  return {
+    ambient: between(AUTHORED_FILL.ambient, amount),
+    hemisphere: between(AUTHORED_FILL.hemisphere, amount),
+    environment: AUTHORED_FILL.environment,
+  };
+}
+
+/**
+ * Model 2's fill for an authored ambient, dimmed (never below half) until a
+ * wall facing the key stands AUTHORED_MIN_KEY_CONTRAST times as bright as a
+ * wall facing away. That wall sees the ambient, the hemisphere light at its
+ * horizon blend and the image-based fill of the sky and ground gradient the
+ * hemisphere colours build (three.js does not divide image-based diffuse by
+ * pi). `keyLuminance` is the key colour's relative luminance times its
+ * intensity; `horizonLuminance` the mean of the hemisphere colours'.
+ */
+export function keyDominantFill(
+  authoredAmbient: number,
+  keyLuminance: number,
+  horizonLuminance: number,
+): { ambient: number; hemisphere: number; environment: number } {
+  const fill = authoredFill(authoredAmbient);
+  const shaded =
+    fill.ambient +
+    Math.max(0, horizonLuminance) *
+      (fill.hemisphere +
+        Math.PI * FORMATION_ENVIRONMENT_RESPONSE * fill.environment);
+  const keyOnWall = Math.max(0, keyLuminance) * KEY_WALL_COSINE;
+  const scale = Math.max(
+    AUTHORED_FILL_MIN_SCALE,
+    Math.min(1, keyOnWall / ((AUTHORED_MIN_KEY_CONTRAST - 1) * shaded)),
+  );
+  return {
+    ambient: fill.ambient * scale,
+    hemisphere: fill.hemisphere * scale,
+    environment: fill.environment * scale,
+  };
+}
+
 /** Resolve stable WebGL and software-renderer lighting from authored colors. */
 export function getWorldLighting(
   sky: string,
@@ -159,6 +253,20 @@ export function getWorldLighting(
   // Brighter skies earn more fill, so profiles stay ordered and smooth.
   const ambient = between(balance.ambient, daylight);
   const keyIntensity = between(balance.key, daylight);
+  const fill =
+    balance === BALANCE.authored && AUTHORED_LIGHTING_MODEL === 2
+      ? keyDominantFill(
+          authored?.ambient ?? ambient,
+          relativeLuminance(
+            authored?.keyColor
+              ? parseHexColor(authored.keyColor, DEFAULT_SKY)
+              : keyColor,
+          ) * (authored?.keyIntensity ?? keyIntensity),
+          (relativeLuminance(hemisphereSky) +
+            relativeLuminance(hemisphereGround)) /
+            2,
+        )
+      : undefined;
   // The software renderer has its own light model: keep its exposure
   // relative to the reference balance so the WebGL rebalance leaves it alone.
   const referenceAmbient = between(BALANCE.authored.ambient, daylight);
@@ -183,11 +291,13 @@ export function getWorldLighting(
     horizon:
       authored?.horizon ??
       toHexColor(mixColor(skyColor, horizonTarget, lerp(0.08, 0.25, daylight))),
-    ambient: authored?.ambient ?? ambient,
+    ambient: fill?.ambient ?? authored?.ambient ?? ambient,
     hemisphereSky: toHexColor(hemisphereSky),
     hemisphereGround: toHexColor(hemisphereGround),
-    hemisphereIntensity: between(balance.hemisphere, daylight),
-    environmentIntensity: between(balance.environment, daylight),
+    hemisphereIntensity:
+      fill?.hemisphere ?? between(balance.hemisphere, daylight),
+    environmentIntensity:
+      fill?.environment ?? between(balance.environment, daylight),
     keyColor: authored?.keyColor ?? toHexColor(keyColor),
     keyIntensity: authored?.keyIntensity ?? keyIntensity,
     catalogReflectionIntensity: lerp(0.15, 1.04, daylight),
@@ -357,6 +467,21 @@ const KEY_LIGHT_SHADOW_HEADROOM = 20;
 export function keyShadowExtent(viewDistance: number): number {
   const distance = Number.isFinite(viewDistance) ? viewDistance : 0;
   return Math.min(48, Math.max(10, distance * 0.75));
+}
+
+/** Shadow-map texels the key's receivers are pushed out along their normal. */
+export const KEY_SHADOW_NORMAL_BIAS_TEXELS = 1.5;
+
+/**
+ * The key shadow's normal bias in metres: a fixed number of shadow-map
+ * texels, so a close play camera (small box, fine texels) keeps the contact
+ * shadows of small parts that a fixed 5 cm offset erased, and a wide view
+ * (coarse texels) still clears acne. `extent` is the shadow box half-size.
+ */
+export function keyShadowNormalBias(extent: number, mapSize: number): number {
+  const half = Number.isFinite(extent) && extent > 0 ? extent : 12;
+  const size = Number.isFinite(mapSize) && mapSize >= 1 ? mapSize : 1024;
+  return (KEY_SHADOW_NORMAL_BIAS_TEXELS * 2 * half) / size;
 }
 
 /**

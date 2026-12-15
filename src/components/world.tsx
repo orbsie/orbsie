@@ -270,6 +270,7 @@ import {
   environmentTweenAmount,
   getWorldLighting,
   keyLightFollow,
+  keyShadowNormalBias,
   landingGroundBlend,
   terrainHazeRange,
   terrainStageRange,
@@ -932,7 +933,6 @@ function LandingSceneLights({
     key.current.castShadow = tier === "high" || blend >= 0.5;
     const shadow = key.current.shadow;
     shadow.bias = mix(light.shadowBias, 0, blend);
-    shadow.normalBias = mix(light.shadowNormalBias, 0.05, blend);
     shadow.radius = mix(light.shadowRadius, current.shadowRadius, blend);
     let extent = mix(light.shadowExtent, 12, blend);
     // DirectionalLightShadow's own depth range outside the follow mode.
@@ -954,6 +954,13 @@ function LandingSceneLights({
         .lerp(workspacePosition, blend);
       key.current.target.position.set(0, 0, 0);
     }
+    // The workspace pushes receivers out by a fixed share of a shadow texel:
+    // fine near the camera, coarse enough for a wide view to stay clean.
+    shadow.normalBias = mix(
+      light.shadowNormalBias,
+      keyShadowNormalBias(extent, shadow.mapSize.x),
+      blend,
+    );
     key.current.target.updateMatrixWorld();
     updateFormationParticleLight(
       ambient.current,
