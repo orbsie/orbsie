@@ -10,6 +10,7 @@ import type {
   BrowserModelWorkerRequest,
   BrowserModelWorkerResponse,
   BrowserModelWorkerSuccess,
+  BrowserModelWorkerWarmReply,
 } from "../src/lib/browser-modeling-worker";
 
 const recipe = parseBrowserModelRecipe({
@@ -25,7 +26,12 @@ const indices = new Uint32Array([0, 1, 2]);
 class FakeWorker implements BrowserModelWorkerLike {
   static instances: FakeWorker[] = [];
   onmessage:
-    ((event: MessageEvent<BrowserModelWorkerResponse>) => void) | null = null;
+    | ((
+        event: MessageEvent<
+          BrowserModelWorkerResponse | BrowserModelWorkerWarmReply
+        >,
+      ) => void)
+    | null = null;
   onerror: ((event: ErrorEvent) => void) | null = null;
   onmessageerror: ((event: MessageEvent) => void) | null = null;
   readonly terminate = vi.fn();
@@ -38,7 +44,7 @@ class FakeWorker implements BrowserModelWorkerLike {
     FakeWorker.instances.push(this);
   }
 
-  emit(response: BrowserModelWorkerResponse) {
+  emit(response: BrowserModelWorkerResponse | BrowserModelWorkerWarmReply) {
     this.onmessage?.({
       data: response,
     } as MessageEvent<BrowserModelWorkerResponse>);
@@ -572,6 +578,60 @@ describe("the default browser worker pool", () => {
     success(worker);
     await first.promise;
     vi.advanceTimersByTime(30_000);
+    expect(worker.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("keeps a prewarmed worker through its warm acknowledgement", async () => {
+    const next = setup();
+    prewarmBrowserModeling();
+    const [worker] = FakeWorker.instances;
+    // Acknowledged while idle: not mistaken for a stray message.
+    worker.emit({ type: "warm" });
+    expect(worker.terminate).not.toHaveBeenCalled();
+    const first = next();
+    expect(FakeWorker.instances).toEqual([worker]);
+    success(worker);
+    await first.promise;
+
+    // Acknowledged while the first job runs: the job keeps waiting.
+    vi.advanceTimersByTime(30_000);
+    prewarmBrowserModeling();
+    const prewarmed = FakeWorker.instances[1];
+    const second = next();
+    expect(prewarmed.request?.type).toBe("evaluate");
+    prewarmed.emit({ type: "warm" });
+    success(prewarmed);
+    await expect(second.promise).resolves.toMatchObject({
+      statistics: { triangles: 1 },
+    });
+    expect(prewarmed.terminate).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(30_000);
+    expect(prewarmed.terminate).toHaveBeenCalledOnce();
+  });
+
+  it("ignores a stale worker script's rejection of the warm message once", async () => {
+    const next = setup();
+    prewarmBrowserModeling();
+    const [worker] = FakeWorker.instances;
+    const staleReply = {
+      type: "error",
+      jobId: "",
+      revision: -1,
+      error: "Browser modeling worker received an invalid request.",
+    } as const;
+    // The first job is queued behind warm while the old script loads.
+    const first = next();
+    worker.emit(staleReply);
+    success(worker);
+    await expect(first.promise).resolves.toMatchObject({
+      statistics: { triangles: 1 },
+    });
+
+    // Only the first reply can answer warm; later ones fail the job.
+    const second = next({ ...recipe, revision: 4 });
+    expect(FakeWorker.instances).toEqual([worker]);
+    worker.emit(staleReply);
+    await expect(second.promise).rejects.toMatchObject({ code: "protocol" });
     expect(worker.terminate).toHaveBeenCalledOnce();
   });
 

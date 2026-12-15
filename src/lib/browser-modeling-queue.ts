@@ -18,6 +18,7 @@ import {
 import type {
   BrowserModelWorkerRequest,
   BrowserModelWorkerResponse,
+  BrowserModelWorkerWarmReply,
   BrowserModelWorkerWarmRequest,
 } from "./browser-modeling-worker";
 
@@ -64,7 +65,13 @@ export class BrowserModelWorkerError extends Error {
 }
 
 export interface BrowserModelWorkerLike {
-  onmessage: ((event: MessageEvent<BrowserModelWorkerResponse>) => void) | null;
+  onmessage:
+    | ((
+        event: MessageEvent<
+          BrowserModelWorkerResponse | BrowserModelWorkerWarmReply
+        >,
+      ) => void)
+    | null;
   onerror: ((event: ErrorEvent) => void) | null;
   onmessageerror: ((event: MessageEvent) => void) | null;
   postMessage(
@@ -105,6 +112,25 @@ const idle = new Map<
   { completed: number; timer: ReturnType<typeof setTimeout> }
 >();
 let nextId = 0;
+/** Prewarmed workers whose one reply to the warm message has not arrived. */
+const warmReplyDue = new WeakSet<BrowserModelWorkerLike>();
+
+/**
+ * Consume a prewarmed worker's first message when it answers the warm
+ * request: this worker's acknowledgement, or the invalid-request error with
+ * no job ID that a stale cached worker script sends. Either arrives before
+ * any job result.
+ */
+function consumeWarmReply(
+  worker: BrowserModelWorkerLike,
+  data: unknown,
+): boolean {
+  if (!warmReplyDue.delete(worker)) return false;
+  const reply = data as { type?: unknown; jobId?: unknown } | null;
+  return (
+    reply?.type === "warm" || (reply?.type === "error" && reply.jobId === "")
+  );
+}
 
 function abortError(): BrowserModelWorkerError {
   return new BrowserModelWorkerError(
@@ -357,7 +383,9 @@ function keepWorkerWarm(worker: BrowserModelWorkerLike, completed: number) {
     completed,
     timer: setTimeout(dispose, WORKER_IDLE_TIMEOUT_MS),
   });
-  worker.onmessage = dispose;
+  worker.onmessage = ({ data }) => {
+    if (!consumeWarmReply(worker, data)) dispose();
+  };
   worker.onerror = dispose;
   worker.onmessageerror = dispose;
 }
@@ -441,7 +469,9 @@ function startJob(job: Job): void {
         "Browser modeling worker returned unreadable data.",
       ),
     );
+  const jobWorker = worker;
   worker.onmessage = ({ data }) => {
+    if (consumeWarmReply(jobWorker, data)) return;
     try {
       finish(undefined, validateEvaluation(data, job));
     } catch (error) {
@@ -566,6 +596,7 @@ export function prewarmBrowserModeling(): void {
     worker.terminate();
     return;
   }
+  warmReplyDue.add(worker);
   keepWorkerWarm(worker, 0);
 }
 

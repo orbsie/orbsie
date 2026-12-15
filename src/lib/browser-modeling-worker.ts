@@ -32,8 +32,15 @@ export interface BrowserModelWorkerRequest {
   readonly newBuild?: boolean;
 }
 
-/** Load and compile Manifold ahead of the first job. The worker never replies. */
+/**
+ * Load and compile Manifold ahead of the first job. The worker acknowledges
+ * receipt at once, so the reply always precedes any job result.
+ */
 export interface BrowserModelWorkerWarmRequest {
+  readonly type: "warm";
+}
+
+export interface BrowserModelWorkerWarmReply {
   readonly type: "warm";
 }
 
@@ -95,17 +102,16 @@ function getManifold(): Promise<ManifoldToplevel> {
   manifoldPromise ??= Module({
     locateFile: () =>
       new URL("/modeling/manifold.wasm", globalThis.location.origin).href,
-  }).then(
-    (manifold) => {
+  })
+    .then((manifold) => {
       manifold.setup();
       return manifold;
-    },
-    (error: unknown) => {
-      // A failed download or compile must not poison a reused worker.
+    })
+    .catch((error: unknown) => {
+      // A failed download, compile, or setup must not poison a reused worker.
       manifoldPromise = undefined;
       throw error;
-    },
-  );
+    });
   return manifoldPromise;
 }
 
@@ -171,6 +177,7 @@ const scope = globalThis as unknown as {
   postMessage: (
     value:
       | BrowserModelWorkerResponse
+      | BrowserModelWorkerWarmReply
       | BrowserAssemblyFitResponse
       | BrowserObjectInspectionResponse,
     transfer?: Transferable[],
@@ -181,6 +188,7 @@ scope.onmessage = async ({ data }) => {
   let request: BrowserModelWorkerRequest | undefined;
   try {
     if (data?.type === "warm") {
+      scope.postMessage({ type: "warm" });
       // A failed warm-up is retried by the next job's own load.
       await getManifold().catch(() => undefined);
       return;
