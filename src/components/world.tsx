@@ -4772,8 +4772,18 @@ const Scene = memo(function Scene({
     };
   }, [clock, playResumeSource, projectId, session]);
   // Every first seed shows the shared placeholder: prepare it after the
-  // first frames rather than inside the first streamed record.
-  useEffect(() => formationPreparation.enqueue(prepareSeedPlaceholder), []);
+  // first frames rather than inside the first streamed record. Read-only
+  // views and the standalone player never stream a build.
+  const readOnly = useOrb((s) => s.readOnly);
+  useEffect(() => {
+    if (
+      readOnly ||
+      (typeof ORBSIE_STANDALONE_PLAYER !== "undefined" &&
+        ORBSIE_STANDALONE_PLAYER)
+    )
+      return;
+    return formationPreparation.enqueue(prepareSeedPlaceholder);
+  }, [readOnly]);
   const [completionEpoch, setCompletionEpoch] = useState(0);
   const completionRefreshPending = useRef(false);
   const notifyFormationComplete = useCallback(() => {
