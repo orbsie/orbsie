@@ -41,10 +41,13 @@ import {
   LibraryBig,
   MousePointer2,
   Sun,
-  Mic,
-  MicOff,
 } from "lucide-react";
-import { useDictation } from "@/lib/use-dictation";
+import { ComposerPrompt } from "./shell/composer-prompt";
+import {
+  createPromptStore,
+  PromptHasText,
+  PromptText,
+} from "./shell/prompt-store";
 import {
   authoringEntityLabel,
   type AuthoringActivity,
@@ -948,10 +951,7 @@ export default function Orbsie() {
     (state) => state.lossCountdownName,
   );
   const playResultOpen =
-    intermission ||
-    campaignComplete ||
-    s.lost ||
-    (s.won && !campaignProgress);
+    intermission || campaignComplete || s.lost || (s.won && !campaignProgress);
   const playResultAction = useRef<HTMLButtonElement>(null);
   // Move focus to the result's primary action unless someone is typing.
   useEffect(() => {
@@ -1011,7 +1011,10 @@ export default function Orbsie() {
           ({ id }) => id === activeCampaignScope.id,
         )
       : undefined;
-  const [prompt, setPrompt] = useState("");
+  // The draft lives outside React state so typing re-renders the composer
+  // only. Handlers read it with promptStore.get() when they run.
+  const [promptStore] = useState(createPromptStore);
+  const setPrompt = promptStore.set;
   const [catalogOpen, setCatalogOpen] = useState(false);
   const catalogDraft = useRef<{
     scopeKey: string;
@@ -1101,9 +1104,8 @@ export default function Orbsie() {
     setRendererState("initializing");
     setRendererRetryToken((token) => token + 1);
   }, [graphicsAdvisory, setRendererState]);
-  const dictation = useDictation(prompt, setPrompt, (message) =>
-    s.set({ error: message }),
-  );
+  // The composer owns dictation; the shell can still stop it.
+  const cancelDictation = useRef<() => void>(() => undefined);
   const [modal, setModal] = useState<"settings" | "share" | "account" | null>(
     null,
   );
@@ -1187,7 +1189,7 @@ export default function Orbsie() {
           version: 1,
           state: transaction.state,
           createdAt: transaction.createdAt,
-          prompt,
+          prompt: promptStore.get(),
           projectId: current.project.id,
           selectedId: current.selected,
         }),
@@ -2701,10 +2703,7 @@ export default function Orbsie() {
   const [publicView, setPublicView] = useState(false);
   // Read-only play cannot build the missing level, so it ends the campaign.
   const campaignEndsEarly = Boolean(
-    intermission &&
-    nextLevel &&
-    !nextLevel.ready &&
-    (publicView || s.readOnly),
+    intermission && nextLevel && !nextLevel.ready && (publicView || s.readOnly),
   );
   const chat = useRef<HTMLDivElement>(null);
   const chatFollowsLatest = useRef(true);
@@ -2759,15 +2758,26 @@ export default function Orbsie() {
     const draft = catalogDraft.current;
     if (!draft) return;
     if (draft.scopeKey === catalogScopeKey) {
-      if (!prompt.includes(draft.text.trimStart())) catalogDraft.current = null;
+      if (!promptStore.get().includes(draft.text.trimStart()))
+        catalogDraft.current = null;
       return;
     }
     catalogDraft.current = null;
     setPrompt((current) => removeCatalogDraft(current, draft.text));
-  }, [catalogScopeKey, prompt]);
-  const scopedCatalogDraft =
+  }, [catalogScopeKey, promptStore, setPrompt]);
+  // Editing the catalog instruction out of the draft forgets it.
+  useEffect(
+    () =>
+      promptStore.subscribe(() => {
+        const draft = catalogDraft.current;
+        if (draft && !promptStore.get().includes(draft.text.trimStart()))
+          catalogDraft.current = null;
+      }),
+    [promptStore],
+  );
+  const scopedCatalogDraftFor = (text: string) =>
     catalogDraft.current?.scopeKey === catalogScopeKey &&
-    prompt.includes(catalogDraft.current.text.trimStart())
+    text.includes(catalogDraft.current.text.trimStart())
       ? catalogDraft.current
       : undefined;
   const openRouterImageCatalog =
@@ -2784,27 +2794,25 @@ export default function Orbsie() {
           candidate.model,
           openRouterImageCatalog,
         );
-  const catalogCampaign =
-    Boolean(campaignDefinition) || classifyBuildScope(prompt) === "campaign";
-  let catalogPreviewStatus: string | undefined;
-  if (scopedCatalogDraft?.mode === "reference") {
+  const catalogCampaignFor = (text: string) =>
+    Boolean(campaignDefinition) || classifyBuildScope(text) === "campaign";
+  const catalogPreviewStatusFor = (text: string) => {
+    const scopedCatalogDraft = scopedCatalogDraftFor(text);
+    if (scopedCatalogDraft?.mode !== "reference") return;
     const displayedConnection =
       !isGenerationReady(connection) &&
       canUseImplicitFree(connection.provider, explicitOpenAI) &&
       trial.enabled
         ? { provider: "free", model: "", key: "" }
         : connection;
-    if (catalogCampaign || s.building)
-      catalogPreviewStatus = "Catalog description added for this draft.";
-    else if (!scopedCatalogDraft.visualReference)
-      catalogPreviewStatus =
-        "Catalog description added. Preview views were unavailable.";
-    else if (canSendCatalogImages(displayedConnection))
-      catalogPreviewStatus = "Catalog preview views attached to this draft.";
-    else
-      catalogPreviewStatus =
-        "Catalog description added. Preview views require a supported model.";
-  }
+    if (catalogCampaignFor(text) || s.building)
+      return "Catalog description added for this draft.";
+    if (!scopedCatalogDraft.visualReference)
+      return "Catalog description added. Preview views were unavailable.";
+    if (canSendCatalogImages(displayedConnection))
+      return "Catalog preview views attached to this draft.";
+    return "Catalog description added. Preview views require a supported model.";
+  };
   const total = playProject.entities.filter(
     (e) => e.stage === "ready" && e.behavior?.type === "collect",
   ).length;
@@ -3870,8 +3878,8 @@ export default function Orbsie() {
     rememberPublication,
   ]);
   useEffect(() => {
-    dictation.cancel();
-  }, [modal, s.phase, s.selected, s.playing, dictation.cancel]);
+    cancelDictation.current();
+  }, [modal, s.phase, s.selected, s.playing]);
   const submission = useRef({ checking: false, sequence: 0 });
   // The prompt being checked before its build starts, for the pending state.
   const [submitting, setSubmitting] = useState<string | null>(null);
@@ -4009,7 +4017,7 @@ export default function Orbsie() {
     return true;
   };
   const submit = async (
-    text = prompt,
+    text = promptStore.get(),
     {
       selectedOverride,
       retrying = false,
@@ -4044,7 +4052,7 @@ export default function Orbsie() {
         !campaignResumePrefix(current.project))
     )
       return;
-    if (!queued && !campaignResume) dictation.cancel();
+    if (!queued && !campaignResume) cancelDictation.current();
     const instruction = text.trim();
     if (!instruction) return;
     const continuedBuild =
@@ -4650,7 +4658,8 @@ export default function Orbsie() {
       selectedOverride: pending.selected,
       retrying: Boolean(pending.retrying),
       queued,
-      campaignResume: pending.kind === "campaign" ? pending.campaignResume : undefined,
+      campaignResume:
+        pending.kind === "campaign" ? pending.campaignResume : undefined,
       useFreeAccess: true,
     });
   };
@@ -4700,7 +4709,7 @@ export default function Orbsie() {
       void submit();
       return;
     }
-    const text = prompt.trim();
+    const text = promptStore.get().trim();
     if (
       !text ||
       current.readOnly ||
@@ -4739,7 +4748,7 @@ export default function Orbsie() {
       connectionVersion: connectionVersion.current,
       accountVersion: accountGeneration.current,
     });
-    dictation.cancel();
+    cancelDictation.current();
     if (composer.current?.hasAttribute("data-keyboard-open"))
       textarea.current?.blur();
     setPrompt("");
@@ -4763,7 +4772,7 @@ export default function Orbsie() {
       entry.projectId !== current.project.id ||
       current.building ||
       current.readOnly ||
-      prompt.trim()
+      promptStore.get().trim()
     )
       return;
     const view = entry.campaignScope
@@ -6278,21 +6287,25 @@ export default function Orbsie() {
                     </button>
                   )}
                   {visibleScopeHint.needsSelection && (
-                    <button
-                      type="button"
-                      data-testid="scope-hint-whole-world"
-                      disabled={!prompt.trim()}
-                      onClick={() => {
-                        worldScopeChoice.current = {
-                          sceneId: visibleScopeHint.projectId,
-                          text: prompt.trim(),
-                        };
-                        setScopeHint(null);
-                        submitComposer();
-                      }}
-                    >
-                      <Globe2 size={12} /> Send as a whole-world change
-                    </button>
+                    <PromptHasText store={promptStore}>
+                      {(hasText) => (
+                        <button
+                          type="button"
+                          data-testid="scope-hint-whole-world"
+                          disabled={!hasText}
+                          onClick={() => {
+                            worldScopeChoice.current = {
+                              sceneId: visibleScopeHint.projectId,
+                              text: promptStore.get().trim(),
+                            };
+                            setScopeHint(null);
+                            submitComposer();
+                          }}
+                        >
+                          <Globe2 size={12} /> Send as a whole-world change
+                        </button>
+                      )}
+                    </PromptHasText>
                   )}
                   <button
                     type="button"
@@ -6335,21 +6348,23 @@ export default function Orbsie() {
                   </button>
                 )}
                 {visibleFollowUp.status === "paused" && (
-                  <button
-                    type="button"
-                    aria-label="Edit paused follow-up"
-                    title={
-                      prompt.trim()
-                        ? "Finish your current prompt first"
-                        : undefined
-                    }
-                    disabled={
-                      Boolean(prompt.trim()) || s.building || s.readOnly
-                    }
-                    onClick={editFollowUp}
-                  >
-                    Edit
-                  </button>
+                  <PromptHasText store={promptStore}>
+                    {(hasText) => (
+                      <button
+                        type="button"
+                        aria-label="Edit paused follow-up"
+                        title={
+                          hasText
+                            ? "Finish your current prompt first"
+                            : undefined
+                        }
+                        disabled={hasText || s.building || s.readOnly}
+                        onClick={editFollowUp}
+                      >
+                        Edit
+                      </button>
+                    )}
+                  </PromptHasText>
                 )}
                 <button
                   type="button"
@@ -6414,14 +6429,11 @@ export default function Orbsie() {
             <label className="sr-only" htmlFor="prompt">
               {selected ? "Change this object" : "What experience to build?"}
             </label>
-            <textarea
-              ref={textarea}
-              id="prompt"
-              value={prompt}
-              onChange={(e) => {
-                dictation.cancel();
-                setPrompt(e.target.value);
-              }}
+            <ComposerPrompt
+              store={promptStore}
+              textareaRef={textarea}
+              cancelDictation={cancelDictation}
+              onDictationError={(message) => s.set({ error: message })}
               placeholder={
                 selected
                   ? "What would you like to change?"
@@ -6430,147 +6442,112 @@ export default function Orbsie() {
                     : "A little taller? A little more magical?"
               }
               rows={landing ? 2 : 3}
-              maxLength={4000}
-              onKeyDown={(e) => {
-                // Some browsers report the IME's confirming Enter as 229.
-                if (
-                  e.key === "Enter" &&
-                  !e.shiftKey &&
-                  !e.nativeEvent.isComposing &&
-                  e.nativeEvent.keyCode !== 229
-                ) {
-                  e.preventDefault();
-                  submitComposer();
-                }
-              }}
-            />
-            {catalogPreviewStatus && (
-              <p className="composer-reference-status" role="status">
-                {catalogPreviewStatus}
-              </p>
-            )}
-            <div className="composer-bottom">
-              {isGenerationReady(connection) &&
-              connection.provider !== "free" ? (
-                <ModelQualitySelector
-                  providerLabel={qualityProviderLabel}
-                  leading={
-                    providerLogoKind(connection.provider) ? (
+              onSubmitShortcut={submitComposer}
+              referenceStatus={catalogPreviewStatusFor}
+              leading={
+                isGenerationReady(connection) &&
+                connection.provider !== "free" ? (
+                  <ModelQualitySelector
+                    providerLabel={qualityProviderLabel}
+                    leading={
+                      providerLogoKind(connection.provider) ? (
+                        <ProviderLogo
+                          provider={providerLogoKind(connection.provider)!}
+                          className="provider-logo-inline"
+                        />
+                      ) : undefined
+                    }
+                    selected={selectedQuality}
+                    options={qualityOptions}
+                    status={qualityCatalogStatus}
+                    onOpen={() =>
+                      connection.provider === "chatgpt-hosted"
+                        ? loadChatGPTModels()
+                        : loadProviderModels(connection.provider)
+                    }
+                    onRetry={() =>
+                      connection.provider === "chatgpt-hosted"
+                        ? loadChatGPTModels(true)
+                        : loadProviderModels(connection.provider, true)
+                    }
+                    onSelect={selectQuality}
+                  />
+                ) : (
+                  <button
+                    type="button"
+                    className="mode-button"
+                    onClick={() => setModal("settings")}
+                  >
+                    {providerLogoKind(connection.provider) ? (
                       <ProviderLogo
                         provider={providerLogoKind(connection.provider)!}
                         className="provider-logo-inline"
                       />
-                    ) : undefined
-                  }
-                  selected={selectedQuality}
-                  options={qualityOptions}
-                  status={qualityCatalogStatus}
-                  onOpen={() =>
-                    connection.provider === "chatgpt-hosted"
-                      ? loadChatGPTModels()
-                      : loadProviderModels(connection.provider)
-                  }
-                  onRetry={() =>
-                    connection.provider === "chatgpt-hosted"
-                      ? loadChatGPTModels(true)
-                      : loadProviderModels(connection.provider, true)
-                  }
-                  onSelect={selectQuality}
-                />
-              ) : (
-                <button
-                  type="button"
-                  className="mode-button"
-                  onClick={() => setModal("settings")}
-                >
-                  {providerLogoKind(connection.provider) ? (
-                    <ProviderLogo
-                      provider={providerLogoKind(connection.provider)!}
-                      className="provider-logo-inline"
-                    />
-                  ) : (
-                    <span className="mode-dot" />
-                  )}
-                  {connection.provider === "chatgpt-hosted"
-                    ? "Choose ChatGPT model"
-                    : connection.provider === "openai" && explicitOpenAI
-                      ? "Connect OpenAI API"
-                      : trial.enabled
-                        ? `Free · ${freeAllowancePercent}% left`
-                        : "Connect provider"}
-                  <ChevronDown size={12} />
-                </button>
-              )}
-              <div className="composer-actions">
-                <button
-                  type="button"
-                  className="dictation-button"
-                  aria-label="Browse model catalog"
-                  aria-haspopup="dialog"
-                  title="Browse model catalog"
-                  onClick={() => setCatalogOpen(true)}
-                >
-                  <LibraryBig size={17} />
-                </button>
-                {!landing && (
+                    ) : (
+                      <span className="mode-dot" />
+                    )}
+                    {connection.provider === "chatgpt-hosted"
+                      ? "Choose ChatGPT model"
+                      : connection.provider === "openai" && explicitOpenAI
+                        ? "Connect OpenAI API"
+                        : trial.enabled
+                          ? `Free · ${freeAllowancePercent}% left`
+                          : "Connect provider"}
+                    <ChevronDown size={12} />
+                  </button>
+                )
+              }
+              tools={
+                <>
                   <button
                     type="button"
-                    ref={objectListToggle}
-                    className="dictation-button object-list-toggle"
-                    aria-label="Show objects"
-                    title="Find an object"
-                    aria-expanded={objectList}
-                    aria-controls={objectList ? "object-finder" : undefined}
-                    onKeyDown={(event) => {
-                      if (!objectList || event.key !== "Tab" || event.shiftKey)
-                        return;
-                      const search =
-                        event.currentTarget.ownerDocument.getElementById(
-                          "object-search",
-                        );
-                      if (!search) return;
-                      event.preventDefault();
-                      search.focus();
-                    }}
-                    onClick={() => {
-                      if (objectList) closeObjectList();
-                      else {
-                        setSheet(true);
-                        setObjectList(true);
-                      }
-                    }}
+                    className="dictation-button"
+                    aria-label="Browse model catalog"
+                    aria-haspopup="dialog"
+                    title="Browse model catalog"
+                    onClick={() => setCatalogOpen(true)}
                   >
-                    <Box size={17} />
+                    <LibraryBig size={17} />
                   </button>
-                )}
-                {dictation.listening && (
-                  <span className="dictation-status" role="status">
-                    Listening…
-                  </span>
-                )}
-                <button
-                  type="button"
-                  className={`dictation-button ${dictation.listening ? "is-listening" : ""}`}
-                  aria-label={
-                    dictation.listening ? "Stop dictation" : "Dictate prompt"
-                  }
-                  aria-pressed={dictation.listening}
-                  title={
-                    dictation.supported === false
-                      ? "Speech input unavailable in this browser"
-                      : "Dictate using your browser’s speech service"
-                  }
-                  onClick={dictation.toggle}
-                >
-                  {dictation.listening ? (
-                    <Square size={16} fill="currentColor" />
-                  ) : dictation.supported === false ? (
-                    <MicOff size={18} />
-                  ) : (
-                    <Mic size={18} />
+                  {!landing && (
+                    <button
+                      type="button"
+                      ref={objectListToggle}
+                      className="dictation-button object-list-toggle"
+                      aria-label="Show objects"
+                      title="Find an object"
+                      aria-expanded={objectList}
+                      aria-controls={objectList ? "object-finder" : undefined}
+                      onKeyDown={(event) => {
+                        if (
+                          !objectList ||
+                          event.key !== "Tab" ||
+                          event.shiftKey
+                        )
+                          return;
+                        const search =
+                          event.currentTarget.ownerDocument.getElementById(
+                            "object-search",
+                          );
+                        if (!search) return;
+                        event.preventDefault();
+                        search.focus();
+                      }}
+                      onClick={() => {
+                        if (objectList) closeObjectList();
+                        else {
+                          setSheet(true);
+                          setObjectList(true);
+                        }
+                      }}
+                    >
+                      <Box size={17} />
+                    </button>
                   )}
-                </button>
-                {s.building ? (
+                </>
+              }
+              actions={(promptText) =>
+                s.building ? (
                   <>
                     <button
                       type="button"
@@ -6591,7 +6568,7 @@ export default function Orbsie() {
                     )}
                     {submittedPrompt.current &&
                       !visibleFollowUp &&
-                      prompt.trim() && (
+                      promptText.trim() && (
                         <button
                           type="submit"
                           className="create-button"
@@ -6616,7 +6593,7 @@ export default function Orbsie() {
                       className={`create-button${submitting !== null ? " is-pending" : ""}`}
                       type="submit"
                       disabled={
-                        !prompt.trim() ||
+                        !promptText.trim() ||
                         rendererAvailability !== "ready" ||
                         (visibleFollowUp !== null &&
                           visibleFollowUp.status !== "paused")
@@ -6636,9 +6613,9 @@ export default function Orbsie() {
                       )}
                     </button>
                   </>
-                )}
-              </div>
-            </div>
+                )
+              }
+            />
           </form>
         </section>
       )}
@@ -6967,98 +6944,106 @@ export default function Orbsie() {
         </div>
       )}
       {catalogOpen && !publicView && (
-        <CatalogDialog
-          selectedLabel={selected?.label}
-          allowReferenceCapture={!catalogCampaign && !s.building}
-          canScalePart={(asset) =>
-            canTransformCatalogPart(
-              {
-                id: selected?.id ?? "catalog-preview",
-                behavior: selected?.behavior,
-                geometry: {
-                  kind: "asset",
-                  assetId: asset.id,
-                  detail: "refined",
-                },
-              },
-              selected ? editProject.game : undefined,
-              asset,
-            )
-          }
-          allowReuse={
-            deriveAssetPolicy(
-              catalogDraft.current
-                ? removeCatalogDraft(prompt, catalogDraft.current.text)
-                : prompt,
-              selected?.id,
-              { entities: editableEntities },
-            ).requestAssetPolicy !== "new-only"
-          }
-          onClose={() => setCatalogOpen(false)}
-          onDraft={(reference, choice) => {
-            const { mode } = choice;
-            const previous = catalogDraft.current;
-            const promptBeforeCatalog = previous
-              ? removeCatalogDraft(prompt, previous.text)
-              : prompt;
-            if (
-              mode !== "reference" &&
-              deriveAssetPolicy(promptBeforeCatalog, selected?.id, {
-                entities: editableEntities,
-              }).requestAssetPolicy === "new-only"
-            )
-              return "This draft requires original geometry.";
-            const modelDraft =
-              mode === "parts"
-                ? catalogPartDraftInstruction(
-                    reference,
-                    choice.patch,
-                    selected && {
-                      id: selected.id,
-                      assetId:
-                        selected.geometry?.kind === "asset"
-                          ? selected.geometry.assetId
-                          : undefined,
-                      linkedCopy: Boolean(selected.geometrySourceId),
-                    },
-                  )
-                : catalogDraftInstruction(reference, mode, selected?.id);
-            if (!modelDraft) return "Choose an editable model part and change.";
-            const text = (promptBeforeCatalog ? "\n\n" : "") + modelDraft;
-            if (promptBeforeCatalog.length + text.length > 4000)
-              return "Shorten your draft to make room for the model instruction.";
-            let visualReference: CatalogVisualReference | undefined;
-            if (mode === "reference" && choice.capture) {
-              const scope = {
-                projectId: s.project.id,
-                revision: s.project.revision,
-                selectedId: selected?.id,
-              };
-              try {
-                visualReference = validateCatalogVisualReference(
-                  { version: 1, ...scope, ...choice.capture },
-                  {
-                    ...scope,
-                    assetId: reference.variant.assetId,
-                    sha256: reference.variant.sha256,
-                  },
-                );
-              } catch {
-                // Keep the catalog description when a captured view fails validation.
+        <PromptText store={promptStore}>
+          {(promptText) => (
+            <CatalogDialog
+              selectedLabel={selected?.label}
+              allowReferenceCapture={
+                !catalogCampaignFor(promptText) && !s.building
               }
-            }
-            dictation.cancel();
-            catalogDraft.current = {
-              scopeKey: catalogScopeKey,
-              text,
-              mode,
-              visualReference,
-            };
-            setPrompt(promptBeforeCatalog + text);
-            setCatalogOpen(false);
-            window.requestAnimationFrame(() => textarea.current?.focus());
-          }}
-        />
+              canScalePart={(asset) =>
+                canTransformCatalogPart(
+                  {
+                    id: selected?.id ?? "catalog-preview",
+                    behavior: selected?.behavior,
+                    geometry: {
+                      kind: "asset",
+                      assetId: asset.id,
+                      detail: "refined",
+                    },
+                  },
+                  selected ? editProject.game : undefined,
+                  asset,
+                )
+              }
+              allowReuse={
+                deriveAssetPolicy(
+                  catalogDraft.current
+                    ? removeCatalogDraft(promptText, catalogDraft.current.text)
+                    : promptText,
+                  selected?.id,
+                  { entities: editableEntities },
+                ).requestAssetPolicy !== "new-only"
+              }
+              onClose={() => setCatalogOpen(false)}
+              onDraft={(reference, choice) => {
+                const { mode } = choice;
+                const previous = catalogDraft.current;
+                const draft = promptStore.get();
+                const promptBeforeCatalog = previous
+                  ? removeCatalogDraft(draft, previous.text)
+                  : draft;
+                if (
+                  mode !== "reference" &&
+                  deriveAssetPolicy(promptBeforeCatalog, selected?.id, {
+                    entities: editableEntities,
+                  }).requestAssetPolicy === "new-only"
+                )
+                  return "This draft requires original geometry.";
+                const modelDraft =
+                  mode === "parts"
+                    ? catalogPartDraftInstruction(
+                        reference,
+                        choice.patch,
+                        selected && {
+                          id: selected.id,
+                          assetId:
+                            selected.geometry?.kind === "asset"
+                              ? selected.geometry.assetId
+                              : undefined,
+                          linkedCopy: Boolean(selected.geometrySourceId),
+                        },
+                      )
+                    : catalogDraftInstruction(reference, mode, selected?.id);
+                if (!modelDraft)
+                  return "Choose an editable model part and change.";
+                const text = (promptBeforeCatalog ? "\n\n" : "") + modelDraft;
+                if (promptBeforeCatalog.length + text.length > 4000)
+                  return "Shorten your draft to make room for the model instruction.";
+                let visualReference: CatalogVisualReference | undefined;
+                if (mode === "reference" && choice.capture) {
+                  const scope = {
+                    projectId: s.project.id,
+                    revision: s.project.revision,
+                    selectedId: selected?.id,
+                  };
+                  try {
+                    visualReference = validateCatalogVisualReference(
+                      { version: 1, ...scope, ...choice.capture },
+                      {
+                        ...scope,
+                        assetId: reference.variant.assetId,
+                        sha256: reference.variant.sha256,
+                      },
+                    );
+                  } catch {
+                    // Keep the catalog description when a captured view fails validation.
+                  }
+                }
+                cancelDictation.current();
+                catalogDraft.current = {
+                  scopeKey: catalogScopeKey,
+                  text,
+                  mode,
+                  visualReference,
+                };
+                setPrompt(promptBeforeCatalog + text);
+                setCatalogOpen(false);
+                window.requestAnimationFrame(() => textarea.current?.focus());
+              }}
+            />
+          )}
+        </PromptText>
       )}
       <dialog
         ref={dialog}
