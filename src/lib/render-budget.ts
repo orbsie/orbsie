@@ -241,6 +241,63 @@ export const FRAME_ACTIVITY_GRACE_MS = 1200;
 export const FRAME_IDLE_SETTLE_FRAMES = 30;
 
 /**
+ * A ready mover animates in the editor as well as in play, so a scene with
+ * one is never still enough to throttle.
+ */
+export function entityMovesContinuously(entity: {
+  stage?: string;
+  behavior?: {
+    type: string;
+    speed?: number;
+    amplitude?: number;
+    axis?: string;
+  };
+}): boolean {
+  const behavior = entity.behavior;
+  return (
+    entity.stage === "ready" &&
+    behavior?.type === "move" &&
+    (behavior.speed ?? 1) > 0 &&
+    (behavior.amplitude ?? 0.5) > 0
+  );
+}
+
+/**
+ * Keeps the frame cadence at the display rate while something animates in a
+ * way the transform fingerprint cannot see: shader uniforms, material pulses
+ * or vertex motion. Holds are reference-counted; each hold returns its
+ * release, which is safe to call more than once.
+ */
+export class FrameKeepAwake {
+  private holds = 0;
+  private readonly listeners = new Set<() => void>();
+
+  hold(): () => void {
+    this.holds += 1;
+    for (const listener of this.listeners) listener();
+    let released = false;
+    return () => {
+      if (released) return;
+      released = true;
+      this.holds -= 1;
+    };
+  }
+
+  get held(): boolean {
+    return this.holds > 0;
+  }
+
+  /** Called on every new hold, so a throttled cadence wakes at once. */
+  subscribe(listener: () => void): () => void {
+    this.listeners.add(listener);
+    return () => this.listeners.delete(listener);
+  }
+}
+
+/** The page's keep-awake registry, consulted by the WebGL frame cadence. */
+export const frameKeepAwake = new FrameKeepAwake();
+
+/**
  * Display frames between rendered frames so the rate stays at or below the
  * target with even pacing: 120 Hz renders every 2nd frame for 60 fps, while
  * 60 and 90 Hz displays render every frame.

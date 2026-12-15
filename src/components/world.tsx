@@ -107,8 +107,10 @@ import {
 import { isAssetId, requirePlaybackAsset } from "@/lib/asset-playback-catalog";
 import {
   COARSE_POINTER_FRAME_INTERVAL_MS,
+  entityMovesContinuously,
   FRAME_ACTIVITY_GRACE_MS,
   FRAME_IDLE_SETTLE_FRAMES,
+  frameKeepAwake,
   frameStride,
   IDLE_FRAME_INTERVAL_MS,
   maximumRenderDpr,
@@ -347,24 +349,52 @@ function AdaptiveResolution({
   return null;
 }
 
-/** Order-sensitive fingerprint of everything that moves on screen. */
-function sceneMotionSignature(scene: THREE.Object3D, camera: THREE.Camera) {
+/**
+ * Order-sensitive fingerprint of everything that moves on screen: local
+ * transforms, matrices written directly (hierarchical scenes animate
+ * group.matrix with matrixAutoUpdate off) and morph weights. Uniform- or
+ * material-driven animation is invisible here; it holds frameKeepAwake.
+ */
+export function sceneMotionSignature(
+  scene: THREE.Object3D,
+  camera: THREE.Camera,
+) {
   let signature = 0;
   let index = 1;
   const add = (object: THREE.Object3D) => {
     const { position: p, quaternion: q, scale: s } = object;
-    signature +=
-      index *
-      (p.x +
-        3 * p.y +
-        7 * p.z +
-        11 * q.x +
-        13 * q.y +
-        17 * q.z +
-        19 * q.w +
-        23 * s.x +
-        29 * s.y +
-        31 * s.z);
+    let value =
+      p.x +
+      3 * p.y +
+      7 * p.z +
+      11 * q.x +
+      13 * q.y +
+      17 * q.z +
+      19 * q.w +
+      23 * s.x +
+      29 * s.y +
+      31 * s.z;
+    if (!object.matrixAutoUpdate) {
+      const e = object.matrix.elements;
+      value +=
+        37 * e[0] +
+        41 * e[1] +
+        43 * e[2] +
+        47 * e[4] +
+        53 * e[5] +
+        59 * e[6] +
+        61 * e[8] +
+        67 * e[9] +
+        71 * e[10] +
+        73 * e[12] +
+        79 * e[13] +
+        83 * e[14];
+    }
+    const influences = (object as THREE.Mesh).morphTargetInfluences;
+    if (influences)
+      for (let weight = 0; weight < influences.length; weight++)
+        value += (89 + weight) * influences[weight];
+    signature += index * value;
     index += 1;
   };
   scene.traverseVisible(add);
@@ -375,8 +405,9 @@ function sceneMotionSignature(scene: THREE.Object3D, camera: THREE.Camera) {
 /**
  * Renders on demand: every display frame while anything moves, about 20 fps
  * with frozen shadow maps once an editor scene is provably still, and at most
- * 60 fps on coarse-pointer devices with fast displays. Input and store
- * changes wake it immediately, and any change in the scene ends the idle.
+ * 60 fps on coarse-pointer devices with fast displays. Input, store changes
+ * and frameKeepAwake holds wake it immediately, and any change in the scene
+ * ends the idle.
  */
 function FrameCadence({
   idleSource,
@@ -414,14 +445,29 @@ function FrameCadence({
     },
     [gl, throttled],
   );
+  const stride = useCallback(
+    () =>
+      frameStride(
+        cadence.displayInterval,
+        throttled.current
+          ? IDLE_FRAME_INTERVAL_MS
+          : coarsePointer
+            ? COARSE_POINTER_FRAME_INTERVAL_MS
+            : 0,
+      ),
+    [cadence, coarsePointer, throttled],
+  );
   useEffect(() => {
     const wake = () => {
       cadence.lastActivity = performance.now();
       cadence.stillFrames = 0;
       setThrottled(false);
-      invalidate();
+      // A gated cadence keeps its pace: the rAF tick below renders within
+      // `stride` display frames, so input cannot add frames between them.
+      if (stride() <= 1) invalidate();
     };
     const unsubscribe = useOrb.subscribe(wake);
+    const unsubscribeKeepAwake = frameKeepAwake.subscribe(wake);
     const events = [
       "pointerdown",
       "pointermove",
@@ -436,24 +482,13 @@ function FrameCadence({
     document.addEventListener("visibilitychange", wake);
     return () => {
       unsubscribe();
+      unsubscribeKeepAwake();
       for (const type of events)
         window.removeEventListener(type, wake, { capture: true });
       document.removeEventListener("visibilitychange", wake);
       setThrottled(false);
     };
-  }, [cadence, invalidate, setThrottled]);
-  const stride = useCallback(
-    () =>
-      frameStride(
-        cadence.displayInterval,
-        throttled.current
-          ? IDLE_FRAME_INTERVAL_MS
-          : coarsePointer
-            ? COARSE_POINTER_FRAME_INTERVAL_MS
-            : 0,
-      ),
-    [cadence, coarsePointer, throttled],
-  );
+  }, [cadence, invalidate, setThrottled, stride]);
   // Gated cadences: invalidate every `stride` display frames. The loop then
   // stops after each frame, so this rAF also measures the display rate.
   useEffect(() => {
@@ -477,6 +512,7 @@ function FrameCadence({
     const candidate =
       performance.now() - cadence.lastActivity > FRAME_ACTIVITY_GRACE_MS &&
       parcelTransitionController.snapshot.settled &&
+      !frameKeepAwake.held &&
       idleSource.current?.() === true;
     const signature = candidate
       ? sceneMotionSignature(scene, camera)
@@ -3540,7 +3576,9 @@ function Scene({
     });
   }, []);
   // The frame cadence may throttle only an editor scene with nothing
-  // forming, nothing waiting for an authoring draw and no play session.
+  // forming, nothing waiting for an authoring draw, no play session and no
+  // moving platform (those animate in the editor too, and in hierarchical
+  // scenes only through group.matrix).
   const formationsSettled = useMemo(() => {
     const completed = formationCompletionRecords.current.get(projectId);
     return entities.every(
@@ -3556,7 +3594,11 @@ function Scene({
       phase === "editing" &&
       !playing &&
       formationsSettled &&
-      !entities.some((entity) => hasPendingAuthoringDraw(projectId, entity));
+      !entities.some(
+        (entity) =>
+          entityMovesContinuously(entity) ||
+          hasPendingAuthoringDraw(projectId, entity),
+      );
     frameIdleSource.current = idle;
     return () => {
       if (frameIdleSource.current === idle) frameIdleSource.current = undefined;

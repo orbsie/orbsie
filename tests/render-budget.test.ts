@@ -1,6 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
   COARSE_POINTER_FRAME_INTERVAL_MS,
+  entityMovesContinuously,
+  FrameKeepAwake,
   frameStride,
   IDLE_FRAME_INTERVAL_MS,
   maximumLandingRenderDpr,
@@ -154,5 +156,55 @@ describe("adaptive rendering budget", () => {
     // Continuous rendering and nonsense inputs render every display frame.
     expect(frameStride(hz(60), 0)).toBe(1);
     expect(frameStride(Number.NaN, IDLE_FRAME_INTERVAL_MS)).toBe(1);
+  });
+
+  it("never idles an editor scene with a ready mover", () => {
+    const mover = { stage: "ready", behavior: { type: "move" } };
+    expect(entityMovesContinuously(mover)).toBe(true);
+    expect(
+      entityMovesContinuously({
+        stage: "ready",
+        behavior: { type: "move", speed: 2, amplitude: 1, axis: "x" },
+      }),
+    ).toBe(true);
+    // Not moving: still forming, static, or a mover with no speed or range.
+    expect(entityMovesContinuously({ ...mover, stage: "seed" })).toBe(false);
+    expect(
+      entityMovesContinuously({ stage: "ready", behavior: { type: "static" } }),
+    ).toBe(false);
+    expect(entityMovesContinuously({ stage: "ready" })).toBe(false);
+    expect(
+      entityMovesContinuously({
+        stage: "ready",
+        behavior: { type: "move", speed: 0 },
+      }),
+    ).toBe(false);
+    expect(
+      entityMovesContinuously({
+        stage: "ready",
+        behavior: { type: "move", amplitude: 0 },
+      }),
+    ).toBe(false);
+  });
+
+  it("keeps the cadence awake while any hold is outstanding", () => {
+    const keepAwake = new FrameKeepAwake();
+    let wakes = 0;
+    const unsubscribe = keepAwake.subscribe(() => {
+      wakes += 1;
+    });
+    expect(keepAwake.held).toBe(false);
+    const pulse = keepAwake.hold();
+    const sway = keepAwake.hold();
+    expect(wakes).toBe(2);
+    pulse();
+    pulse();
+    expect(keepAwake.held).toBe(true);
+    sway();
+    expect(keepAwake.held).toBe(false);
+    unsubscribe();
+    keepAwake.hold();
+    expect(wakes).toBe(2);
+    expect(keepAwake.held).toBe(true);
   });
 });
