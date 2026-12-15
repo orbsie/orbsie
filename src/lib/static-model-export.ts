@@ -28,6 +28,7 @@ import {
   resolveSurfaceMaterialSpans,
 } from "./surface-material-uv";
 import { entityGeometry } from "./geometry";
+import { cloneOwnedGeometry } from "./owned-geometry";
 import { MATERIAL_ROLE_BLEND, paletteColorForEntity } from "./art-direction";
 import { gameProgramSchema } from "./game-program";
 import { GeneratedGeometryLoader } from "./generated-geometry";
@@ -291,7 +292,9 @@ async function loadAppearance(
     let geometry: THREE.BufferGeometry | undefined;
     let material: THREE.MeshStandardMaterial | undefined;
     try {
-      geometry = loaded?.geometry.clone() ?? entityGeometry(entity);
+      geometry =
+        (loaded && cloneOwnedGeometry(loaded.geometry)) ??
+        entityGeometry(entity);
       const { appearance, mapsBytes } = await loadExportSurface(
         entity.surface,
         loaders,
@@ -323,7 +326,7 @@ async function loadAppearance(
     const textures: THREE.DataTexture[] = [];
     let material: THREE.MeshStandardMaterial | undefined;
     try {
-      geometry = loaded.geometry.clone();
+      geometry = cloneOwnedGeometry(loaded.geometry);
       geometry.deleteAttribute(CATALOG_EMISSION_ATTRIBUTE);
       if (recipe.partEdits?.length) {
         const rig = loaded.articulation?.createInstance({
@@ -376,7 +379,7 @@ async function loadAppearance(
     let geometry: THREE.BufferGeometry | undefined;
     let material: ExportMaterials | undefined;
     try {
-      geometry = loaded.geometry.clone();
+      geometry = cloneOwnedGeometry(loaded.geometry);
       if (recipe.tint) tintVertexColors(geometry, recipe.tint);
       let mapsBytes = 0;
       const textures = new Map<string | undefined, ExportSurface>();

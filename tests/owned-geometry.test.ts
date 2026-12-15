@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import * as THREE from "three";
 import {
   cloneGeometryUserData,
@@ -45,9 +45,35 @@ describe("owned geometry copies", () => {
   });
 
   it("drops values structuredClone cannot copy instead of sharing them", () => {
-    const callback = () => undefined;
-    expect(cloneGeometryUserData({ keep: [1, 2], callback })).toEqual({
-      keep: [1, 2],
-    });
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const callback = () => undefined;
+      expect(cloneGeometryUserData({ keep: [1, 2], callback })).toEqual({
+        keep: [1, 2],
+      });
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain('"callback"');
+    } finally {
+      warn.mockRestore();
+    }
+  });
+
+  it("warns in development when a class instance loses its prototype", () => {
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    try {
+      const copy = cloneGeometryUserData({
+        bounds: new THREE.Box3(),
+        spans: [{ start: 0, count: 3 }],
+        ids: new Uint16Array([1, 2]),
+        area: 2,
+      });
+      // The copy still has the data, but not the class.
+      expect(copy.bounds).not.toBeInstanceOf(THREE.Box3);
+      expect(copy.ids).toBeInstanceOf(Uint16Array);
+      expect(warn).toHaveBeenCalledTimes(1);
+      expect(String(warn.mock.calls[0][0])).toContain('"bounds"');
+    } finally {
+      warn.mockRestore();
+    }
   });
 });

@@ -18,6 +18,7 @@ import {
 import { applyCatalogReflections } from "@/lib/catalog-reflections";
 import type { CatalogVisualReference } from "@/lib/catalog-visual-reference";
 import type { CatalogPartPatch } from "@/lib/catalog-draft";
+import { cloneOwnedGeometry } from "@/lib/owned-geometry";
 import styles from "./catalog-browser.module.css";
 
 const views = [
@@ -182,7 +183,7 @@ export function CatalogModelPreview({
       const source = loaded.articulation;
       articulation = source?.createInstance();
       const geometry = articulation
-        ? (ownedGeometry = loaded.geometry.clone())
+        ? (ownedGeometry = cloneOwnedGeometry(loaded.geometry))
         : loaded.geometry;
       geometry.computeBoundingBox();
       const bounds = geometry.boundingBox;
@@ -249,7 +250,7 @@ export function CatalogModelPreview({
         }
         try {
           partRig = source.createInstance({ partEdits: [patch] });
-          partGeometry = loaded.geometry.clone();
+          partGeometry = cloneOwnedGeometry(loaded.geometry);
           partRig.applyPartEdits(partGeometry, loaded.baseColorTexture);
           mesh.geometry = partGeometry;
           setPartPreviewFailed(false);
