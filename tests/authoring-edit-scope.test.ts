@@ -6,6 +6,7 @@ import {
   assertAuthoringEditResult,
   deriveAuthoringEditScope,
 } from "../src/lib/authoring-edit-scope";
+import type { AssetId } from "../src/lib/asset-catalog";
 import {
   applyOperation,
   blankProject,
@@ -611,7 +612,11 @@ describe("revision-bound selected follow-ups", () => {
   describe("natural names for the selected object", () => {
     const asset = (id: string, label: string, assetId: string): Entity => ({
       ...object(id, label),
-      geometry: { kind: "asset", assetId, detail: "refined" },
+      geometry: {
+        kind: "asset",
+        assetId: assetId as AssetId,
+        detail: "refined",
+      },
     });
     // Real manifest labels: catalog scene kits label every instance with
     // the asset label, so repeated labels are normal.
