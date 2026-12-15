@@ -28,6 +28,9 @@ export function getAuth() {
         generateName: () => "Guest",
       }),
     ],
+    // Nothing in Orbsie mints guest sessions any more. Closing the public
+    // endpoint stops scripts from creating unlimited guest identities.
+    disabledPaths: ["/sign-in/anonymous"],
     databaseHooks: {
       session: {
         delete: {
