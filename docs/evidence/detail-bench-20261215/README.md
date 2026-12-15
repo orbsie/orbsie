@@ -135,6 +135,71 @@ Summary-median noise (what summary deltas are judged on; bar = max(3 x noise, 5%
 | band_E_half | 0.00% | 0.00% | 0.00% | 0.00% |
 | avatarCssHeight | 0.00% | 0.00% | 0.00% | 0.00% |
 
+## Perf baseline (`baseline-perf/`)
+
+Recorded with `--profile perf,export --perf-extras` against the same server: 10 s orbit and 10 s scripted play (W, A, D, S) per world and profile, three profiles in parallel lanes, 682 s for perf and extras, 696 s wall time with the export smoke. Request guard: 3767 requests, 0 violations. Headless Chromium caps frames at 60 Hz, so p50 to p99 sit at 16.7 to 16.8 ms everywhere; frame cost shows in GPU ms (EXT_disjoint_timer_query_webgl2, orbit), frames over 20 ms and long tasks. Restore to settled is 3.5 to 4.1 s unthrottled and 4.6 to 13.9 s under 4x CPU throttling, with one 34.5 s outlier (solid-wall). These are single runs with no noise estimate, on a host other agents were also using, so treat perf deltas below about 20% as noise unless they repeat.
+
+| world | profile | restore ms | orbit p50/p95/p99 ms | orbit >20 ms | play p50/p95/p99 ms | play >20 ms | GPU p50/p95 ms (orbit) | draw calls | triangles | long tasks restore / play | heap MB | full / proxies | shadow |
+| --- | --- | ---: | --- | ---: | --- | ---: | --- | ---: | ---: | --- | ---: | --- | ---: |
+| astra | desktop-gpu | 3828 | 16.7/16.8/16.8 | 1 | 16.7/16.8/16.8 | 1 | 0.23/0.67 | 76 | 10684 | 3 (max 66) / 0 (max 0) | 68.86 | 22 / 0 | 2048 |
+| astra | phone-emu | 3973 | 16.7/16.7/16.8 | 1 | 16.7/16.7/16.8 | 1 | 0.37/0.54 | 56 | 8604 | 2 (max 65) / 1 (max 51) | 64.85 | 22 / 0 | 1024 |
+| astra | phone-emu-cpu4 | 10192 | 16.7/16.8/16.8 | 0 | 16.7/16.8/16.8 | 2 | 0.31/2.33 | 56 | 8604 | 8 (max 3199) / 1 (max 73) | 48.07 | 22 / 0 | 1024 |
+| courier | desktop-gpu | 3686 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.53/1.81 | 24 | 16938 | 2 (max 67) / 0 (max 0) | 61.04 | 4 / 0 | 2048 |
+| courier | phone-emu | 3962 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 0 | 0.34/1.57 | 16 | 14372 | 2 (max 70) / 0 (max 0) | 51.02 | 4 / 0 | 1024 |
+| courier | phone-emu-cpu4 | 9188 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 1 | 0.24/1.9 | 16 | 14372 | 7 (max 2441) / 0 (max 0) | 54.17 | 4 / 0 | 1024 |
+| clockwork-theatre | desktop-gpu | 3742 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.41/1.02 | 37 | 14604 | 2 (max 81) / 0 (max 0) | 82.4 | 8 / 0 | 2048 |
+| clockwork-theatre | phone-emu | 3938 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.26/0.74 | 26 | 12032 | 2 (max 65) / 0 (max 0) | 51.02 | 8 / 0 | 1024 |
+| clockwork-theatre | phone-emu-cpu4 | 6735 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 1 | 0.21/1.69 | 26 | 12032 | 8 (max 1867) / 1 (max 63) | 48.07 | 8 / 0 | 1024 |
+| lantern | desktop-gpu | 3692 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.18/0.4 | 24 | 16938 | 2 (max 71) / 0 (max 0) | 68.86 | 4 / 0 | 2048 |
+| lantern | phone-emu | 3966 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 0 | 0.19/0.53 | 16 | 14372 | 1 (max 65) / 0 (max 0) | 54.17 | 4 / 0 | 1024 |
+| lantern | phone-emu-cpu4 | 4579 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 1 | 0.11/1.04 | 16 | 14372 | 5 (max 210) / 0 (max 0) | 57.51 | 4 / 0 | 1024 |
+| tidepool | desktop-gpu | 4050 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.07/0.39 | 36 | 17228 | 2 (max 75) / 0 (max 0) | 68.86 | 9 / 0 | 2048 |
+| tidepool | phone-emu | 4068 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.19/0.57 | 27 | 15170 | 2 (max 65) / 0 (max 0) | 68.86 | 9 / 0 | 1024 |
+| tidepool | phone-emu-cpu4 | 10169 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 1 | 0.27/0.88 | 27 | 15170 | 7 (max 5560) / 1 (max 61) | 54.17 | 9 / 0 | 1024 |
+| gateway-r5 | desktop-gpu | 3911 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.58/0.73 | 53 | 26676 | 4 (max 73) / 0 (max 0) | 77.63 | 13 / 0 | 2048 |
+| gateway-r5 | phone-emu | 3666 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 0 | 0.34/1.01 | 46 | 24112 | 2 (max 64) / 0 (max 0) | 61.04 | 13 / 0 | 1024 |
+| gateway-r5 | phone-emu-cpu4 | 7597 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 1 | 0.38/2.28 | 46 | 24112 | 7 (max 2012) / 1 (max 78) | 57.51 | 13 / 0 | 1024 |
+| flagship-openrouter | desktop-gpu | 3941 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 0 | 0.24/0.63 | 53 | 13906 | 1 (max 76) / 0 (max 0) | 77.63 | 13 / 0 | 2048 |
+| flagship-openrouter | phone-emu | 3946 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.41/0.69 | 44 | 10828 | 1 (max 54) / 0 (max 0) | 57.51 | 13 / 0 | 1024 |
+| flagship-openrouter | phone-emu-cpu4 | 11133 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 1 | 0.24/2.31 | 44 | 10828 | 7 (max 4843) / 1 (max 74) | 54.17 | 13 / 0 | 1024 |
+| garden | desktop-gpu | 3912 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.36/0.82 | 38 | 35810 | 2 (max 85) / 0 (max 0) | 57.51 | 8 / 0 | 2048 |
+| garden | phone-emu | 3702 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.35/0.9 | 28 | 33750 | 1 (max 53) / 0 (max 0) | 51.02 | 8 / 0 | 1024 |
+| garden | phone-emu-cpu4 | 9754 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 1 | 0.28/1.75 | 28 | 33750 | 7 (max 3297) / 1 (max 50) | 54.17 | 8 / 0 | 1024 |
+| strawberry | desktop-gpu | 3656 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.27/1.05 | 28 | 8046 | 2 (max 79) / 0 (max 0) | 77.63 | 5 / 0 | 2048 |
+| strawberry | phone-emu | 3959 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.18/0.61 | 18 | 5476 | 1 (max 50) / 0 (max 0) | 45.2 | 5 / 0 | 1024 |
+| strawberry | phone-emu-cpu4 | 5342 | 16.7/16.8/16.8 | 1 | 16.7/16.7/16.8 | 1 | 0.17/1.39 | 18 | 5476 | 6 (max 599) / 1 (max 54) | 45.2 | 5 / 0 | 1024 |
+| chatgpt-input-game | desktop-gpu | 3934 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.41/0.9 | 19 | 26372 | 3 (max 96) / 0 (max 0) | 82.4 | 2 / 0 | 2048 |
+| chatgpt-input-game | phone-emu | 3707 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 0 | 0.59/0.93 | 14 | 24832 | 2 (max 65) / 0 (max 0) | 54.17 | 2 / 0 | 1024 |
+| chatgpt-input-game | phone-emu-cpu4 | 13917 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 1 | 0.04/1.18 | 14 | 24832 | 8 (max 9037) / 1 (max 63) | 51.02 | 2 / 0 | 1024 |
+| post-residency | desktop-gpu | 3747 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.24/0.58 | 22 | 9818 | 2 (max 118) / 0 (max 0) | 61.04 | 3 / 0 | 2048 |
+| post-residency | phone-emu | 3823 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.12/0.53 | 15 | 7764 | 2 (max 69) / 0 (max 0) | 48.07 | 3 / 0 | 1024 |
+| post-residency | phone-emu-cpu4 | 5807 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 1 | 0.3/2.3 | 15 | 7764 | 8 (max 389) / 1 (max 71) | 42.63 | 3 / 0 | 1024 |
+| seven-export | desktop-gpu | 3954 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 1 | 0.29/0.99 | 54 | 15024 | 2 (max 96) / 0 (max 0) | 61.04 | 13 / 0 | 2048 |
+| seven-export | phone-emu | 4082 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.34/0.89 | 44 | 11944 | 2 (max 75) / 0 (max 0) | 64.85 | 13 / 0 | 1024 |
+| seven-export | phone-emu-cpu4 | 5520 | 16.7/16.8/16.8 | 0 | 16.7/16.8/16.8 | 2 | 0.09/2.39 | 44 | 11944 | 7 (max 675) / 1 (max 58) | 48.07 | 13 / 0 | 1024 |
+| solid-wall | desktop-gpu | 3769 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 0 | 0.19/1.05 | 20 | 7284 | 2 (max 69) / 0 (max 0) | 57.51 | 2 / 0 | 2048 |
+| solid-wall | phone-emu | 3807 | 16.7/16.8/16.8 | 0 | 16.7/16.8/16.8 | 0 | 0.18/0.64 | 14 | 4722 | 2 (max 75) / 0 (max 0) | 48.07 | 2 / 0 | 1024 |
+| solid-wall | phone-emu-cpu4 | 34530 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 1 | 0.28/1.45 | 14 | 4722 | 7 (max 11318) / 1 (max 56) | 48.07 | 2 / 0 | 1024 |
+| moving-bounce | desktop-gpu | 3670 | 16.7/16.8/16.8 | 0 | 16.7/16.8/16.8 | 0 | 0.12/0.49 | 14 | 6516 | 3 (max 68) / 0 (max 0) | 61.04 | 1 / 0 | 2048 |
+| moving-bounce | phone-emu | 3930 | 16.7/16.8/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.13/0.48 | 10 | 4468 | 1 (max 50) / 0 (max 0) | 37.77 | 1 / 0 | 1024 |
+| moving-bounce | phone-emu-cpu4 | 8258 | 16.7/16.7/16.8 | 1 | 16.7/16.7/16.8 | 1 | 0.3/1.25 | 10 | 4468 | 7 (max 2151) / 0 (max 0) | 54.17 | 1 / 0 | 1024 |
+| kind-gallery | desktop-gpu | 3544 | 16.7/16.7/16.8 | 0 | 16.7/16.8/16.8 | 0 | 0.07/0.71 | 121 | 45890 | 3 (max 70) / 0 (max 0) | 92.89 | 34 / 0 | 2048 |
+| kind-gallery | phone-emu | 3976 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 0 | 0.24/1.01 | 77 | 39682 | 4 (max 84) / 0 (max 0) | 61.04 | 34 / 0 | 1024 |
+| kind-gallery | phone-emu-cpu4 | 5642 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 7 | 1.61/2.96 | 77 | 39682 | 7 (max 1166) / 1 (max 62) | 77.63 | 34 / 0 | 1024 |
+| stress-96 | desktop-gpu | 3860 | 16.7/16.7/16.8 | 0 | 16.7/16.7/16.8 | 4 | 2.39/2.96 | 288 | 265424 | 3 (max 108) / 0 (max 0) | 117.3 | 92 / 4 | 2048 |
+| stress-96 | phone-emu | 3813 | 16.7/16.8/16.8 | 0 | 16.7/16.8/16.8 | 1 | 0.1/2.13 | 169 | 105824 | 6 (max 306) / 0 (max 0) | 103.95 | 48 / 48 | 1024 |
+| stress-96 | phone-emu-cpu4 | 8731 | 16.7/16.8/16.8 | 3 | 16.7/16.7/16.8 | 5 | 0.37/4.32 | 169 | 105824 | 13 (max 3263) / 2 (max 148) | 98.23 | 48 / 48 | 1024 |
+
+### Extras
+
+- `measure-build-smoothness.mjs` (BUILD_THROTTLE=4, 2 runs, desktop): building task max [114, 115] ms, build frame max [133.3, 133.3] ms, build frame p99 [33.3, 50] ms, submit to complete [9707, 9785] ms, 0 page errors, 0 external requests.
+- `measure-build-smoothness.mjs` (BUILD_THROTTLE=4, 2 runs, mobile): building task max [154, 123] ms, build frame max [166.7, 133.3] ms, build frame p99 [50, 16.8] ms, submit to complete [9802, 9661] ms, 0 page errors, 0 external requests.
+- `verify-render-idle-lights-residency.mjs` (GPU): idle-desktop pass, platform-desktop pass, lights-desktop FAIL, trees-desktop pass, idle-mobile pass, platform-mobile pass, lights-mobile FAIL, trees-mobile pass. The `lights` scenario fails on this base in both views ("every lit program uses the pool's fixed point-light count", 2 !== 1); idle, platform and trees pass. This is the state of 709e50ce, not a bench change.
+
+## Export smoke (`baseline-perf/export/`)
+
+The astra world packed with a freshly built standalone player, served on loopback: PASS, 0 page errors, 0 forbidden requests. The rebuilt `runtime.js` is 2624258 B (sha256 6178e6c2cb1f4d625ea91e7990fef40237874a0bf4154f8c3819e24a71d7caa7) and byte-identical to the committed file; generated-geometry-worker.js 853292 B, asset-geometry-worker.js 497592 B, modeling worker 545550 B. Hard budget 2,831,155 B; this package adds 0 B.
+
 ## Corpus (tests/fixtures/detail-bench/corpus.json)
 
 | world | corpus | source | source sha256 | project sha256 | models | notes |

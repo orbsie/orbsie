@@ -30,7 +30,9 @@ With a server that is already running (started with the provider variables
 blanked: `OPENAI_API_KEY= OPENROUTER_API_KEY_FREE= OPENROUTER_TEST_KEY=
 OPENROUTER_API_KEY= FREE_GENERATION_PROVIDER= BETTER_AUTH_URL=<origin>`),
 replace `--app-dir . --port 3812` with `--origin http://127.0.0.1:3812`.
-The captures take about 2 minutes; `next build` takes about 3 to 4.
+Measured on the RTX 5080 host: 128 s wall time in all, of which `next build`
+took about 20 s (warm Turbopack cache) and the 70 captures 100 s. A cold
+build adds about a minute.
 
 Open `/dev/shm/bench-quick/gallery.html`. `deltas.json` holds every delta.
 
@@ -47,23 +49,31 @@ TMPDIR=/dev/shm node scripts/detail-bench.mjs \
   --blind --out /dev/shm/bench-full
 ```
 
-The baseline's own perf table is in `perf.json` beside its `metrics.json`;
-perf numbers are only comparable on the same machine.
+Measured: the visual baseline (two runs) took 605 s and the perf, extras and
+export run 696 s. The baseline's perf table is in
+`docs/evidence/detail-bench-20261215/baseline-perf/perf.md`; perf numbers are
+only comparable on the same machine, and headless Chromium caps frames at
+60 Hz, so frame cost shows in GPU ms, frames over 20 ms and p99 rather than
+p50.
 
 ## Reading a comparison
 
-- A delta counts only if `|relative| > max(3 x noise, 5%)`, where noise is
-  the largest relative difference between the baseline's two identical runs
-  (`noise.json`). The gallery colours significant changes green (better) or
-  red (worse) and greys out the rest.
+- A delta counts only if `|relative| > max(3 x noise, 5%)`. Noise comes from
+  the baseline's two identical runs (`noise.json`): summary deltas use the
+  median-to-median noise of their group, per-capture flags the largest
+  per-capture noise of the metric. Summary medians are recomputed on the
+  captures both runs share, so a quick compare over a subset compares like
+  with like. The gallery colours significant changes green (better) or red
+  (worse) and greys out the rest.
 - Detail metrics (higher is more detail): `E_half` (edge density at half
   resolution, the "survives on a phone" number), `E_full`, `HB` (band energy,
   DoG 0.7 to 2.5 px over mean luma), `V` (luma range), `S` (silhouette
   perimeter squared over area), `concavity` (1 - area / hull area), `C`
   (distinct colour clusters, CIEDE2000 8, at least 0.5% share),
   `band_E_half` and `band_HB` (terrain band within 6 m of objects).
-- Lower is better: `blobIndex` (share of focus objects with low S, low HB and
-  few colours) and `F` (flicker: mean |dL*| under a 0.25 px camera shift).
+- Lower is better: `blobIndex` (share of object pixels on entities whose
+  concavity is below 0.05 and E_full below 0.05) and `F` (flicker: mean
+  |dL*| under a 0.25 px camera shift).
 - Context: `avatarCssHeight` (projected player height in CSS px at play
   start), `wallTopFront` (top versus camera-facing luma of grid walls).
 - `structural` in `metrics.json` comes from `src/lib/detail-inspection.ts`
@@ -91,7 +101,12 @@ perf numbers are only comparable on the same machine.
 `summary.<group>.<metric>` the absolute median, and
 `perf.<profile>.<world>.<path>` a perf number such as `restoreToSettledMs`
 or `orbit.p95`. `scripts/detail-bench/gates.example.json` is a starting
-point.
+point. A gate whose metric the run did not produce fails (fail closed), so
+a visual-only run should not carry `perf.*` gates. The example's detail
+gates ask for a 10% gain, so a candidate identical to the baseline fails
+them by design (checked: a quick compare of the base against its own
+baseline reports every delta within noise and fails exactly those gates and
+the perf gate it did not measure).
 
 ## Options
 
@@ -109,7 +124,7 @@ point.
 | `--baseline DIR` | Reuse DIR's `cameras.json` poses and compare against it. |
 | `--compare DIR` | Compare against DIR without pinning cameras. |
 | `--blind` | Write `blind.html` (20 random pairs) and `blind-key.json`. |
-| `--concurrency N` | Parallel browser contexts for visual captures (default 2). |
+| `--concurrency N` | Parallel browser contexts for visual captures (default 3, as recorded). |
 
 ## Corpus
 
@@ -130,5 +145,12 @@ TMPDIR=/dev/shm node scripts/detail-bench.mjs --origin http://127.0.0.1:3811 \
   --target-commit "$(git rev-parse HEAD)" --repeat 2 --concurrency 3 \
   --out docs/evidence/<date>/baseline
 TMPDIR=/dev/shm node scripts/detail-bench.mjs --origin http://127.0.0.1:3811 \
-  --profile perf,export --out docs/evidence/<date>/baseline-perf
+  --target-commit "$(git rev-parse HEAD)" --profile perf,export --perf-extras \
+  --out docs/evidence/<date>/baseline-perf
+node scripts/detail-bench/report.mjs docs/evidence/<date>/baseline   # markdown summary
 ```
+
+The export smoke rebuilds `public/player` in the target checkout with
+`scripts/build-player.mjs` and records whether `runtime.js` is byte-identical
+to the committed one; run `git checkout -- public/player` afterwards if it
+is not.

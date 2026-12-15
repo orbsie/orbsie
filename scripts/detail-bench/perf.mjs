@@ -17,7 +17,7 @@
  * fixture-only, against the same origin.
  */
 import { spawn } from "node:child_process";
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
 import { createRouteLog, guardSummary } from "./guard.mjs";
@@ -143,6 +143,7 @@ async function perfWorld(browser, { world, profileName, origin, routeLog, threeS
   const profile = PERF_PROFILES[profileName];
   const touch = profile.viewport === "phone";
   const { context, page, errors } = await openBenchPage(browser, { origin, viewportName: profile.viewport, routeLog, threeSource });
+  page.setDefaultTimeout(30000 * profile.cpu);
   const out = { world: world.name, profile: profileName };
   try {
     const cdp = await context.newCDPSession(page);
@@ -158,8 +159,9 @@ async function perfWorld(browser, { world, profileName, origin, routeLog, threeS
     const info = await page.evaluate(() => window.__bench.sceneInfo());
     out.shadowMapSize = info.shadowMapSize;
     out.pixelRatio = info.pixelRatio;
-    out.proxies = info.entities.filter((e) => e.proxy).length;
-    out.fullFormations = info.entities.filter((e) => !e.proxy && e.meshes > 0).length;
+    // Residency proxies are drawn apart from entity roots; readiness counts them.
+    out.proxies = load.readiness.proxies ?? null;
+    out.fullFormations = load.readiness.full ?? null;
     out.gpuTimer = await page.evaluate(() => Boolean(window.__orbsieLookProbe.webgl.three().gl.getContext().getExtension("EXT_disjoint_timer_query_webgl2")));
     const poses = computePoses(info);
     if (poses) {
@@ -199,14 +201,14 @@ function runScript(script, env, timeoutMs) {
 /** Markdown table of the headline perf numbers per world and profile. */
 export function perfTable(result) {
   const rows = [
-    "| world | profile | restore ms | orbit p50/p95/p99 ms | orbit >20 ms | play p50/p95/p99 ms | play >20 ms | GPU p50/p95 ms | draw calls | triangles | long tasks (restore) | heap MB | full / proxies | shadow |",
-    "| --- | --- | ---: | --- | ---: | --- | ---: | --- | ---: | ---: | ---: | ---: | --- | ---: |",
+    "| world | profile | restore ms | orbit p50/p95/p99 ms | orbit >20 ms | play p50/p95/p99 ms | play >20 ms | GPU p50/p95 ms (orbit) | draw calls | triangles | long tasks restore / play | heap MB | full / proxies | shadow |",
+    "| --- | --- | ---: | --- | ---: | --- | ---: | --- | ---: | ---: | --- | ---: | --- | ---: |",
   ];
   const triple = (p) => (p ? `${p.p50}/${p.p95}/${p.p99}` : "–");
   for (const [world, profiles] of Object.entries(result.worlds))
     for (const [profile, r] of Object.entries(profiles))
       rows.push(
-        `| ${world} | ${profile} | ${r.restoreToSettledMs ?? "–"} | ${triple(r.orbit)} | ${r.orbit?.over20ms ?? "–"} | ${triple(r.play)} | ${r.play?.over20ms ?? "–"} | ${r.orbit?.gpuMs ? `${r.orbit.gpuMs.p50}/${r.orbit.gpuMs.p95}` : "–"} | ${r.orbit?.drawCalls?.p50 ?? "–"} | ${r.orbit?.triangles?.p50 ?? "–"} | ${r.restoreLongTasks ? `${r.restoreLongTasks.count} (max ${r.restoreLongTasks.maxMs})` : "–"} | ${r.orbit?.heapMB ?? "–"} | ${r.fullFormations ?? "–"} / ${r.proxies ?? "–"} | ${r.shadowMapSize ?? "–"} |${r.error ? ` ERROR: ${r.error}` : ""}`,
+        `| ${world} | ${profile} | ${r.restoreToSettledMs ?? "–"} | ${triple(r.orbit)} | ${r.orbit?.over20ms ?? "–"} | ${triple(r.play)} | ${r.play?.over20ms ?? "–"} | ${r.orbit?.gpuMs ? `${r.orbit.gpuMs.p50}/${r.orbit.gpuMs.p95}` : "–"} | ${r.orbit?.drawCalls?.p50 ?? "–"} | ${r.orbit?.triangles?.p50 ?? "–"} | ${r.restoreLongTasks ? `${r.restoreLongTasks.count} (max ${r.restoreLongTasks.maxMs})` : "–"} / ${r.play?.longTasks ? `${r.play.longTasks.count} (max ${r.play.longTasks.maxMs})` : "–"} | ${r.orbit?.heapMB ?? "–"} | ${r.fullFormations ?? "–"} / ${r.proxies ?? "–"} | ${r.shadowMapSize ?? "–"} |${r.error ? ` ERROR: ${r.error}` : ""}`,
       );
   return rows.join("\n");
 }
@@ -214,6 +216,8 @@ export function perfTable(result) {
 export async function perfRun({ worlds, origin, profiles, out, args, log }) {
   const seconds = Number(args["perf-seconds"] ?? 10);
   const threeSource = await benchThreeSource(BENCH_ROOT);
+  // Frames stay capped at the display rate (60 Hz in headless), as users see
+  // them: frame cost shows in GPU ms, frames over 20 ms and p99.
   const browser = await chromium.launch({ headless: true, args: GPU_ARGS });
   const routeLog = createRouteLog();
   const result = { seconds, profiles, worlds: {} };
@@ -230,7 +234,13 @@ export async function perfRun({ worlds, origin, profiles, out, args, log }) {
         while (next < jobs.length) {
           const { world, profileName } = jobs[next++];
           const t = Date.now();
-          const r = await perfWorld(browser, { world, profileName, origin, routeLog, threeSource, seconds });
+          let r = await perfWorld(browser, { world, profileName, origin, routeLog, threeSource, seconds });
+          if (r.error) {
+            // One retry: a throttled page occasionally misses a 30 s UI wait.
+            const first = r.error;
+            r = await perfWorld(browser, { world, profileName, origin, routeLog, threeSource, seconds });
+            r.retriedAfter = first;
+          }
           (result.worlds[world.name] ??= {})[profileName] = r;
           log(`perf ${world.name}/${profileName}: orbit p95 ${r.orbit?.p95 ?? "-"} ms, play p95 ${r.play?.p95 ?? "-"} ms (${((Date.now() - t) / 1000).toFixed(1)} s)${r.error ? ` ERROR ${r.error}` : ""}`);
         }
@@ -247,10 +257,25 @@ export async function perfRun({ worlds, origin, profiles, out, args, log }) {
     result.buildSmoothness = { exitCode: smooth.exitCode, report: "perf-extras/build-smoothness.json" };
     try {
       const report = JSON.parse(await readFile(join(dir, "build-smoothness.json"), "utf8"));
-      result.buildSmoothness.summary = report.summary ?? null;
+      result.buildSmoothness.summary = Object.fromEntries(Object.entries(report.viewports ?? {}).map(([view, v]) => [view, v.summary]));
     } catch {}
     const idle = await runScript("scripts/verify-render-idle-lights-residency.mjs", { TEST_URL: origin, ORBSIE_RENDER_GPU: "1", ORBSIE_RENDER_EVIDENCE_DIR: join(dir, "render-idle-lights-residency") }, 15 * 60000);
-    result.renderIdleLightsResidency = { exitCode: idle.exitCode, tail: idle.tail.split("\n").filter((l) => /^(PASS|FAIL)/.test(l)).slice(-30) };
+    result.renderIdleLightsResidency = { exitCode: idle.exitCode, report: "perf-extras/render-idle-lights-residency/report.json" };
+    try {
+      const report = JSON.parse(await readFile(join(dir, "render-idle-lights-residency", "report.json"), "utf8"));
+      result.renderIdleLightsResidency.passed = Boolean(report.passed);
+      result.renderIdleLightsResidency.runs = Object.fromEntries(
+        Object.entries(report.runs ?? {}).map(([name, run]) => [name, run.passed ? "pass" : String(run.error ?? "fail").split("\n")[0].slice(0, 200)]),
+      );
+    } catch {}
+    // Keep the evidence small: the verifier's PNG screenshots become WebP.
+    const { default: sharp } = await import("sharp");
+    const shots = join(dir, "render-idle-lights-residency");
+    for (const file of await readdir(shots).catch(() => []))
+      if (file.endsWith(".png")) {
+        await sharp(join(shots, file)).webp({ quality: 72 }).toFile(join(shots, file.replace(/\.png$/, ".webp")));
+        await rm(join(shots, file));
+      }
   }
   result.seconds_total = Math.round((Date.now() - started) / 1000);
   await writeFile(join(out, "perf.json"), JSON.stringify(result, null, 1));

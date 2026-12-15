@@ -18,7 +18,7 @@
  *   --worlds a,b  --viewports desktop,phone  --cameras overview,zoom,...
  *   --renderer gpu|swiftshader       (default gpu: ANGLE/Vulkan)
  *   --repeat 2                       capture twice and record the noise floor
- *   --concurrency N                  parallel browser contexts (default 2)
+ *   --concurrency N                  parallel browser contexts (default 3)
  *
  * Comparison:
  *   --baseline DIR   pin cameras to DIR's poses and compare against it
@@ -33,7 +33,7 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
-import { existsSync } from "node:fs";
+import { existsSync, openSync } from "node:fs";
 import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
@@ -42,6 +42,7 @@ import { BENCH_ROOT, resolveCorpus } from "./detail-bench/corpus.mjs";
 import { createRouteLog, guardSummary } from "./detail-bench/guard.mjs";
 import { decodeImage, meanAbsoluteDifference } from "./detail-bench/metrics.mjs";
 import { packImages } from "./detail-bench/images.mjs";
+import { summarizeCaptures } from "./detail-bench/gallery.mjs";
 import { benchThreeSource } from "./detail-bench/page.mjs";
 import { CAMERAS, GPU_ARGS, SWIFTSHADER_ARGS, VIEWPORTS, captureWorld } from "./detail-bench/render.mjs";
 
@@ -73,7 +74,7 @@ const viewports = list(args.viewports, Object.keys(VIEWPORTS));
 const cameras = list(args.cameras, CAMERAS);
 const renderer = args.renderer === "swiftshader" ? "swiftshader" : "gpu";
 const repeat = Math.max(1, Number(args.repeat ?? 1));
-const concurrency = Math.max(1, Number(args.concurrency ?? 2));
+const concurrency = Math.max(1, Number(args.concurrency ?? 3));
 const baselineDir = args.baseline ? resolve(args.baseline) : undefined;
 const compareDir = args.compare ? resolve(args.compare) : baselineDir;
 
@@ -133,11 +134,13 @@ async function startServer(appDir, port) {
     log(`next build in ${appDir}`);
     await run("npx", ["next", "build"], { cwd: appDir, env: { ...process.env, ...BLANK_PROVIDERS } });
   }
-  log(`next start ${origin}`);
+  const serverLog = join(WORK, "server.log");
+  log(`next start ${origin} (log: ${serverLog})`);
+  const logFd = openSync(serverLog, "a");
   const child = spawn("npx", ["next", "start", "-p", String(port), "-H", "127.0.0.1"], {
     cwd: appDir,
     env: { ...process.env, ...BLANK_PROVIDERS, BETTER_AUTH_URL: origin },
-    stdio: ["ignore", "ignore", "inherit"],
+    stdio: ["ignore", logFd, logFd],
     detached: true,
   });
   for (let i = 0; i < 120; i++) {
@@ -302,29 +305,10 @@ function flatten(visual) {
   return rows;
 }
 
-const median = (xs) => {
-  const s = xs.filter((x) => x !== null && Number.isFinite(x)).sort((a, b) => a - b);
-  if (!s.length) return null;
-  const m = (s.length - 1) / 2;
-  return +((s[Math.floor(m)] + s[Math.ceil(m)]) / 2).toFixed(4);
-};
-
+/** Summary medians per viewport; the same code compareRuns uses. */
 function summarize(visual) {
   const rows = flatten(visual);
-  const summary = {};
-  for (const vp of viewports)
-    for (const group of ["all", "play+zoom"]) {
-      const keys = Object.keys(rows).filter((k) => {
-        const [, v, cam] = k.split("/");
-        if (v !== vp) return false;
-        return group === "all" || cam === "zoom" || cam.startsWith("play");
-      });
-      const metrics = {};
-      for (const metric of ["E_half", "E_full", "HB", "V", "S", "concavity", "C", "F", "blobIndex", "band_E_half", "avatarCssHeight"])
-        metrics[metric] = median(keys.map((k) => rows[k][metric]));
-      summary[`${vp}/${group}`] = metrics;
-    }
-  return summary;
+  return summarizeCaptures(rows, Object.keys(rows));
 }
 
 async function noiseFloor(runA, runB, dirA, dirB, worlds) {

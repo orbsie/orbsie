@@ -29,8 +29,16 @@ if (metrics) {
     out.push(`\n## Coverage\n\n${c?.captured ?? "?"} captures of ${c?.requested ?? "?"} requested (${c?.notApplicable?.length ?? 0} focus shots not applicable: the world has fewer non-floor objects; ${c?.failed?.length ?? 0} failures). Capture time ${metrics.visual.seconds} s per run.`);
     if (c?.notApplicable?.length) out.push(`Not applicable: ${c.notApplicable.join(", ")}.`);
   }
-  if (metrics.guard)
-    out.push(`\n## Request guard\n\n${metrics.guard.requests} requests, ${metrics.guard.violations} violations, ${metrics.guard.blockedWrites?.length ?? 0} blocked writes. API calls: ${Object.entries(metrics.guard.api ?? {}).map(([k, v]) => `${k} x${v}`).join(", ") || "none"}.`);
+  const guards = [
+    ["visual", metrics.guard?.requests !== undefined ? metrics.guard : null],
+    ["perf", metrics.perf?.guard],
+    ["export", metrics.export?.guard],
+  ].filter(([, g]) => g);
+  if (guards.length) {
+    out.push(`\n## Request guard`);
+    for (const [name, g] of guards)
+      out.push(`\n${name}: ${g.requests} requests, ${g.violations} violations, ${g.blockedWrites?.length ?? 0} blocked writes. API calls: ${Object.entries(g.api ?? {}).map(([k, v]) => `${k} x${v}`).join(", ") || "none"}.`);
+  }
   if (metrics.tiers) {
     const phone = Object.entries(metrics.tiers.rows).filter(([k]) => k.endsWith("/phone"));
     const maxPhone = Math.max(...phone.map(([, r]) => r.maxFullFormations));

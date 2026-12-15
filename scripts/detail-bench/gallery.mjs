@@ -71,14 +71,51 @@ function headlineRows(metrics) {
   return rows;
 }
 
-/** Compares two metrics.json documents. noise is the baseline's noise.json. */
+export const SUMMARY_METRICS = ["E_half", "E_full", "HB", "V", "S", "concavity", "C", "F", "blobIndex", "band_E_half", "avatarCssHeight"];
+
+const medianOf = (values) => {
+  const s = values.filter((x) => x !== null && Number.isFinite(x)).sort((a, b) => a - b);
+  if (!s.length) return null;
+  const m = (s.length - 1) / 2;
+  return +((s[Math.floor(m)] + s[Math.ceil(m)]) / 2).toFixed(4);
+};
+
+/**
+ * Medians per viewport over all cameras and over zoom plus play cameras,
+ * computed only on the given capture keys (world/viewport/camera).
+ */
+export function summarizeCaptures(rows, keys) {
+  /** @type {Record<string, Record<string, number | null>>} */
+  const out = {};
+  const viewports = [...new Set(keys.map((k) => k.split("/")[1]))].sort();
+  for (const vp of viewports)
+    for (const group of ["all", "play+zoom"]) {
+      const picked = keys.filter((k) => {
+        const [, v, cam] = k.split("/");
+        return v === vp && (group === "all" || cam === "zoom" || cam.startsWith("play"));
+      });
+      out[`${vp}/${group}`] = Object.fromEntries(SUMMARY_METRICS.map((m) => [m, medianOf(picked.map((k) => rows[k][m]))]));
+    }
+  return out;
+}
+
+/**
+ * Compares two metrics.json documents. noise is the baseline's noise.json.
+ * Summary medians are recomputed on the captures both runs have, so a run
+ * over a subset of worlds or cameras compares like with like.
+ */
 export function compareRuns(before, after, noise) {
+  const a = headlineRows(before);
+  const b = headlineRows(after);
+  const common = Object.keys(b).filter((key) => a[key]);
+  const summaryBefore = summarizeCaptures(a, common);
+  const summaryAfter = summarizeCaptures(b, common);
   /** @type {Record<string, Record<string, any>>} */
   const summary = {};
-  for (const [key, metrics] of Object.entries(after.visual?.summary ?? {})) {
+  for (const [key, metrics] of Object.entries(summaryAfter)) {
     summary[key] = {};
     for (const [metric, value] of Object.entries(metrics)) {
-      const base = before.visual?.summary?.[key]?.[metric] ?? null;
+      const base = summaryBefore[key]?.[metric] ?? null;
       const relative = relativeDelta(base, value);
       const threshold = deltaThreshold(noise, metric, key);
       summary[key][metric] = {
@@ -90,12 +127,9 @@ export function compareRuns(before, after, noise) {
       };
     }
   }
-  const a = headlineRows(before);
-  const b = headlineRows(after);
   /** @type {Record<string, Record<string, any>>} */
   const captures = {};
-  for (const key of Object.keys(b)) {
-    if (!a[key]) continue;
+  for (const key of common) {
     captures[key] = {};
     for (const [metric, value] of Object.entries(b[key])) {
       const relative = relativeDelta(a[key][metric], value);
@@ -121,6 +155,7 @@ export function compareRuns(before, after, noise) {
   for (const metrics of Object.values(summary)) for (const m of Object.values(metrics)) if (m.verdict in counts) counts[m.verdict]++;
   return {
     rule: `A delta counts only if |relative| > max(3 x noise, ${MIN_RELATIVE_DELTA * 100}%) (summary: median-to-median noise; captures: per-capture noise).`,
+    compared: { captures: common.length, onlyBefore: Object.keys(a).length - common.length, onlyAfter: Object.keys(b).length - common.length },
     before: { createdAt: before.createdAt, commit: before.target?.commit ?? null },
     after: { createdAt: after.createdAt, commit: after.target?.commit ?? null },
     counts,
@@ -222,7 +257,7 @@ export async function writeGallery({ beforeDir, afterDir, deltas, out, blind = f
       : `<span class="tag">E½ ${fmt(m.objects?.E_half)} HB ${fmt(m.objects?.HB)} S ${fmt(m.objects?.S)} blob ${fmt(m.blobIndex)}</span>`;
     parts.push(`<div class="card" data-key="${esc(key)}/"><h3>${esc(key)}${tags}</h3>`);
     if (after)
-      parts.push(`<div class="cmp"><div class="before"><img loading="lazy" src="${esc(rel(beforeDir, img))}" alt="before"></div><div class="after"><img loading="lazy" src="${esc(rel(afterDir, img))}" alt="after"></div><input type="range" min="0" max="100" value="50" aria-label="before/after"></div>`);
+      parts.push(`<div class="cmp"><div class="before"><img loading="lazy" src="${esc(rel(beforeDir, img))}" alt="before"></div><div class="after"><img loading="lazy" src="${esc(rel(afterDir, img))}" alt="after"></div><input type="range" min="0" max="100" value="50" aria-label="before/after"></div><div class="meta">left of the line: after · right: before · heat maps: before, after</div>`);
     else parts.push(`<div class="cmp-single"><img loading="lazy" style="max-width:min(720px,90vw);max-height:70vh;height:auto" src="${esc(rel(beforeDir, img))}" alt="${esc(key)}"></div>`);
     const heats = [[beforeDir, "before"], ...(after ? [[afterDir, "after"]] : [])].filter(([dir]) => existsSync(join(dir, heat)));
     if (heats.length) parts.push(`<div class="heat">${heats.map(([dir, label]) => `<img loading="lazy" src="${esc(rel(dir, heat))}" alt="edge heat ${label}" title="edge heat ${label}">`).join("")}</div>`);

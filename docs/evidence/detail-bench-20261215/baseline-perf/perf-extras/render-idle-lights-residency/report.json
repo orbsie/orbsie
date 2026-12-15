@@ -1,0 +1,196 @@
+{
+  "passed": false,
+  "url": "http://127.0.0.1:3811",
+  "renderer": "gpu (ANGLE Vulkan)",
+  "scope": "Fixture NDJSON streamed by this script; zero provider calls. Counts come from WebGL2 call instrumentation in the page.",
+  "externalRequests": [],
+  "blockedRequests": [],
+  "pageErrors": [],
+  "runs": {
+    "idle-desktop": {
+      "label": "idle-desktop",
+      "view": "desktop",
+      "linksBeforeBuild": 47,
+      "shadowsFrozeAfterMs": 5542,
+      "idle": {
+        "seconds": 10.01,
+        "displayFrames": 600,
+        "renderedFrames": 200,
+        "shadowPasses": 0,
+        "programLinks": 0,
+        "proxyBoxes": 0,
+        "frameRatioMeasured": true
+      },
+      "afterWheel": {
+        "seconds": 1.12,
+        "displayFrames": 67,
+        "renderedFrames": 67,
+        "shadowPasses": 67,
+        "programLinks": 0,
+        "proxyBoxes": 0
+      },
+      "passed": true
+    },
+    "platform-desktop": {
+      "label": "platform-desktop",
+      "view": "desktop",
+      "linksBeforeBuild": 48,
+      "noInput": {
+        "seconds": 10.01,
+        "displayFrames": 601,
+        "renderedFrames": 601,
+        "shadowPasses": 601,
+        "programLinks": 0,
+        "proxyBoxes": 0
+      },
+      "passed": true
+    },
+    "lights-desktop": {
+      "label": "lights-desktop",
+      "view": "desktop",
+      "linksBeforeBuild": 51,
+      "pan": {
+        "seconds": 2.24,
+        "displayFrames": 135,
+        "renderedFrames": 135,
+        "shadowPasses": 135,
+        "programLinks": 0,
+        "proxyBoxes": 0
+      },
+      "playAndCollect": {
+        "seconds": 2.05,
+        "displayFrames": 123,
+        "renderedFrames": 123,
+        "shadowPasses": 123,
+        "programLinks": 0,
+        "proxyBoxes": 0
+      },
+      "collected": [
+        "lamp-0"
+      ],
+      "programsAfterFirstLight": 59,
+      "pointLightCounts": [
+        8,
+        0
+      ],
+      "linksDuringBuild": 59,
+      "poolMount": {
+        "longestFrameGapMs": 232,
+        "framesInWindow": 82
+      },
+      "error": "AssertionError [ERR_ASSERTION]: every lit program uses the pool's fixed point-light count\n\n2 !== 1\n"
+    },
+    "trees-desktop": {
+      "label": "trees-desktop",
+      "view": "desktop",
+      "linksBeforeBuild": 50,
+      "overview": {
+        "seconds": 1,
+        "displayFrames": 60,
+        "renderedFrames": 60,
+        "shadowPasses": 61,
+        "programLinks": 0,
+        "proxyBoxes": 0
+      },
+      "lastFrame": {
+        "at": 6870.300000011921,
+        "trees": 60,
+        "boxes": 0
+      },
+      "passed": true
+    },
+    "idle-mobile": {
+      "label": "idle-mobile",
+      "view": "mobile",
+      "linksBeforeBuild": 47,
+      "shadowsFrozeAfterMs": 5545,
+      "idle": {
+        "seconds": 10.01,
+        "displayFrames": 600,
+        "renderedFrames": 200,
+        "shadowPasses": 0,
+        "programLinks": 0,
+        "proxyBoxes": 0,
+        "frameRatioMeasured": true
+      },
+      "afterWheel": {
+        "seconds": 1.11,
+        "displayFrames": 67,
+        "renderedFrames": 67,
+        "shadowPasses": 67,
+        "programLinks": 0,
+        "proxyBoxes": 0
+      },
+      "passed": true
+    },
+    "platform-mobile": {
+      "label": "platform-mobile",
+      "view": "mobile",
+      "linksBeforeBuild": 51,
+      "noInput": {
+        "seconds": 10.01,
+        "displayFrames": 600,
+        "renderedFrames": 600,
+        "shadowPasses": 600,
+        "programLinks": 0,
+        "proxyBoxes": 0
+      },
+      "passed": true
+    },
+    "lights-mobile": {
+      "label": "lights-mobile",
+      "view": "mobile",
+      "linksBeforeBuild": 47,
+      "pan": {
+        "seconds": 2.23,
+        "displayFrames": 134,
+        "renderedFrames": 134,
+        "shadowPasses": 134,
+        "programLinks": 0,
+        "proxyBoxes": 0
+      },
+      "playAndCollect": {
+        "seconds": 2.04,
+        "displayFrames": 122,
+        "renderedFrames": 122,
+        "shadowPasses": 122,
+        "programLinks": 0,
+        "proxyBoxes": 0
+      },
+      "collected": [
+        "lamp-0"
+      ],
+      "programsAfterFirstLight": 57,
+      "pointLightCounts": [
+        4,
+        0
+      ],
+      "linksDuringBuild": 57,
+      "poolMount": {
+        "longestFrameGapMs": 36,
+        "framesInWindow": 103
+      },
+      "error": "AssertionError [ERR_ASSERTION]: every lit program uses the pool's fixed point-light count\n\n2 !== 1\n"
+    },
+    "trees-mobile": {
+      "label": "trees-mobile",
+      "view": "mobile",
+      "linksBeforeBuild": 48,
+      "overview": {
+        "seconds": 1,
+        "displayFrames": 60,
+        "renderedFrames": 60,
+        "shadowPasses": 61,
+        "programLinks": 0,
+        "proxyBoxes": 0
+      },
+      "lastFrame": {
+        "at": 6841.599999964237,
+        "trees": 60,
+        "boxes": 0
+      },
+      "passed": true
+    }
+  },
+  "error": "AssertionError [ERR_ASSERTION]: every scenario passed"
+}

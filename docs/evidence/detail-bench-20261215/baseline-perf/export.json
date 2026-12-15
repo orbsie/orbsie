@@ -1,0 +1,57 @@
+{
+ "world": "astra",
+ "pageErrors": 0,
+ "viewports": {
+  "desktop": {
+   "pageErrors": [],
+   "consoleErrors": [],
+   "shots": [
+    "export/desktop-start-card.webp",
+    "export/desktop-play-start.webp"
+   ],
+   "canvas": [
+    {
+     "w": 1440,
+     "h": 900
+    }
+   ]
+  },
+  "phone": {
+   "pageErrors": [],
+   "consoleErrors": [],
+   "shots": [
+    "export/phone-start-card.webp",
+    "export/phone-play-start.webp"
+   ],
+   "canvas": [
+    {
+     "w": 585,
+     "h": 1266
+    }
+   ]
+  }
+ },
+ "committedRuntimeJs": {
+  "bytes": 2624258,
+  "sha256": "6178e6c2cb1f4d625ea91e7990fef40237874a0bf4154f8c3819e24a71d7caa7"
+ },
+ "playerBuild": {
+  "exitCode": 0,
+  "tail": [
+   ""
+  ]
+ },
+ "runtimeJs": {
+  "bytes": 2624258,
+  "sha256": "6178e6c2cb1f4d625ea91e7990fef40237874a0bf4154f8c3819e24a71d7caa7"
+ },
+ "runtimeMatchesCommitted": true,
+ "guard": {
+  "requests": 34,
+  "violations": 0,
+  "violationList": [],
+  "blockedWrites": [],
+  "api": {}
+ },
+ "pass": true
+}

@@ -1,0 +1,769 @@
+{
+  "base": "http://127.0.0.1:3811",
+  "stream": "trickle",
+  "fixture": "legacy",
+  "throttle": 4,
+  "renderer": "gpu",
+  "measuredAt": "2026-12-15T23:36:39.952Z",
+  "viewports": {
+    "desktop": {
+      "summary": {
+        "runs": 2,
+        "runsWithAfterSeedTaskOver50ms": 0,
+        "afterSeedTaskMaxMs": [
+          0,
+          0
+        ],
+        "buildingTaskMaxMs": [
+          114,
+          115
+        ],
+        "runsWithBuildingTaskOver100ms": 2,
+        "buildFrameMaxMs": [
+          133.3,
+          133.3
+        ],
+        "buildFrameP99Ms": [
+          33.3,
+          50
+        ],
+        "submitToCompleteMs": [
+          9707,
+          9785
+        ],
+        "visibleObjects": [
+          14,
+          14
+        ],
+        "playShellCommitsPerSecond": [
+          null,
+          null
+        ],
+        "history": [
+          null,
+          null
+        ],
+        "pageErrors": 0,
+        "external": 0
+      },
+      "runs": [
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "run": 1,
+          "build": {
+            "streamedRecords": 43,
+            "firstRecordMs": 357,
+            "lastRecordMs": 9539,
+            "submitToFirstVisibleSeedMs": 443,
+            "submitToCompleteMs": 9707,
+            "visibleObjects": 14,
+            "recordCosts": {
+              "reserve_entity": {
+                "n": 14,
+                "p50": 13.5,
+                "p95": 65.7,
+                "p99": 65.7,
+                "max": 65.7,
+                "over33ms": 1,
+                "over50ms": 1,
+                "over8ms": 14,
+                "over12ms": 13
+              },
+              "set_geometry": {
+                "n": 28,
+                "p50": 11.4,
+                "p95": 17.6,
+                "p99": 26.4,
+                "max": 26.4,
+                "over33ms": 0,
+                "over50ms": 0,
+                "over8ms": 28,
+                "over12ms": 11
+              },
+              "commit_revision": {
+                "n": 1,
+                "p50": 75.5,
+                "p95": 75.5,
+                "p99": 75.5,
+                "max": 75.5,
+                "over33ms": 1,
+                "over50ms": 1,
+                "over8ms": 1,
+                "over12ms": 1
+              }
+            },
+            "frames": {
+              "n": 637,
+              "p50": 16.7,
+              "p95": 16.8,
+              "p99": 33.3,
+              "max": 133.3,
+              "over33ms": 2,
+              "over50ms": 2
+            },
+            "framesAfterFirstSeed": {
+              "n": 623,
+              "p50": 16.7,
+              "p95": 16.8,
+              "p99": 16.8,
+              "max": 33.3,
+              "over33ms": 0,
+              "over50ms": 0
+            },
+            "longTasks": {
+              "whileBuilding": [
+                {
+                  "afterSubmitMs": 53,
+                  "durationMs": 114
+                },
+                {
+                  "afterSubmitMs": 356,
+                  "durationMs": 67
+                }
+              ],
+              "afterFirstSeedOver50ms": 0,
+              "afterFirstSeedMax": 0,
+              "whileBuildingMax": 114
+            },
+            "longAnimationFrames": [
+              {
+                "afterSubmitMs": -21,
+                "durationMs": 58,
+                "blockingMs": 0,
+                "scripts": [
+                  {
+                    "invoker": "IdleRequestCallback",
+                    "source": "s 33cvtnqfrdk52.js",
+                    "duration": 8
+                  },
+                  {
+                    "invoker": "#document.onsubmit",
+                    "source": "fI 1mh6a-0e61pyc.js",
+                    "duration": 30
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 50,
+                "durationMs": 140,
+                "blockingMs": 82,
+                "scripts": [
+                  {
+                    "invoker": "MessagePort.onmessage",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 114
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 11
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 353,
+                "durationMs": 86,
+                "blockingMs": 31,
+                "scripts": [
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 68
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 10
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 9530,
+                "durationMs": 52,
+                "blockingMs": 0,
+                "scripts": [
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 28
+                  }
+                ]
+              }
+            ]
+          },
+          "external": [],
+          "pageErrors": []
+        },
+        {
+          "viewport": {
+            "width": 1440,
+            "height": 900
+          },
+          "run": 2,
+          "build": {
+            "streamedRecords": 43,
+            "firstRecordMs": 358,
+            "lastRecordMs": 9534,
+            "submitToFirstVisibleSeedMs": 436,
+            "submitToCompleteMs": 9785,
+            "visibleObjects": 14,
+            "recordCosts": {
+              "reserve_entity": {
+                "n": 14,
+                "p50": 14.1,
+                "p95": 62.5,
+                "p99": 62.5,
+                "max": 62.5,
+                "over33ms": 1,
+                "over50ms": 1,
+                "over8ms": 14,
+                "over12ms": 10
+              },
+              "set_geometry": {
+                "n": 28,
+                "p50": 12.5,
+                "p95": 30.5,
+                "p99": 30.6,
+                "max": 30.6,
+                "over33ms": 0,
+                "over50ms": 0,
+                "over8ms": 27,
+                "over12ms": 16
+              },
+              "commit_revision": {
+                "n": 1,
+                "p50": 107.7,
+                "p95": 107.7,
+                "p99": 107.7,
+                "max": 107.7,
+                "over33ms": 1,
+                "over50ms": 1,
+                "over8ms": 1,
+                "over12ms": 1
+              }
+            },
+            "frames": {
+              "n": 620,
+              "p50": 16.7,
+              "p95": 16.8,
+              "p99": 50,
+              "max": 133.3,
+              "over33ms": 10,
+              "over50ms": 6
+            },
+            "framesAfterFirstSeed": {
+              "n": 607,
+              "p50": 16.7,
+              "p95": 16.8,
+              "p99": 50,
+              "max": 133.3,
+              "over33ms": 7,
+              "over50ms": 3
+            },
+            "longTasks": {
+              "whileBuilding": [
+                {
+                  "afterSubmitMs": 54,
+                  "durationMs": 115
+                },
+                {
+                  "afterSubmitMs": 358,
+                  "durationMs": 64
+                }
+              ],
+              "afterFirstSeedOver50ms": 0,
+              "afterFirstSeedMax": 0,
+              "whileBuildingMax": 115
+            },
+            "longAnimationFrames": [
+              {
+                "afterSubmitMs": -21,
+                "durationMs": 59,
+                "blockingMs": 0,
+                "scripts": [
+                  {
+                    "invoker": "IdleRequestCallback",
+                    "source": "s 33cvtnqfrdk52.js",
+                    "duration": 7
+                  },
+                  {
+                    "invoker": "#document.onsubmit",
+                    "source": "fI 1mh6a-0e61pyc.js",
+                    "duration": 32
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 51,
+                "durationMs": 135,
+                "blockingMs": 78,
+                "scripts": [
+                  {
+                    "invoker": "MessagePort.onmessage",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 115
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 8
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 353,
+                "durationMs": 75,
+                "blockingMs": 21,
+                "scripts": [
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 63
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 6
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 3832,
+                "durationMs": 52,
+                "blockingMs": 0,
+                "scripts": [
+                  {
+                    "invoker": "IdleRequestCallback",
+                    "source": " 33cvtnqfrdk52.js",
+                    "duration": 10
+                  },
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 31
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 9
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 3949,
+                "durationMs": 154,
+                "blockingMs": 0,
+                "scripts": [
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 9
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 8635,
+                "durationMs": 62,
+                "blockingMs": 3,
+                "scripts": [
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 33
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 15
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 9528,
+                "durationMs": 54,
+                "blockingMs": 0,
+                "scripts": [
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 38
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 6
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 9749,
+                "durationMs": 52,
+                "blockingMs": 1,
+                "scripts": [
+                  {
+                    "invoker": "MessagePort.onmessage",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 42
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 7
+                  }
+                ]
+              }
+            ]
+          },
+          "external": [],
+          "pageErrors": []
+        }
+      ]
+    },
+    "mobile": {
+      "summary": {
+        "runs": 2,
+        "runsWithAfterSeedTaskOver50ms": 0,
+        "afterSeedTaskMaxMs": [
+          0,
+          0
+        ],
+        "buildingTaskMaxMs": [
+          154,
+          123
+        ],
+        "runsWithBuildingTaskOver100ms": 2,
+        "buildFrameMaxMs": [
+          166.7,
+          133.3
+        ],
+        "buildFrameP99Ms": [
+          50,
+          16.8
+        ],
+        "submitToCompleteMs": [
+          9802,
+          9661
+        ],
+        "visibleObjects": [
+          14,
+          14
+        ],
+        "playShellCommitsPerSecond": [
+          null,
+          null
+        ],
+        "history": [
+          null,
+          null
+        ],
+        "pageErrors": 0,
+        "external": 0
+      },
+      "runs": [
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "run": 1,
+          "build": {
+            "streamedRecords": 43,
+            "firstRecordMs": 401,
+            "lastRecordMs": 9589,
+            "submitToFirstVisibleSeedMs": 505,
+            "submitToCompleteMs": 9802,
+            "visibleObjects": 14,
+            "recordCosts": {
+              "reserve_entity": {
+                "n": 14,
+                "p50": 14.4,
+                "p95": 85.1,
+                "p99": 85.1,
+                "max": 85.1,
+                "over33ms": 2,
+                "over50ms": 1,
+                "over8ms": 14,
+                "over12ms": 11
+              },
+              "set_geometry": {
+                "n": 28,
+                "p50": 10.4,
+                "p95": 20.5,
+                "p99": 29.2,
+                "max": 29.2,
+                "over33ms": 0,
+                "over50ms": 0,
+                "over8ms": 28,
+                "over12ms": 7
+              },
+              "commit_revision": {
+                "n": 1,
+                "p50": 100.2,
+                "p95": 100.2,
+                "p99": 100.2,
+                "max": 100.2,
+                "over33ms": 1,
+                "over50ms": 1,
+                "over8ms": 1,
+                "over12ms": 1
+              }
+            },
+            "frames": {
+              "n": 628,
+              "p50": 16.7,
+              "p95": 16.8,
+              "p99": 50,
+              "max": 166.7,
+              "over33ms": 7,
+              "over50ms": 4
+            },
+            "framesAfterFirstSeed": {
+              "n": 615,
+              "p50": 16.7,
+              "p95": 16.8,
+              "p99": 33.3,
+              "max": 66.7,
+              "over33ms": 4,
+              "over50ms": 2
+            },
+            "longTasks": {
+              "whileBuilding": [
+                {
+                  "afterSubmitMs": 61,
+                  "durationMs": 154
+                },
+                {
+                  "afterSubmitMs": 398,
+                  "durationMs": 89
+                }
+              ],
+              "afterFirstSeedOver50ms": 0,
+              "afterFirstSeedMax": 0,
+              "whileBuildingMax": 154
+            },
+            "longAnimationFrames": [
+              {
+                "afterSubmitMs": -15,
+                "durationMs": 60,
+                "blockingMs": 0,
+                "scripts": [
+                  {
+                    "invoker": "#document.onsubmit",
+                    "source": "fI 1mh6a-0e61pyc.js",
+                    "duration": 37
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 59,
+                "durationMs": 178,
+                "blockingMs": 122,
+                "scripts": [
+                  {
+                    "invoker": "MessagePort.onmessage",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 154
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 10
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 395,
+                "durationMs": 105,
+                "blockingMs": 52,
+                "scripts": [
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 89
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 10
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 6280,
+                "durationMs": 55,
+                "blockingMs": 1,
+                "scripts": [
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 39
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 9103,
+                "durationMs": 72,
+                "blockingMs": 9,
+                "scripts": [
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 31
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 18
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 9587,
+                "durationMs": 56,
+                "blockingMs": 0,
+                "scripts": [
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 37
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 6
+                  }
+                ]
+              }
+            ]
+          },
+          "external": [],
+          "pageErrors": []
+        },
+        {
+          "viewport": {
+            "width": 390,
+            "height": 844
+          },
+          "run": 2,
+          "build": {
+            "streamedRecords": 43,
+            "firstRecordMs": 354,
+            "lastRecordMs": 9533,
+            "submitToFirstVisibleSeedMs": 434,
+            "submitToCompleteMs": 9661,
+            "visibleObjects": 14,
+            "recordCosts": {
+              "reserve_entity": {
+                "n": 14,
+                "p50": 11.2,
+                "p95": 62.3,
+                "p99": 62.3,
+                "max": 62.3,
+                "over33ms": 1,
+                "over50ms": 1,
+                "over8ms": 14,
+                "over12ms": 7
+              },
+              "set_geometry": {
+                "n": 28,
+                "p50": 8.7,
+                "p95": 14,
+                "p99": 16.1,
+                "max": 16.1,
+                "over33ms": 0,
+                "over50ms": 0,
+                "over8ms": 22,
+                "over12ms": 2
+              },
+              "commit_revision": {
+                "n": 1,
+                "p50": 55.9,
+                "p95": 55.9,
+                "p99": 55.9,
+                "max": 55.9,
+                "over33ms": 1,
+                "over50ms": 1,
+                "over8ms": 1,
+                "over12ms": 1
+              }
+            },
+            "frames": {
+              "n": 638,
+              "p50": 16.7,
+              "p95": 16.7,
+              "p99": 16.8,
+              "max": 133.3,
+              "over33ms": 4,
+              "over50ms": 2
+            },
+            "framesAfterFirstSeed": {
+              "n": 625,
+              "p50": 16.7,
+              "p95": 16.7,
+              "p99": 16.8,
+              "max": 16.8,
+              "over33ms": 0,
+              "over50ms": 0
+            },
+            "longTasks": {
+              "whileBuilding": [
+                {
+                  "afterSubmitMs": 53,
+                  "durationMs": 123
+                },
+                {
+                  "afterSubmitMs": 354,
+                  "durationMs": 63
+                }
+              ],
+              "afterFirstSeedOver50ms": 0,
+              "afterFirstSeedMax": 0,
+              "whileBuildingMax": 123
+            },
+            "longAnimationFrames": [
+              {
+                "afterSubmitMs": 50,
+                "durationMs": 143,
+                "blockingMs": 87,
+                "scripts": [
+                  {
+                    "invoker": "MessagePort.onmessage",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 124
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 7
+                  }
+                ]
+              },
+              {
+                "afterSubmitMs": 343,
+                "durationMs": 87,
+                "blockingMs": 25,
+                "scripts": [
+                  {
+                    "invoker": "ReadableStreamDefaultReader.read.then",
+                    "source": " 3pgwjaxdpu85o.js",
+                    "duration": 63
+                  },
+                  {
+                    "invoker": "FrameRequestCallback",
+                    "source": "e3 33cvtnqfrdk52.js",
+                    "duration": 9
+                  }
+                ]
+              }
+            ]
+          },
+          "external": [],
+          "pageErrors": []
+        }
+      ]
+    }
+  }
+}

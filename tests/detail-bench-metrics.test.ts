@@ -165,4 +165,30 @@ describe("detail bench image metrics", () => {
     expect(deltas.captures["astra/phone/zoom"].HB.significant).toBe(true);
     expect(deltas.captures["astra/phone/zoom"].E_half.significant).toBe(false);
   });
+
+  it("compares summary medians only over the captures both runs have", () => {
+    const capture = (E_half: number) => ({ objects: { E_half }, blobIndex: 0.2 });
+    // The baseline covers two worlds; the quick run only re-captures astra, unchanged.
+    const baseline = {
+      visual: {
+        summary: { "phone/all": { E_half: 0.3 } },
+        worlds: {
+          astra: { phone: { cameras: { zoom: capture(0.1), overview: capture(0.1) } } },
+          courier: { phone: { cameras: { zoom: capture(0.5), overview: capture(0.5) } } },
+        },
+      },
+    };
+    const quick = {
+      visual: {
+        summary: { "phone/all": { E_half: 0.1 } },
+        worlds: { astra: { phone: { cameras: { zoom: capture(0.1), overview: capture(0.1) } } } },
+      },
+    };
+    const deltas = compareRuns(baseline, quick, null);
+    expect(deltas.compared).toEqual({ captures: 2, onlyBefore: 2, onlyAfter: 0 });
+    expect(deltas.summary["phone/all"].E_half.before).toBe(0.1);
+    expect(deltas.summary["phone/all"].E_half.verdict).toBe("within noise");
+    expect(deltas.summary["phone/play+zoom"].E_half.after).toBe(0.1);
+    expect(Object.keys(deltas.captures)).toEqual(["astra/phone/zoom", "astra/phone/overview"]);
+  });
 });
