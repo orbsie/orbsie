@@ -28,15 +28,25 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
 
 ## Best-in-class integration (lead: Claude, branch `claude/best-in-class-20261214`, merged to `main`)
 
-- **Live on `https://orbsie.com`** from `main` (`cd0dcac5` and later). Packages: WP00 green suite; WP01 publish and server hardening; WP02 never lose work (kept drafts, prompt preservation, optimistic submit); WP03 select-and-change loop; WP04 smooth building; WP05 living-world look; WP06 mobile play and browser Back; WP07 stream resilience and fair free tier; WP08 modeling kernel; WP10 map-grade navigation (eased camera, compass, follow construction); WP11 rendering on phones (context-loss restore, idle cadence, light pool); WP12 signature descent (parcelDescentPose). In progress: WP13 shader warm-up (`bic/WP13`) and WP14 app-shell slice subscriptions (`bic/WP14`; `orbsie.tsx` subscribes to the whole store today). Open owner decision: WP12 proposes removing molten, lunar and neon from the default landing-theme pool.
+- **Live on `https://orbsie.com`** from `main` (`eeb47b9c` and later). Packages: WP00 green suite; WP01 publish and server hardening; WP02 never lose work (kept drafts, prompt preservation, optimistic submit); WP03 select-and-change loop; WP04 smooth building; WP05 living-world look; WP06 mobile play and browser Back; WP07 stream resilience and fair free tier; WP08 modeling kernel; WP10 map-grade navigation (eased camera, compass, follow construction); WP11 rendering on phones (context-loss restore, idle cadence, light pool); WP12 signature descent (parcelDescentPose); WP13 shader warm-up during the landing idle (`src/lib/shader-warmup.ts`, with one workspace PMREM generator per renderer); WP14 app-shell slice subscriptions (`src/components/shell/`; the shell reads `selectShellState` and narrow selectors, never `useOrb()` whole). In progress: WP15 refunds for provider-caused review-bound failures (`bic/WP15`). Open owner decision: WP12 proposes removing molten, lunar and neon from the default landing-theme pool.
 - **Database:** the additive `publish_attempts` table is applied in development and production. The publish route also checks `to_regclass('public.publish_attempts')` and falls back to the legacy quota check if the table is missing.
 - **Free tier** (no migration; keys in `orbsie_trial_usage`): 10 prompts per visitor per UTC day (`FREE_PROMPTS_VISITOR_DAILY_LIMIT`), 100 per network (`FREE_PROMPTS_NETWORK_DAILY_LIMIT`), and the 100-unit shared pool. See `docs/free-prompts.md`.
 - **Release checks for each merge:**
   - full vitest (only the bwrap Blender files fail on this host: `prlimit --nproc` against more than 11k user threads), `tsc --noEmit`, and `node scripts/build-player.mjs` with the bundles committed;
   - the fixture browser journey at 1440x900 and 390x844 on the RTX 5080;
-  - `verify-workspace-history`, `verify-player-touch-layout`, `verify-scoped-followups` and `verify-context-restore`;
+  - `verify-workspace-history`, `verify-player-touch-layout`, `verify-scoped-followups`, `verify-context-restore`, `verify-shader-warmup`, `verify-touch-input-lifecycle` and `verify-mobile-navigation-overlays` (the last needs a new child directory of `docs/evidence/mobile-navigation-overlays/` as its argument);
   - after deploy, a fixture-generation journey against `https://orbsie.com` that blocks every API write, plus `vercel logs --environment production --level error --no-branch`.
 - **Pulling:** pull before deploying from any checkout. A local `main` behind `origin/main` would roll production back.
+- **Warm-globe memory:** WP12 keeps the landing globe resident in the workspace for an instant return: about 36-47 MB on the high tier and 10-13 MB compact. It stays warm only with `deviceMemory >= 4` or a fine pointer.
+- **Known follow-ups:**
+  - seed contrast on pale themes (a contact-shadow disc);
+  - cloned BufferGeometry shares `userData` with cached templates;
+  - trackpad two-finger pan;
+  - camera easing on the software renderer;
+  - a dithered globe fade;
+  - formation particle instantiation still makes one 50-66 ms task at 4x CPU throttle (spread it across frames);
+  - Play mode still re-renders the shell on each store change, because campaign playback reads progress at render;
+  - `verify-fresh-flagship-gameplay.mjs` still uses a legacy inline fixture.
 
 ## Operating notes
 
