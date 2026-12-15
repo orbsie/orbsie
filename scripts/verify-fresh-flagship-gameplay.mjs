@@ -1479,7 +1479,10 @@ async function runRenderer(browser, renderer) {
   const buildHeld = new Promise((resolveBuild) => {
     releaseBuild = resolveBuild;
   });
-  // Registered last, so its /api/generate and /api/trial handlers win.
+  // Registered last, so its /api/generate and /api/trial handlers win. The
+  // page sends its real POST /api/generate request; the browser context
+  // continues it to the local fixture server, so the app's Next route
+  // handler never runs and no model is reachable.
   await installFixtureGeneration(context, {
     stream: {
       create: fixtureCommands,
