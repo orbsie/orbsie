@@ -1726,6 +1726,23 @@ void main() {
 
 /** Ground marks rest on the terrain this far up, like the selection halo. */
 const GROUND_MARK_LIFT = 0.02;
+/**
+ * A pose's world scale along one local axis: the length of the matrix
+ * column for hierarchical poses, else the object's own scale.
+ */
+function poseAxisScale(
+  hierarchical: boolean,
+  pose: readonly number[],
+  column: number,
+  scale: number,
+) {
+  return Math.max(
+    hierarchical
+      ? Math.hypot(pose[column], pose[column + 1], pose[column + 2])
+      : Math.abs(scale),
+    1e-3,
+  );
+}
 /** World margin around a footprint before the mark's reach is applied. */
 const GROUND_MARK_MARGIN = 0.12;
 
@@ -2954,16 +2971,10 @@ function Formation({
         // it, a shape standing higher up marks its own base.
         const pose = group.current.matrix.elements;
         const hierarchicalPose = !group.current.matrixAutoUpdate;
-        const scaleOf = (axis: "x" | "y" | "z", column: number) =>
-          Math.max(
-            hierarchicalPose
-              ? Math.hypot(pose[column], pose[column + 1], pose[column + 2])
-              : Math.abs(group.current!.scale[axis]),
-            1e-3,
-          );
-        const sx = scaleOf("x", 0);
-        const sy = scaleOf("y", 4);
-        const sz = scaleOf("z", 8);
+        const { scale } = group.current;
+        const sx = poseAxisScale(hierarchicalPose, pose, 0, scale.x);
+        const sy = poseAxisScale(hierarchicalPose, pose, 4, scale.y);
+        const sz = poseAxisScale(hierarchicalPose, pose, 8, scale.z);
         // A tilted pose has no flat footprint on the ground: the local up
         // axis must stay within about 18 degrees of world up.
         const { x: qx, z: qz } = group.current.quaternion;
@@ -2982,12 +2993,12 @@ function Formation({
           0.94,
         );
         const shade =
-          contactShadeStrength({
-            height: footprint.height * sy,
-            width: 2 * Math.max(halfX, halfZ),
+          contactShadeStrength(
+            footprint.height * sy,
+            2 * Math.max(halfX, halfZ),
             gap,
             glow,
-          }) * terrain;
+          ) * terrain;
         const emphasized = emphasis !== undefined && entity.stage === "ready";
         const ring = emphasized
           ? (0.8 + 0.2 * pulse) * (1 - glow) * terrain
@@ -4304,6 +4315,10 @@ float orbsieTerrainTufts(vec2 p) {
   );
   const focusPoint = useMemo(() => new THREE.Vector3(), []);
   const contentPoint = useMemo(() => new THREE.Vector3(), []);
+  const stageRange = useMemo(
+    () => content && terrainStageRange(content.radius),
+    [content],
+  );
   const [cameraPoint, contentCentre] = useMemo(
     (): [number, number, number][] => [
       [0, 0, 0],
@@ -4349,11 +4364,14 @@ float orbsieTerrainTufts(vec2 p) {
       landed,
     );
     patches.value = landed;
-    if (content) {
-      const [inner, outer] = terrainStageRange(content.radius);
-      stage.centre.set(contentPoint.x, contentPoint.z, inner, outer);
-    }
-    stage.strength.value = content ? TERRAIN_STAGE_STRENGTH * landed : 0;
+    if (stageRange)
+      stage.centre.set(
+        contentPoint.x,
+        contentPoint.z,
+        stageRange[0],
+        stageRange[1],
+      );
+    stage.strength.value = stageRange ? TERRAIN_STAGE_STRENGTH * landed : 0;
     const opacity = smoothTransition(p, 0.5, 0.94);
     group.current.visible = opacity > 0;
     if (!group.current.visible) return;

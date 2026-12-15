@@ -154,21 +154,16 @@ export const CONTACT_SHADE_SEED = 0.5;
  * - Seeds and forming shapes (glow 1) get a deeper pool, so a pale seed
  *   reads against pale planets; it fades as the shape solidifies.
  */
-export function contactShadeStrength({
-  height,
-  width,
-  gap,
-  glow,
-}: {
+export function contactShadeStrength(
   /** World height of the shape. */
-  height: number;
+  height: number,
   /** World width of the shape's footprint (its larger side). */
-  width: number;
+  width: number,
   /** World height of the shape's base above the ground. */
-  gap: number;
+  gap: number,
   /** Seed and forming glow, 1 while forming and 0 once solid. */
-  glow: number;
-}): number {
+  glow: number,
+): number {
   const upright =
     width > 0 && Number.isFinite(height / width)
       ? smoothstep(0.12, 0.55, height / width)

@@ -143,42 +143,26 @@ describe("emphasis colours", () => {
 
 describe("contact shade", () => {
   it("darkens the ground under upright shapes, not under flat ones", () => {
-    expect(
-      contactShadeStrength({ height: 3, width: 2, gap: 0, glow: 0 }),
-    ).toBeCloseTo(CONTACT_SHADE_READY, 5);
-    expect(
-      contactShadeStrength({ height: 0.1, width: 4, gap: 0, glow: 0 }),
-    ).toBe(0);
+    expect(contactShadeStrength(3, 2, 0, 0)).toBeCloseTo(
+      CONTACT_SHADE_READY,
+      5,
+    );
+    expect(contactShadeStrength(0.1, 4, 0, 0)).toBe(0);
   });
 
   it("lightens the contact shadow of a hovering shape", () => {
-    const grounded = contactShadeStrength({
-      height: 1,
-      width: 1,
-      gap: 0,
-      glow: 0,
-    });
-    const hovering = contactShadeStrength({
-      height: 1,
-      width: 1,
-      gap: 0.8,
-      glow: 0,
-    });
-    const high = contactShadeStrength({
-      height: 1,
-      width: 1,
-      gap: 5,
-      glow: 0,
-    });
+    const grounded = contactShadeStrength(1, 1, 0, 0);
+    const hovering = contactShadeStrength(1, 1, 0.8, 0);
+    const high = contactShadeStrength(1, 1, 5, 0);
     expect(hovering).toBeLessThan(grounded);
     expect(high).toBeLessThan(hovering);
     expect(high).toBeGreaterThan(0);
   });
 
   it("gives seeds a deeper pool that fades as the shape solidifies", () => {
-    const seed = { height: 0.1, width: 4, gap: 0 };
-    expect(contactShadeStrength({ ...seed, glow: 1 })).toBe(CONTACT_SHADE_SEED);
-    expect(contactShadeStrength({ ...seed, glow: 0.5 })).toBeCloseTo(
+    // A flat footprint, so only the seed pool counts.
+    expect(contactShadeStrength(0.1, 4, 0, 1)).toBe(CONTACT_SHADE_SEED);
+    expect(contactShadeStrength(0.1, 4, 0, 0.5)).toBeCloseTo(
       CONTACT_SHADE_SEED / 2,
       5,
     );
@@ -187,9 +171,7 @@ describe("contact shade", () => {
 
   it("survives degenerate footprints", () => {
     for (const width of [0, -1, Number.NaN])
-      expect(contactShadeStrength({ height: 1, width, gap: 0, glow: 0 })).toBe(
-        0,
-      );
+      expect(contactShadeStrength(1, width, 0, 0)).toBe(0);
   });
 
   it("spreads seeds and emphasized shapes wider than a plain contact shadow", () => {
