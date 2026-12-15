@@ -179,14 +179,14 @@ function pageProbe() {
       programs.__shaderWarmupProbe = true;
       const push = programs.push;
       programs.push = function (...added) {
-        const stack = new Error().stack ?? "";
         for (const program of added)
           probe.created.push({
             at: performance.now(),
             stage: probe.stage,
             type: program.type,
-            warmup: stack.includes("ShaderWarmup"),
-            environment: stack.includes("PMREMGenerator"),
+            // A program is named after its material: three's PMREM
+            // filters name theirs, the app's materials are unnamed.
+            name: program.name || undefined,
           });
         return push.apply(this, added);
       };
@@ -345,7 +345,7 @@ async function run(world, [width, height]) {
         .map(([, duration]) => duration),
     );
     result.warmup.programs = probe.created.filter(
-      ({ stage, warmup }) => stage === "landing" && warmup,
+      ({ at }) => at >= warmStart && at <= warmEnd,
     ).length;
     result.firstSeedMs = relative(probe.firstSeedAt);
     result.completeMs = relative(probe.completeAt);
@@ -366,14 +366,13 @@ async function run(world, [width, height]) {
         stage,
       }));
     const linked = (filter) =>
-      probe.created.filter(filter).map(({ at, type, warmup, environment }) => ({
+      probe.created.filter(filter).map(({ at, type, name }) => ({
         atMs: relative(at),
         type,
-        ...(warmup && { warmup }),
-        ...(environment && { environment }),
+        ...(name && { name }),
       }));
     result.programLinks = {
-      // PMREM programs: the workspace sky is filtered once as the descent
+      // The workspace sky's PMREM filters, made and released as the descent
       // starts, before the first seed.
       descentStart: linked(
         ({ at }) =>
