@@ -1167,6 +1167,200 @@ describe("requests about how the selected object moves", () => {
     );
   });
 
+  it("counts two more crystals in a typed game's collect goal", () => {
+    const prompt = "Make the middle platform slower and add two more crystals";
+    const baseline = modernIsland();
+    const run = transaction(baseline, prompt, null);
+    for (const command of fixtureEdit(baseline, prompt)) run.apply(command);
+    const game = run.draft().game!;
+    expect(
+      game.rules.flatMap(({ trigger }) =>
+        trigger.type === "collect" ? [trigger.entityId] : [],
+      ),
+    ).toEqual([
+      ...[0, 1, 2, 3, 4].map((i) => `crystal-${i}`),
+      "crystal-3-0",
+      "crystal-3-1",
+    ]);
+    expect(
+      game.rules.find(({ id }) => id === "portal-win")?.conditions,
+    ).toEqual([
+      {
+        operand: { type: "variable", name: "crystals" },
+        comparison: "gte",
+        value: 7,
+      },
+    ]);
+    expect(game.instructions).toBe(
+      "Walk forward to collect all seven crystals, then enter the portal to win.",
+    );
+    expect(
+      game.rules[0].actions.map((action) =>
+        action.type === "move_path" ? action.duration : undefined,
+      ),
+    ).toEqual([2, 4, 2]);
+  });
+
+  it("keeps new objects' rules to adding to the game's own counters", () => {
+    const prompt = "Make the middle platform slower and add two more crystals";
+    const baseline = modernIsland();
+    const base = baseline.game!;
+    type Rule = (typeof base.rules)[number];
+    // Two fresh crystals, reserved through the scoped edit.
+    const withCrystals = () => {
+      const run = transaction(baseline, prompt, null);
+      for (const command of fixtureEdit(baseline, prompt))
+        if (command.type === "reserve_entity" || command.type === "set_geometry")
+          run.apply(command);
+      return run;
+    };
+    const collect = (
+      entityId: string,
+      actions: Rule["actions"] = [
+        { type: "add_variable", name: "crystals", amount: 1 },
+        { type: "add_score", amount: 1 },
+      ],
+    ): Rule => ({
+      id: `collect-${entityId}`,
+      trigger: { type: "collect", entityId },
+      conditions: [],
+      actions,
+    });
+    const goalAt = (value: number): Rule[] =>
+      base.rules.map((rule) =>
+        rule.id === "portal-win"
+          ? {
+              ...rule,
+              conditions: [
+                {
+                  operand: { type: "variable", name: "crystals" },
+                  comparison: "gte",
+                  value,
+                },
+              ],
+            }
+          : rule,
+      );
+    const fresh = [collect("crystal-3-0"), collect("crystal-3-1")];
+    const game = (
+      rules: Rule[],
+      instructions = base.instructions,
+    ): NonNullable<Project["game"]> => ({ ...base, instructions, rules });
+    const seven =
+      "Walk forward to collect all 7 crystals, then enter the portal to win.";
+    const goal = goalAt(7);
+
+    // New rules may sit before the goal; the count may be a digit.
+    const interleaved = [...goal.slice(0, -1), ...fresh, goal.at(-1)!];
+    expect(
+      withCrystals().apply({
+        type: "set_game",
+        game: game(interleaved, seven),
+      }).game?.rules,
+    ).toHaveLength(base.rules.length + 2);
+    // The new crystals may stay optional, leaving the goal as it was.
+    expect(() =>
+      withCrystals().apply({
+        type: "set_game",
+        game: game([...base.rules, ...fresh]),
+      }),
+    ).not.toThrow();
+
+    const refused: [string, NonNullable<Project["game"]>][] = [
+      [
+        "a new rule on an existing crystal",
+        game([
+          ...base.rules,
+          ...fresh,
+          { ...collect("crystal-0"), id: "collect-again" },
+        ]),
+      ],
+      [
+        "a new rule that wins the game",
+        game([
+          ...base.rules,
+          fresh[0],
+          collect("crystal-3-1", [{ type: "win" }]),
+        ]),
+      ],
+      [
+        "a new rule that sets a counter",
+        game([
+          ...base.rules,
+          fresh[0],
+          collect("crystal-3-1", [
+            { type: "set_variable", name: "crystals", value: 5 },
+          ]),
+        ]),
+      ],
+      [
+        "a new rule that adds to a missing counter",
+        game([
+          ...base.rules,
+          fresh[0],
+          collect("crystal-3-1", [
+            { type: "add_variable", name: "gems", amount: 1 },
+          ]),
+        ]),
+      ],
+      [
+        "a new rule that takes points away",
+        game([
+          ...base.rules,
+          fresh[0],
+          collect("crystal-3-1", [{ type: "add_score", amount: -1 }]),
+        ]),
+      ],
+      [
+        "a new rule with a condition",
+        game([
+          ...base.rules,
+          fresh[0],
+          { ...fresh[1], conditions: goal.at(-1)!.conditions },
+        ]),
+      ],
+      ["a goal raised too far", game([...goalAt(8), ...fresh])],
+      ["a goal lowered", game([...goalAt(3), ...fresh])],
+      ["a goal raised with no new crystals", game(goalAt(7))],
+      [
+        "instructions rewritten beyond the count",
+        game(
+          [...goal, ...fresh],
+          "Walk forward to collect all seven gems, then enter the portal to win.",
+        ),
+      ],
+      [
+        "instructions recounted by the wrong amount",
+        game(
+          [...goal, ...fresh],
+          "Walk forward to collect all nine crystals, then enter the portal to win.",
+        ),
+      ],
+      [
+        "existing rules reordered",
+        game([goal[1], goal[0], ...goal.slice(2), ...fresh]),
+      ],
+    ];
+    for (const [label, next] of refused)
+      expect(
+        () => withCrystals().apply({ type: "set_game", game: next }),
+        label,
+      ).toThrow(/game rules/);
+
+    // A world without a game program cannot gain one this way.
+    const legacy = island();
+    const legacyRun = transaction(legacy, prompt, null);
+    for (const command of fixtureEdit(legacy, prompt))
+      if (command.type === "reserve_entity" || command.type === "set_geometry")
+        legacyRun.apply(command);
+    expect(() =>
+      legacyRun.apply({
+        type: "set_game",
+        game: { variables: [], rules: [collect("crystal-3-0", [{ type: "add_score", amount: 1 }])] },
+      }),
+    ).toThrow(/game rules/);
+  });
+
   it("adds a start rule that moves only the selected object", () => {
     const baseline = modernIsland();
     const spin = {
@@ -1279,6 +1473,29 @@ describe("requests about how the selected object moves", () => {
     const look = editScope("make it pink");
     expect(look).not.toHaveProperty("allowed");
     expect(look.rule).toContain("Keep behavior and motion unchanged.");
+
+    // New objects in a typed game may count toward its goal.
+    const criterion7 = (project: Project) => {
+      const prompt =
+        "Make the middle platform slower and add two more crystals";
+      const messages = buildProviderMessages({
+        project,
+        prompt,
+        localModeling: false,
+        browserModeling: false,
+        assetPolicy: deriveAssetPolicy(prompt, undefined, project),
+        assetCatalog: [],
+        outputFormat: "ndjson",
+      });
+      return JSON.parse(String(messages[1].content)).editScope;
+    };
+    expect(criterion7(modernIsland())).toMatchObject({
+      allowed: ["behavior", "standaloneAdditions"],
+      rule: expect.stringContaining(
+        "raise a matching count goal and the count in the instructions",
+      ),
+    });
+    expect(criterion7(island()).rule).not.toContain("count goal");
   });
 
   it("never lets behavior reach objects outside the selection", () => {

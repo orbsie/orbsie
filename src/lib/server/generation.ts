@@ -829,6 +829,10 @@ export function buildProviderMessages({
               scope.allowBehavior
                 ? "Movement may change only through these objects' behavior and their own motion actions."
                 : "Keep behavior and motion unchanged."
+            }${
+              scope.allowStandaloneAdditions && project.game
+                ? " New standalone objects may get their own rules that only add to existing variables or score, with no conditions; raise a matching count goal and the count in the instructions by the same amount."
+                : ""
             }`,
           },
         }

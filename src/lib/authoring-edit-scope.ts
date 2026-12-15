@@ -947,6 +947,19 @@ function ownership(scope: Selection, baseline: Project, current: Project) {
         !baselineGroups.has(id) &&
         canPlaceNew(entity.parentId),
     );
+  // A new object the request added beside the edit, not a part of it.
+  const standaloneAddition = (id: string) => {
+    if (
+      !scope.allowStandaloneAdditions ||
+      baselineEntities.has(id) ||
+      baselineGroups.has(id)
+    )
+      return false;
+    const entity = current.entities.find((candidate) => candidate.id === id);
+    return Boolean(
+      entity && (!entity.parentId || standaloneGroups.has(entity.parentId)),
+    );
+  };
   const writableEntity = (id: string) => {
     if (scope.entityIds.has(id)) return true;
     const previous = baselineEntities.get(id);
@@ -964,6 +977,7 @@ function ownership(scope: Selection, baseline: Project, current: Project) {
     modelGroups,
     writableGroups,
     canPlaceNew,
+    standaloneAddition,
     writableEntity,
     ownedReceiver,
     wrappers,
@@ -1048,15 +1062,149 @@ function selectedMotionRule(scope: Selection, rule: GameRule) {
   );
 }
 
+/** Counters a rule's actions add to, keyed "score" or "variable:<name>". */
+type CounterGains = Map<string, number>;
+
+/**
+ * A new rule for a new standalone object that only adds to the game's own
+ * counters, like the existing crystals' collect rules: "add two more
+ * crystals". It returns what the rule adds, or undefined.
+ */
+function additionRuleGains(
+  rule: GameRule,
+  variables: ReadonlySet<string>,
+  standaloneAddition: (id: string) => boolean,
+): CounterGains | undefined {
+  const { trigger, conditions, actions } = rule;
+  if (
+    !("entityId" in trigger) ||
+    !standaloneAddition(trigger.entityId) ||
+    conditions.length ||
+    !actions.length
+  )
+    return undefined;
+  const gains: CounterGains = new Map();
+  for (const action of actions) {
+    const gain =
+      action.type === "add_score"
+        ? { counter: "score", amount: action.amount }
+        : action.type === "add_variable" && variables.has(action.name)
+          ? { counter: `variable:${action.name}`, amount: action.amount }
+          : undefined;
+    if (!gain || !(gain.amount > 0)) return undefined;
+    gains.set(gain.counter, (gains.get(gain.counter) ?? 0) + gain.amount);
+  }
+  return gains;
+}
+
+/**
+ * An existing count goal, such as "crystals >= 5", raised by exactly what
+ * the new objects add, so they count toward it.
+ */
+function permitsGoalRaise(
+  before: GameRule,
+  after: GameRule,
+  gains: CounterGains,
+) {
+  const { conditions: oldConditions, ...oldRule } = before;
+  const { conditions: newConditions, ...newRule } = after;
+  return (
+    gains.size > 0 &&
+    sameValue(oldRule, newRule) &&
+    oldConditions.length === newConditions.length &&
+    oldConditions.every((condition, index) => {
+      const next = newConditions[index];
+      if (sameValue(condition, next)) return true;
+      const { value: oldValue, ...oldShape } = condition;
+      const { value: newValue, ...newShape } = next;
+      const { operand } = condition;
+      const counter =
+        operand.type === "score"
+          ? "score"
+          : operand.type === "variable"
+            ? `variable:${operand.name}`
+            : undefined;
+      return (
+        counter !== undefined &&
+        (condition.comparison === "gte" ||
+          condition.comparison === "gt" ||
+          condition.comparison === "eq") &&
+        sameValue(oldShape, newShape) &&
+        typeof oldValue === "number" &&
+        typeof newValue === "number" &&
+        newValue - oldValue === gains.get(counter)
+      );
+    })
+  );
+}
+
+const countWords = [
+  "zero",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "thirteen",
+  "fourteen",
+  "fifteen",
+  "sixteen",
+  "seventeen",
+  "eighteen",
+  "nineteen",
+  "twenty",
+];
+const countToken = new RegExp(`\\b(\\d+|${countWords.join("|")})\\b`, "i");
+const countValue = (token: string) =>
+  /^\d+$/.test(token) ? Number(token) : countWords.indexOf(token.toLowerCase());
+
+/**
+ * Instructions may change only in a count that rose by what the new
+ * objects add: "collect all five crystals" becomes "collect all seven".
+ */
+function instructionsAllowed(
+  before: string | undefined,
+  after: string | undefined,
+  gains: CounterGains,
+) {
+  if (before === after) return true;
+  if (before === undefined || after === undefined || !gains.size) return false;
+  const raises = new Set(gains.values());
+  // Splitting on a capture group alternates text and counts.
+  const oldParts = before.split(countToken);
+  const newParts = after.split(countToken);
+  return (
+    oldParts.length === newParts.length &&
+    oldParts.every((part, index) => {
+      const next = newParts[index];
+      if (index % 2 === 0 || part === next) return part === next;
+      return raises.has(countValue(next) - countValue(part));
+    })
+  );
+}
+
 function gameAllowed(
   scope: Selection,
   before: Project["game"],
   after: Project["game"],
+  standaloneAddition: (id: string) => boolean,
 ) {
   if (sameValue(before, after)) return true;
   if (!after || (!before && !after.rules.length)) return false;
   const original = before ?? { variables: [], rules: [] };
-  const invariant = ({ physics, rules: _rules, ...program }: GameProgram) => ({
+  const invariant = ({
+    physics,
+    rules: _rules,
+    instructions: _instructions,
+    ...program
+  }: GameProgram) => ({
     ...program,
     physics:
       physics && scope.allowCollider
@@ -1076,19 +1224,45 @@ function gameAllowed(
           }
         : physics,
   });
+  // Existing rules keep their order; new rules may sit between them, as a
+  // new crystal's collect rule sits beside the other collect rules.
+  const originalIds = new Set(original.rules.map(({ id }) => id));
+  const kept = after.rules.filter(({ id }) => originalIds.has(id));
+  const added = after.rules.filter(({ id }) => !originalIds.has(id));
   if (
     !sameValue(invariant(original), invariant(after)) ||
-    original.rules.length > after.rules.length ||
-    !original.rules.every((rule, index) =>
-      permitsRuleEdit(scope, rule, after.rules[index]),
+    kept.length !== original.rules.length ||
+    !kept.every(({ id }, index) => id === original.rules[index].id)
+  )
+    return false;
+
+  // What new objects' own rules add to the game's counters. A world
+  // without a game program cannot gain one this way.
+  const variables = new Set(original.variables.map(({ name }) => name));
+  const gains: CounterGains = new Map();
+  const additionRules = new Set<GameRule>();
+  if (before)
+    for (const rule of added) {
+      const ruleGains = additionRuleGains(rule, variables, standaloneAddition);
+      if (!ruleGains) continue;
+      additionRules.add(rule);
+      for (const [counter, amount] of ruleGains)
+        gains.set(counter, (gains.get(counter) ?? 0) + amount);
+    }
+  if (
+    !instructionsAllowed(original.instructions, after.instructions, gains) ||
+    !original.rules.every(
+      (rule, index) =>
+        permitsRuleEdit(scope, rule, kept[index]) ||
+        permitsGoalRaise(rule, kept[index], gains),
     )
   )
     return false;
 
   // New terminal rules must follow an interaction with the exact target.
   const remaining = new Set(scope.gameOutcomes);
-  return after.rules.slice(original.rules.length).every((rule) => {
-    if (selectedMotionRule(scope, rule)) return true;
+  return added.every((rule) => {
+    if (additionRules.has(rule) || selectedMotionRule(scope, rule)) return true;
     const { trigger, actions, conditions } = rule;
     const outcome = actions[0]?.type;
     return (
@@ -1132,7 +1306,14 @@ export function assertAuthoringEditCommand(
     case "commit_revision":
       return;
     case "set_game":
-      if (!gameAllowed(scope, baseline.game, command.game ?? undefined))
+      if (
+        !gameAllowed(
+          scope,
+          baseline.game,
+          command.game ?? undefined,
+          owned.standaloneAddition,
+        )
+      )
         outsideScope(
           "This selected edit tried to change the world’s game rules.",
         );
@@ -1298,7 +1479,15 @@ export function assertAuthoringEditResult(
   const baseline = baselineFor(scope);
   if (!environmentAllowed(scope, baseline.environment, candidate.environment))
     outsideScope("This selected edit tried to change the world’s environment.");
-  if (!gameAllowed(scope, baseline.game, candidate.game))
+  const owned = ownership(scope, baseline, candidate);
+  if (
+    !gameAllowed(
+      scope,
+      baseline.game,
+      candidate.game,
+      owned.standaloneAddition,
+    )
+  )
     outsideScope("This selected edit tried to change the world’s game rules.");
   if (
     candidate.title !== baseline.title ||
@@ -1310,7 +1499,6 @@ export function assertAuthoringEditResult(
     outsideScope(
       "This selected edit tried to change a saved world layout or campaign.",
     );
-  const owned = ownership(scope, baseline, candidate);
   const entities = new Map(
     candidate.entities.map((entity) => [entity.id, entity]),
   );
