@@ -2,6 +2,10 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import {
   formationParticles,
+  formationPointBudget,
+  formationPointDiameter,
+  formationSurfaceArea,
+  formationWorldArea,
   prepareFormationParticles,
   sampleTexture,
   type FormationTextureSample,
@@ -301,4 +305,76 @@ it("exports the atlas sampler with declared filtering and color space", () => {
   expect(second[0]).toBe(0);
   expect(second[1]).toBeCloseTo(0.21586050011389926, 10);
   expect(second[2]).toBe(0);
+});
+
+describe("area-sized formation bridges", () => {
+  it("grows the point count with world area, bucketed and capped at 4096", () => {
+    const counts = [0.5, 4, 12, 30, 80, 400].map((area) =>
+      formationPointBudget(area),
+    );
+    for (let index = 1; index < counts.length; index++)
+      expect(counts[index]).toBeGreaterThanOrEqual(counts[index - 1]);
+    expect(counts[0]).toBeLessThan(counts[3]);
+    expect(counts.at(-1)).toBe(4096);
+    expect(new Set(counts.map((count) => count % 256))).toEqual(new Set([0]));
+    expect(formationPointBudget(Number.NaN)).toBe(256);
+    expect(formationPointBudget(-3)).toBe(256);
+  });
+
+  it("scales world area by the entity's scale squared", () => {
+    expect(formationWorldArea(10, 1)).toBe(10);
+    expect(formationWorldArea(10, 2)).toBe(40);
+    expect(formationWorldArea(10, [2, 2, 2])).toBeCloseTo(40);
+    // Non-uniform scale uses the volume-equivalent uniform factor.
+    expect(formationWorldArea(10, [4, 1, 1])).toBeCloseTo(10 * 4 ** (2 / 3));
+    expect(formationWorldArea(Number.NaN, 1)).toBe(0);
+  });
+
+  it("sizes points to close the surface and clamps to 3-35 cm", () => {
+    const area = 23;
+    const count = formationPointBudget(area);
+    const diameter = formationPointDiameter(area, count);
+    expect(diameter).toBeCloseTo(1.5 * Math.sqrt(area / count));
+    // N discs cover at least 1.7x the surface they sample.
+    expect((count * Math.PI * diameter ** 2) / 4 / area).toBeGreaterThan(1.7);
+    // Doubling the scale quadruples the area: more points, larger points.
+    const bigger = formationWorldArea(area, 2);
+    expect(formationPointBudget(bigger)).toBeGreaterThan(count);
+    expect(
+      formationPointDiameter(bigger, formationPointBudget(bigger)),
+    ).toBeGreaterThan(diameter);
+    expect(formationPointDiameter(1e-6, 4096)).toBe(0.03);
+    expect(formationPointDiameter(1e6, 4096)).toBe(0.35);
+    expect(formationPointDiameter(Number.NaN, 4096)).toBe(0.03);
+  });
+
+  it("measures indexed and non-indexed surface area", () => {
+    const indexed = triangleGeometry();
+    expect(formationSurfaceArea(indexed)).toBeCloseTo(2);
+    const flat = indexed.toNonIndexed();
+    expect(formationSurfaceArea(flat)).toBeCloseTo(2);
+    indexed.dispose();
+    flat.dispose();
+  });
+
+  it("samples unit normals with every point and records area on prepared shapes", () => {
+    const source = triangleGeometry();
+    const sampled = formationParticles(source, 64);
+    const normal = sampled.getAttribute("normal");
+    expect(normal.count).toBe(64);
+    for (let index = 0; index < normal.count; index++) {
+      // The triangle lies in y = 0 and winds toward -y.
+      expect(Math.abs(normal.getY(index))).toBeCloseTo(1);
+      expect(
+        Math.hypot(normal.getX(index), normal.getY(index), normal.getZ(index)),
+      ).toBeCloseTo(1);
+    }
+    prepareFormationParticles(source);
+    expect(source.userData.formationArea).toBeCloseTo(2);
+    const prepared = formationParticles(source, 32);
+    expect(prepared.getAttribute("normal").count).toBe(32);
+    sampled.dispose();
+    prepared.dispose();
+    source.dispose();
+  });
 });

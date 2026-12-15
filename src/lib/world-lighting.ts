@@ -10,6 +10,8 @@ export type WorldLightingProfile = {
   hemisphereSky: string;
   hemisphereGround: string;
   hemisphereIntensity: number;
+  /** scene.environmentIntensity for the workspace image-based fill. */
+  environmentIntensity: number;
   keyColor: string;
   keyIntensity: number;
   catalogReflectionIntensity: number;
@@ -23,6 +25,32 @@ export type WorldLightingProfile = {
 const DEFAULT_SKY = "#dceee9";
 const DEFAULT_GROUND = "#91b977";
 const NIGHT_LUMINANCE_THRESHOLD = 0.046;
+/**
+ * Unauthored worlds get a warm sun over a modest fill so lit and shadowed
+ * faces read apart. Worlds whose art direction sets light intensities were
+ * tuned against the earlier, fill-heavy balance and keep it unchanged.
+ */
+// ACES tone mapping in three.js scales scene light by 1/0.6 before its
+// curve, so a modest fill plus the key renders the ground close to its
+// authored colour (#91b977 stays a meadow green rather than #c8dbad).
+const BALANCE = {
+  sunlit: {
+    dayKey: "#ffe1b5",
+    ambient: [0.22, 0.24],
+    hemisphere: [0.34, 0.36],
+    key: [1.3, 1.75],
+    environment: [0.36, 0.4],
+    shadowRadius: [2.2, 1.6],
+  },
+  authored: {
+    dayKey: "#ffe1b5",
+    ambient: [0.88, 1.18],
+    hemisphere: [0.95, 1.24],
+    key: [1.65, 2.14],
+    environment: [0.72, 0.72],
+    shadowRadius: [2.2, 3.4],
+  },
+} as const;
 
 function parseHexColor(value: string, fallback: string): Rgb {
   const hex =
@@ -77,6 +105,13 @@ function lerp(from: number, to: number, amount: number): number {
   return from + (to - from) * amount;
 }
 
+function between(
+  [from, to]: readonly [number, number],
+  amount: number,
+): number {
+  return lerp(from, to, amount);
+}
+
 /** Resolve stable WebGL and software-renderer lighting from authored colors. */
 export function getWorldLighting(
   sky: string,
@@ -88,7 +123,11 @@ export function getWorldLighting(
   const luminance = relativeLuminance(skyColor);
   const daylight = smoothStep(0.012, 0.2, luminance);
   const nightKey = parseHexColor("#bccbf1", DEFAULT_SKY);
-  const dayKey = parseHexColor("#ffe1b5", DEFAULT_SKY);
+  const balance =
+    authored?.ambient !== undefined || authored?.keyIntensity !== undefined
+      ? BALANCE.authored
+      : BALANCE.sunlit;
+  const dayKey = parseHexColor(balance.dayKey, DEFAULT_SKY);
   const nightSkyFill = parseHexColor("#7186b5", DEFAULT_SKY);
   const daySkyFill = parseHexColor("#a9d8e8", DEFAULT_SKY);
   const nightGroundFill = parseHexColor("#4c5d7a", DEFAULT_SKY);
@@ -106,12 +145,17 @@ export function getWorldLighting(
   );
   const horizonTarget = mixColor(groundColor, keyColor, 0.22);
 
-  const ambient = lerp(0.88, 1.18, daylight);
-  const keyIntensity = lerp(1.65, 2.14, daylight);
+  // Brighter skies earn more fill, so profiles stay ordered and smooth.
+  const ambient = between(balance.ambient, daylight);
+  const keyIntensity = between(balance.key, daylight);
+  // The software renderer has its own light model: keep its exposure
+  // relative to the reference balance so the WebGL rebalance leaves it alone.
+  const referenceAmbient = between(BALANCE.authored.ambient, daylight);
+  const referenceKey = between(BALANCE.authored.key, daylight);
   const aggregateExposure =
-    (authored?.ambient ?? ambient) * 0.65 +
-    (authored?.keyIntensity ?? keyIntensity) * 0.35;
-  const defaultExposure = ambient * 0.65 + keyIntensity * 0.35;
+    (authored?.ambient ?? referenceAmbient) * 0.65 +
+    (authored?.keyIntensity ?? referenceKey) * 0.35;
+  const defaultExposure = referenceAmbient * 0.65 + referenceKey * 0.35;
   const softwareKeyTint =
     authored?.keyColor &&
     toLinearRgb(
@@ -131,11 +175,12 @@ export function getWorldLighting(
     ambient: authored?.ambient ?? ambient,
     hemisphereSky: toHexColor(hemisphereSky),
     hemisphereGround: toHexColor(hemisphereGround),
-    hemisphereIntensity: lerp(0.95, 1.24, daylight),
+    hemisphereIntensity: between(balance.hemisphere, daylight),
+    environmentIntensity: between(balance.environment, daylight),
     keyColor: authored?.keyColor ?? toHexColor(keyColor),
     keyIntensity: authored?.keyIntensity ?? keyIntensity,
     catalogReflectionIntensity: lerp(0.15, 1.04, daylight),
-    shadowRadius: lerp(2.2, 3.4, daylight),
+    shadowRadius: between(balance.shadowRadius, daylight),
     softwareExposure:
       lerp(0.78, 0.94, daylight) *
       Math.max(0.54, Math.min(1.3, aggregateExposure / defaultExposure)),
@@ -154,9 +199,97 @@ export function worldFogRange(distance: number): [near: number, far: number] {
   return [distance * 1.3, distance * 3.5];
 }
 
+/**
+ * Camera distances over which unfogged ground fades toward the horizon
+ * colour: clear through the framed content around the focus, then a bright
+ * band of haze toward the top of the view.
+ */
+export function terrainHazeRange(
+  focusDistance: number,
+): [near: number, far: number] {
+  const focus =
+    Number.isFinite(focusDistance) && focusDistance > 0 ? focusDistance : 40;
+  // A close play camera still sees a play area's worth of clear ground.
+  return [Math.max(focus * 1.1, 36), Math.max(focus * 1.6, 72)];
+}
+
 export function worldFogAmount(
   depth: number,
   [near, far]: readonly [number, number],
 ): number {
   return smoothStep(near, far, depth);
+}
+
+/** Seconds a rendered environment change (ground, lights, sky) takes to settle. */
+export const ENVIRONMENT_TWEEN_SECONDS = 0.7;
+
+/** Eased share of a rendered environment change; reduced motion snaps. */
+export function environmentTweenAmount(
+  elapsedSeconds: number,
+  reducedMotion = false,
+): number {
+  if (reducedMotion || !Number.isFinite(elapsedSeconds)) return 1;
+  return smoothStep(0, ENVIRONMENT_TWEEN_SECONDS, elapsedSeconds);
+}
+
+/**
+ * Share of the project's own ground colour in the rendered terrain during the
+ * descent. The parcel first appears in the landing planet's colour and
+ * settles into the project's palette as the camera arrives. Renderer only:
+ * the project's environment is never rewritten.
+ */
+export function landingGroundBlend(progress: number): number {
+  return smoothStep(0.88, 1, Number.isFinite(progress) ? progress : 1);
+}
+
+type Vec3 = readonly [number, number, number];
+
+/** The key light sits this far from the focus along its direction. */
+export const KEY_LIGHT_FOLLOW_DISTANCE = 30;
+
+/** Half-size of the key light's shadow box for a camera at this distance. */
+export function keyShadowExtent(viewDistance: number): number {
+  const distance = Number.isFinite(viewDistance) ? viewDistance : 0;
+  return Math.min(48, Math.max(10, distance * 0.75));
+}
+
+/**
+ * Keep the key light and its shadow box over the render-local focus (the
+ * navigation target, or the player while playing) without changing the
+ * light's direction. The focus is snapped to whole shadow-map texels in the
+ * light's view plane so shadows do not shimmer while the camera pans.
+ */
+export function keyLightFollow(
+  focus: Vec3,
+  lightDirection: Vec3,
+  viewDistance: number,
+  mapSize: number,
+): { position: Vec3; target: Vec3; extent: number } {
+  const length = Math.hypot(...lightDirection) || 1;
+  const direction = lightDirection.map((value) => value / length) as [
+    number,
+    number,
+    number,
+  ];
+  // Shadow camera axes: x = up × direction, y = direction × x.
+  const xLength = Math.hypot(direction[2], direction[0]) || 1;
+  const xAxis: Vec3 = [direction[2] / xLength, 0, -direction[0] / xLength];
+  const yAxis: Vec3 = [
+    direction[1] * xAxis[2] - direction[2] * xAxis[1],
+    direction[2] * xAxis[0] - direction[0] * xAxis[2],
+    direction[0] * xAxis[1] - direction[1] * xAxis[0],
+  ];
+  const extent = keyShadowExtent(viewDistance);
+  const texel = (2 * extent) / Math.max(1, mapSize);
+  const dot = (a: Vec3, b: Vec3) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const x = Math.round(dot(focus, xAxis) / texel) * texel;
+  const y = Math.round(dot(focus, yAxis) / texel) * texel;
+  const z = dot(focus, direction);
+  const target = [0, 1, 2].map(
+    (axis) => xAxis[axis] * x + yAxis[axis] * y + direction[axis] * z,
+  ) as unknown as Vec3;
+  const position = [0, 1, 2].map(
+    (axis) => target[axis] + direction[axis] * KEY_LIGHT_FOLLOW_DISTANCE,
+  ) as unknown as Vec3;
+  return { position, target, extent };
 }
