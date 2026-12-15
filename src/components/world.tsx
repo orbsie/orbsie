@@ -5378,6 +5378,37 @@ const Scene = memo(function Scene({
         .deviceMemory,
     }),
   );
+  // Collectibles and goals stay full formations while visible, so their
+  // glint and ground ring show however small they are on screen; so do
+  // catalog copies that one instanced batch can draw, which cost a matrix.
+  const residencyPreferredIds = useMemo(() => {
+    const preferred = new Set(worldEmphasis(entities, project.game).keys());
+    if (phase !== "editing") return preferred;
+    const completed = formationCompletionRecords.current.get(projectId);
+    const gameplayIds = new Set(
+      project.game ? collectGameProgramEntityIds(project.game) : [],
+    );
+    for (const { ids } of catalogStaticInstanceGroups(
+      entities.map((entity) => ({
+        entity,
+        complete: completed?.get(entity.id) === recipeByEntity.get(entity.id),
+        selected: entity.id === selectedId,
+        bound: gameplayIds.has(entity.id),
+        paletteColor: paletteColorForEntity(environment.artDirection, entity),
+      })),
+    ))
+      for (const id of ids) preferred.add(id);
+    return preferred;
+  }, [
+    completionEpoch,
+    entities,
+    environment.artDirection,
+    phase,
+    project.game,
+    projectId,
+    recipeByEntity,
+    selectedId,
+  ]);
   const selectResidency = useCallback(
     (
       focus: WorldNavigationVec3,
@@ -5389,6 +5420,7 @@ const Scene = memo(function Scene({
         focus,
         visibleIds: view.visibleIds,
         prominentIds: view.prominentIds,
+        preferredIds: residencyPreferredIds,
         hardMaxResidents: residentCeiling,
         requiredFullIds: resolvedScene?.attachmentFormationIds,
         selectedId,
@@ -5400,6 +5432,7 @@ const Scene = memo(function Scene({
       phase,
       playing,
       residencyCandidates,
+      residencyPreferredIds,
       residentCeiling,
       resolvedScene,
       selectedId,

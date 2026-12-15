@@ -232,6 +232,47 @@ describe("ready formation residency", () => {
     expect(softOnly.residentCount).toBe(DEFAULT_FORMATION_RESIDENT_CAP);
   });
 
+  it("keeps visible collectibles and goals full however small they are on screen", () => {
+    // 100 small visible trees fill the soft cap before three distant gems.
+    const trees = Array.from({ length: 100 }, (_, index) =>
+      ready(`tree-${String(index).padStart(3, "0")}`, [index * 0.1, 0, 0]),
+    );
+    const gems = ["gem-0", "gem-1", "gem-2"].map((id, index) =>
+      ready(id, [40 + index, 0, 0]),
+    );
+    const candidates = [...trees, ...gems];
+    const visibleIds = new Set(candidates.map(({ id }) => id));
+    const plain = selectFormationResidents({
+      candidates,
+      focus: [0, 0, 0],
+      visibleIds,
+      hardMaxResidents: DESKTOP_FORMATION_RESIDENT_CEILING,
+    });
+    expect(plain.reasonById.get("gem-0")).toBe("placeholder-capacity");
+
+    const emphasized = selectFormationResidents({
+      candidates,
+      focus: [0, 0, 0],
+      visibleIds,
+      preferredIds: new Set(["gem-0", "gem-1", "gem-2", "offscreen-goal"]),
+      hardMaxResidents: DESKTOP_FORMATION_RESIDENT_CEILING,
+    });
+    for (const id of ["gem-0", "gem-1", "gem-2"])
+      expect(emphasized.reasonById.get(id)).toBe("resident-prominent");
+    // The soft cap still holds for the plain visible trees.
+    expect(emphasized.residentCount).toBe(DEFAULT_FORMATION_RESIDENT_CAP);
+
+    // An emphasized object off screen gets no priority.
+    const hidden = selectFormationResidents({
+      candidates,
+      focus: [0, 0, 0],
+      visibleIds: new Set(trees.map(({ id }) => id)),
+      preferredIds: new Set(["gem-0"]),
+      hardMaxResidents: DESKTOP_FORMATION_RESIDENT_CEILING,
+    });
+    expect(hidden.residentIds.has("gem-0")).toBe(false);
+  });
+
   it("tiers the hard ceiling by pointer and memory", () => {
     expect(formationResidentCeiling({ coarsePointer: false })).toBe(96);
     expect(formationResidentCeiling({ coarsePointer: true })).toBe(64);

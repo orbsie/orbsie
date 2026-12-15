@@ -79,6 +79,13 @@ export type FormationResidencyOptions = Readonly<{
   visibleIds?: ReadonlySet<string>;
   /** Visible candidates large enough on screen that a proxy box would show. */
   prominentIds?: ReadonlySet<string>;
+  /**
+   * Candidates that rank with the prominent while visible, however small on
+   * screen: collectibles and goals, whose glint and ground ring a proxy box
+   * cannot show, and catalog copies drawn in one instanced batch, which cost
+   * a matrix rather than a mesh.
+   */
+  preferredIds?: ReadonlySet<string>;
   selectedIds?: ReadonlySet<string>;
   previousResidentIds?: ReadonlySet<string>;
   /** Soft budget for full formations. */
@@ -201,7 +208,9 @@ export function selectFormationResidents(
     const selected = options.selectedIds?.has(candidate.id) === true;
     const visible = options.visibleIds?.has(candidate.id) === true;
     const prominent =
-      visible && options.prominentIds?.has(candidate.id) === true;
+      visible &&
+      (options.prominentIds?.has(candidate.id) === true ||
+        options.preferredIds?.has(candidate.id) === true);
     const wasResident = options.previousResidentIds?.has(candidate.id) === true;
     if (
       !selected &&

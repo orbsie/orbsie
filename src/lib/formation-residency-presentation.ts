@@ -174,6 +174,8 @@ export type FormationResidencyPresentationOptions = Readonly<{
   focus: WorldNavigationVec3;
   visibleIds?: ReadonlySet<string>;
   prominentIds?: ReadonlySet<string>;
+  /** Visible ones rank with the prominent; see selectFormationResidents. */
+  preferredIds?: ReadonlySet<string>;
   selectedId?: string;
   previousResidentIds?: ReadonlySet<string>;
   requiredFullIds?: ReadonlySet<string>;
@@ -243,6 +245,7 @@ export function selectFormationResidencyPresentation(
     focus: options.focus,
     visibleIds: options.visibleIds,
     prominentIds: options.prominentIds,
+    preferredIds: options.preferredIds,
     selectedIds: options.selectedId ? new Set([options.selectedId]) : undefined,
     previousResidentIds: options.previousResidentIds,
     maxResidents: options.maxResidents,
