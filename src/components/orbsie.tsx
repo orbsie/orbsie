@@ -2723,9 +2723,10 @@ export default function Orbsie() {
   // Off screen below the fold, the collapsed sheet must not take focus.
   const sheetCollapsed = !landing && !sheet && compactSheet;
   const selected = editableEntities.find((e) => e.id === s.selected);
+  // Hidden while building, so streamed operations do not re-derive them.
   const suggestions = useMemo(
-    () => editSuggestions(editProject, selected?.id),
-    [editProject, selected?.id],
+    () => (s.building ? [] : editSuggestions(editProject, selected?.id)),
+    [s.building, editProject, selected?.id],
   );
   const visibleScopeHint =
     scopeHint &&
