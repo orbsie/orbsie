@@ -1,3 +1,4 @@
+import type { Matrix4 } from "three";
 import { describe, expect, it } from "vitest";
 import { fixtureEntities } from "../src/lib/fixtures";
 import type { PlanetPlayerController } from "../src/lib/game-program";
@@ -17,6 +18,7 @@ import {
   type Vec3,
 } from "../src/lib/gameplay";
 import type { Entity } from "../src/lib/protocol";
+import { composeTransformMatrix } from "../src/lib/scene-transform";
 
 const idle: PlayerInput = { x: 0, z: 0, jump: false };
 const walk = (x: number, z: number, jump = false): PlayerInput => ({
@@ -43,12 +45,13 @@ type Run = {
   options?: GameplayStepOptions;
   time?: number;
   controller?: PlanetPlayerController;
+  matrices?: (time: number) => ReadonlyMap<string, Matrix4>;
 };
 
 function play(
   start: PlayerState,
   inputs: readonly PlayerInput[],
-  { entities, dt, options, time = 0, controller }: Run,
+  { entities, dt, options, time = 0, controller, matrices }: Run,
 ): GameplayStep[] {
   const steps: GameplayStep[] = [];
   let state = start;
@@ -63,7 +66,7 @@ function play(
       time,
       dt,
       undefined,
-      undefined,
+      matrices?.(time),
       controller,
       options,
     );
@@ -398,6 +401,57 @@ describe("interactive jump forgiveness on moving platforms", () => {
       coyote[coyoteAt].position[2] - coyote[coyoteAt - 1].position[2],
     ).toBeCloseTo(4 * dt, 12);
   });
+
+  it.each([
+    ["flat platform pose", false],
+    ["matrix-posed platform", true],
+  ])(
+    "launches a buffered jump on a moving %s exactly like a pressed one",
+    (_, posed) => {
+      const pose = movingEntityPosition(platform, t0);
+      const matrices = posed
+        ? (time: number) =>
+            new Map([
+              [
+                platform.id,
+                composeTransformMatrix({
+                  ...platform,
+                  position: movingEntityPosition(platform, time),
+                }),
+              ],
+            ])
+        : undefined;
+      const fall = (inputs: PlayerInput[], options?: GameplayStepOptions) =>
+        play(
+          { position: [pose[0], top(t0) + 0.8, pose[2]], velocityY: 0 },
+          inputs,
+          { entities: [platform], dt, options, time: t0, matrices },
+        );
+      const idleFall = fall(repeat(idle, 90));
+      const land = idleFall.findIndex((step) => step.groundedOn);
+      expect(land).toBeGreaterThan(5);
+      expect(idleFall[land].groundedOn).toBe(platform.id);
+
+      const tapped = Array.from({ length: 90 }, (_, index) =>
+        index === land - 4 ? walk(0, 0, true) : idle,
+      );
+      const pressed = Array.from({ length: 90 }, (_, index) =>
+        index === land + 1 ? walk(0, 0, true) : idle,
+      );
+      const buffered = fall(tapped, INTERACTIVE_GAMEPLAY_OPTIONS);
+      const strict = fall(pressed);
+      expect(jumpFrames(buffered)).toEqual([land + 1]);
+      expect(jumpFrames(strict)).toEqual([land + 1]);
+      const physical = (steps: GameplayStep[]) =>
+        steps.map(({ position, velocityY, groundedOn, supportPosition }) => ({
+          position,
+          velocityY,
+          groundedOn,
+          supportPosition,
+        }));
+      expect(physical(buffered)).toEqual(physical(strict));
+    },
+  );
 
   it("carries the leaving frame exactly as the strict walk-off does", () => {
     const walkOff = ride(undefined);
