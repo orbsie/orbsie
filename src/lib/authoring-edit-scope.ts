@@ -6,8 +6,11 @@ import type { Entity, Group, ModelCommand, Project } from "./protocol";
 
 export class AuthoringEditScopeError extends Error {
   constructor(
-    readonly code: "stale-base" | "ambiguous-target" | "outside-scope",
+    readonly code:
+      "stale-base" | "ambiguous-target" | "outside-scope" | "needs-selection",
     message: string,
+    /** Objects an ambiguous request could mean, so the UI can offer them. */
+    readonly candidateIds: readonly string[] = [],
   ) {
     super(message);
     this.name = "AuthoringEditScopeError";
@@ -222,6 +225,105 @@ function matchingNameLength(value: string, node: SceneNode) {
   );
 }
 
+function singular(word: string) {
+  return word.length > 3 && /[^s]s$/.test(word) ? word.slice(0, -1) : word;
+}
+
+/**
+ * The words that name a node itself: its label ("Tree / default"), the name
+ * of its catalog asset ("kenney.nature.fence-gate") or generated model, or
+ * its primitive kind.
+ */
+function ownNouns(node: SceneNode) {
+  const geometry = "geometry" in node ? node.geometry : undefined;
+  const names = [node.label];
+  if (geometry?.kind === "asset")
+    names.push(geometry.assetId.slice(geometry.assetId.lastIndexOf(".") + 1));
+  else if (geometry?.kind === "generated") {
+    if ("backend" in geometry.job) names.push(geometry.job.recipe.output);
+  } else if (
+    geometry &&
+    geometry.kind !== "custom" &&
+    geometry.kind !== "decal"
+  )
+    names.push(geometry.kind);
+  return new Set(
+    names
+      .flatMap((name) => words(name).split(" "))
+      .filter((word) => word.length > 2 && !/^\d+$/.test(word))
+      .map(singular),
+  );
+}
+
+// Words that begin the complement after a definite subject: "taller" in
+// "tree taller", "to" in "tree to the left", "glow" in "fence glow".
+const complementWord =
+  /^(?:to|into|onto|on|in|at|with|by|from|towards?|as|so|than|a|an|more|less|much|very|really|too|twice|half|slightly|bit|lot|up|down|over|under|around|along|again|back|left|right|forwards?|backwards?|away|out|off|\d\w*|glow(?:s|ing)?|shine|sparkl(?:e|y|ing)|spin(?:ning)?|bounc(?:e|y|ing)|float(?:ing)?|fly(?:ing)?|sway(?:ing)?|wobble|puls(?:e|ing)|jump|dance|look|appear|seem|visible|invisible|transparent|translucent|hidden|solid|static|animated|collectible|bright(?:er)?|dark(?:er)?|light(?:er)?|dim(?:mer)?|fast(?:er)?|slow(?:er)?|high(?:er)?|low(?:er)?|long(?:er)?|deep(?:er)?|big|small|tall|short|wide|narrow|thin|thick|huge|tiny|large|massive|gigantic|soft(?:er)?|hard(?:er)?|smooth(?:er)?|rough(?:er)?|pretty|prettier|cuter?|scar(?:y|ier)|spook(?:y|ier)|happ(?:y|ier)|fluff(?:y|ier))$/;
+// A noun after one of these words is not the subject's head: "tree" in
+// "sundial next to tree".
+const subjectBoundary =
+  /^(?:to|into|onto|on|in|at|with|by|from|of|next|near|beside|behind|under|over|above|below|between|beyond|across|towards?|and|or|than|as)$/;
+
+/**
+ * How many words of a definite subject describe the node, when the
+ * subject's head noun is one of the node's own words: one for "tree" in
+ * "tree taller" with "Tree / default", two for "fence gate blue" with "Fence
+ * / gate". Zero when the subject names something else, as "observatory
+ * sundial red" does for a lantern.
+ */
+function describedWords(subject: string, nouns: ReadonlySet<string>) {
+  const tokens = subject.split(" ");
+  for (let start = 0; start < Math.min(tokens.length, 4); start++) {
+    if (subjectBoundary.test(tokens[start])) return 0;
+    if (!nouns.has(singular(tokens[start]))) continue;
+    let end = start + 1;
+    while (end < tokens.length && nouns.has(singular(tokens[end]))) end++;
+    const next = tokens[end];
+    if (
+      next === undefined ||
+      complementWord.test(next) ||
+      materialRequest.test(next) ||
+      shapeRequest.test(next)
+    )
+      return end - start;
+  }
+  return 0;
+}
+
+// "This" or "it" can only mean the selection. With nothing selected, these
+// request an object-level change, so the user is asked to pick the object
+// instead of the request quietly becoming a whole-world edit.
+const deicticSubject = /^(?:this|that|it)(?: one)?(?: (.*))?$/;
+const worldNoun =
+  /\b(?:world|scene|game|level|levels|campaign|map|island|garden|place|planet|sky|ground|water|lighting|weather|night|day|daytime|nighttime|morning|evening|sunset|sunrise|everything|all|whole|entire|environment|music|sound|mode|puzzle|platformer|race|adventure|challenge|harder|easier|fun)\b/;
+
+const objectOnlyAction =
+  /^(?:please\s+)?(?:recolou?r|colou?r|paint|tint|resize|reshape|scale|move|rotate|remove|delete|erase|duplicate|copy|clone|round|flatten|stretch|widen|shorten|enlarge|shrink)\b/i;
+
+/**
+ * Whether a clause asks to change "this" or "it" as an object: "Make this a
+ * giant pink mushroom", "paint it blue", "make this tree taller", "delete
+ * this". "Make it night" and "make this more fun" are about the world.
+ */
+function needsSelectedObject(
+  action: string,
+  subject: string,
+  namesSceneObject: (noun: string) => boolean,
+) {
+  const reference = subject.match(deicticSubject);
+  if (!reference) return false;
+  const rest = reference[1] ?? "";
+  if (!rest) return objectOnlyAction.test(action);
+  if (worldNoun.test(rest)) return false;
+  const first = rest.split(" ")[0];
+  if (first === "a" || first === "an" || materialRequest.test(first))
+    return true;
+  return (
+    !subject.startsWith("it") &&
+    (shapeRequest.test(first) || namesSceneObject(singular(first)))
+  );
+}
+
 function treeIds(project: Project, id: string) {
   const groups = project.groups ?? [];
   const groupIds = new Set(groups.some((group) => group.id === id) ? [id] : []);
@@ -241,11 +343,20 @@ function treeIds(project: Project, id: string) {
 const directEnvironment =
   /^(?:please\s+)?(?:change|set|make|adjust|recolou?r|brighten|darken|warm|cool)\s+(?:the\s+)?(sky|ground|water|lighting|palette|camera)\b/i;
 
+/**
+ * `requireSelectedObject` makes an object-level "this" or "it" with nothing
+ * selected fail with code "needs-selection" instead of becoming a
+ * whole-world request. The composer sets it; saved runs and reviews keep
+ * their original scope.
+ */
 export function deriveAuthoringEditScope(
   prompt: string,
   selected: string | undefined,
   project: Project,
-  { continuingPlan = false }: { continuingPlan?: boolean } = {},
+  {
+    continuingPlan = false,
+    requireSelectedObject = false,
+  }: { continuingPlan?: boolean; requireSelectedObject?: boolean } = {},
 ): AuthoringEditScope {
   const base = { projectId: project.id, baseRevision: project.revision };
   const instruction = prompt.trim();
@@ -282,6 +393,12 @@ export function deriveAuthoringEditScope(
     .map((clause) => clause.trim());
   const named = new Set<string>();
   const environmentFields = new Set<EnvironmentField>();
+  const selectionTree = selected ? treeIds(project, selected) : undefined;
+  const inSelection = (id: string) =>
+    Boolean(
+      selectionTree?.entityIds.has(id) || selectionTree?.groupIds.has(id),
+    );
+  const selectionNouns = selection ? ownNouns(selection) : undefined;
   let refersToSelection = false;
   let previousDirectEdit = false;
   for (const clause of clauses) {
@@ -296,6 +413,18 @@ export function deriveAuthoringEditScope(
     previousDirectEdit = action !== null;
     const relative = selectedReference.test(subject);
     if (relative) refersToSelection = true;
+    if (
+      requireSelectedObject &&
+      !selection &&
+      action &&
+      needsSelectedObject(action[0], subject, (noun) =>
+        nodes.some((node) => ownNouns(node).has(noun)),
+      )
+    )
+      throw new AuthoringEditScopeError(
+        "needs-selection",
+        "Tap the object you mean, then send again.",
+      );
     const nameMatches = nodes.map((node) => ({
       id: node.id,
       length: matchingNameLength(subject, node),
@@ -304,20 +433,43 @@ export function deriveAuthoringEditScope(
     const matches = longest
       ? nameMatches.filter(({ length }) => length === longest)
       : [];
-    if (matches.length > 1) {
+    // The selection wins a tie it belongs to, and any name that fits it at
+    // least as well: with one of two trees selected, "the tree" is that tree.
+    const matchedWords = longest
+      ? subject.slice(0, longest).split(" ").length
+      : 0;
+    const described =
+      selectionNouns && subject && !relative
+        ? describedWords(subject, selectionNouns)
+        : 0;
+    let target: string | undefined;
+    if (
+      matches.length === 1 &&
+      (inSelection(matches[0].id) || described < matchedWords)
+    )
+      target = matches[0].id;
+    else if (
+      selection &&
+      ((matches.length > 1 && matches.some(({ id }) => inSelection(id))) ||
+        (described > 0 && described >= matchedWords))
+    )
+      target = selection.id;
+    else if (matches.length > 1)
       throw new AuthoringEditScopeError(
         "ambiguous-target",
-        "More than one object matches the request. Select the exact object and try again.",
+        selection
+          ? "More than one object matches the request. Select the exact object and try again."
+          : `More than one object is called “${subject.slice(0, longest)}”. Tap the one you mean, then send again.`,
+        matches.map(({ id }) => id),
       );
-    }
-    if (matches.length === 1) named.add(matches[0].id);
+    if (target) named.add(target);
     const field = clause.match(directEnvironment)?.[1]?.toLowerCase() as
       EnvironmentField | undefined;
-    if (field && matches.length === 0) environmentFields.add(field);
+    if (field && !target) environmentFields.add(field);
     if (
       selection &&
       (action?.[1] || continuedTarget || /^["“]/.test(rawSubject)) &&
-      !matches.length &&
+      !target &&
       !field &&
       !relative &&
       subject &&
