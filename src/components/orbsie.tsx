@@ -1062,6 +1062,9 @@ function leavePlayForEdit(hud: PlayHud) {
   });
 }
 
+/** Time for a win's burst around the avatar before its card covers the view. */
+const WIN_RESULT_CARD_DELAY_MS = 800;
+
 export default function Orbsie() {
   // Streamed scene operations re-render the world and the sections that show
   // them, not this shell. Read anything else from the store when it is used.
@@ -1109,12 +1112,29 @@ export default function Orbsie() {
     campaignComplete ||
     s.lost ||
     (s.won && !campaignProgress);
+  // A win's card waits for the win burst to play out around the avatar;
+  // a loss shows its card at once.
+  const playResultDelayMs =
+    playResultOpen && !s.lost ? WIN_RESULT_CARD_DELAY_MS : 0;
+  const playResultToken = `${s.reset}:${s.won}:${s.lost}:${campaignProgress?.status ?? ""}`;
+  const [revealedPlayResult, setRevealedPlayResult] = useState<string>();
+  useEffect(() => {
+    if (!playResultOpen || !playResultDelayMs) return;
+    const timer = window.setTimeout(
+      () => setRevealedPlayResult(playResultToken),
+      playResultDelayMs,
+    );
+    return () => window.clearTimeout(timer);
+  }, [playResultDelayMs, playResultOpen, playResultToken]);
+  const playResultVisible =
+    playResultOpen &&
+    (!playResultDelayMs || revealedPlayResult === playResultToken);
   // A finished round's card replaces the controls; campaigns keep theirs.
   const playControlsHidden = playResultOpen && !campaignProgress;
   const playResultAction = useRef<HTMLButtonElement>(null);
   // Move focus to the result's primary action unless someone is typing.
   useEffect(() => {
-    if (!playResultOpen) return;
+    if (!playResultVisible) return;
     const active = document.activeElement;
     if (
       active instanceof HTMLElement &&
@@ -1123,7 +1143,7 @@ export default function Orbsie() {
     )
       return;
     playResultAction.current?.focus({ preventScroll: true });
-  }, [playResultOpen, intermission, nextLevel?.ready]);
+  }, [playResultVisible, intermission, nextLevel?.ready]);
   const editProjectId = useOrb((state) => editProjectOf(state).id);
   const editSharedSourceId = useOrb(
     (state) => activeCampaignEditView(state)?.sharedSourceId,
@@ -7458,7 +7478,7 @@ export default function Orbsie() {
               onRestart={restartPublicPlay}
             />
           )}
-          {playResultOpen && (
+          {playResultVisible && (
             <div
               className="win-card"
               role="alertdialog"
