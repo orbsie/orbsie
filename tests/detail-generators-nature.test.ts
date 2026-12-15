@@ -215,3 +215,31 @@ describe("nature generators", () => {
     expect(mismatched).toEqual([]);
   }, 60_000);
 });
+
+describe("generator gallery fixture", () => {
+  it("is a valid world whose models match their recorded hashes", async () => {
+    const { projectSchema } = await import("../src/lib/protocol");
+    const { createHash } = await import("node:crypto");
+    const directory = new URL(
+      "./fixtures/detail-generators/gallery/",
+      import.meta.url,
+    );
+    const project = projectSchema.parse(
+      JSON.parse(readFileSync(new URL("project.json", directory), "utf8")),
+    );
+    expect(project.entities).toHaveLength(natureGenerators.length * 6);
+    for (const entity of project.entities) {
+      const geometry = entity.geometry;
+      if (geometry?.kind !== "generated" || !geometry.model)
+        throw Error(`${entity.id} has no generated model.`);
+      const glb = new Uint8Array(
+        readFileSync(new URL(`models/${geometry.model.sha256}.glb`, directory)),
+      );
+      expect(createHash("sha256").update(glb).digest("hex")).toBe(
+        geometry.model.sha256,
+      );
+      expect(glb.byteLength).toBe(geometry.model.bytes);
+      validateGeneratedGLB(glb, geometry.model.bounds);
+    }
+  });
+});
