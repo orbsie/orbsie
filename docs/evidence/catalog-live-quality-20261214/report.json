@@ -1,0 +1,1152 @@
+{
+  "schemaVersion": "orbsie.catalog-live-quality-eval/v1",
+  "origin": "https://orbsie.com",
+  "catalogVersion": "2026-12-14.catalog-quality-c3",
+  "catalogSha256": "0d2369982117ba5239b986cebb3cdac7e40cee8fc33f457b7c49c921d71677f5",
+  "config": {
+    "generationMaxTokens": 65536,
+    "catalogLookupRounds": 3,
+    "generationContinuations": true,
+    "freeGenerationProvider": "openai",
+    "freeGenerationModel": "gpt-6-astra",
+    "freeGenerationReasoningEffort": "low",
+    "accounts": true,
+    "publishing": true,
+    "google": false,
+    "authoringReview": true,
+    "isAdmin": false,
+    "extendedAuthoring": true,
+    "durableBackgroundReview": true,
+    "authoringPlan": true,
+    "authoringCheckpoints": true,
+    "groundedAuthoringProgress": true,
+    "chatgptHosted": false,
+    "chatgptGeneration": false
+  },
+  "trialAllowanceAfterRound6": {
+    "enabled": true,
+    "remaining": 15,
+    "limit": 100
+  },
+  "rounds": {
+    "round5": {
+      "startedAt": "2026-12-14T04:37:24.214Z",
+      "appCommit": "beb5008f",
+      "cases": [
+        {
+          "id": "maze",
+          "pageErrors": [],
+          "create": {
+            "label": "maze-create",
+            "status": 200,
+            "requestId": "6a892443-8932-4200-92a3-95daa7b380fb",
+            "elapsedMs": 60743,
+            "headersMs": 4559,
+            "terminal": {
+              "reason": "completed"
+            },
+            "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+            "revision": 24,
+            "entityCount": 17,
+            "catalogAssets": [
+              "kenney.fantasy-town.hedge"
+            ],
+            "generatedCount": 1,
+            "primitiveCount": 14,
+            "hasGame": true,
+            "controller": {
+              "type": "grid",
+              "cellSize": 2,
+              "stepSeconds": 0.1,
+              "repeat": "hold"
+            },
+            "rulesCount": 9,
+            "interactionsCount": 0,
+            "checks": {
+              "reload": true,
+              "export": {
+                "passed": true,
+                "bytes": 2274386,
+                "exactAssetsCount": 1,
+                "generatedModelHashesCount": 1
+              },
+              "editorPlay": {
+                "passed": false,
+                "initial": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 24,
+                  "simulationDeltaMs": 16.69999998807907,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 17,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 1,
+                  "sessionGeneration": 2,
+                  "atMs": 3489.2000000029802,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "neutral": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 24,
+                  "simulationDeltaMs": 16.700000002980232,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 17,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 1,
+                  "sessionGeneration": 2,
+                  "atMs": 3805.7000000029802,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "input": [
+                  {
+                    "held": [
+                      "up"
+                    ],
+                    "frames": 36,
+                    "frame": {
+                      "renderer": "webgl",
+                      "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                      "revision": 24,
+                      "simulationDeltaMs": 40,
+                      "playing": true,
+                      "player": {
+                        "position": [
+                          0,
+                          0.42,
+                          2
+                        ],
+                        "velocityY": 0
+                      },
+                      "entitiesCount": 17,
+                      "contacts": [],
+                      "collected": [],
+                      "scoreIds": [],
+                      "gameScore": 0,
+                      "status": "playing",
+                      "won": false,
+                      "lost": false,
+                      "reset": 1,
+                      "sessionGeneration": 2,
+                      "atMs": 4295.600000008941,
+                      "platformContacts": [],
+                      "bounceContacts": [],
+                      "platformContactCounts": {},
+                      "bounceContactCounts": {}
+                    }
+                  },
+                  {
+                    "held": [
+                      "right"
+                    ],
+                    "frames": 36,
+                    "frame": {
+                      "renderer": "webgl",
+                      "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                      "revision": 24,
+                      "simulationDeltaMs": 40,
+                      "playing": true,
+                      "player": {
+                        "position": [
+                          0,
+                          0.42,
+                          2
+                        ],
+                        "velocityY": 0
+                      },
+                      "entitiesCount": 17,
+                      "contacts": [],
+                      "collected": [],
+                      "scoreIds": [],
+                      "gameScore": 0,
+                      "status": "playing",
+                      "won": false,
+                      "lost": false,
+                      "reset": 1,
+                      "sessionGeneration": 2,
+                      "atMs": 4964.4000000059605,
+                      "platformContacts": [],
+                      "bounceContacts": [],
+                      "platformContactCounts": {},
+                      "bounceContactCounts": {}
+                    }
+                  }
+                ],
+                "afterWin": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 24,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 17,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 2,
+                  "sessionGeneration": 3,
+                  "atMs": 5320.5,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "loss": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 24,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 17,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "lost",
+                  "won": false,
+                  "lost": true,
+                  "reset": 2,
+                  "sessionGeneration": 3,
+                  "atMs": 25381.5,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "afterLoss": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 24,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 17,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 3,
+                  "sessionGeneration": 4,
+                  "atMs": 25548.70000000298,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "hasWinningTrace": false,
+                "observedMovement": true
+              },
+              "offlinePlay": {
+                "passed": false,
+                "initial": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 24,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 17,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 0,
+                  "sessionGeneration": 0,
+                  "atMs": 3904.5,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "input": [
+                  {
+                    "held": [
+                      "up"
+                    ],
+                    "frames": 36,
+                    "frame": {
+                      "renderer": "webgl",
+                      "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                      "revision": 24,
+                      "simulationDeltaMs": 40,
+                      "playing": true,
+                      "player": {
+                        "position": [
+                          0,
+                          0.42,
+                          2
+                        ],
+                        "velocityY": 0
+                      },
+                      "entitiesCount": 17,
+                      "contacts": [],
+                      "collected": [],
+                      "scoreIds": [],
+                      "gameScore": 0,
+                      "status": "playing",
+                      "won": false,
+                      "lost": false,
+                      "reset": 0,
+                      "sessionGeneration": 0,
+                      "atMs": 4782.5,
+                      "platformContacts": [],
+                      "bounceContacts": [],
+                      "platformContactCounts": {},
+                      "bounceContactCounts": {}
+                    }
+                  },
+                  {
+                    "held": [
+                      "right"
+                    ],
+                    "frames": 36,
+                    "frame": {
+                      "renderer": "webgl",
+                      "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                      "revision": 24,
+                      "simulationDeltaMs": 40,
+                      "playing": true,
+                      "player": {
+                        "position": [
+                          0,
+                          0.42,
+                          2
+                        ],
+                        "velocityY": 0
+                      },
+                      "entitiesCount": 17,
+                      "contacts": [],
+                      "collected": [],
+                      "scoreIds": [],
+                      "gameScore": 0,
+                      "status": "playing",
+                      "won": false,
+                      "lost": false,
+                      "reset": 0,
+                      "sessionGeneration": 0,
+                      "atMs": 5420.79999999702,
+                      "platformContacts": [],
+                      "bounceContacts": [],
+                      "platformContactCounts": {},
+                      "bounceContactCounts": {}
+                    }
+                  }
+                ],
+                "afterWin": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 24,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 17,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 1,
+                  "sessionGeneration": 1,
+                  "atMs": 5748.20000000298,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                }
+              }
+            }
+          },
+          "edit": {
+            "label": "maze-edit",
+            "status": 200,
+            "requestId": "ba06a99f-ee62-45a8-9c18-dc7ed52037fd",
+            "elapsedMs": 42025,
+            "headersMs": 9901,
+            "terminal": {
+              "reason": "completed"
+            },
+            "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+            "revision": 33,
+            "entityCount": 18,
+            "catalogAssets": [
+              "kenney.fantasy-town.hedge"
+            ],
+            "generatedCount": 1,
+            "primitiveCount": 15,
+            "hasGame": true,
+            "controller": {
+              "type": "grid",
+              "cellSize": 2,
+              "stepSeconds": 0.1,
+              "repeat": "hold"
+            },
+            "rulesCount": 10,
+            "interactionsCount": 0,
+            "checks": {
+              "reload": true,
+              "export": {
+                "passed": true,
+                "bytes": 2142024,
+                "exactAssetsCount": 1,
+                "generatedModelHashesCount": 1
+              },
+              "editorPlay": {
+                "passed": false,
+                "initial": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 33,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 18,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 1,
+                  "sessionGeneration": 2,
+                  "atMs": 3734.3999999910593,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "neutral": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 33,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 18,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 1,
+                  "sessionGeneration": 2,
+                  "atMs": 3948.3999999910593,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "input": [
+                  {
+                    "held": [
+                      "up"
+                    ],
+                    "frames": 36,
+                    "frame": {
+                      "renderer": "webgl",
+                      "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                      "revision": 33,
+                      "simulationDeltaMs": 40,
+                      "playing": true,
+                      "player": {
+                        "position": [
+                          0,
+                          0.42,
+                          2
+                        ],
+                        "velocityY": 0
+                      },
+                      "entitiesCount": 18,
+                      "contacts": [],
+                      "collected": [],
+                      "scoreIds": [],
+                      "gameScore": 0,
+                      "status": "playing",
+                      "won": false,
+                      "lost": false,
+                      "reset": 1,
+                      "sessionGeneration": 2,
+                      "atMs": 4583.70000000298,
+                      "platformContacts": [],
+                      "bounceContacts": [],
+                      "platformContactCounts": {},
+                      "bounceContactCounts": {}
+                    }
+                  },
+                  {
+                    "held": [
+                      "right"
+                    ],
+                    "frames": 36,
+                    "frame": {
+                      "renderer": "webgl",
+                      "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                      "revision": 33,
+                      "simulationDeltaMs": 40,
+                      "playing": true,
+                      "player": {
+                        "position": [
+                          0,
+                          0.42,
+                          2
+                        ],
+                        "velocityY": 0
+                      },
+                      "entitiesCount": 18,
+                      "contacts": [],
+                      "collected": [],
+                      "scoreIds": [],
+                      "gameScore": 0,
+                      "status": "playing",
+                      "won": false,
+                      "lost": false,
+                      "reset": 1,
+                      "sessionGeneration": 2,
+                      "atMs": 5219.5999999940395,
+                      "platformContacts": [],
+                      "bounceContacts": [],
+                      "platformContactCounts": {},
+                      "bounceContactCounts": {}
+                    }
+                  }
+                ],
+                "afterWin": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 33,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 18,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 2,
+                  "sessionGeneration": 3,
+                  "atMs": 5497.29999999702,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "loss": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 33,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 17,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "lost",
+                  "won": false,
+                  "lost": true,
+                  "reset": 2,
+                  "sessionGeneration": 3,
+                  "atMs": 25539.09999999404,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "afterLoss": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 33,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 18,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 3,
+                  "sessionGeneration": 4,
+                  "atMs": 25676,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "hasWinningTrace": false,
+                "observedMovement": true
+              },
+              "offlinePlay": {
+                "passed": false,
+                "initial": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 33,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 18,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 0,
+                  "sessionGeneration": 0,
+                  "atMs": 3954.3999999910593,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                },
+                "input": [
+                  {
+                    "held": [
+                      "up"
+                    ],
+                    "frames": 36,
+                    "frame": {
+                      "renderer": "webgl",
+                      "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                      "revision": 33,
+                      "simulationDeltaMs": 40,
+                      "playing": true,
+                      "player": {
+                        "position": [
+                          0,
+                          0.42,
+                          2
+                        ],
+                        "velocityY": 0
+                      },
+                      "entitiesCount": 18,
+                      "contacts": [],
+                      "collected": [],
+                      "scoreIds": [],
+                      "gameScore": 0,
+                      "status": "playing",
+                      "won": false,
+                      "lost": false,
+                      "reset": 0,
+                      "sessionGeneration": 0,
+                      "atMs": 4821.0999999940395,
+                      "platformContacts": [],
+                      "bounceContacts": [],
+                      "platformContactCounts": {},
+                      "bounceContactCounts": {}
+                    }
+                  },
+                  {
+                    "held": [
+                      "right"
+                    ],
+                    "frames": 36,
+                    "frame": {
+                      "renderer": "webgl",
+                      "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                      "revision": 33,
+                      "simulationDeltaMs": 40,
+                      "playing": true,
+                      "player": {
+                        "position": [
+                          0,
+                          0.42,
+                          2
+                        ],
+                        "velocityY": 0
+                      },
+                      "entitiesCount": 18,
+                      "contacts": [],
+                      "collected": [],
+                      "scoreIds": [],
+                      "gameScore": 0,
+                      "status": "playing",
+                      "won": false,
+                      "lost": false,
+                      "reset": 0,
+                      "sessionGeneration": 0,
+                      "atMs": 5379,
+                      "platformContacts": [],
+                      "bounceContacts": [],
+                      "platformContactCounts": {},
+                      "bounceContactCounts": {}
+                    }
+                  }
+                ],
+                "afterWin": {
+                  "renderer": "webgl",
+                  "projectId": "478b1b10-54d8-4aca-a4e9-07835bcba268",
+                  "revision": 33,
+                  "simulationDeltaMs": 40,
+                  "playing": true,
+                  "player": {
+                    "position": [
+                      0,
+                      0.42,
+                      6
+                    ],
+                    "velocityY": 0
+                  },
+                  "entitiesCount": 18,
+                  "contacts": [],
+                  "collected": [],
+                  "scoreIds": [],
+                  "gameScore": 0,
+                  "status": "playing",
+                  "won": false,
+                  "lost": false,
+                  "reset": 1,
+                  "sessionGeneration": 1,
+                  "atMs": 5713.699999988079,
+                  "platformContacts": [],
+                  "bounceContacts": [],
+                  "platformContactCounts": {},
+                  "bounceContactCounts": {}
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "underwater-lab",
+          "pageErrors": [],
+          "create": {
+            "label": "underwater-lab-create",
+            "status": 200,
+            "requestId": "c55dba5b-ccd0-4360-b2ae-e8605185e7b8",
+            "elapsedMs": 60323,
+            "headersMs": 3946,
+            "terminal": {
+              "reason": "completed"
+            },
+            "projectId": "d6ee5db7-a71f-4601-95eb-093cf1f430d3",
+            "revision": 38,
+            "entityCount": 27,
+            "catalogAssets": [
+              "kenney.moonbase.desk-computer",
+              "gobkit.animal006.bluetang"
+            ],
+            "generatedCount": 4,
+            "primitiveCount": 16,
+            "hasGame": true,
+            "controller": null,
+            "rulesCount": 7,
+            "interactionsCount": 0,
+            "checks": {
+              "reload": true,
+              "export": {
+                "passed": true,
+                "bytes": 2290322,
+                "exactAssetsCount": 2,
+                "generatedModelHashesCount": 2
+              },
+              "editorPlay": {
+                "playing": true,
+                "renderer": "webgl",
+                "playerPos": [
+                  0,
+                  0.45999987999999997,
+                  3
+                ],
+                "entitiesCount": 27
+              },
+              "offlinePlay": {
+                "playing": true,
+                "renderer": "webgl",
+                "playerPos": [
+                  0,
+                  0.45999987999999997,
+                  3
+                ]
+              }
+            }
+          },
+          "edit": null
+        }
+      ]
+    },
+    "round6": {
+      "startedAt": "2026-12-14T04:48:19.450Z",
+      "appCommit": "d5b95979",
+      "cases": [
+        {
+          "id": "prince",
+          "pageErrors": [],
+          "create": {
+            "label": "prince-create",
+            "status": 200,
+            "requestId": "19f8d8b6-3915-49ee-9be6-d853abe227f1",
+            "elapsedMs": 49915,
+            "headersMs": 6120,
+            "terminal": {
+              "reason": "completed"
+            },
+            "projectId": "d02c38e6-ded3-4ec9-acdb-5bd9ea3a7abf",
+            "revision": 16,
+            "entityCount": 5,
+            "catalogAssets": [
+              "kaykit.halloween.post-lantern",
+              "kenney.nature.flower-red-b"
+            ],
+            "generatedCount": 1,
+            "primitiveCount": 2,
+            "hasGame": true,
+            "controller": {
+              "type": "planet",
+              "center": [
+                0,
+                0,
+                0
+              ],
+              "radius": 5
+            },
+            "rulesCount": 4,
+            "interactionsCount": 0,
+            "checks": {
+              "reload": true,
+              "export": {
+                "passed": true,
+                "bytes": 1993576,
+                "exactAssetsCount": 2,
+                "generatedModelHashesCount": 1
+              },
+              "editorPlay": {
+                "passed": true,
+                "light": {
+                  "passed": true,
+                  "switchId": "switch",
+                  "lightId": "postlamp",
+                  "off": [
+                    42.12244897959184,
+                    47.55102040816327,
+                    44.964285714285715
+                  ],
+                  "on": [
+                    56.61224489795919,
+                    60.224489795918366,
+                    56.68877551020408
+                  ],
+                  "gain": 12.938775510204076
+                },
+                "orbit": {
+                  "passedAntipode": true,
+                  "returned": true,
+                  "radialError": 1.7208456881689926e-15,
+                  "radians": 6.194095940948371,
+                  "sampleCount": 66
+                }
+              },
+              "offlinePlay": {
+                "passed": false,
+                "light": {
+                  "passed": true,
+                  "switchId": "switch",
+                  "lightId": "postlamp",
+                  "off": [
+                    42.12244897959184,
+                    47.55102040816327,
+                    44.964285714285715
+                  ],
+                  "on": [
+                    56.70918367346939,
+                    60.255102040816325,
+                    56.64795918367347
+                  ],
+                  "gain": 12.96768707482993
+                },
+                "orbit": {
+                  "passedAntipode": true,
+                  "returned": false,
+                  "radialError": 1.7208456881689926e-15,
+                  "radians": 4.861402214013224,
+                  "sampleCount": 113
+                }
+              }
+            }
+          },
+          "edit": {
+            "label": "prince-edit",
+            "status": 200,
+            "requestId": "4c19f433-9d93-4f08-99d0-4ebdd0b7cb2e",
+            "elapsedMs": 30412,
+            "headersMs": 19584,
+            "terminal": {
+              "reason": "completed"
+            },
+            "projectId": "d02c38e6-ded3-4ec9-acdb-5bd9ea3a7abf",
+            "revision": 21,
+            "entityCount": 5,
+            "catalogAssets": [
+              "kaykit.halloween.post-lantern",
+              "kenney.nature.flower-red-b"
+            ],
+            "generatedCount": 1,
+            "primitiveCount": 2,
+            "hasGame": true,
+            "controller": {
+              "type": "planet",
+              "center": [
+                0,
+                0,
+                0
+              ],
+              "radius": 5
+            },
+            "rulesCount": 4,
+            "interactionsCount": 0,
+            "checks": {
+              "reload": true,
+              "export": {
+                "passed": true,
+                "bytes": 1993599,
+                "exactAssetsCount": 2,
+                "generatedModelHashesCount": 1
+              },
+              "editorPlay": {
+                "passed": true,
+                "light": {
+                  "passed": true,
+                  "switchId": "switch",
+                  "lightId": "postlamp",
+                  "off": [
+                    42.11734693877551,
+                    47.58673469387755,
+                    45.005102040816325
+                  ],
+                  "on": [
+                    56.61734693877551,
+                    60.16326530612245,
+                    56.47959183673469
+                  ],
+                  "gain": 12.850340136054418
+                },
+                "orbit": {
+                  "passedAntipode": true,
+                  "returned": true,
+                  "radialError": 1.7208456881689926e-15,
+                  "radians": 6.204206642013598,
+                  "sampleCount": 59
+                }
+              },
+              "offlinePlay": {
+                "passed": false,
+                "light": {
+                  "passed": true,
+                  "switchId": "switch",
+                  "lightId": "postlamp",
+                  "off": [
+                    42.12244897959184,
+                    47.55102040816327,
+                    44.964285714285715
+                  ],
+                  "on": [
+                    56.71938775510204,
+                    60.18877551020408,
+                    56.4030612244898
+                  ],
+                  "gain": 12.867346938775503
+                },
+                "orbit": {
+                  "passedAntipode": true,
+                  "returned": false,
+                  "radialError": 1.7208456881689926e-15,
+                  "radians": 5.8800738007599085,
+                  "sampleCount": 113
+                }
+              }
+            }
+          }
+        },
+        {
+          "id": "crystal-bounce",
+          "pageErrors": [],
+          "create": {
+            "label": "crystal-bounce-create",
+            "status": 200,
+            "requestId": "f5a5b232-87e0-4c5a-8f58-13045886b155",
+            "elapsedMs": 55657,
+            "headersMs": 4145,
+            "terminal": {
+              "reason": "completed"
+            },
+            "projectId": "6af5be84-9c0a-4967-9c61-b4ea6be12b92",
+            "revision": 39,
+            "entityCount": 17,
+            "catalogAssets": [
+              "kenney.platformer.mushrooms"
+            ],
+            "generatedCount": 6,
+            "primitiveCount": 10,
+            "hasGame": true,
+            "controller": null,
+            "rulesCount": 12,
+            "interactionsCount": 0,
+            "checks": {
+              "reload": true,
+              "export": {
+                "passed": true,
+                "bytes": 2035419,
+                "exactAssetsCount": 1,
+                "generatedModelHashesCount": 2
+              },
+              "editorPlay": {
+                "playing": true,
+                "renderer": "webgl",
+                "playerPos": [
+                  0,
+                  6.9399999999999995,
+                  0
+                ],
+                "entitiesCount": 17
+              },
+              "offlinePlay": {
+                "playing": true,
+                "renderer": "webgl",
+                "playerPos": [
+                  0,
+                  6.9399999999999995,
+                  0
+                ]
+              }
+            }
+          },
+          "edit": null
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,93 @@
+{
+  "schemaVersion": "orbsie.catalog-starter-tool-check/v1",
+  "catalogVersion": "2026-12-14.catalog-quality-c3",
+  "snapshotSha256": "0d2369982117ba5239b986cebb3cdac7e40cee8fc33f457b7c49c921d71677f5",
+  "providerRequests": 0,
+  "passed": true,
+  "rows": [
+    {
+      "id": "lantern-planet",
+      "bytes": 4237,
+      "matched": true,
+      "layout": true,
+      "placements": 7
+    },
+    {
+      "id": "forest-lookout",
+      "bytes": 3480,
+      "matched": true,
+      "layout": true,
+      "placements": 6
+    },
+    {
+      "id": "village-farm",
+      "bytes": 3562,
+      "matched": true,
+      "layout": true,
+      "placements": 6
+    },
+    {
+      "id": "cozy-diner",
+      "bytes": 3564,
+      "matched": true,
+      "layout": true,
+      "placements": 6
+    },
+    {
+      "id": "haunted-ruins",
+      "bytes": 3323,
+      "matched": true,
+      "layout": true,
+      "placements": 6
+    },
+    {
+      "id": "cave-expedition",
+      "bytes": 3184,
+      "matched": true,
+      "layout": true,
+      "placements": 6
+    },
+    {
+      "id": "lunar-outpost",
+      "bytes": 3218,
+      "matched": true,
+      "layout": true,
+      "placements": 6
+    },
+    {
+      "id": "city-rail",
+      "bytes": 3015,
+      "matched": true,
+      "layout": true,
+      "placements": 5
+    },
+    {
+      "id": "factory-workshop",
+      "bytes": 3143,
+      "matched": true,
+      "layout": true,
+      "placements": 6
+    },
+    {
+      "id": "underwater-garden",
+      "bytes": 2825,
+      "matched": true,
+      "layout": true,
+      "placements": 5
+    },
+    {
+      "id": "harbor-lantern",
+      "bytes": 3353,
+      "matched": true,
+      "layout": true,
+      "placements": 6
+    },
+    {
+      "id": "arcade-maze",
+      "bytes": 3378,
+      "matched": true,
+      "layout": true,
+      "placements": 6
+    }
+  ]
+}

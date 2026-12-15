@@ -1,0 +1,206 @@
+{
+  "snapshot": "2026-12-14.expanded-role-review",
+  "rendered": [
+    {
+      "id": "cave-expedition",
+      "renderer": "webgl",
+      "entities": 9,
+      "assets": [
+        {
+          "id": "kaykit.adventurers.rogue-hooded",
+          "sha256": "3d886b8edd1b2d6f7fded56adfcd491d327e29282b11718100b06f915ae74fe5"
+        },
+        {
+          "id": "kenney.cave.gate-rock",
+          "sha256": "71974402fa3fc34e2b8982d5cdb0afd42a2b4d85c17470faed01b33cb8bed0aa"
+        },
+        {
+          "id": "kenney.cave.corridor",
+          "sha256": "39c7ff770d5980790ba42072a1d1365b7b327e9fca5474d69d50f58a225b0291"
+        },
+        {
+          "id": "kenney.cave.room-large",
+          "sha256": "2caaa4ef005c64eae91115a74d1a24314ef33d6c0c76a48f07ed57f113f72654"
+        }
+      ],
+      "spawn": [
+        0,
+        0.42999999999999994,
+        3.170000000000001
+      ],
+      "witnesses": [
+        {
+          "kind": "browser-door",
+          "trigger": "control",
+          "click": {
+            "x": 676.9128936130345,
+            "y": 414.7533533709022
+          },
+          "opened": [
+            0,
+            4,
+            0
+          ],
+          "passedThrough": [
+            2.735730331913634,
+            0.42,
+            -1.308623807833965
+          ],
+          "closed": [
+            0,
+            1.25,
+            0
+          ],
+          "restarted": [
+            0,
+            1.25,
+            0
+          ]
+        }
+      ],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-cave-expedition",
+          "revision": 3,
+          "digest": "7bf926ec9eca7ed0e09d25d107734378fa0a8fcc9046988edf588f60e6af215a",
+          "seed": 118,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "release-door",
+              "frames": 2,
+              "checks": [
+                {
+                  "type": "input-response",
+                  "status": "passed"
+                },
+                {
+                  "type": "entity-moved",
+                  "status": "passed"
+                },
+                {
+                  "type": "entity-position",
+                  "status": "passed"
+                }
+              ]
+            },
+            {
+              "id": "close-door",
+              "frames": 4,
+              "checks": [
+                {
+                  "type": "entity-position",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "harbor-lantern",
+      "renderer": "webgl",
+      "entities": 12,
+      "assets": [
+        {
+          "id": "kenney.pirate.structure-platform-dock",
+          "sha256": "014634cc640bede03c804e3d440cc42903f5c09682c77051e45aa7871d006014"
+        },
+        {
+          "id": "kaykit.adventurers.rogue-hooded",
+          "sha256": "3d886b8edd1b2d6f7fded56adfcd491d327e29282b11718100b06f915ae74fe5"
+        },
+        {
+          "id": "kenney.pirate.ship-pirate-large",
+          "sha256": "912d4c8eeb4bada7dca1328e70b99eebc46a9f13a2f0e7486ed2d7eb110d4b2d"
+        },
+        {
+          "id": "kenney.pirate.tower-complete-large",
+          "sha256": "2f584a8b978bcb2669029152adb2dcf0a619343025d79840bdd5a1ae211fef97"
+        },
+        {
+          "id": "kaykit.halloween.lantern-hanging",
+          "sha256": "6fe3f7174c6e7fe22d03859c2234d9996087b3d156258275a7858bed042ee87a"
+        }
+      ],
+      "spawn": [
+        1.38,
+        0.915,
+        3.249999999999999
+      ],
+      "witnesses": [
+        {
+          "kind": "browser-light",
+          "trigger": "switch",
+          "click": {
+            "x": 705.020785020591,
+            "y": 306.27027803826144
+          },
+          "area": {
+            "left": 674,
+            "top": 283,
+            "width": 52,
+            "height": 48
+          },
+          "off": 97.82505341880342,
+          "on": 114.68349358974359,
+          "toggledOff": 97.82505341880342,
+          "restarted": 97.82505341880342
+        }
+      ],
+      "independentSuites": [
+        {
+          "version": 1,
+          "projectId": "catalog-starter-harbor-lantern",
+          "revision": 3,
+          "digest": "4c20062c5d6de2deaa9675631b1dd9984319d783cbb60fe2a44d6da0323e955b",
+          "seed": 123,
+          "status": "passed",
+          "cases": [
+            {
+              "id": "switch-light",
+              "frames": 1,
+              "checks": [
+                {
+                  "type": "input-response",
+                  "status": "passed"
+                },
+                {
+                  "type": "light-intensity",
+                  "status": "passed"
+                },
+                {
+                  "type": "outcome",
+                  "status": "passed"
+                }
+              ]
+            },
+            {
+              "id": "switch-back",
+              "frames": 4,
+              "checks": [
+                {
+                  "type": "light-intensity",
+                  "status": "passed"
+                },
+                {
+                  "type": "restart",
+                  "status": "passed"
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "external": [],
+  "failures": [],
+  "providerRequests": 0
+}

@@ -1,25 +1,28 @@
 # Retrieval against the expanded catalog
 
-The versioned local expansion raised the number of fixed roles with verified candidate geometry from **29 to 56 of 200**. The measured ranker put the labeled components in its top five for **31 of 56 roles** using the frozen descriptions, or **32 of 56** with the frozen role ID included. The newly answerable roles contributed **10 of 27** and **11 of 27** hits respectively. The proposed 95% gate remains open. [Expanded labels](../tests/fixtures/catalog/quality-retrieval-expanded-labels-v1.json) · [Complete score and ranked IDs](evidence/catalog-retrieval-expanded-20261214/report.json)
+The versioned local expansion raised the number of fixed roles with verified candidate geometry from **29 to 56 of 200**. With the original ranker (`344e0354`), top-five recall was **31 of 56 roles** using the frozen descriptions, or **32 of 56** with the frozen role ID included. After the lexical ranker upgrade (`083d3d05`, adding non-subject modifier filtering, living-subject cube disambiguation, search-time morphological stemming, directional query expansions, and multi-role token coverage) measured against the live **1,530-model** production `2026-12-14.catalog-quality-c3` snapshot (`0d236998…`) with the exact same frozen labels unchanged, top-five recall rose to **47 of 56 (83.9%)** from descriptions and **50 of 56 (89.3%)** with role IDs, while original-label recall rose from **20/29 (69.0%)** to **27/29 (93.1%)**. The proposed 95% gate remains open. [Expanded labels](../tests/fixtures/catalog/quality-retrieval-expanded-labels-v1.json) · [Baseline ranker report](evidence/catalog-retrieval-expanded-20261214/report.json) · [Updated v2 ranker report](evidence/catalog-retrieval-expanded-20261214/report-v2.json)
 
 ## Comparable results
 
-I ran the same repository index against the pinned 665-model production baseline and the exact 1,528-model local selection from [the fourth-wave audit](catalog-wave-four-visual-review-20261214.md). The report records the index blob, both snapshots, both label hashes, and every returned ID. The primary query is the frozen role description. The diagnostic prepends the frozen role ID with hyphens changed to spaces. Both request five results and use the same query text across snapshots. All 10 held-out prompts stayed outside both evaluation and labeling.
+The table below keeps the historical same-ranker baseline (`344e0354`) alongside the updated v2 ranker (`083d3d05`) on the exact frozen label files and zero provider calls. All 10 held-out prompts stayed outside both evaluation and labeling.
 
-| Inventory and judgments                 | Answerable roles | Top five from description | Top five with role ID |
-| --------------------------------------- | ---------------: | ------------------------: | --------------------: |
-| 665 baseline models, original IDs       |               29 |           22 / 29 (75.9%) |       21 / 29 (72.4%) |
-| 1,528 staged models, same original IDs  |               29 |           20 / 29 (69.0%) |       20 / 29 (69.0%) |
-| 1,528 staged models, expanded judgments |               56 |           31 / 56 (55.4%) |       32 / 56 (57.1%) |
-| Newly answerable subset                 |               27 |           10 / 27 (37.0%) |       11 / 27 (40.7%) |
+| Inventory, ranker, and judgments                                | Answerable roles | Top five from description | Top five with role ID |
+| --------------------------------------------------------------- | ---------------: | ------------------------: | --------------------: |
+| 665 baseline models, ranker `344e0354`, original IDs            |               29 |           22 / 29 (75.9%) |       21 / 29 (72.4%) |
+| 1,528 staged models, ranker `344e0354`, same original IDs       |               29 |           20 / 29 (69.0%) |       20 / 29 (69.0%) |
+| 1,528 staged models, ranker `344e0354`, expanded judgments      |               56 |           31 / 56 (55.4%) |       32 / 56 (57.1%) |
+| 1,528 staged models, ranker `344e0354`, newly answerable subset |               27 |           10 / 27 (37.0%) |       11 / 27 (40.7%) |
+| 1,530 prod c3 models, ranker `083d3d05`, same original IDs      |               29 |           27 / 29 (93.1%) |       27 / 29 (93.1%) |
+| 1,530 prod c3 models, ranker `083d3d05`, expanded judgments     |               56 |           47 / 56 (83.9%) |       50 / 56 (89.3%) |
+| 1,530 prod c3 models, ranker `083d3d05`, newly answerable subset|               27 |           19 / 27 (70.4%) |       22 / 27 (81.5%) |
 
-The same-ranker baseline above keeps inventory effects separate from the [historical baseline run](catalog-retrieval-baseline-20261214.md). On the exact same 29 original labels, the larger inventory lost two primary hits and one role-ID hit. Across all 200 roles, the expanded judgments yielded 31 and 32 verified hits. The greater number of supported roles coexists with weaker ranking on the unchanged subset.
+On the updated v2 ranker (`083d3d05`, 1,530 prod c3 models), per-journey expanded recall is:
 
-| Journey     | Verified candidates / fixed roles | Description hits | Role-ID hits |
-| ----------- | --------------------------------: | ---------------: | -----------: |
-| Games       |                           28 / 70 |               14 |           14 |
-| Worlds      |                           25 / 70 |               16 |           17 |
-| Hero models |                            3 / 60 |                1 |            1 |
+| Journey     | Verified candidates / fixed roles | Description hits (v1 -> v2) | Role-ID hits (v1 -> v2) |
+| ----------- | --------------------------------: | --------------------------: | ----------------------: |
+| Games       |                           28 / 70 |                  14 -> **22** |            14 -> **24** |
+| Worlds      |                           25 / 70 |                  16 -> **22** |            17 -> **23** |
+| Hero models |                            3 / 60 |                   1 -> **3**  |             1 -> **3**  |
 
 I labeled candidates from the retained manifests and review evidence before measuring their ranks. Each accepted role has one or more required component groups. At least one known acceptable ID from every required group must appear within the five results. In-scene scale, input behavior, physics, navigation and persistence still need independent proof. These are partial metadata judgments, so plausible alternatives outside the recorded groups can appear in the ranked results. The expanded ledger also includes 57 component-only, 34 unresolved, 21 runtime or capability gaps, and 32 original-only roles. The five gearbox roles now explicitly retain the creation prompt's original-geometry constraint. The historical labels and their scores remain available unchanged.
 

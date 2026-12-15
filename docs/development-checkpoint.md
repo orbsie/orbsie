@@ -1,56 +1,35 @@
 # Development checkpoint
 
-## Active task and authorization — 2026-12-14
+## Active status — 2026-12-14
 
-Implement the [catalog quality plan](catalog-quality-plan-20261214.md). Owner said “continue,” explicitly overriding the below-20% Codex stop rule for this work. Direct OpenAI Astra low remains the funding/model path, with production generation maximum 65,536 and compaction. Never add OpenRouter or share credentials with workers.
+All core catalog quality plan milestones are complete and live on `https://orbsie.com` using direct OpenAI Astra (`gpt-6-astra`, `reasoning_effort: "low"`, 65,536 max output tokens, 3 catalog lookup rounds, compaction enabled, bounded repair continuations enabled). Remaining free-trial allowance on production is **15 / 100** after Round 6; reserve remaining live calls for intentional new release checks. Never add OpenRouter or expose secrets/env files.
 
-**No new paid inference is authorized.** The earlier eight-call allowance is exhausted. A pending async question asks for four user turns (two creations, two follow-ups), at most16 provider requests including catalog lookups, 16,384 output tokens per request, no retry/review/automatic continuation. Do not infer approval from elapsed time. All current acceptance uses authored fixtures and zero provider calls.
+## Source, deployment, and production catalog
 
-## Source and integration
+- **Production catalog active & hash-verified:** `2026-12-14.catalog-quality-c3` on `gs://orbsie-assets-prod`, SHA-256 `0d2369982117ba5239b986cebb3cdac7e40cee8fc33f457b7c49c921d71677f5` (**1,530 total records** = 1,407 supplemental + 123 bundled, 1,528 geometry groups, 135 animated). Evidence: `docs/evidence/catalog-production-release-20261214/`.
+- **Recent landed commits on `main`:**
+  - `dfdba035`: Promoted `c2` and `c3` catalog batches to production and verified public endpoint hashes and asset/license bytes.
+  - `14d9b810`: Upgraded `src/lib/server/asset-retrieval-index.ts` (modifier filtering, living-subject cube disambiguation, search-time stemming, directional query expansions, multi-role token coverage).
+  - `502c7745` + `5c0adf5f`: Built `src/lib/server/openai-responses-adapter.ts` to route direct OpenAI Astra native catalog-tool turns through `/v1/responses` (fixing the P0 400 error on `/v1/chat/completions` when function tools + `reasoning_effort: "low"` were combined) and added `cave-expedition` / `harbor-lantern` browser witnesses.
+  - `3c35e8cd` + `beb5008f` + `d5b95979`: Fixed cold-start `ensureCatalogRelease()` ordering before `projectSchema` parsing across generate/review/campaign routes, widened `interactionPrefabFields.id` (`-` allowed, up to 20 chars), raised playtest `MAX_FRAMES` to 1,500 and plan `summary` cap to 240, enabled bounded Astra repair continuations, and hoisted catalog-first/craft instructions to the top of the system prompt.
+  - **Current commit:** Regenerated `public/player/runtime.js`, `public/player/source.json`, and `public/modeling/game-verification-worker.js` via `npm run build` so standalone exports include all updated shared modules, and committed retrieval v2, starter witness, and sanitized live-quality evaluation evidence.
 
-Main `71ec25c8` includes bounded native catalog tools, visual references, part editing, articulation/animation, interaction templates, spherical traversal, light switching, material profiles, adaptive texture families, conservative planar LOD and static instancing. Exactly50 independently reviewed focal candidates and12 coherent kit guides are integrated. Typed actual starter scenes are the last pending product integration.
+## Verification summary
 
-Latest changes after the tested candidate:
-- `77a900bc`: explicit `ORBSIE_CATALOG_LOOKUP_ROUNDS=3` can retain bounded lookups when `ORBSIE_GENERATION_CONTINUATIONS=0`; default legacy behavior remains off. `/api/config` reports the effective ceiling.41 targeted tests passed.
-- `e08ae46f`/`71ec25c8`: first-party obsolete editor streams return409 `EDITOR_UPDATE_REQUIRED` before admission/provider/free-charge. Current clients send `X-Orbsie-Editor-Scene-Stream:1`. Worker178 tests passed. Root restored store's first-statement `"use client"`; do not put imports before it.
-- Root dirty `asset-catalog-tools.ts` awaits worker's `catalog-scene-kit-starters.ts`: returns compact measured `starterLayout`, never the whole project. Root config ceiling regression is also pending test/commit.
+- **Build & tests:** `TMPDIR=/dev/shm npm run build` and `npm run typecheck` passed; 186 tests across 16 Vitest suites passed (retrieval, `/v1/responses` catalog tools, direct OpenAI, interaction prefabs, strict protocol, generation format route, starters, live budget, player).
+- **Starter tools & witnesses:** `scripts/verify-catalog-starter-tools.mjs` passed 12/12 kits against live production `c3` (max `4,237 B <= 8,192 B`, zero provider calls; `docs/evidence/catalog-starter-tool-20261214/report-c3.json`). Direct Chromium WebGL witnesses closed `cave-expedition` doorway traversal (`z = -1.31`) and `harbor-lantern` deck light pixels (`97.83 -> 114.68 -> 97.83`; `docs/evidence/catalog-scene-kit-starters-20261214/witness-cave-harbor-report.json`).
+- **Offline retrieval (frozen labels, zero provider calls):** On live `c3` (`0d236998…`, ranker `083d3d05`), recall rose to **27/29 (93.1%)** original, **47/56 (83.9%)** expanded description, and **50/56 (89.3%)** expanded role-ID (`docs/evidence/catalog-retrieval-expanded-20261214/report-v2.json`).
+- **Live Astra production evaluation (`docs/evidence/catalog-live-quality-20261214/report.json`):** 4/4 journeys (`prince`, `crystal-bounce`, `maze`, `underwater-lab`) + 2 follow-up edits (`prince-edit`, `maze-edit`) completed on `https://orbsie.com` with zero page errors, catalog assets on every creation, clean reload, and valid offline ZIP exports (`1.99–2.29 MB`). `prince` verified lamp switch RGB gain (`+12.94` editor / `+12.97` offline) and 360° spherical orbit (`radialError: 1.72e-15`).
 
-Build/release changes need final integrated tests and optimized rebuild after starters land. Generated player/workers/source were last rebuilt at `bad5f6a8`; regenerate for final source.
+## Remaining open items / next wave
 
-## Workers
+1. **Retrieval 95% gate:** Expanded description recall is 47/56 (83.9%); closing the last context-dependent misses likely requires contextual/query-aware retrieval or hybrid reranking without modifying frozen labels.
+2. **Visual & physical-device acceptance:** Physical-device FPS/memory, accessibility audit, 10-prompt held-out live suite, and blind preference study remain open. Minor live craft follow-ups: encourage catalog characters over oversized procedural humanoid heads and tighter initial framing when large fall planes are present.
+3. **Future inventory:** Roadmap 3,000 / 10,000-model expansion tiers.
 
-Isolated worktrees live under `../.orbsie-catalog-20261214/`.
-- `catalog_browser`, branch `codex/catalog-scene-kit-starters-20261214`: owns new starter helper/tests/browser script and evidence. All12 construct and render. Final cave control occlusion/harbor framing/maze blocked shortcut corrections underway. API `createCatalogSceneKitStarter(id, resolveAsset?)` returns project, pins, roles, verification, compact layout. Send helper commit first, evidence follow-up. No paid calls.
-- `catalog_acceptance`: independent starter source-fit/visual/input review; owns untracked `docs/catalog-starter-composition-review-20261214.md`. Simulated witnesses must remain distinct from actual browser input. Review final corrected batch.
-- `catalog_planet`, branch `codex/catalog-live-harness-20261214`: prepare-only bounded live harness, ledger, evidence/accounting tests and docs. No inference without root approval. Root owns secrets, authorization artifact and actual execution.
-- Generation/runtime/ingestion workers completed and integrated; no further work assigned.
+## Operating notes
 
-## Deployment and storage
-
-Production app is still `b9c35a72cb3954fb618b5bfa5c0b21b8966c9537`, deployment `dpl_8Mscd1z8GVF53REW81ogWANqsgyt`, https://orbsie.com. Catalog pointer still `3810cfa3e6164f6935b31c2cba2501a04326fc737bdfd233d2251d64d41f7196`. No catalog-wave production promotion yet.
-
-Protected candidate source `bad5f6a8`: https://orbsie-lq8hpd12c-grappeggias-projects.vercel.app / `dpl_3s6wN1DHcehhKZQnogaQwsK7L8m5`. Build, config GET and free-access resume browser fixture passed, zero provider calls. Evidence `docs/evidence/catalog-protected-candidate-20261214`. This candidate predates starter/lookup/compatibility changes; deploy final candidate before promotion.
-
-Development catalog fully promoted: `2026-12-14.catalog-quality-c3`, SHA `9e013254ac78d576f9de9e4558c89d85044dc3d2bd88669ee00b40897413f146`,1407 supplemental +123 bundled =1530 records/1528 geometry groups/135 animated. Evidence `docs/evidence/catalog-quality-20261214/dev-release.json`.
-
-**All production immutable assets are uploaded and hash-verified**, with no pointer change. Sequential batches: first442 records/459 unique objects, next285/297objects, final138/147objects. Logs `/dev/shm/orbsie-catalog-{next285,final138}-prod-upload.log`. Publish compatible app first, then promote catalog batches (24 stage directory maximum per command):
-1. `review-approved-static-v2/*`, `review-approved-animation-v3/*`, `review-approved-static-wave-two-v2/*`:20dirs/442records.
-2. `review-approved-static-wave-three-v2/*`, `review-approved-motion-supply-v3/*`:21dirs/285records.
-3. `review-approved-static-wave-four-v2/*`, `moon-rock-01-detail-candidate-20261214`, `fern-02-cutout-admission-20261214`:8dirs/138records.
-All paths relative to sibling `staged/`. CLI `node scripts/catalog-release.mjs promote gs://orbsie-assets-prod VERSION DIRS...` validates immutable bytes and CAS/readback. Root owns promotion; no worker cloud writes.
-
-## Evidence and honest limits
-
-Optimized source `bad5f6a8` build passed; disconnected228-file reconstruction passed; integrated168 tests/13suites plus6 release CLI checks passed. Final parts/reference/storybook fixtures are committed in `docs/evidence/catalog-final-*`. Storybook actual editor WebGL and disconnected WebGL/Canvas2D touch all passed independent light pixel on/off/reset, held animated lantern, radial orbit, collect/restart, persistence and exact GLB/license ZIP. These are authored fixtures, not fresh one-shot generation or physical phones.
-
-Catalog inventory:863 ordinary additions +MoonRock family +Fern card derivative; three texture resolutions are one model.50 of62 focal candidates accepted after124 close views and34 source poses,17 animated. Moon Rock1K improves measured pitting vs512;2K benefit at measured camera is not demonstrated. Fern is a36-triangle authored cutout derivative, not native scanned geometry.
-
-Frozen expanded retrieval31/56 answerable top-five description queries;95% target unmet. Do not tune held-outs or relax labels. No new live quality, blind preference, physical-device FPS/accessibility or GA claim. Later3000/10000 inventory stages remain future roadmap. See [implementation status](catalog-implementation-status-20261214.md).
-
-## Next steps / operating notes
-
-Integrate starter and harness commits; verify all12 tool layouts fit8KiB and respect digest/capability gates. Run changed tests, optimized build and disconnected source reconstruction; commit generated artifacts and push. Deploy protected final candidate with normal production budget; validate current free-access fixture and obsolete-client409 using invalid bodies (zero inference). Promote app, then three catalog batches; verify public config/runtime hashes and new exact model/license bytes. Run isolated bounded live validation only if the pending authorization arrives. Update this checkpoint/status with final source/deployment/catalog identifiers.
-
-Local stale optimized server3148 session45098 uses bad5 build; stop before rebuilding. Use `TMPDIR=/dev/shm` (intermittent /tmp quota errors), Vitest maxWorkers4, slowCLI maxWorkers1/testTimeout15000. Private bypass `/tmp/orbsie-delight-bypass.private.env`; never print. Vercel CLI `/home/marcos/.local/bin/vercel`, scope `grappeggias-projects`. Keep main source directive first. Use completion notifications, not repeated status polls.
-
-[Archived earlier checkpoint](archive/development-checkpoint-pre-catalog-integration-20261214.md)
+- Use `TMPDIR=/dev/shm` for builds/tests (intermittent `/tmp` quota errors).
+- `gcloud`: `/home/marcos/.local/opt/google-cloud-sdk/bin/gcloud`; `vercel`: `/home/marcos/.local/bin/vercel` (scope `grappeggias-projects`).
+- Keep `"use client"` as the first statement in client modules (e.g., `src/lib/store.ts`). Never print private env files or tokens.
+- See [implementation status](catalog-implementation-status-20261214.md) and [archived earlier checkpoint](archive/development-checkpoint-pre-catalog-integration-20261214.md).
