@@ -1,4 +1,8 @@
 import { z } from "zod";
+import {
+  parseAuthoringEntityUpdate,
+  summarizeAuthoringUpdates,
+} from "./authoring-activity-summary";
 
 export const AUTHORING_ACTIVITY_LIMIT = 18;
 export const AUTHORING_ACTIVITY_INTERVAL_MS = 2_000;
@@ -112,7 +116,40 @@ const terminalActivityKinds = new Set<AuthoringActivityKind>([
   "failed",
 ]);
 
-/** Publish the first update immediately and coalesce later updates by run. */
+// A window rarely holds more than a few dozen updates; keep it bounded.
+const PENDING_ACTIVITY_LIMIT = 256;
+
+/**
+ * The one line a window of updates shows. A latest update that names no
+ * object (the world rules, a test, the final commit) is the current state and
+ * is shown as it is. Updates that name several objects become one summary
+ * without an object link; updates about one object keep its latest update.
+ */
+export function coalesceAuthoringActivity(
+  events: readonly AuthoringActivityDraft[],
+): AuthoringActivityDraft | undefined {
+  const latest = events.at(-1);
+  if (!latest || !parseAuthoringEntityUpdate(latest.message)) return latest;
+  const message = summarizeAuthoringUpdates(
+    events.flatMap((event) => {
+      const update = parseAuthoringEntityUpdate(event.message);
+      return update ? [{ ...update, entityId: event.entityId }] : [];
+    }),
+  );
+  if (!message) return latest;
+  return {
+    runId: latest.runId,
+    projectId: latest.projectId,
+    revision: latest.revision,
+    kind: latest.kind,
+    message,
+  };
+}
+
+/**
+ * Publish the first update immediately; later updates of a run collect for
+ * up to two seconds and publish as one coalesced line.
+ */
 export function createAuthoringActivityThrottle(
   publish: (event: AuthoringActivityDraft) => void,
   scheduler: ActivityScheduler = {},
@@ -126,8 +163,8 @@ export function createAuthoringActivityThrottle(
     scheduler.clearTimeout ??
     ((timer: ActivityTimer) => globalThis.clearTimeout(timer));
   let lastPublishedAt: number | undefined;
-  let pending:
-    { event: AuthoringActivityDraft; isCurrent?: () => boolean } | undefined;
+  let pending: { event: AuthoringActivityDraft; isCurrent?: () => boolean }[] =
+    [];
   let timer: ActivityTimer | undefined;
   let generation = 0;
 
@@ -138,7 +175,7 @@ export function createAuthoringActivityThrottle(
   const flush = (expectedGeneration: number) => {
     if (expectedGeneration !== generation) return;
     timer = undefined;
-    if (!pending) return;
+    if (!pending.length) return;
     const remaining = Math.max(
       0,
       AUTHORING_ACTIVITY_INTERVAL_MS - (now() - (lastPublishedAt ?? 0)),
@@ -147,9 +184,14 @@ export function createAuthoringActivityThrottle(
       timer = schedule(() => flush(expectedGeneration), remaining);
       return;
     }
-    const { event, isCurrent } = pending;
-    pending = undefined;
-    if (!isCurrent || isCurrent()) emit(event);
+    const burst = pending;
+    pending = [];
+    const event = coalesceAuthoringActivity(
+      burst.flatMap(({ event, isCurrent }) =>
+        !isCurrent || isCurrent() ? [event] : [],
+      ),
+    );
+    if (event) emit(event);
   };
   const schedulePending = () => {
     if (timer !== undefined) return;
@@ -174,7 +216,7 @@ export function createAuthoringActivityThrottle(
         event.kind === "continuing" ||
         event.kind === "review-stage"
       ) {
-        pending = undefined;
+        pending = [];
         if (timer !== undefined) {
           cancel(timer);
           timer = undefined;
@@ -187,16 +229,17 @@ export function createAuthoringActivityThrottle(
         lastPublishedAt === undefined ||
         current - lastPublishedAt >= AUTHORING_ACTIVITY_INTERVAL_MS
       ) {
-        pending = undefined;
+        pending = [];
         emit(event);
       } else {
-        pending = { event, isCurrent };
+        pending.push({ event, isCurrent });
+        if (pending.length > PENDING_ACTIVITY_LIMIT) pending.shift();
         schedulePending();
       }
     },
     clear() {
       generation += 1;
-      pending = undefined;
+      pending = [];
       if (timer !== undefined) cancel(timer);
       timer = undefined;
       lastPublishedAt = undefined;

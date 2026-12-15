@@ -1,0 +1,171 @@
+/**
+ * Plain-language summaries of a burst of creation updates. The activity
+ * throttle collects the entity updates of each two-second window and shows
+ * one line such as "Shaping 5 crystals, 2 trees and a pond…" instead of the
+ * last object's technical update. Per-object detail stays in diagnostics.
+ */
+
+export type AuthoringSummaryVerb =
+  | "Planting"
+  | "Shaping"
+  | "Updating"
+  | "Building"
+  | "Adding";
+
+export type AuthoringEntityUpdate = {
+  verb: AuthoringSummaryVerb;
+  /** The object's label as the update names it. */
+  label: string;
+};
+
+// The entity updates run() publishes, most specific first. Each names one
+// object through authoringEntityLabel(); anything else is not an entity update.
+const ENTITY_UPDATES: readonly [RegExp, AuthoringSummaryVerb][] = [
+  [/^Building (.+)…$/u, "Planting"],
+  [/^Placed a seed for (.+) in the scene\.$/u, "Planting"],
+  [/^(.+) began to glow in the preview\.$/u, "Planting"],
+  [/^(.+) is taking shape in the preview\.$/u, "Shaping"],
+  [/^(.+) began to take shape in the preview\.$/u, "Shaping"],
+  [/^The new shape for (.+) appeared in the preview\.$/u, "Shaping"],
+  [/^Preparing (.+) geometry…$/u, "Shaping"],
+  [/^Previewing the shape for (.+)\.$/u, "Shaping"],
+  [/^Updated the shape for (.+) in the scene\.$/u, "Shaping"],
+  [/^Previewing changes to (.+)\.$/u, "Updating"],
+  [/^Changes to (.+) appeared in the preview\.$/u, "Updating"],
+  [/^Updated (.+) and \d+ linked cop(?:y|ies)\.$/u, "Updating"],
+  [/^Updated (.+) and checked its connections\.$/u, "Updating"],
+  [/^Updated (.+) in the scene\.$/u, "Updating"],
+  [/^Built (.+) in the scene\.$/u, "Building"],
+  [/^Added (.+) as (?:a linked|an independent) copy\.$/u, "Adding"],
+];
+
+/** The object and kind of change an update names, if it names one. */
+export function parseAuthoringEntityUpdate(
+  message: string,
+): AuthoringEntityUpdate | undefined {
+  for (const [pattern, verb] of ENTITY_UPDATES) {
+    const label = pattern.exec(message)?.[1]?.trim();
+    if (label) return { verb, label };
+  }
+}
+
+const IRREGULAR_PLURALS: Record<string, string> = {
+  child: "children",
+  deer: "deer",
+  elf: "elves",
+  fish: "fish",
+  foot: "feet",
+  goose: "geese",
+  knife: "knives",
+  leaf: "leaves",
+  loaf: "loaves",
+  man: "men",
+  mouse: "mice",
+  person: "people",
+  sheep: "sheep",
+  shelf: "shelves",
+  tooth: "teeth",
+  wolf: "wolves",
+  woman: "women",
+};
+
+function plural(noun: string) {
+  if (IRREGULAR_PLURALS[noun]) return IRREGULAR_PLURALS[noun];
+  if (/[^aeiou]y$/.test(noun)) return `${noun.slice(0, -1)}ies`;
+  if (/(?:s|x|z|ch|sh)$/.test(noun)) return `${noun}es`;
+  return `${noun}s`;
+}
+
+/** Whether an English noun already reads as plural, like "pebbles". */
+function looksPlural(noun: string) {
+  return /[^su]s$/.test(noun) && !/(?:ss|is|us)$/.test(noun);
+}
+
+/**
+ * The everyday noun a label groups under: "Crystal 3" and "crystal" are both
+ * "crystal", "Friendly tree" is "tree" and "Tree of life" is "tree". Labels
+ * that are not plain words keep their own name.
+ */
+export function authoringLabelNoun(label: string): string {
+  const stem = label
+    .replace(/\s*\([^)]*\)\s*$/u, "")
+    .replace(/[\s#._-]*\d+$/u, "")
+    .trim();
+  const words = stem.match(/\p{L}+(?:['’-]\p{L}+)*/gu) ?? [];
+  if (!words.length) return label.trim();
+  const of = words.findIndex(
+    (word, index) => index > 0 && word.toLowerCase() === "of",
+  );
+  const noun = of > 0 ? words[of - 1] : words.at(-1)!;
+  return noun.toLowerCase();
+}
+
+function countPhrase(noun: string, count: number) {
+  const english = /^[a-z]+$/.test(noun);
+  if (count === 1) {
+    if (!english || looksPlural(noun)) return noun;
+    return `${/^[aeiou]/.test(noun) ? "an" : "a"} ${noun}`;
+  }
+  return english && !looksPlural(noun)
+    ? `${count} ${plural(noun)}`
+    : `${count} × ${noun}`;
+}
+
+function list(items: string[]) {
+  return new Intl.ListFormat("en", {
+    style: "long",
+    type: "conjunction",
+  }).format(items);
+}
+
+const MAX_GROUPS = 3;
+
+/**
+ * One line for the objects a burst of updates touched, with the change most
+ * of them are going through: "Planting 2 trees and a pond…". Each object is
+ * counted once, by its entity id when the update has one. Updates about a
+ * single object have no summary.
+ */
+export function summarizeAuthoringUpdates(
+  updates: readonly (AuthoringEntityUpdate & { entityId?: string })[],
+): string | undefined {
+  if (!updates.length) return;
+  // The latest change of each object, in first-seen order. An update without
+  // an id joins the object with an id that has the same label.
+  const objects = new Map<string, AuthoringEntityUpdate>();
+  const idForLabel = new Map<string, string>();
+  for (const { verb, label, entityId } of updates) {
+    const name = label.toLowerCase();
+    let key = idForLabel.get(name) ?? `label:${name}`;
+    if (entityId) {
+      key = `id:${entityId}`;
+      objects.delete(`label:${name}`);
+      idForLabel.set(name, key);
+    }
+    objects.set(key, { verb, label });
+  }
+  // One object keeps its own, more specific update.
+  if (objects.size < 2) return;
+  const verbs = new Map<AuthoringSummaryVerb, number>();
+  for (const { verb } of objects.values())
+    verbs.set(verb, (verbs.get(verb) ?? 0) + 1);
+  const latestVerb = updates.at(-1)!.verb;
+  let verb = latestVerb;
+  for (const [candidate, count] of verbs)
+    if (count > (verbs.get(verb) ?? 0)) verb = candidate;
+  const groups = new Map<string, number>();
+  for (const { label } of objects.values()) {
+    const noun = authoringLabelNoun(label);
+    groups.set(noun, (groups.get(noun) ?? 0) + 1);
+  }
+  const ordered = [...groups].sort((a, b) => b[1] - a[1]);
+  const shown = ordered.length > MAX_GROUPS ? MAX_GROUPS - 1 : MAX_GROUPS;
+  const phrases = ordered
+    .slice(0, shown)
+    .map(([noun, count]) => countPhrase(noun, count));
+  const rest = ordered
+    .slice(shown)
+    .reduce((total, [, count]) => total + count, 0);
+  if (rest) phrases.push(`${rest} more ${rest === 1 ? "object" : "objects"}`);
+  return `${verb} ${list(phrases)}…`;
+}
