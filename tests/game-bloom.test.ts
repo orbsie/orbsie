@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest";
+import { runGameVerification } from "../src/lib/authoring-playtest";
 import {
   GAME_BLOOM_OPEN_SECONDS,
   GAME_BLOOM_PULSE_SCALE,
@@ -14,7 +15,12 @@ import {
 } from "../src/lib/game-program";
 import { GameSession } from "../src/lib/game-session";
 import { usesRuntimeSceneMatrices } from "../src/lib/scene-runtime";
-import type { Entity, Project } from "../src/lib/protocol";
+import {
+  blankProject,
+  projectSchema,
+  type Entity,
+  type Project,
+} from "../src/lib/protocol";
 
 function flower(id: string, scale: Entity["scale"] = [1, 1.3, 1]): Entity {
   return {
@@ -327,6 +333,83 @@ describe("built-in bloom click response", () => {
     session.advanceFrame(1 / 60, 16);
     expect(session.state).toBeUndefined();
     expect(scaleOf(session, "flower-0")).toBeUndefined();
+  });
+
+  it("builds the response for a newly installed program before its first click", () => {
+    const entities = [flower("flower-0")];
+    const world = project(entities, gardenProgram(["flower-0"]));
+    const { session, frame } = playing(world);
+    // The next program gives the flower its own visible click response.
+    const recolor = gameProgramSchema.parse({
+      rules: [
+        {
+          id: "tint",
+          trigger: { type: "click", entityId: "flower-0" },
+          actions: [
+            { type: "set_color", entityId: "flower-0", color: "#ff0000" },
+          ],
+        },
+      ],
+    });
+    expect(session.sync(world.id, recolor)).toBe("rules-changed");
+    // Clicked before the world has advanced with the new program.
+    session.queueClick("flower-0");
+    session.advanceFrame(1 / 60, 10_000);
+    expect(session.entityOverride("flower-0")).toEqual({ color: "#ff0000" });
+    frame();
+    frame(0.5);
+    expect(scaleOf(session, "flower-0")).toBeUndefined();
+  });
+
+  it("is left out of generation verification, so a click with no effect still fails", async () => {
+    const verify = async (petals: number, plan: { frames: number }[]) => {
+      const world = projectSchema.parse({
+        ...blankProject(),
+        entities: [{ ...flower("flower-0"), position: [0, 0, -3] }],
+        game: {
+          variables: [{ name: "petals", initial: petals }],
+          rules: [
+            {
+              id: "count",
+              trigger: { type: "click", entityId: "flower-0" },
+              conditions: [
+                {
+                  operand: { type: "variable", name: "petals" },
+                  comparison: "gt",
+                  value: 5,
+                },
+              ],
+              actions: [{ type: "add_score", amount: 1 }],
+            },
+          ],
+        },
+      });
+      const result = await runGameVerification(
+        world,
+        {
+          version: 1,
+          cases: [
+            {
+              id: "click",
+              segments: plan.map(({ frames }, index) => ({
+                frames,
+                held: [],
+                ...(index === plan.length - 1 ? { click: "flower-0" } : {}),
+              })),
+              checks: [{ type: "input-response" }],
+            },
+          ],
+        },
+        AbortSignal.timeout(5000),
+      );
+      return result.cases[0].checks[0].status;
+    };
+    // The click rule's condition never holds: the authored click does nothing,
+    // even though play would open the flower. Clicked late or on frame one.
+    expect(await verify(0, [{ frames: 5 }, { frames: 30 }])).toBe("failed");
+    expect(await verify(0, [{ frames: 30 }])).toBe("failed");
+    // When the authored rule scores, input-response still passes.
+    expect(await verify(6, [{ frames: 5 }, { frames: 30 }])).toBe("passed");
   });
 
   it("renders bloom-capable program worlds through runtime matrices", () => {
