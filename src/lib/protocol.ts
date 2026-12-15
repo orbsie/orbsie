@@ -1102,10 +1102,32 @@ function modelGeometrySchema(localModeling: boolean, browserModeling: boolean) {
     ? z.union([...originalAndCatalog, generated])
     : z.union(originalAndCatalog);
 }
+// Built once per capability set: every streamed command is parsed with one.
+const modelCommandSchemas = new Map<
+  string,
+  ReturnType<typeof buildModelCommandSchema>
+>();
 export function modelCommandSchemaForCapabilities(
   localModeling: boolean,
   browserModeling: boolean,
   surfaceSlotEditing = true,
+) {
+  const key = `${localModeling}/${browserModeling}/${surfaceSlotEditing}`;
+  let schema = modelCommandSchemas.get(key);
+  if (!schema) {
+    schema = buildModelCommandSchema(
+      localModeling,
+      browserModeling,
+      surfaceSlotEditing,
+    );
+    modelCommandSchemas.set(key, schema);
+  }
+  return schema;
+}
+function buildModelCommandSchema(
+  localModeling: boolean,
+  browserModeling: boolean,
+  surfaceSlotEditing: boolean,
 ) {
   const geometry = modelGeometrySchema(localModeling, browserModeling);
   const reserveEntity = reserveEntityCommandSchema(modelEntityBaseSchema);

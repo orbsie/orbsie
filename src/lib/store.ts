@@ -1743,6 +1743,24 @@ function clearActiveAuthoringRun() {
 function invalidatePendingLoad() {
   return ++loadEpoch;
 }
+/**
+ * Main-thread time from a streamed record's parse until the reader takes the
+ * next one, including the React commits it triggers, for measurement scripts
+ * that install the probe (scripts/measure-build-smoothness.mjs).
+ */
+function noteRecordCost(record: unknown, startedAt: number) {
+  const probe = (
+    globalThis as typeof globalThis & {
+      __orbsieRecordCostProbe?: { type: string; at: number; ms: number }[];
+    }
+  ).__orbsieRecordCostProbe;
+  if (!probe) return;
+  const type =
+    record && typeof record === "object" && "type" in record
+      ? String(record.type)
+      : "other";
+  probe.push({ type, at: startedAt, ms: performance.now() - startedAt });
+}
 // Names of the requests that undo and redo steps reverse or repeat. They
 // are cached per snapshot object for this tab and never saved.
 const undoLabels = new WeakMap<Project, string>();
@@ -1777,6 +1795,62 @@ export function redoStepLabel(state: Pick<State, "future" | "project">) {
     next &&
     (redoLabels.get(next) ?? latestHistoryNoteLabel(state.project, "undo"))
   );
+}
+/** Whether two values of plain project data are equal (absent = undefined). */
+function samePlainData(left: unknown, right: unknown): boolean {
+  if (left === right) return true;
+  if (Array.isArray(left) || Array.isArray(right))
+    return (
+      Array.isArray(left) &&
+      Array.isArray(right) &&
+      left.length === right.length &&
+      left.every((value, index) => samePlainData(value, right[index]))
+    );
+  if (
+    !left ||
+    !right ||
+    typeof left !== "object" ||
+    typeof right !== "object" ||
+    Object.getPrototypeOf(left) !== Object.prototype ||
+    Object.getPrototypeOf(right) !== Object.prototype
+  )
+    return false;
+  const a = left as Record<string, unknown>;
+  const b = right as Record<string, unknown>;
+  for (const key in a) if (!samePlainData(a[key], b[key])) return false;
+  for (const key in b) if (!(key in a) && b[key] !== undefined) return false;
+  return true;
+}
+/**
+ * A history step's world, keeping the current object of each entity it
+ * leaves unchanged: history snapshots hold their own copies, and the scene
+ * re-renders an entity whose object changes.
+ */
+function withUnchangedEntities<T extends Project>(
+  next: T,
+  current: Project,
+): T {
+  if (next.entities === current.entities) return next;
+  const currentById = new Map(
+    current.entities.map((entity) => [entity.id, entity]),
+  );
+  let reused = false;
+  const entities = next.entities.map((entity) => {
+    const prior = currentById.get(entity.id);
+    if (!prior || prior === entity || !samePlainData(prior, entity))
+      return entity;
+    reused = true;
+    return prior;
+  });
+  return reused ? { ...next, entities } : next;
+}
+/**
+ * Saves the world an Undo or Redo restored, in the task after the click's:
+ * that task then only shows it, and the save, which checks the whole local
+ * history, follows at once with whatever is current then.
+ */
+function saveAfterHistoryStep(getState: () => Pick<State, "save">) {
+  setTimeout(() => void getState().save(), 0);
 }
 /** Keep the selection through Undo and Redo while its object exists. */
 function selectionAfterHistoryStep(state: State, project: Project) {
@@ -2665,11 +2739,16 @@ export const useOrb = create<State>((setState, getState) => ({
       if (request) undoLabels.set(previous, request);
     }
     if (label) redoLabels.set(s.project, label);
-    const project = withoutStaleAuthoringProgress({
-      ...snapshot,
-      messages: withHistoryNote(s.project, "undo", label),
-      revision: s.project.revision + 1,
-    });
+    const project = withoutStaleAuthoringProgress(
+      withUnchangedEntities(
+        {
+          ...snapshot,
+          messages: withHistoryNote(s.project, "undo", label),
+          revision: s.project.revision + 1,
+        },
+        s.project,
+      ),
+    );
     setState({
       project,
       checkedBuild: undefined,
@@ -2682,7 +2761,7 @@ export const useOrb = create<State>((setState, getState) => ({
       interruptedReviewContinuation: undefined,
       notice: "Previous change restored.",
     });
-    void getState().save();
+    saveAfterHistoryStep(getState);
   },
   redo() {
     const s = getState();
@@ -2690,11 +2769,16 @@ export const useOrb = create<State>((setState, getState) => ({
     void removePersistedInterruptedReviewContinuation(s.project.id);
     const label = redoStepLabel(s);
     if (label) undoLabels.set(s.project, label);
-    const project = withoutStaleAuthoringProgress({
-      ...s.future[0],
-      messages: withHistoryNote(s.project, "redo", label),
-      revision: s.project.revision + 1,
-    });
+    const project = withoutStaleAuthoringProgress(
+      withUnchangedEntities(
+        {
+          ...s.future[0],
+          messages: withHistoryNote(s.project, "redo", label),
+          revision: s.project.revision + 1,
+        },
+        s.project,
+      ),
+    );
     setState({
       project,
       checkedBuild: undefined,
@@ -2706,7 +2790,7 @@ export const useOrb = create<State>((setState, getState) => ({
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
     });
-    void getState().save();
+    saveAfterHistoryStep(getState);
   },
   async resumeInterruptedReview(connection, journal) {
     const initialState = getState();
@@ -6161,6 +6245,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 await yieldToNextFrame();
                 sliceStartedAt = performance.now();
               }
+              const recordStartedAt = performance.now();
               let record: unknown;
               try {
                 record = JSON.parse(line);
@@ -6180,7 +6265,9 @@ export const useOrb = create<State>((setState, getState) => ({
               ) {
                 classifyStreamError(record);
               }
-              if (!(await dispatchRecord(record))) {
+              const dispatched = await dispatchRecord(record);
+              noteRecordCost(record, recordStartedAt);
+              if (!dispatched) {
                 await reader.cancel().catch(() => undefined);
                 return;
               }

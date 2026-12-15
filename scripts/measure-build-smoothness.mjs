@@ -29,7 +29,13 @@
  *                                    streams), then Undo and Redo that
  *                                    recolor and measure how the N morphs
  *                                    start: first and last start after the
- *                                    click, long tasks and frames (0 skips).
+ *                                    click, when each new appearance (shape
+ *                                    or in-place recolor) is installed, the
+ *                                    click task, each streamed set_material
+ *                                    record's cost, long tasks and frames
+ *                                    (0 skips).
+ * - BUILD_HISTORY_CPU_PROFILE=path-prefix  save a V8 CPU profile of each
+ *                                    history step (recolor, undo, redo).
  * - BUILD_CPU_PROFILE=path-prefix    save a V8 CPU profile of each build.
  * - BUILD_TASKS=1                    trace each build's main-thread tasks
  *                                    (Chromium tracing, toplevel and user
@@ -333,6 +339,12 @@ function probeScript({ morph, tasks }) {
       longTasks: [],
       animationFrames: [],
       frames: [],
+      // When each frame's callback ran: a frame stamped before a click can
+      // still draw after it.
+      frameCalls: [],
+      // When each click reached the page (Playwright's actionability checks
+      // take frames before it dispatches one).
+      clicks: [],
       records: [],
       morph: {},
       submitAt: null,
@@ -350,6 +362,8 @@ function probeScript({ morph, tasks }) {
     });
     ${tasks ? taskMarks() : ""}
     window.__orbsieFormationVisibilityProbe = {};
+    // Each streamed record's main-thread cost (see noteRecordCost in store.ts).
+    window.__orbsieRecordCostProbe = [];
     ${morph ? "window.__orbsieLookProbe = {};" : ""}
     const nameOf = (fiber) => {
       const type = fiber.type;
@@ -445,6 +459,13 @@ function probeScript({ morph, tasks }) {
       });
       return found;
     };
+    // The appearance a formation's mesh draws: its geometry, and the version
+    // of that geometry's vertex colors, so an in-place recolor counts too.
+    const appearanceKey = (mesh) => {
+      const geometry = mesh?.geometry;
+      if (!geometry) return null;
+      return geometry.uuid + ":" + (geometry.getAttribute("color")?.version ?? 0);
+    };
     const sampleMorph = (time) => {
       const three = window.__orbsieLookProbe?.webgl?.three?.();
       if (!three?.scene) return;
@@ -452,7 +473,7 @@ function probeScript({ morph, tasks }) {
         const track = (probe.morph[id] ??= { samples: [] });
         const progress = glow?.material?.uniforms?.uFormation?.value;
         const visible = group.visible && (mesh?.visible || points?.visible);
-        const geometry = mesh?.geometry?.uuid ?? null;
+        const geometry = appearanceKey(mesh);
         const last = track.samples.at(-1);
         const sample = [
           Math.round(time),
@@ -478,11 +499,12 @@ function probeScript({ morph, tasks }) {
       const found = {};
       if (three?.scene)
         for (const { id, mesh } of formations(three.scene))
-          found[id] = mesh?.geometry?.uuid ?? null;
+          found[id] = appearanceKey(mesh);
       return found;
     };
     const frame = (time) => {
       probe.frames.push(time);
+      probe.frameCalls.push(performance.now());
       const visible = window.__orbsieFormationVisibilityProbe;
       if (
         probe.submitAt !== null &&
@@ -496,6 +518,11 @@ function probeScript({ morph, tasks }) {
       requestAnimationFrame(frame);
     };
     requestAnimationFrame(frame);
+    document.addEventListener(
+      "click",
+      () => probe.clicks.push(performance.now()),
+      true,
+    );
     document.addEventListener(
       "submit",
       (event) => {
@@ -894,16 +921,47 @@ function morphStarts(tracks, from, geometries) {
   return { starts: starts.sort(ascending), swaps: swaps.sort(ascending) };
 }
 
-/** Starts sampling morphs, runs `act`, and summarizes the window after it. */
-async function historyStep(page, objects, act) {
+/** Summary of the streamed records' costs (see noteRecordCost in store.ts). */
+function recordCostSummary(records) {
+  const byType = {};
+  for (const { type, ms } of records) (byType[type] ??= []).push(ms);
+  return Object.fromEntries(
+    Object.entries(byType).map(([type, costs]) => [
+      type,
+      {
+        ...quantiles(costs),
+        over8ms: costs.filter((value) => value > 8).length,
+        over12ms: costs.filter((value) => value > 12).length,
+      },
+    ]),
+  );
+}
+
+/** Invokers of the script that handles a click or tap. */
+const CLICK_INVOKER = /click|pointer|touch|mouse/i;
+
+/**
+ * Starts sampling morphs, runs `act`, and summarizes the window after it.
+ * `click` marks a button press: its task is reported on its own.
+ */
+async function historyStep(page, cdp, objects, act, { name, click, profile }) {
   const geometries = await page.evaluate(() => {
     const probe = window.__buildProbe;
     probe.morph = {};
     probe.sampleMorph = true;
     return probe.geometries();
   });
+  if (profile) {
+    await cdp.send("Profiler.enable");
+    await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
+    await cdp.send("Profiler.start");
+  }
   const from = await act();
   await page.waitForTimeout(HISTORY_WINDOW_MS);
+  if (profile) {
+    const { profile: data } = await cdp.send("Profiler.stop");
+    await writeFile(`${profile}-${name}.cpuprofile`, JSON.stringify(data));
+  }
   const data = await page.evaluate(() => {
     const probe = window.__buildProbe;
     probe.sampleMorph = false;
@@ -911,15 +969,62 @@ async function historyStep(page, objects, act) {
       now: performance.now(),
       morph: probe.morph,
       frames: probe.frames,
+      frameCalls: probe.frameCalls,
       longTasks: probe.longTasks,
       animationFrames: probe.animationFrames,
+      clicks: probe.clicks,
+      recordCosts: window.__orbsieRecordCostProbe ?? [],
     };
   });
-  const to = from + HISTORY_WINDOW_MS;
+  // A follow-up's step already waited for its stream, so the window runs
+  // until sampling stopped.
+  const to = data.now;
   const { starts, swaps } = morphStarts(data.morph, from, geometries);
   const tasks = tasksBetween(data.longTasks, from, to);
   const round = (value) => (value === undefined ? null : Math.round(value));
+  // The press's own task: the long animation frame whose script handled the
+  // click or tap, else the longest task that started within 100 ms of the
+  // press. Neither means the press took under 50 ms.
+  let clickTaskMs = null;
+  if (click) {
+    const pressFrames = tasksBetween(data.animationFrames, from, to).filter(
+      ({ scripts }) =>
+        scripts.some(({ invoker }) => CLICK_INVOKER.test(invoker ?? "")),
+    );
+    const pressTasks = pressFrames.length
+      ? tasks.filter(({ start, duration }) =>
+          pressFrames.some(
+            (frame) =>
+              start < frame.start + frame.duration &&
+              start + duration > frame.start,
+          ),
+        )
+      : tasks.filter(({ start }) => start - from <= 100);
+    clickTaskMs = pressTasks.length
+      ? Math.round(Math.max(...pressTasks.map(({ duration }) => duration)))
+      : 0;
+  }
+  // Frames drawn after the click reached the page (after the press began for
+  // other steps) up to the one that shows the last new appearance (shape or
+  // recolor).
+  const clickAt = click
+    ? data.clicks.find((at) => at >= from && at <= to)
+    : undefined;
+  const pressAt = clickAt ?? from;
+  const framesToLastInstall = swaps.length
+    ? data.frames.filter(
+        (time, index) =>
+          data.frameCalls[index] > pressAt &&
+          time <= from + swaps.at(-1) + 0.5,
+      ).length
+    : null;
   return {
+    clickTaskMs,
+    clickAfterPressMs: clickAt === undefined ? null : round(clickAt - from),
+    framesToLastInstall,
+    recordCosts: recordCostSummary(
+      data.recordCosts.filter(({ at }) => at >= from && at <= to),
+    ),
     objects,
     morphsStarted: starts.length,
     firstMorphStartMs: round(starts[0]),
@@ -951,7 +1056,7 @@ async function historyStep(page, objects, act) {
 }
 
 /** Grows the world, recolors it, then measures Undo and Redo of that edit. */
-async function measureHistory(page, touch) {
+async function measureHistory(page, cdp, touch, profilePrefix) {
   await followUp(page, touch, `${HISTORY_ADD} (${historyObjects})`, HISTORY_ADDED);
   const objects = await page.evaluate(
     () =>
@@ -960,8 +1065,12 @@ async function measureHistory(page, touch) {
       ).length,
   );
   const history = {};
-  history.recolor = await historyStep(page, objects, () =>
-    followUp(page, touch, HISTORY_RECOLOR, HISTORY_RECOLORED),
+  history.recolor = await historyStep(
+    page,
+    cdp,
+    objects,
+    () => followUp(page, touch, HISTORY_RECOLOR, HISTORY_RECOLORED),
+    { name: "recolor", profile: profilePrefix },
   );
   for (const [step, name] of [
     ["undo", "Undo last change"],
@@ -975,11 +1084,21 @@ async function measureHistory(page, touch) {
       name,
       { timeout: 30000, polling: 100 },
     );
-    history[step] = await historyStep(page, objects, async () => {
-      const at = await page.evaluate(() => performance.now());
-      await press(button, touch);
-      return at;
-    });
+    history[step] = await historyStep(
+      page,
+      cdp,
+      objects,
+      async () => {
+        const at = await page.evaluate(() => performance.now());
+        await press(button, touch);
+        return at;
+      },
+      {
+        name: step,
+        click: true,
+        profile: profilePrefix,
+      },
+    );
   }
   return history;
 }
@@ -1057,6 +1176,7 @@ async function measureRun(browser, label, run, body) {
         records: probe.records,
         morph: probe.morph,
         visible: { ...window.__orbsieFormationVisibilityProbe },
+        recordCosts: window.__orbsieRecordCostProbe ?? [],
       };
     });
     const { submitAt, firstVisibleAt, completeAt } = data;
@@ -1084,6 +1204,9 @@ async function measureRun(browser, label, run, body) {
         : null,
       submitToCompleteMs: Math.round(completeAt - submitAt),
       visibleObjects: Object.values(data.visible).filter(Boolean).length,
+      recordCosts: recordCostSummary(
+        data.recordCosts.filter(({ at }) => at >= submitAt && at <= settledAt),
+      ),
       frames: frameStats(data.frames, submitAt, settledAt),
       framesAfterFirstSeed: firstVisibleAt
         ? frameStats(data.frames, firstVisibleAt, settledAt)
@@ -1126,7 +1249,14 @@ async function measureRun(browser, label, run, body) {
         ]),
       );
 
-    if (historyObjects > 0) result.history = await measureHistory(page, touch);
+    if (historyObjects > 0)
+      result.history = await measureHistory(
+        page,
+        cdp,
+        touch,
+        process.env.BUILD_HISTORY_CPU_PROFILE &&
+          `${process.env.BUILD_HISTORY_CPU_PROFILE}-${label}-${run}`,
+      );
 
     if (playSeconds > 0) {
       await page.waitForTimeout(1500);
@@ -1219,7 +1349,14 @@ try {
             ? Object.entries(result.history)
                 .map(
                   ([step, h]) =>
-                    `, ${step}: ${h.morphsStarted}/${h.objects} morphs from ${h.firstMorphStartMs} to ${h.lastMorphStartMs} ms (${h.distinctStartFrames} frames), ${h.shapesInstalled} shapes installed from ${h.firstInstallMs} to ${h.lastInstallMs} ms (${h.distinctInstallFrames} frames), max task ${h.longTaskMaxMs} ms, frame max ${h.frames?.max} ms`,
+                    `, ${step}: ${h.morphsStarted}/${h.objects} morphs from ${h.firstMorphStartMs} to ${h.lastMorphStartMs} ms (${h.distinctStartFrames} frames), ${h.shapesInstalled} shapes installed from ${h.firstInstallMs} to ${h.lastInstallMs} ms (${h.distinctInstallFrames} frames, ${h.framesToLastInstall} frames after the click)` +
+                    (h.clickTaskMs !== null
+                      ? `, click task ${h.clickTaskMs} ms`
+                      : "") +
+                    (h.recordCosts.set_material
+                      ? `, set_material records max ${h.recordCosts.set_material.max} ms (${h.recordCosts.set_material.over12ms} over 12 ms)`
+                      : "") +
+                    `, max task ${h.longTaskMaxMs} ms, frame max ${h.frames?.max} ms`,
                 )
                 .join("")
             : ""),

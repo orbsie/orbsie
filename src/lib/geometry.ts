@@ -565,7 +565,8 @@ function validFormationAttribute(
   return true;
 }
 
-function formationEase(progress: number) {
+/** How far a formation's morph has eased toward its target at `progress`. */
+export function formationEase(progress: number) {
   if (!Number.isFinite(progress)) return 1;
   const clamped = Math.min(1, Math.max(0, progress));
   return clamped * clamped * (3 - 2 * clamped);
