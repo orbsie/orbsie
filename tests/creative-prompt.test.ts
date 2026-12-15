@@ -48,6 +48,8 @@ describe("creative and playable authoring prompt", () => {
       "stagedAuthoring",
       "supportedCapabilitiesAndOutput",
       "completionBudget",
+      "catalogMotion",
+      "planetController",
       "gridController",
       "connectedLevels",
       "gridLayout",

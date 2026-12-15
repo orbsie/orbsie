@@ -6,6 +6,7 @@ import {
   createGenerationObservation,
   observeGenerationStream,
 } from "../src/lib/server/generation-observability";
+import { MAX_GENERATION_PROVIDER_ROUNDS } from "../src/lib/generation-rounds";
 
 const requestId = "11111111-1111-4111-8111-111111111111";
 const runId = "22222222-2222-4222-8222-222222222222";
@@ -166,7 +167,12 @@ describe("generation observability", () => {
       prompt_tokens: -1,
       completion_tokens: Infinity,
     });
-    observation.noteProviderUsage(4, { completion_tokens: 2 });
+    observation.noteProviderUsage(MAX_GENERATION_PROVIDER_ROUNDS, {
+      completion_tokens: 3,
+    });
+    observation.noteProviderUsage(MAX_GENERATION_PROVIDER_ROUNDS + 1, {
+      completion_tokens: 2,
+    });
     observation.terminal({ reason: "completed" });
     expect(events.at(-1)).toHaveProperty("providerTokenUsage", [
       {
@@ -176,6 +182,7 @@ describe("generation observability", () => {
         reasoningTokens: 600,
       },
       { round: 2, completionTokens: 80 },
+      { round: MAX_GENERATION_PROVIDER_ROUNDS, completionTokens: 3 },
     ]);
     expect(JSON.stringify(events)).not.toContain("do not record");
   });

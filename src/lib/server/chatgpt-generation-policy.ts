@@ -1,7 +1,11 @@
 import { isDeepStrictEqual } from "node:util";
 import { validateReviewImageDataUrl } from "../review-image";
 
-export const CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES = 96 * 1024;
+// Hosted instructions are assembled server-side from fixed templates plus
+// bounded retry feedback. NDJSON embeds the full command schema, so the
+// largest browser-modeling recipe-edit prompt is about 130 KiB; tests keep it
+// below this bound with 16 KiB of retry headroom.
+export const CHATGPT_GENERATION_INSTRUCTION_MAX_BYTES = 192 * 1024;
 
 export const CHATGPT_GENERATION_CONFIG = Object.freeze({
   web_search: "disabled",
