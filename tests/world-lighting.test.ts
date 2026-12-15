@@ -4,6 +4,7 @@ import { DataTexture, MeshStandardMaterial } from "three";
 import { applyCatalogReflections } from "../src/lib/catalog-reflections";
 import {
   contentFootprint,
+  contentGroundReach,
   ENVIRONMENT_TWEEN_SECONDS,
   environmentTweenAmount,
   getWorldLighting,
@@ -182,6 +183,31 @@ describe("rendered environment transitions", () => {
     const [near, far] = terrainHazeRange(8, 130);
     expect(near).toBeGreaterThanOrEqual(130);
     expect(far - near).toBeCloseTo(baseFar - baseNear, 9);
+  });
+
+  it("reaches the farthest ground point of the content footprint", () => {
+    const camera = [3, 12, 30] as const;
+    const center = [0, 0, -5] as const;
+    const radius = 9;
+    const reach = contentGroundReach(camera, center, radius);
+    let farthest = 0;
+    for (let i = 0; i < 360; i++) {
+      const angle = (i / 360) * Math.PI * 2;
+      const x = center[0] + Math.cos(angle) * radius;
+      const z = center[2] + Math.sin(angle) * radius;
+      farthest = Math.max(
+        farthest,
+        Math.hypot(camera[0] - x, camera[1], camera[2] - z),
+      );
+    }
+    expect(reach).toBeGreaterThanOrEqual(farthest - 1e-9);
+    // Tight: within the 1 degree sampling of the circle.
+    expect(reach).toBeLessThan(farthest + 1e-3);
+    expect(contentGroundReach(camera, center, radius, 2)).toBeCloseTo(
+      reach + 2,
+      9,
+    );
+    expect(contentGroundReach([Number.NaN, 0, 0], center, radius)).toBe(0);
   });
 
   it("measures the content footprint around every finite bound", () => {

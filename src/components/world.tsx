@@ -189,6 +189,7 @@ import { fernBoard, neonBoard } from "@/lib/landing-orb-composition";
 import { LandingOrbLandmarks } from "./landing-orb-landmarks";
 import {
   contentFootprint,
+  contentGroundReach,
   type ContentFootprint,
   ENVIRONMENT_TWEEN_SECONDS,
   environmentTweenAmount,
@@ -3534,7 +3535,7 @@ class EnvironmentColorTween {
 }
 
 /** Metres of clear ground kept around the content's footprint. */
-const TERRAIN_HAZE_CONTENT_MARGIN = 4;
+const TERRAIN_HAZE_CONTENT_MARGIN = 2;
 
 function WorkspaceTerrain({
   chunks,
@@ -3650,6 +3651,13 @@ float orbsieTerrainPatch(vec2 p, float detail) {
   useEffect(() => () => material.dispose(), [material]);
   const focusPoint = useMemo(() => new THREE.Vector3(), []);
   const contentPoint = useMemo(() => new THREE.Vector3(), []);
+  const [cameraPoint, contentCentre] = useMemo(
+    (): [number, number, number][] => [
+      [0, 0, 0],
+      [0, 0, 0],
+    ],
+    [],
+  );
   useFrame(({ camera }, dt) => {
     if (!group.current) return;
     const p = progress.current;
@@ -3660,13 +3668,15 @@ float orbsieTerrainPatch(vec2 p, float detail) {
     // on horizon-coloured ground.
     const target = focus.current?.target;
     const contentReach = content
-      ? camera.position.distanceTo(
+      ? contentGroundReach(
+          camera.position.toArray(cameraPoint),
           contentPoint
             .set(...content.center)
-            .applyMatrix4(group.current.matrixWorld),
-        ) +
-        content.radius +
-        TERRAIN_HAZE_CONTENT_MARGIN
+            .applyMatrix4(group.current.matrixWorld)
+            .toArray(contentCentre),
+          content.radius,
+          TERRAIN_HAZE_CONTENT_MARGIN,
+        )
       : 0;
     const [near, far] = terrainHazeRange(
       target

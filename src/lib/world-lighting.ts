@@ -224,6 +224,23 @@ export function terrainHazeRange(
   return [near + push, far + push];
 }
 
+/**
+ * Farthest distance from the camera to any ground point inside a footprint
+ * circle (centre on the ground plane), plus `margin`.
+ */
+export function contentGroundReach(
+  camera: readonly [number, number, number],
+  center: readonly [number, number, number],
+  radius: number,
+  margin = 0,
+): number {
+  const across =
+    Math.hypot(camera[0] - center[0], camera[2] - center[2]) +
+    Math.max(0, radius);
+  const reach = Math.hypot(across, camera[1] - center[1]) + margin;
+  return Number.isFinite(reach) ? reach : 0;
+}
+
 /** Horizontal circle around the world content, in world coordinates. */
 export type ContentFootprint = Readonly<{
   center: readonly [number, number, number];
