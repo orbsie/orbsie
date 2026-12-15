@@ -56,6 +56,22 @@ async function json(response: Response) {
     reader.releaseLock();
   }
 }
+// Generated GLBs are immutable and content-addressed. Once the server has
+// acknowledged one for an account (stored, verified and marked ready), that
+// account never needs its bytes again, so each model uploads once per page
+// session: journal begin() seeds the set, later operations add only new hashes.
+// The acknowledged provenance is kept so a conflicting reference still reaches
+// the server's provenance check.
+const uploadedByAccount = new Map<
+  string,
+  Map<string, GeneratedModelMetadata>
+>();
+function uploadedModels(accountId: string | undefined) {
+  if (accountId === undefined) return undefined;
+  let uploaded = uploadedByAccount.get(accountId);
+  if (!uploaded) uploadedByAccount.set(accountId, (uploaded = new Map()));
+  return uploaded;
+}
 function base64(bytes: Uint8Array) {
   let binary = "";
   for (let offset = 0; offset < bytes.length; offset += 8192)
@@ -69,8 +85,12 @@ export async function uploadCloudGeneratedModels(
 ) {
   const headers = new Headers({ "Content-Type": "application/json" });
   if (accountId !== undefined) headers.set(ORBSIE_ACCOUNT_HEADER, accountId);
+  const uploaded = uploadedModels(accountId);
   for (const expected of references(project).values()) {
     if (!isCurrent()) return false;
+    const acknowledged = uploaded?.get(expected.sha256);
+    if (acknowledged && sameGeneratedProvenance(acknowledged, expected))
+      continue;
     const model = await readGeneratedModel(expected.sha256);
     if (!sameGeneratedProvenance(expected, model.metadata))
       throw Error("The saved model does not match this world's provenance.");
@@ -96,6 +116,7 @@ export async function uploadCloudGeneratedModels(
       )
     )
       throw Error("The cloud model identity does not match this world.");
+    uploaded?.set(expected.sha256, expected);
   }
   return isCurrent();
 }

@@ -136,3 +136,44 @@ it("returns private verified assets only for a ready owner record", async () => 
   expect(response.headers.get("cache-control")).toBe("private, no-store");
   expect(state.read).toHaveBeenCalledWith("alice", value.metadata);
 });
+it("acknowledges a re-upload of a ready model without touching cloud storage", async () => {
+  const value = await payload();
+  state.query.mockImplementation(async (sql: string) => ({
+    rows: sql.startsWith("SELECT metadata,bytes,ready")
+      ? [{ metadata: value.metadata, bytes: value.metadata.bytes, ready: true }]
+      : [],
+  }));
+
+  const response = await put(value);
+
+  expect(response.status).toBe(200);
+  expect((await response.json()).metadata).toEqual(value.metadata);
+  expect(state.write).not.toHaveBeenCalled();
+  expect(state.read).not.toHaveBeenCalled();
+  expect(
+    state.query.mock.calls.some(([sql]) =>
+      String(sql).startsWith("UPDATE generated_models"),
+    ),
+  ).toBe(false);
+});
+it("still writes a reserved model whose earlier upload never became ready", async () => {
+  const value = await payload();
+  state.query.mockImplementation(async (sql: string) => ({
+    rows: sql.startsWith("SELECT metadata,bytes,ready")
+      ? [
+          {
+            metadata: value.metadata,
+            bytes: value.metadata.bytes,
+            ready: false,
+          },
+        ]
+      : [],
+  }));
+
+  expect((await put(value)).status).toBe(200);
+  expect(state.write).toHaveBeenCalledOnce();
+  expect(state.query).toHaveBeenCalledWith(
+    expect.stringContaining("UPDATE generated_models"),
+    ["alice", value.metadata.sha256],
+  );
+});

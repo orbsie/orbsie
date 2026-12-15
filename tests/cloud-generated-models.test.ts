@@ -108,3 +108,59 @@ it("rejects unresolved model references without a network request", async () => 
   );
   expect(fetcher).not.toHaveBeenCalled();
 });
+it("uploads each generated model once per account across a growing build", async () => {
+  // Eight generated models arrive one operation at a time, and each operation
+  // synchronizes the whole project, as the cloud journal does.
+  const models = Array.from({ length: 8 }, (_, index) => ({
+    ...metadata,
+    sha256: index.toString(16).padStart(64, "0"),
+  }));
+  mocks.read.mockImplementation(async (sha256: string) => ({
+    metadata: models.find((model) => model.sha256 === sha256),
+    glb,
+  }));
+  fetcher.mockImplementation(async (_url: string, options: RequestInit) =>
+    Response.json({ metadata: JSON.parse(String(options.body)).metadata }),
+  );
+  for (let count = 1; count <= models.length; count++)
+    expect(
+      await uploadCloudGeneratedModels(
+        {
+          entities: models
+            .slice(0, count)
+            .map((model) => ({ geometry: { kind: "generated", model } })),
+        } as Project,
+        () => true,
+        { accountId: "eight-model-builder" },
+      ),
+    ).toBe(true);
+  expect(fetcher).toHaveBeenCalledTimes(8);
+
+  // Another account still uploads its own copy.
+  await uploadCloudGeneratedModels(
+    {
+      entities: [{ geometry: { kind: "generated", model: models[0] } }],
+    } as Project,
+    () => true,
+    { accountId: "other-account" },
+  );
+  expect(fetcher).toHaveBeenCalledTimes(9);
+});
+it("retries a model whose upload was not acknowledged", async () => {
+  fetcher
+    .mockResolvedValueOnce(
+      Response.json({ error: "Cloud storage is busy." }, { status: 503 }),
+    )
+    .mockResolvedValueOnce(Response.json({ metadata }));
+  const options = { accountId: "retrying-account" };
+  await expect(
+    uploadCloudGeneratedModels(project, () => true, options),
+  ).rejects.toThrow("busy");
+  expect(await uploadCloudGeneratedModels(project, () => true, options)).toBe(
+    true,
+  );
+  expect(await uploadCloudGeneratedModels(project, () => true, options)).toBe(
+    true,
+  );
+  expect(fetcher).toHaveBeenCalledTimes(2);
+});
