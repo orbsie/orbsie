@@ -296,7 +296,9 @@ describe("incremental navigation bounds", () => {
     // Cached results match a cold computation over fresh recipe objects.
     build.mockRestore();
     clearProceduralGeometryCache();
-    const cold = worldNavigationBoundsByEntity(structuredClone(stream.project()));
+    const cold = worldNavigationBoundsByEntity(
+      structuredClone(stream.project()),
+    );
     expect([...latest.entries()]).toEqual([...cold.entries()]);
   });
 });

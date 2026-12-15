@@ -1,6 +1,9 @@
 import type * as THREE from "three";
 import type { OrbArt, OrbMiniatureShape } from "./landing-orb-art-types";
-import { landingOrbGeometry, orbLandmarkGeometry } from "./landing-orb-geometry";
+import {
+  landingOrbGeometry,
+  orbLandmarkGeometry,
+} from "./landing-orb-geometry";
 import type { LandingOrbTheme } from "./landing-orb-themes";
 import type { LandingOrbTier } from "./render-budget";
 

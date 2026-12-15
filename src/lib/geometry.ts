@@ -54,7 +54,9 @@ export function entityGeometry(
     if (coarse) return new THREE.SphereGeometry(1, segments, segments);
     // Equal latitude and longitude steps: the side silhouette keeps the same
     // angular resolution as the top silhouette instead of doubling it.
-    const longitude = proceduralSphereSegments(Math.max(...scale.map(Math.abs)));
+    const longitude = proceduralSphereSegments(
+      Math.max(...scale.map(Math.abs)),
+    );
     return new THREE.SphereGeometry(1, longitude, longitude / 2);
   };
   const add = (

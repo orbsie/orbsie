@@ -166,10 +166,7 @@ import {
   worldTerrainGroundViewRadius,
   type WorldTerrainChunkKey,
 } from "@/lib/world-terrain";
-import {
-  addFormationSource,
-  captureFormationSnapshot,
-} from "@/lib/geometry";
+import { addFormationSource, captureFormationSnapshot } from "@/lib/geometry";
 import {
   instantiateProceduralGeometry,
   instantiateProceduralParticles,

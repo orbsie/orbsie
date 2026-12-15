@@ -107,7 +107,12 @@ describe("procedural geometry cache", () => {
       expect(owned.getAttribute("color")).not.toBe(
         source.geometry.getAttribute("color"),
       );
-      for (const geometry of [owned, ownedParticles, expected, expectedParticles])
+      for (const geometry of [
+        owned,
+        ownedParticles,
+        expected,
+        expectedParticles,
+      ])
         geometry.dispose();
     }
     expect(proceduralGeometryCacheStats().entries).toBe(1);
@@ -188,7 +193,11 @@ describe("procedural geometry cache", () => {
       proceduralAppearance(first.geometry, first.color),
     );
     const positions = array(kept, "position");
-    for (let index = 0; index < PROCEDURAL_GEOMETRY_CACHE_MAX_ENTRIES + 16; index++) {
+    for (
+      let index = 0;
+      index < PROCEDURAL_GEOMETRY_CACHE_MAX_ENTRIES + 16;
+      index++
+    ) {
       proceduralGeometrySource({
         kind: "custom",
         detail: "refined",
@@ -203,7 +212,9 @@ describe("procedural geometry cache", () => {
       } as Entity["geometry"]);
       const stats = proceduralGeometryCacheStats();
       expect(stats.entries).toBeLessThanOrEqual(stats.maxEntries);
-      expect(stats.bytes).toBeLessThanOrEqual(PROCEDURAL_GEOMETRY_CACHE_MAX_BYTES);
+      expect(stats.bytes).toBeLessThanOrEqual(
+        PROCEDURAL_GEOMETRY_CACHE_MAX_BYTES,
+      );
     }
     expect(proceduralGeometryCacheStats().entries).toBe(
       PROCEDURAL_GEOMETRY_CACHE_MAX_ENTRIES,

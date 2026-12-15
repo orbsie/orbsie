@@ -449,12 +449,17 @@ describe("landing planet resources", () => {
       );
       const portrait = alignment
         .clone()
-        .multiply(new THREE.Quaternion().setFromAxisAngle(normal, frame.spinPhase));
+        .multiply(
+          new THREE.Quaternion().setFromAxisAngle(normal, frame.spinPhase),
+        );
       const posed = landingOrbGeometry(theme, art, true, portrait, "compact");
       const group = alignment
         .clone()
         .multiply(
-          new THREE.Quaternion().setFromAxisAngle(normal, frame.spinPhase + roll),
+          new THREE.Quaternion().setFromAxisAngle(
+            normal,
+            frame.spinPhase + roll,
+          ),
         );
       const position = posed.getAttribute("position");
       const previous = new THREE.Vector3();

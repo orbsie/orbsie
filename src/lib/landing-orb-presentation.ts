@@ -314,10 +314,7 @@ export class LandingOrbMotion {
    * from landing starts a new project on the same globe, so the descent keeps
    * the landing pose and only freezes it; any other project change restarts.
    */
-  setProject(
-    projectId: string,
-    phase?: "landing" | "descending" | "editing",
-  ) {
+  setProject(projectId: string, phase?: "landing" | "descending" | "editing") {
     const previousPhase = this.phase;
     this.phase = phase;
     if (this.projectId === projectId) return true;
