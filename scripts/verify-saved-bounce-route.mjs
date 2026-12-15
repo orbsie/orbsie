@@ -1,8 +1,10 @@
 #!/usr/bin/env node
 // Desktop-only acceptance for a saved moving-bounce world.
-// The ZIP is served byte-for-byte from a local read-only HTTP snapshot. The
-// driver uses real keyboard events and rendered Three.js telemetry; it never
-// writes project/player state or calls a provider/model.
+// The ZIP is served byte-for-byte from a local read-only HTTP snapshot (or
+// with SAVED_BOUNCE_ROUTE_RUNTIME_DIR, with only its runtime files replaced).
+// The driver uses real keyboard events and rendered Three.js telemetry from
+// every animation frame; it never writes project/player state or calls a
+// provider/model.
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
@@ -12,20 +14,42 @@ import { posix as posixPath, resolve, join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 import {
+  GRAVITY,
   PLAYER_HALF_HEIGHT,
   renderedDimensionsMatchSource,
+  sourceLandingEvidence,
   sourcePlatformContact,
 } from "./lib/flagship-platforms-verifier.mjs";
 import {
+  bounceHandoffReady,
   bounceStageTransition,
+  observedLoopMode,
+  predictTwoPointLoopCenter,
+  secondsUntilDescendingTo,
   groundSamplesAfter,
   jumpDownEventsAfter,
   platformFootprintSteeringNeeded,
-  PLATFORM_INTERCEPT_MARGIN,
   sequentialRouteAnalysis,
   runtimePlayerCenter,
 } from "./lib/saved-bounce-route.mjs";
 import { validateProjectGame } from "./lib/winning-traversal-contract.mjs";
+
+// Bouncing in place on a looping platform until the next one comes within
+// reach can take several path periods.
+const HANDOFF_WAIT_SAMPLES = 700;
+const HANDOFF_FLIGHT_LIMIT_MS = 2500;
+const HANDOFF_INPUT_LATENCY_SECONDS = 0.03;
+// Faster rendered motion than this is a looping path jumping back to start.
+const HANDOFF_MAX_PLATFORM_SPEED = 2.5;
+// While waiting, bounce near the hold platform's edge that faces the target.
+const HOLD_EDGE_INSET = 0.3;
+const HOLD_POSITION_TOLERANCE = 0.12;
+const PLATFORM_TRACKING_MARGIN = 0.15;
+const PLAYER_VELOCITY_WINDOW_SECONDS = 0.06;
+// Release movement this long before a predicted touchdown that is already
+// inside the footprint by this margin.
+const LANDING_QUIET_SECONDS = 0.16;
+const LANDING_QUIET_MARGIN = 0.06;
 
 const sourceName = process.env.SAVED_BOUNCE_ROUTE_SOURCE ?? "openrouter";
 const sourceContracts = {
@@ -79,7 +103,7 @@ const output = resolve(
 const appSourceCommit = process.env.ORBSIE_APP_SOURCE_COMMIT?.trim() || null;
 const desktopViewport = { width: 1440, height: 1000 };
 const platformIds = source.platformIds;
-const assetManifestPath = "assets/catalog/manifest.json";
+const worldCatalogPath = "assets/catalog/used-assets.json";
 const sha256 = (value) => createHash("sha256").update(value).digest("hex");
 const rootHead = execFileSync("git", ["rev-parse", "HEAD"], {
   encoding: "utf8",
@@ -98,10 +122,31 @@ const runtimeBytes = files["runtime.js"];
 const runtimeCssBytes = files["runtime.css"];
 const indexBytes = files["index.html"];
 assert(projectBytes && runtimeBytes && runtimeCssBytes && indexBytes);
+// Optional: replay the pinned saved world with another player build, such as
+// SAVED_BOUNCE_ROUTE_RUNTIME_DIR=public/player after scripts/build-player.mjs.
+// The saved project, page and models stay byte-for-byte; only the runtime
+// files are replaced, under the names an export gives them.
+const EXPORTED_RUNTIME_FILES = {
+  "runtime.js": "runtime.js",
+  "runtime.css": "runtime.css",
+  "generated-geometry-worker.js": "generated-geometry-worker.js",
+  "asset-geometry-worker.js": "asset-standalone-worker.js",
+};
+const runtimeDir = process.env.SAVED_BOUNCE_ROUTE_RUNTIME_DIR?.trim() || null;
+const runtimeOverrides = {};
+if (runtimeDir)
+  for (const [exported, built] of Object.entries(EXPORTED_RUNTIME_FILES))
+    runtimeOverrides[exported] = new Uint8Array(
+      await readFile(join(resolve(runtimeDir), built)),
+    );
+const servedFiles = { ...files, ...runtimeOverrides };
 const project = JSON.parse(strFromU8(projectBytes));
-const catalogManifest = JSON.parse(
-  (await readFile(resolve(assetManifestPath))).toString("utf8"),
-);
+// The standalone player installs the world's own catalog data
+// (src/player/main.tsx installWorldPlaybackAssets), so contact heights come
+// from the saved bounds, which can differ from today's repository manifest.
+const worldCatalogBytes = files[worldCatalogPath];
+assert(worldCatalogBytes, `Saved world is missing ${worldCatalogPath}.`);
+const catalogManifest = JSON.parse(strFromU8(worldCatalogBytes));
 const catalogAssets = new Map(
   catalogManifest.assets.map((asset) => [asset.id, asset]),
 );
@@ -123,6 +168,17 @@ const platforms = platformIds.map((id) => {
   assert(catalogAssets.has(entity.geometry.assetId));
   return entity;
 });
+// Saved looping two-point paths, used to predict where a platform will be.
+const loopPaths = new Map();
+for (const rule of project.game?.rules ?? [])
+  for (const action of rule.actions ?? [])
+    if (
+      action.type === "move_path" &&
+      action.loop === true &&
+      action.points?.length === 2 &&
+      platformIds.includes(action.entityId)
+    )
+      loopPaths.set(action.entityId, { points: action.points });
 for (const id of platformIds) {
   const pathRules = project.game.rules.filter((rule) =>
     rule.actions?.some(
@@ -372,6 +428,150 @@ function makeTelemetryInitScript() {
         inputEvents: [...inputEvents],
       };
     };
+
+    // A bounce touches its platform for exactly one gameplay step, so the
+    // route reads every rendered frame from a bounded ring instead of
+    // polling. Each record is captured by one requestAnimationFrame callback.
+    const meshBounds = (geometry) => {
+      if (!geometry.boundingBox) geometry.computeBoundingBox?.();
+      const box = geometry.boundingBox;
+      return box &&
+        [
+          box.min.x,
+          box.min.y,
+          box.min.z,
+          box.max.x,
+          box.max.y,
+          box.max.z,
+        ].every(Number.isFinite)
+        ? {
+            min: [box.min.x, box.min.y, box.min.z],
+            max: [box.max.x, box.max.y, box.max.z],
+          }
+        : null;
+    };
+    window.__orbStartFrameTelemetry = (mapping, capacity = 4096) => {
+      const ids = Object.entries(mapping ?? {});
+      if (
+        ids.length === 0 ||
+        new Set(ids.map(([, uuid]) => uuid)).size !== ids.length
+      )
+        throw new Error("Frame telemetry needs distinct mapped platforms.");
+      let playerMesh;
+      const platformMeshes = new Map();
+      const wanted = new Set(ids.map(([, uuid]) => uuid));
+      for (const scene of observed)
+        scene.traverse((object) => {
+          if (object.geometry?.type === "CapsuleGeometry") playerMesh = object;
+          if (
+            object.isMesh &&
+            object.parent &&
+            wanted.has(object.parent.uuid) &&
+            !platformMeshes.has(object.parent.uuid) &&
+            object.geometry &&
+            meshBounds(object.geometry)
+          )
+            platformMeshes.set(object.parent.uuid, object);
+        });
+      if (!playerMesh?.parent || !meshBounds(playerMesh.geometry))
+        throw new Error("Frame telemetry could not bind the player.");
+      for (const [id, uuid] of ids)
+        if (!platformMeshes.has(uuid))
+          throw new Error(`Frame telemetry could not bind ${id}.`);
+      const playerParent = playerMesh.parent;
+      const platformRefs = ids.map(([id, uuid]) => {
+        const mesh = platformMeshes.get(uuid);
+        return { id, mesh, parent: mesh.parent };
+      });
+      const ring = new Array(capacity);
+      let ringStart = 0;
+      let ringCount = 0;
+      let nextFrameId = 0;
+      let lastDrainedFrameId = -1;
+      let issue = null;
+      let running = true;
+      const attached = (object, parent) => {
+        if (object.parent !== parent) return false;
+        let root = object;
+        while (root.parent) root = root.parent;
+        return Boolean(root.isScene && observed.includes(root));
+      };
+      const tick = (frameTimestampMs) => {
+        if (!running) return;
+        if (!attached(playerMesh, playerParent)) {
+          issue = "player-detached";
+          running = false;
+          return;
+        }
+        const local = meshBounds(playerMesh.geometry);
+        const world = worldBounds(playerParent.matrixWorld.elements, local);
+        const runtime = worldBounds(playerParent.matrix.elements, local);
+        const platformSamples = {};
+        for (const { id, mesh, parent } of platformRefs) {
+          if (!attached(mesh, parent)) {
+            issue = `${id}-detached`;
+            running = false;
+            return;
+          }
+          const bounds = worldBounds(
+            parent.matrixWorld.elements,
+            meshBounds(mesh.geometry),
+          );
+          platformSamples[id] = {
+            runtimeMatrix: Array.from(parent.matrix.elements),
+            worldMatrix: Array.from(parent.matrixWorld.elements),
+            center: center(bounds),
+            size: bounds.max.map((value, axis) => value - bounds.min[axis]),
+            bounds,
+            top: bounds.max[1],
+          };
+        }
+        const record = {
+          frameId: nextFrameId++,
+          frameTimestampMs,
+          atPerformanceMs: performance.now(),
+          player: {
+            visible: Boolean(playerParent.visible && playerMesh.visible),
+            center: center(world),
+            bounds: world,
+            runtimeCenter: center(runtime),
+            runtimeBounds: runtime,
+          },
+          platforms: platformSamples,
+        };
+        if (ringCount < capacity) {
+          ring[(ringStart + ringCount) % capacity] = record;
+          ringCount++;
+        } else {
+          ring[ringStart] = record;
+          ringStart = (ringStart + 1) % capacity;
+        }
+        requestAnimationFrame(tick);
+      };
+      window.__orbDrainFrameTelemetry = () => {
+        const samples = [];
+        let droppedSinceLastDrain = 0;
+        if (ringCount > 0) {
+          droppedSinceLastDrain = Math.max(
+            0,
+            ring[ringStart].frameId - (lastDrainedFrameId + 1),
+          );
+          for (let index = 0; index < ringCount; index++) {
+            const record = ring[(ringStart + index) % capacity];
+            if (record.frameId > lastDrainedFrameId) samples.push(record);
+          }
+          if (samples.length) lastDrainedFrameId = samples.at(-1).frameId;
+        }
+        return {
+          samples,
+          droppedSinceLastDrain,
+          issue,
+          drainedAtPerformanceMs: performance.now(),
+        };
+      };
+      requestAnimationFrame(tick);
+      return { capacity, platformIds: ids.map(([id]) => id) };
+    };
   };
 }
 
@@ -414,56 +614,6 @@ function chooseMapping(telemetry) {
     remaining.delete(ranked[0].candidate.uuid);
   }
   return mapping;
-}
-
-function platformView(telemetry, uuid) {
-  const group = telemetry.groups.find((candidate) => candidate.uuid === uuid);
-  if (!group) return null;
-  const bounds = group.worldBounds;
-  return {
-    uuid,
-    runtimeMatrix: group.runtimeMatrix,
-    worldMatrix: group.worldMatrix,
-    bounds,
-    center: bounds.min.map((value, axis) => (value + bounds.max[axis]) / 2),
-    size: dimensions(bounds),
-    top: bounds.max[1],
-  };
-}
-
-function compactTelemetry(telemetry, mapping) {
-  return {
-    atPerformanceMs: telemetry.atPerformanceMs,
-    player: telemetry.player
-      ? {
-          visible: telemetry.player.visible,
-          center: telemetry.player.center,
-          bounds: telemetry.player.bounds,
-          runtimeCenter: telemetry.player.runtimeCenter,
-          runtimeBounds: telemetry.player.runtimeBounds,
-        }
-      : null,
-    platforms: Object.fromEntries(
-      platforms.map((entity) => {
-        const view = platformView(telemetry, mapping[entity.id]);
-        return [
-          entity.id,
-          view
-            ? {
-                runtimeMatrix: view.runtimeMatrix,
-                worldMatrix: view.worldMatrix,
-                center: view.center,
-                size: view.size,
-                bounds: view.bounds,
-                top: view.top,
-              }
-            : null,
-        ];
-      }),
-    ),
-    keyEvents: telemetry.keyEvents ?? [],
-    inputEvents: telemetry.inputEvents ?? [],
-  };
 }
 
 const choices = [
@@ -515,6 +665,16 @@ const report = {
     projectId: project.id,
     projectRevision: project.revision,
     title: project.title,
+  },
+  runtime: {
+    source: runtimeDir ? "override" : "saved",
+    directory: runtimeDir ? resolve(runtimeDir) : null,
+    files: Object.fromEntries(
+      Object.keys(EXPORTED_RUNTIME_FILES).map((name) => [
+        name,
+        servedFiles[name] ? sha256(servedFiles[name]) : null,
+      ]),
+    ),
   },
   contract: {
     ...contract,
@@ -573,7 +733,7 @@ const standaloneServer = createServer((request, response) => {
     response.writeHead(400).end();
     return;
   }
-  const bytes = files[pathname];
+  const bytes = servedFiles[pathname];
   report.serverRequests.push({ method: request.method, pathname });
   if (!bytes) {
     response.writeHead(404).end();
@@ -640,14 +800,35 @@ try {
     const match = body.match(/Score:\s*(\d+)/);
     return match ? Number(match[1]) : null;
   };
+  let lastDrainAt = null;
+  // Every rendered frame since the previous drain, oldest first.
+  const sampleFrames = async (phase) => {
+    const drain = await page.evaluate(() => window.__orbDrainFrameTelemetry());
+    if (drain.issue) throw Error(`Frame telemetry stopped: ${drain.issue}.`);
+    if (drain.droppedSinceLastDrain > 0)
+      throw Error(
+        `Frame telemetry overflowed by ${drain.droppedSinceLastDrain} frames.`,
+      );
+    const currentScore = await score();
+    const frames = drain.samples.map((frame) => ({
+      ...frame,
+      phase,
+      score: currentScore,
+    }));
+    report.frameTelemetry.drains += 1;
+    report.frameTelemetry.frames += frames.length;
+    lastDrainAt = drain.drainedAtPerformanceMs;
+    allSamples.push(...frames);
+    return frames;
+  };
+  // The latest rendered frame, waiting for one when none is new.
   const sample = async (phase) => {
-    const raw = await read();
-    assert(raw, "Rendered telemetry is unavailable.");
-    const compact = compactTelemetry(raw, mapping);
-    compact.phase = phase;
-    compact.score = await score();
-    allSamples.push(compact);
-    return compact;
+    for (let attempt = 0; attempt < 30; attempt++) {
+      const frames = await sampleFrames(phase);
+      if (frames.length) return frames.at(-1);
+      await page.evaluate(() => new Promise(requestAnimationFrame));
+    }
+    throw Error(`${phase}: no new rendered frame.`);
   };
   await expect
     .poll(
@@ -661,6 +842,16 @@ try {
     .toBe(3);
   report.checks.telemetryReady = true;
   report.mapping = mapping;
+  report.frameTelemetry = {
+    method:
+      "one record per requestAnimationFrame callback, drained in order from a bounded ring; an overflow or a detached object fails the run",
+    ...(await page.evaluate(
+      (mapped) => window.__orbStartFrameTelemetry(mapped),
+      mapping,
+    )),
+    drains: 0,
+    frames: 0,
+  };
   await page.mouse.click(1100, 850);
 
   const setKeys = async (keys, phase) => {
@@ -790,34 +981,156 @@ try {
       startAt: stage.startAt,
     });
   };
-  const steerToPlatform = async (current, entity, phase) => {
+  // Mean rendered platform velocity over the last ~0.2 s, or null when the
+  // window is too short or contains a looping path's jump back to its start.
+  const platformVelocity = (id) => {
+    const latest = allSamples.at(-1);
+    const end = latest?.platforms?.[id]?.center;
+    if (!end) return null;
+    for (let index = allSamples.length - 2; index >= 0; index--) {
+      const earlier = allSamples[index];
+      const seconds = (latest.atPerformanceMs - earlier.atPerformanceMs) / 1000;
+      if (seconds < 0.2) continue;
+      const start = earlier.platforms?.[id]?.center;
+      if (!start) return null;
+      const velocity = end.map(
+        (value, axis) => (value - start[axis]) / seconds,
+      );
+      return Math.hypot(velocity[0], velocity[2]) <= HANDOFF_MAX_PLATFORM_SPEED
+        ? velocity
+        : null;
+    }
+    return null;
+  };
+  // The player's vertical velocity at the latest frame, assuming gravity.
+  const playerVerticalVelocity = () => {
+    const latest = allSamples.at(-1);
+    const latestY = runtimePlayerCenter(latest)?.[1];
+    for (let index = allSamples.length - 2; index >= 0; index--) {
+      const earlier = allSamples[index];
+      const seconds = (latest.atPerformanceMs - earlier.atPerformanceMs) / 1000;
+      if (seconds < PLAYER_VELOCITY_WINDOW_SECONDS) continue;
+      const earlierY = runtimePlayerCenter(earlier)?.[1];
+      if (!Number.isFinite(earlierY) || !Number.isFinite(latestY)) return null;
+      return (latestY - earlierY) / seconds - (GRAVITY * seconds) / 2;
+    }
+    return null;
+  };
+  // A saved looping two-point path in rendered-center coordinates.
+  const renderedLoopPath = (sample, id) => {
+    const path = loopPaths.get(id);
+    const platform = sample?.platforms?.[id];
+    if (!path || !platform?.center || platform.runtimeMatrix?.length !== 16)
+      return null;
+    const offset = platform.center.map(
+      (value, axis) => value - platform.runtimeMatrix[12 + axis],
+    );
+    return {
+      start: path.points[0].map((value, axis) => value + offset[axis]),
+      end: path.points[1].map((value, axis) => value + offset[axis]),
+    };
+  };
+  const loopModes = new Map();
+  const loopMode = (id) => {
+    if (loopModes.has(id)) return loopModes.get(id);
+    const fractions = [];
+    for (const sample of allSamples) {
+      const path = renderedLoopPath(sample, id);
+      if (!path) continue;
+      const axis = path.end.map((value, index) => value - path.start[index]);
+      const lengthSquared = axis.reduce((sum, value) => sum + value * value, 0);
+      fractions.push(
+        axis.reduce(
+          (sum, value, index) =>
+            sum +
+            value * (sample.platforms[id].center[index] - path.start[index]),
+          0,
+        ) / lengthSquared,
+      );
+    }
+    const mode = observedLoopMode(fractions);
+    if (mode) loopModes.set(id, mode);
+    return mode;
+  };
+  // Where a moving platform's rendered center will be `seconds` from now.
+  const predictPlatformCenter = (sample, id, seconds) => {
+    const center = sample?.platforms?.[id]?.center;
+    if (!center) return null;
+    const velocity = platformVelocity(id);
+    if (!velocity || !(seconds > 0)) return [...center];
+    const path = renderedLoopPath(sample, id);
+    return path
+      ? predictTwoPointLoopCenter({
+          ...path,
+          center,
+          velocity,
+          mode: loopMode(id),
+          seconds,
+        })
+      : center.map((value, axis) => value + velocity[axis] * seconds);
+  };
+
+  // Steer onto where `entity` will be when the player next falls through its
+  // top. With `toward`, stand near the edge that faces that point instead of
+  // only staying inside the footprint. Movement keys are released just before
+  // touchdown: the runtime adds a cosmetic walking bob (up to 0.045 m) to the
+  // rendered avatar while a movement key is held, which would hide the exact
+  // contact height on the contact frame.
+  const steerOnto = async (current, entity, phase, toward = null) => {
     const player = runtimePlayerCenter(current);
-    if (!player) return;
-    const platform = current.platforms[entity.id];
-    const source = sourcePlatformContact(
+    const now = sourcePlatformContact(
       entity,
-      platform,
+      current.platforms[entity.id],
       catalogAssets.get(entity.geometry.assetId),
-      player,
     );
     if (
-      !source ||
-      !Number.isFinite(source.halfX) ||
-      !Number.isFinite(source.halfZ)
+      !player ||
+      !now ||
+      ![now.halfX, now.halfZ, now.contactY].every(Number.isFinite)
     ) {
       await setKeys([], `${phase}-source-contact-unavailable`);
       return;
     }
-    const halfX = source.halfX;
-    const halfZ = source.halfZ;
-    const target = source.center;
-    const needsSteering = platformFootprintSteeringNeeded({
-      playerCenter: player,
-      target,
-      halfX,
-      halfZ,
-      margin: PLATFORM_INTERCEPT_MARGIN,
-    });
+    const landingIn = secondsUntilDescendingTo(
+      player[1],
+      playerVerticalVelocity(),
+      now.contactY,
+    );
+    const center =
+      predictPlatformCenter(
+        current,
+        entity.id,
+        (landingIn ?? 0) + HANDOFF_INPUT_LATENCY_SECONDS,
+      ) ?? now.center;
+    if (
+      landingIn !== null &&
+      landingIn < LANDING_QUIET_SECONDS &&
+      Math.abs(player[0] - center[0]) <= now.halfX - LANDING_QUIET_MARGIN &&
+      Math.abs(player[2] - center[2]) <= now.halfZ - LANDING_QUIET_MARGIN
+    ) {
+      await setKeys([], `${phase}-quiet-landing`);
+      return;
+    }
+    let target = center;
+    let needsSteering;
+    if (toward) {
+      const edge = (axis, half) => {
+        const limit = Math.max(0, half - HOLD_EDGE_INSET);
+        const offset = toward[axis] - center[axis];
+        return center[axis] + Math.max(-limit, Math.min(limit, offset));
+      };
+      target = [edge(0, now.halfX), center[1], edge(2, now.halfZ)];
+      needsSteering =
+        Math.hypot(target[0] - player[0], target[2] - player[2]) >
+        HOLD_POSITION_TOLERANCE;
+    } else
+      needsSteering = platformFootprintSteeringNeeded({
+        playerCenter: player,
+        target,
+        halfX: now.halfX,
+        halfZ: now.halfZ,
+        margin: PLATFORM_TRACKING_MARGIN,
+      });
     await setKeys(
       needsSteering
         ? movementKeys(target[0] - player[0], target[2] - player[2])
@@ -863,14 +1176,11 @@ try {
   const runFirstStage = async () => {
     for (let index = 0; index < 80; index++) {
       await page.waitForTimeout(38);
-      const current = await sample(`jump-to-${firstPlatform.id}`);
-      recordStage(platform1Stage, current);
+      for (const frame of await sampleFrames(`jump-to-${firstPlatform.id}`))
+        recordStage(platform1Stage, frame);
+      const current = platform1Stage.samples.at(-1);
       const transition = stageContact(platform1Stage, firstPlatform);
-      await steerToPlatform(
-        current,
-        firstPlatform,
-        `steer-${firstPlatform.id}`,
-      );
+      await steerOnto(current, firstPlatform, `steer-${firstPlatform.id}`);
       if (transition) {
         platform1Stage.transition = transition;
         platform1Stage.contactSample =
@@ -888,7 +1198,10 @@ try {
   };
   await runFirstStage();
 
-  const runAutoStage = async (entity, previousStage) => {
+  // Keep bouncing on the previous platform until a launch from it can reach
+  // the moving target, then steer to the target. Leaving greedily from any
+  // bounce sends the player toward a platform that is out of reach.
+  const runAutoStage = async (entity, previousStage, previousEntity) => {
     const stage = {
       id: entity.id,
       label: entity.label,
@@ -896,13 +1209,37 @@ try {
       startAt: previousStage.samples.at(-1).atPerformanceMs,
       transition: null,
       jumpInputReleasedAt: firstTakeoffAt,
+      holdPlatformId: previousEntity.id,
+      launchesFromHoldPlatform: 0,
+      handoff: null,
     };
     routeRun.stages.push(stage);
-    for (let index = 0; index < 90; index++) {
+    const asset = catalogAssets.get(entity.geometry.assetId);
+    const previousAsset = catalogAssets.get(previousEntity.geometry.assetId);
+    // The previous stage ended on a bounce from the hold platform.
+    let launch = previousStage.contactSample
+      ? {
+          frame: previousStage.contactSample,
+          contactY: previousStage.transition.contact.source.contactY,
+        }
+      : null;
+    for (let index = 0; index < HANDOFF_WAIT_SAMPLES; index++) {
       await page.waitForTimeout(38);
-      const current = await sample(`bounce-to-${entity.id}`);
-      recordStage(stage, current);
-      await steerToPlatform(current, entity, `steer-${entity.id}`);
+      for (const frame of await sampleFrames(`bounce-to-${entity.id}`)) {
+        const before = stage.samples.at(-1);
+        recordStage(stage, frame);
+        const evidence = sourceLandingEvidence(
+          before,
+          frame,
+          previousEntity,
+          previousAsset,
+        );
+        if (evidence.accepted) {
+          launch = { frame, contactY: evidence.source.contactY };
+          stage.launchesFromHoldPlatform += 1;
+        }
+      }
+      const current = stage.samples.at(-1);
       const transition = stageContact(stage, entity);
       if (transition) {
         stage.transition = transition;
@@ -913,13 +1250,66 @@ try {
         );
         return stage;
       }
+      if (!stage.handoff && launch) {
+        const player = runtimePlayerCenter(current);
+        const target = sourcePlatformContact(
+          entity,
+          current.platforms[entity.id],
+          asset,
+        );
+        const decision = bounceHandoffReady({
+          playerCenter: player,
+          launchContactY: launch.contactY,
+          targetContactY: target?.contactY,
+          secondsSinceLaunch:
+            (lastDrainAt - launch.frame.atPerformanceMs) / 1000 +
+            HANDOFF_INPUT_LATENCY_SECONDS,
+          predictTargetCenter: (seconds) =>
+            predictPlatformCenter(current, entity.id, seconds),
+          halfX: target?.halfX,
+          halfZ: target?.halfZ,
+        });
+        if (decision.ready)
+          stage.handoff = {
+            ...decision,
+            launchFrameId: launch.frame.frameId,
+            decidedAtFrameId: current.frameId,
+            decidedAtPerformanceMs: current.atPerformanceMs,
+            launchesFromHoldPlatform: stage.launchesFromHoldPlatform,
+          };
+      }
+      if (stage.handoff) {
+        await steerOnto(current, entity, `steer-${entity.id}`);
+        if (
+          current.atPerformanceMs - stage.handoff.decidedAtPerformanceMs >
+          HANDOFF_FLIGHT_LIMIT_MS
+        )
+          break;
+      } else
+        await steerOnto(
+          current,
+          previousEntity,
+          `hold-${previousEntity.id}`,
+          current.platforms[entity.id]?.center ?? null,
+        );
     }
     throw Error(
-      `${entity.id}: no descending contact followed by bounce ascent.`,
+      `${entity.id}: no descending contact followed by bounce ascent` +
+        (stage.handoff
+          ? ` after leaving ${previousEntity.id}.`
+          : `; no reachable handoff from ${previousEntity.id}.`),
     );
   };
-  const platform2Stage = await runAutoStage(platforms[1], platform1Stage);
-  const platform3Stage = await runAutoStage(platforms[2], platform2Stage);
+  const platform2Stage = await runAutoStage(
+    platforms[1],
+    platform1Stage,
+    platforms[0],
+  );
+  const platform3Stage = await runAutoStage(
+    platforms[2],
+    platform2Stage,
+    platforms[1],
+  );
 
   const postBounceCollectible = crystals.find(
     (entity) => entity.id === source.postBounceCollectibleId,

@@ -1,9 +1,13 @@
 import { describe, expect, it } from "vitest";
 import {
+  bounceHandoffReady,
   bounceStageTransition,
   groundSamplesAfter,
   jumpDownEventsAfter,
+  observedLoopMode,
   platformFootprintSteeringNeeded,
+  predictTwoPointLoopCenter,
+  secondsUntilDescendingTo,
   sequentialRouteAnalysis,
 } from "../scripts/lib/saved-bounce-route.mjs";
 
@@ -54,6 +58,39 @@ describe("saved moving-bounce route evidence", () => {
     expect(transition?.velocityDirectionReversal).toBe(true);
     expect(transition?.contactIndex).toBe(1);
     expect(transition?.ascentIndex).toBe(4);
+  });
+
+  it("accepts a rendered contact that rounds just above the computed height", () => {
+    // Saved platform2 frames from the pinned OpenRouter world: the runtime
+    // clamps the player to 1.65 + 0.0824999958 + 0.42 = 2.1524999958, while
+    // the matrix contact computes 2.1524999957999995, 4e-16 lower.
+    const platform2 = { ...entity, id: "platform2", position: [2, 1.65, -1.5] };
+    const at = (index: number, y: number) => ({
+      atPerformanceMs: index * 30,
+      player: {
+        center: [1.3833, y, -0.2099],
+        runtimeCenter: [1.3833, y, -0.2099],
+      },
+      platforms: {
+        platform2: {
+          center: [2.0016, 1.69125, -0.037],
+          runtimeMatrix: [
+            1.5, 0, 0, 0, 0, 1, 0, 0, 0, 0, 1, 0, 2, 1.65, -0.037, 1,
+          ],
+        },
+      },
+    });
+    const samples = [
+      at(0, 2.2432),
+      at(1, 2.1524999958),
+      at(2, 2.329),
+      at(3, 2.3757),
+      at(4, 2.5651),
+    ];
+    const transition = bounceStageTransition(samples, platform2, asset);
+    expect(transition?.contact.crossedContactHeight).toBe(true);
+    expect(transition?.contactIndex).toBe(1);
+    expect(transition?.velocityDirectionReversal).toBe(true);
   });
 
   it("rejects a continued fall and a flat surface hold", () => {
@@ -238,4 +275,87 @@ describe("saved moving-bounce route evidence", () => {
       ).toBe(false);
     },
   );
+
+  it("times a fall back through a platform top", () => {
+    // Launch from a 2.1525 contact at the bounce speed: back down after
+    // 2 * 7.08 / 15 s, and through a top one metre higher after 0.771 s.
+    expect(secondsUntilDescendingTo(2.1525, 7.08, 2.1525)).toBeCloseTo(
+      0.944,
+      3,
+    );
+    expect(secondsUntilDescendingTo(2.1525, 7.08, 3.1525)).toBeCloseTo(
+      0.771,
+      3,
+    );
+    // Standing on the ground never reaches a platform above it.
+    expect(secondsUntilDescendingTo(0.42, 0, 1.1525)).toBeNull();
+    expect(secondsUntilDescendingTo(1.5, -4, 1.1525)).toBeCloseTo(0.08, 2);
+  });
+
+  it("recognizes how a looping path returns to its start", () => {
+    expect(observedLoopMode([0.2, 0.4, 0.4, 0.9, 0.05, 0.2])).toBe("wrap");
+    expect(observedLoopMode([0.7, 0.9, 0.98, 0.98, 0.9, 0.7])).toBe("pingpong");
+    expect(observedLoopMode([0.1, 0.2, 0.2, 0.3])).toBeNull();
+  });
+
+  it("predicts a two-point loop through its end in either runtime", () => {
+    const path = { start: [2, 1.7, -1.5], end: [2, 1.7, 0.5] };
+    // 2 m in 4.5 s, 0.2 m before the end, 0.9 s ahead: 0.2 m past the end.
+    const moving = {
+      ...path,
+      center: [2, 1.7, 0.3],
+      velocity: [0, 0, 2 / 4.5],
+    };
+    const wrap = predictTwoPointLoopCenter({
+      ...moving,
+      mode: "wrap",
+      seconds: 0.9,
+    });
+    const pingpong = predictTwoPointLoopCenter({
+      ...moving,
+      mode: "pingpong",
+      seconds: 0.9,
+    });
+    const unknown = predictTwoPointLoopCenter({
+      ...moving,
+      mode: null,
+      seconds: 0.9,
+    });
+    expect(wrap[2]).toBeCloseTo(-1.3, 6);
+    expect(pingpong[2]).toBeCloseTo(0.3, 6);
+    expect(unknown[2]).toBeCloseTo(0.5, 6);
+    expect(wrap[0]).toBe(2);
+  });
+
+  it("hands off only when the moving target is within air reach", () => {
+    const common = {
+      launchContactY: 2.1525,
+      targetContactY: 3.1525,
+      secondsSinceLaunch: 0.05,
+      halfX: 0.67,
+      halfZ: 0.36,
+    };
+    const near = bounceHandoffReady({
+      ...common,
+      playerCenter: [2.37, 2.3, -1.2],
+      predictTargetCenter: () => [4.1, 2.7, -3],
+    });
+    expect(near.ready).toBe(true);
+    expect(near.remaining).toBeCloseTo(0.721, 3);
+    const far = bounceHandoffReady({
+      ...common,
+      playerCenter: [2, 2.3, 0.3],
+      predictTargetCenter: () => [5.4, 2.7, -3],
+    });
+    expect(far.ready).toBe(false);
+    expect(far.reason).toBe("out-of-reach");
+    expect(
+      bounceHandoffReady({
+        ...common,
+        secondsSinceLaunch: 0.7,
+        playerCenter: [2.37, 2.3, -1.2],
+        predictTargetCenter: () => [4.1, 2.7, -3],
+      }).reason,
+    ).toBe("late");
+  });
 });

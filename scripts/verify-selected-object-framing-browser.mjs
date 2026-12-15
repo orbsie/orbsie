@@ -112,10 +112,9 @@ const { outputFiles } = await build({
             )))
           ));
           const xs = corners.map(([x]) => x);
-          // Canvas2D uses the authored [0, .65, 0] pick anchor. The
-          // toolbox's Y scale is .4, and its parent leaves Y unchanged.
+          // Both renderers pick at the visible mesh center (Canvas2D since
+          // "Center Canvas2D object picking on the visible mesh").
           const pick = new Vector3(...center);
-          if (id === "neighbor" && source.renderer === "software") pick.y += .26;
           const [x, y] = projectPoint(pick);
           return {
             renderer: source.renderer, position: view.position, forward: view.forward,

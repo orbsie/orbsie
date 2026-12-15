@@ -3,13 +3,13 @@
  * Local browser fixture for the fresh-world gameplay driver.
  *
  * This uses the real Orbsie editor, renderer components, physics loop, input
- * handlers, and observation bridge. Only the generation transport is a local
- * deterministic NDJSON fixture; no provider, model, credential, or external
- * network request is used. The report is intentionally separate from provider
- * E2E.
+ * handlers, and observation bridge. Only the generation transport is the
+ * shared deterministic fixture (scripts/fixture-generation.mjs, streaming this
+ * script's course and its two scripted edits); no provider, model,
+ * credential, or external network request is used. The report is
+ * intentionally separate from provider E2E.
  */
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
@@ -22,6 +22,8 @@ import {
   enterFreshGameplayLayoutMode,
   waitForFreshGameplayObservation,
 } from "./lib/fresh-flagship-gameplay.mjs";
+import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
+import { installFixtureGeneration } from "./fixture-generation.mjs";
 
 const appUrl = process.env.TEST_URL ?? "http://localhost:3040";
 const appOrigin = new URL(appUrl).origin;
@@ -56,6 +58,12 @@ assert(
   "Layout-only and focus-only fixture modes cannot be combined.",
 );
 
+// The course this verifier plays: three moving platforms (the last one a
+// bounce pad riding a looping path), five crystals, a portal win rule and a
+// "Friendly mushroom" tree. The shared fixture transport
+// (scripts/fixture-generation.mjs) streams it object by object like a real
+// build, then streams the two scripted edits: the selected tree becomes a
+// pink mushroom, and two more crystals raise the goal to seven.
 const entities = [
   {
     id: "fixture-platform-a",
@@ -240,17 +248,78 @@ const goal7Commands = [
     message: "Fixture seven-crystal revision committed.",
   },
 ];
-const fixtureProject = {
-  version: 1,
-  title: "Local fresh gameplay fixture",
-  seed: 42,
-  entities,
-  environment: { sky: "#dceee9", ground: "#91b977", water: "#59bdbb" },
-  game,
-  messages: [],
-  revision: fixtureCommands.length,
-};
-const story = { platforms, collectibles, portal };
+
+const CREATE_PROMPT = "Create the local fresh gameplay fixture.";
+const CREATED_MESSAGE = fixtureCommands.at(-1).message;
+const MUSHROOM_PROMPT = "Make this a giant pink mushroom.";
+const MUSHROOM_MESSAGE = mushroomEditCommands.at(-1).message;
+const GOAL7_PROMPT =
+  "Make the middle platform slower and add two more crystals.";
+const GOAL7_MESSAGE = goal7Commands.at(-1).message;
+const MUSHROOM_TARGET = { id: "fixture-mushroom", label: "Friendly mushroom" };
+const PLATFORM_IDS = platforms.map((platform) => platform.id);
+const SAVED_PROJECT_TIMEOUT_MS = 60000;
+const SAVED_PROJECT_STABLE_READS = 4;
+
+const readyCollectibles = (project) =>
+  project.entities.filter(
+    (entity) => entity.stage === "ready" && entity.behavior?.type === "collect",
+  );
+function freshStory(project) {
+  return {
+    platforms: PLATFORM_IDS.map((id) =>
+      project.entities.find((entity) => entity.id === id),
+    ),
+    collectibles: readyCollectibles(project),
+    portal: project.entities.find(
+      (entity) => entity.behavior?.type === "portal",
+    ),
+  };
+}
+// The reply to the latest prompt. A build whose commit carries a
+// verification suite gets a second assistant message once it is verified.
+function answeredPrompt(project, prompt, reply) {
+  const messages = project.messages ?? [];
+  const promptIndex = messages.findLastIndex(
+    (message) => message.role === "user",
+  );
+  return (
+    promptIndex >= 0 &&
+    messages[promptIndex].text === prompt &&
+    messages
+      .slice(promptIndex + 1)
+      .some(
+        (message) =>
+          message.role === "assistant" && message.text.includes(reply),
+      )
+  );
+}
+// The committed project the editor saved, read from its local draft once it
+// has stopped changing: a verified build saves again after its reply.
+async function savedProject(page, predicate, label) {
+  const deadline = Date.now() + SAVED_PROJECT_TIMEOUT_MS;
+  let stableReads = 0;
+  let previous = null;
+  while (Date.now() < deadline) {
+    const current = (await storageSnapshot(page, "__no-provider-key__"))
+      .project;
+    const matches = Boolean(current && predicate(current));
+    stableReads =
+      matches &&
+      previous &&
+      previous.id === current.id &&
+      previous.revision === current.revision &&
+      previous.messages?.length === current.messages?.length
+        ? stableReads + 1
+        : matches
+          ? 1
+          : 0;
+    if (stableReads >= SAVED_PROJECT_STABLE_READS) return current;
+    previous = current;
+    await page.waitForTimeout(500);
+  }
+  throw new Error(`Timed out waiting for the saved ${label}.`);
+}
 
 function installSoftwareFallback(context) {
   return context.addInitScript(() => {
@@ -1350,121 +1419,8 @@ async function verifyGameplayKeyboardFocus(page, project) {
   }
 }
 
-function deferred() {
-  let resolvePromise;
-  const promise = new Promise((resolveValue) => {
-    resolvePromise = resolveValue;
-  });
-  return { promise, resolve: resolvePromise };
-}
-
-async function startGenerationStream() {
-  const started = deferred();
-  const release = deferred();
-  const finished = deferred();
-  const requestBodies = [];
-  let requests = 0;
-  let responseFinished = false;
-  const server = createServer(async (request, response) => {
-    if (request.method === "OPTIONS") {
-      response.writeHead(204, {
-        "Access-Control-Allow-Origin": appOrigin,
-        "Access-Control-Allow-Headers": "content-type",
-        "Access-Control-Allow-Methods": "POST, OPTIONS",
-      });
-      response.end();
-      return;
-    }
-    if (request.url !== "/api/generate-stream" || request.method !== "POST") {
-      response.writeHead(404);
-      response.end();
-      return;
-    }
-    const body = [];
-    for await (const chunk of request) body.push(chunk);
-    const requestBody = JSON.parse(Buffer.concat(body).toString("utf8"));
-    requestBodies.push(requestBody);
-    const requestIndex = requests;
-    requests += 1;
-    const commands =
-      requestIndex === 0
-        ? fixtureCommands
-        : requestIndex === 1
-          ? mushroomEditCommands
-          : requestIndex === 2
-            ? goal7Commands
-            : null;
-    if (!commands) {
-      response.writeHead(409, {
-        "Access-Control-Allow-Origin": appOrigin,
-        "Content-Type": "application/json",
-      });
-      response.end(
-        JSON.stringify({ error: "Unexpected fixture generation request." }),
-      );
-      return;
-    }
-    response.writeHead(200, {
-      "Access-Control-Allow-Origin": appOrigin,
-      "Content-Type": "application/x-ndjson",
-      "Cache-Control": "no-store",
-    });
-    const encode = (items) =>
-      items.map((command) => JSON.stringify(command)).join("\n") + "\n";
-    if (requestIndex === 0) {
-      response.write(encode(commands.slice(0, 2)));
-      started.resolve();
-      const markFinished = () => {
-        responseFinished = true;
-        finished.resolve();
-      };
-      response.once("finish", markFinished);
-      response.once("close", markFinished);
-      await release.promise;
-      response.end(encode(commands.slice(2)));
-      markFinished();
-      return;
-    }
-    response.end(encode(commands));
-  });
-  await new Promise((resolveServer) =>
-    server.listen(0, "127.0.0.1", resolveServer),
-  );
-  const address = server.address();
-  assert(
-    address && typeof address === "object",
-    "Fixture stream did not bind.",
-  );
-  return {
-    origin: `http://127.0.0.1:${address.port}`,
-    started: started.promise,
-    release: () => release.resolve(),
-    finished: finished.promise,
-    get requestProject() {
-      return requestBodies[0]?.project;
-    },
-    get requestBodies() {
-      return requestBodies;
-    },
-    get requests() {
-      return requests;
-    },
-    close: async () => {
-      release.resolve();
-      if (requests > 0 && !responseFinished) {
-        await Promise.race([
-          finished.promise,
-          new Promise((resolveFinished) => setTimeout(resolveFinished, 1000)),
-        ]);
-      }
-      server.closeAllConnections();
-      await new Promise((resolveServer) => server.close(resolveServer));
-    },
-  };
-}
-
 async function runRenderer(browser, renderer) {
-  const stream = await startGenerationStream();
+  const generation = { requests: 0, bodies: [], firstRequestAtMs: null };
   const context = await browser.newContext({
     viewport: { width: 1280, height: 900 },
     reducedMotion: "no-preference",
@@ -1492,39 +1448,16 @@ async function runRenderer(browser, renderer) {
       }
     }
   }, renderer);
-  await context.addInitScript(
-    ({ streamUrl }) => {
-      const originalFetch = window.fetch.bind(window);
-      window.fetch = (input, init) => {
-        const requestUrl = new URL(
-          typeof input === "string" ? input : input.url,
-          window.location.href,
-        );
-        if (requestUrl.pathname !== "/api/generate")
-          return originalFetch(input, init);
-        return originalFetch(streamUrl, { ...init, credentials: "omit" });
-      };
-    },
-    { streamUrl: `${stream.origin}/api/generate-stream` },
-  );
   if (renderer === "software") await installSoftwareFallback(context);
   const blockedExternalRequests = [];
   await context.route("**/*", async (route) => {
     const url = new URL(route.request().url());
-    if (
-      url.origin !== appOrigin &&
-      url.origin !== stream.origin &&
-      url.protocol !== "data:"
-    ) {
+    if (url.origin !== appOrigin && url.protocol !== "data:") {
       blockedExternalRequests.push(url.href);
       await route.abort();
       return;
     }
     if (!url.pathname.startsWith("/api/")) {
-      await route.continue();
-      return;
-    }
-    if (url.origin === stream.origin) {
       await route.continue();
       return;
     }
@@ -1540,6 +1473,23 @@ async function runRenderer(browser, renderer) {
     }
     await route.fulfill({ json: {} });
   });
+  // The first build stays open before its commit until the movement check
+  // has run, so play during generation is measured deterministically.
+  let releaseBuild;
+  const buildHeld = new Promise((resolveBuild) => {
+    releaseBuild = resolveBuild;
+  });
+  // Registered last, so its /api/generate and /api/trial handlers win. The
+  // page sends its real POST /api/generate request; the browser context
+  // continues it to the local fixture server, so the app's Next route
+  // handler never runs and no model is reachable.
+  await installFixtureGeneration(context, {
+    stream: {
+      create: fixtureCommands,
+      edits: [mushroomEditCommands, goal7Commands],
+      hold: buildHeld,
+    },
+  });
   const page = await context.newPage();
   const pageErrors = [];
   const consoleErrors = [];
@@ -1554,6 +1504,15 @@ async function runRenderer(browser, renderer) {
     const url = new URL(request.url());
     if (url.pathname.startsWith("/api/") || url.origin !== appOrigin)
       requestsSeen.push(`${request.method()} ${request.url()}`);
+    if (
+      url.origin === appOrigin &&
+      url.pathname === "/api/generate" &&
+      request.method() === "POST"
+    ) {
+      generation.requests += 1;
+      generation.firstRequestAtMs ??= Date.now();
+      generation.bodies.push(request.postDataJSON());
+    }
   });
   page.on("requestfailed", (request) =>
     requestFailures.push(
@@ -1576,68 +1535,56 @@ async function runRenderer(browser, renderer) {
       { timeout: 30000 },
     );
     const prompt = page.locator("#prompt");
-    await prompt.fill("Create the local fresh gameplay fixture.");
-    await expect(prompt).toHaveValue(
-      "Create the local fresh gameplay fixture.",
-    );
+    await prompt.fill(CREATE_PROMPT);
+    await expect(prompt).toHaveValue(CREATE_PROMPT);
     const create = page.getByRole("button", { name: "Create", exact: true });
     await expect(create).toBeEnabled({ timeout: 30000 });
     await create.click();
-    await Promise.race([
-      stream.started,
-      page.waitForTimeout(30000).then(async () => {
-        const mainState = await page
-          .locator("main")
-          .getAttribute("data-renderer-availability")
-          .catch(() => null);
-        throw new Error(
-          `Fixture generation stream did not start (renderer=${mainState}, requests=${JSON.stringify(requestsSeen)}, failures=${JSON.stringify(requestFailures)}, pageErrors=${JSON.stringify(pageErrors)}, console=${JSON.stringify(consoleErrors.slice(-8))}).`,
-        );
-      }),
-    ]);
+    await expect
+      .poll(() => generation.requests, {
+        timeout: 30000,
+        message: `Fixture generation did not start (requests=${JSON.stringify(requestsSeen)}, failures=${JSON.stringify(requestFailures)}, pageErrors=${JSON.stringify(pageErrors)}).`,
+      })
+      .toBe(1);
+    const sourceProjectId = generation.bodies[0]?.project?.id;
+    assert(
+      typeof sourceProjectId === "string" && sourceProjectId,
+      "The fixture generation request carried no source project ID.",
+    );
+    // The fixture streams the island object by object for several seconds,
+    // so play and movement are checked while generation is still running.
     await expect(
       page.getByRole("button", { name: "Play", exact: true }),
     ).toBeVisible({ timeout: 30000 });
     await expect(
       page.getByRole("button", { name: "Stop", exact: true }),
     ).toBeVisible({ timeout: 30000 });
-    assert(
-      stream.requestProject?.id,
-      "The fixture stream did not receive the source project ID.",
-    );
     generationMovement = await observeFlagshipMovementDuringGeneration(
       page,
       {
-        generationBodies: [{ projectId: stream.requestProject.id }],
-        generationRequests: stream.requests,
+        generationBodies: [{ projectId: sourceProjectId }],
+        generationRequests: generation.requests,
         generationStatuses: [],
-        generationRequestTimes: [{ atMs: Date.now() }],
+        generationRequestTimes: [{ atMs: generation.firstRequestAtMs }],
       },
-      { projectId: stream.requestProject.id, inputMode: "keyboard" },
+      { projectId: sourceProjectId, inputMode: "keyboard" },
     );
-    stream.release();
-    await stream.finished;
-    await expect(
-      page.getByText(fixtureCommands.at(-1).message, { exact: true }),
-    ).toBeVisible({ timeout: 30000 });
-    assert(
-      stream.requestProject?.id,
-      "The fixture did not receive the source project ID.",
+    releaseBuild();
+    await expect(page.getByText(CREATED_MESSAGE, { exact: false })).toBeVisible(
+      { timeout: SAVED_PROJECT_TIMEOUT_MS },
     );
-    const project = {
-      ...fixtureProject,
-      id: stream.requestProject.id,
-      messages: [
-        {
-          role: "user",
-          text: "Create the local fresh gameplay fixture.",
-        },
-        { role: "assistant", text: fixtureCommands.at(-1).message },
-      ],
-    };
+    const project = await savedProject(
+      page,
+      (candidate) =>
+        candidate.id === sourceProjectId &&
+        candidate.revision > 0 &&
+        answeredPrompt(candidate, CREATE_PROMPT, CREATED_MESSAGE),
+      "created island",
+    );
+    const story = freshStory(project);
     if (focusOnly) {
       focusEvidence = await verifyGameplayKeyboardFocus(page, project);
-      assert.equal(stream.requests, 1);
+      assert.equal(generation.requests, 1);
       assert.deepEqual(blockedExternalRequests, []);
       const expectedPageErrors =
         renderer === "software"
@@ -1655,7 +1602,7 @@ async function runRenderer(browser, renderer) {
         status: "passed",
         renderer,
         focusOnly: true,
-        generationRequests: stream.requests,
+        generationRequests: generation.requests,
         projectId: project.id,
         revision: project.revision,
         generationMovement,
@@ -1672,7 +1619,7 @@ async function runRenderer(browser, renderer) {
       );
       await expect(page.locator(".game-hud")).toBeVisible({ timeout: 30000 });
       layout = await verifySoftwareWorkspaceLayout(page, evidenceDir);
-      assert.equal(stream.requests, 1);
+      assert.equal(generation.requests, 1);
       assert.deepEqual(blockedExternalRequests, []);
       const expectedPageErrors = pageErrors.filter(
         (message) =>
@@ -1686,7 +1633,7 @@ async function runRenderer(browser, renderer) {
         status: "passed",
         renderer,
         layoutOnly: true,
-        generationRequests: stream.requests,
+        generationRequests: generation.requests,
         projectId: project.id,
         revision: project.revision,
         layout,
@@ -1718,24 +1665,6 @@ async function runRenderer(browser, renderer) {
     assert.equal(result.reset.projectId, project.id);
     stage = "mushroom-edit";
 
-    const mushroomRevision = {
-      ...project,
-      revision: project.revision + mushroomEditCommands.length,
-      entities: project.entities.map((entity) =>
-        entity.id === "fixture-mushroom"
-          ? {
-              ...entity,
-              geometry: { kind: "mushroom", detail: "refined" },
-              color: "#ff44aa",
-            }
-          : entity,
-      ),
-      messages: [
-        ...project.messages,
-        { role: "user", text: "Make this a giant pink mushroom." },
-        { role: "assistant", text: mushroomEditCommands.at(-1).message },
-      ],
-    };
     await page.getByRole("button", { name: "Edit", exact: true }).click();
     if (!(await page.locator(".object-list").isVisible()))
       await page
@@ -1743,70 +1672,56 @@ async function runRenderer(browser, renderer) {
         .click();
     const mushroomRow = page
       .locator(".object-list button")
-      .filter({ hasText: "Friendly mushroom" })
+      .filter({ hasText: MUSHROOM_TARGET.label })
       .first();
     await expect(mushroomRow).toHaveCount(1);
     await mushroomRow.click();
     await expect(page.locator(".selection-chip")).toContainText(
-      "Friendly mushroom",
+      MUSHROOM_TARGET.label,
     );
-    await page.locator("#prompt").fill("Make this a giant pink mushroom.");
+    await page.locator("#prompt").fill(MUSHROOM_PROMPT);
     await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
-    await expect(
-      page.getByText("Fixture mushroom revision committed.", { exact: true }),
-    ).toBeVisible({ timeout: 30000 });
-    assert.equal(stream.requests, 2);
-    assert.equal(stream.requestBodies[1]?.selected, "fixture-mushroom");
+    const mushroomRevision = await savedProject(
+      page,
+      (candidate) =>
+        candidate.id === project.id &&
+        candidate.revision > project.revision &&
+        answeredPrompt(candidate, MUSHROOM_PROMPT, MUSHROOM_MESSAGE) &&
+        candidate.entities.find((entity) => entity.id === MUSHROOM_TARGET.id)
+          ?.geometry?.kind === "mushroom",
+      "mushroom revision",
+    );
+    assert.equal(generation.requests, 2);
+    assert.equal(generation.bodies[1]?.selected, MUSHROOM_TARGET.id);
+    assert.equal(readyCollectibles(mushroomRevision).length, 5);
 
-    const goal7Project = {
-      ...mushroomRevision,
-      revision: mushroomRevision.revision + goal7Commands.length,
-      entities: [...mushroomRevision.entities, ...addedCollectibles],
-      game: goal7Game,
-      messages: [
-        ...mushroomRevision.messages,
-        {
-          role: "user",
-          text: "Make the middle platform slower and add two more crystals.",
-        },
-        { role: "assistant", text: goal7Commands.at(-1).message },
-      ],
-    };
     await expect(
       page.getByRole("button", { name: "Clear selected object", exact: true }),
     ).toBeVisible();
     await page
       .getByRole("button", { name: "Clear selected object", exact: true })
       .click();
-    await page
-      .locator("#prompt")
-      .fill("Make the middle platform slower and add two more crystals.");
+    await page.locator("#prompt").fill(GOAL7_PROMPT);
     await page.getByRole("button", { name: /^(?:Change this|Send)$/ }).click();
-    await expect(
-      page.getByText("Fixture seven-crystal revision committed.", {
-        exact: true,
-      }),
-    ).toBeVisible({ timeout: 30000 });
-    assert.equal(stream.requests, 3);
+    const goal7Project = await savedProject(
+      page,
+      (candidate) =>
+        candidate.id === project.id &&
+        candidate.revision > mushroomRevision.revision &&
+        answeredPrompt(candidate, GOAL7_PROMPT, GOAL7_MESSAGE) &&
+        readyCollectibles(candidate).length === 7,
+      "seven-crystal revision",
+    );
+    assert.equal(generation.requests, 3);
     assert.equal(
-      stream.requestBodies[2]?.project?.entities?.find(
-        (entity) => entity.id === "fixture-mushroom",
+      generation.bodies[2]?.project?.entities?.find(
+        (entity) => entity.id === MUSHROOM_TARGET.id,
       )?.geometry?.kind,
       "mushroom",
       "The seven-crystal edit did not begin from the selected mushroom revision.",
     );
-    assert.equal(stream.requestBodies[2]?.selected ?? null, null);
-    const goal7Story = {
-      platforms: goal7Project.entities.filter((entity) =>
-        entity.id.startsWith("fixture-platform-"),
-      ),
-      collectibles: goal7Project.entities.filter(
-        (entity) => entity.behavior?.type === "collect",
-      ),
-      portal: goal7Project.entities.find(
-        (entity) => entity.behavior?.type === "portal",
-      ),
-    };
+    assert.equal(generation.bodies[2]?.selected ?? null, null);
+    const goal7Story = freshStory(goal7Project);
     stage = "goal-seven";
     goal7Gameplay = await runFreshFlagshipGameplay(
       page,
@@ -1828,24 +1743,18 @@ async function runRenderer(browser, renderer) {
     await expect(
       page.getByText("Previous change restored.", { exact: true }),
     ).toBeVisible({ timeout: 10000 });
-    const undoneProject = {
-      ...mushroomRevision,
-      revision: goal7Project.revision + 1,
-    };
-    const undoneStory = {
-      platforms: undoneProject.entities.filter((entity) =>
-        entity.id.startsWith("fixture-platform-"),
-      ),
-      collectibles: undoneProject.entities.filter(
-        (entity) => entity.behavior?.type === "collect",
-      ),
-      portal: undoneProject.entities.find(
-        (entity) => entity.behavior?.type === "portal",
-      ),
-    };
+    const undoneProject = await savedProject(
+      page,
+      (candidate) =>
+        candidate.id === project.id &&
+        candidate.revision > goal7Project.revision &&
+        readyCollectibles(candidate).length === 5,
+      "undone revision",
+    );
+    const undoneStory = freshStory(undoneProject);
     assert.equal(undoneStory.collectibles.length, 5);
     assert.equal(
-      undoneProject.entities.find((entity) => entity.id === "fixture-mushroom")
+      undoneProject.entities.find((entity) => entity.id === MUSHROOM_TARGET.id)
         ?.geometry?.kind,
       "mushroom",
     );
@@ -1862,7 +1771,7 @@ async function runRenderer(browser, renderer) {
     assert.equal(undoGameplay.win.status, "won");
     assert.equal(undoGameplay.reset.scoreIds.length, 0);
     await page.getByRole("button", { name: "Edit", exact: true }).click();
-    assert.equal(stream.requests, 3);
+    assert.equal(generation.requests, 3);
     stage = "complete";
     assert.deepEqual(blockedExternalRequests, []);
     if (renderer === "software") {
@@ -1892,7 +1801,7 @@ async function runRenderer(browser, renderer) {
     return {
       status: "passed",
       renderer,
-      generationRequests: stream.requests,
+      generationRequests: generation.requests,
       projectId: project.id,
       revision: project.revision,
       generationMovement,
@@ -1918,8 +1827,8 @@ async function runRenderer(browser, renderer) {
     const partialEvidence = {
       renderer,
       stage,
-      generationRequests: stream.requests,
-      projectId: stream.requestProject?.id ?? null,
+      generationRequests: generation.requests,
+      projectId: generation.bodies[0]?.project?.id ?? null,
       generationMovement:
         generationMovement ??
         (error && typeof error === "object"
@@ -1968,7 +1877,7 @@ async function runRenderer(browser, renderer) {
     wrappedError.fixtureEvidence = partialEvidence;
     throw wrappedError;
   } finally {
-    await stream.close().catch(() => {});
+    releaseBuild();
     await page
       .screenshot({
         path: resolve(evidenceDir, `${renderer}-final.png`),
@@ -1983,6 +1892,7 @@ async function runRenderer(browser, renderer) {
 const report = {
   passed: false,
   fixtureConfiguration: {
+    generation: "scripts/fixture-generation.mjs caller stream (this course)",
     pointerMode: coarsePointerFixture ? "coarse" : "fine",
     layoutOnly,
   },

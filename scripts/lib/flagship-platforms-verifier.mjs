@@ -342,9 +342,11 @@ export function sourceLandingEvidence(
   const currentY = playerCenter[1];
   const previousY = previousPlayerCenter[1];
   const descending = currentY < previousY - 0.005;
+  // The runtime clamps to its own sum of the same terms, which can round a
+  // hair above this matrix-derived height; allow the contact tolerance.
   const crossedContactHeight =
     previousY >= source.contactY - LANDING_CROSSING_TOLERANCE &&
-    currentY <= source.contactY;
+    currentY <= source.contactY + LANDING_CONTACT_HEIGHT_TOLERANCE;
   const atContactHeight =
     Math.abs(currentY - source.contactY) <= LANDING_CONTACT_HEIGHT_TOLERANCE;
   const sourceOverlap =

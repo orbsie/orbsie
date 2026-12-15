@@ -530,6 +530,39 @@ async function touchPoint(page, label, id) {
   return { x: box.x + box.width / 2, y: box.y + box.height / 2, id };
 }
 
+/**
+ * The jump lands about a meter left of the deck's middle sweep position, at
+ * its trailing edge while the deck travels right. Started at an arbitrary
+ * phase it misses the deck about half the time once frame pacing varies.
+ * Start it while the deck returns from its far end: the deck then stays under
+ * the landing point for the rest of the sweep and the turn that follows.
+ */
+async function awaitReturnSweep(read, first, mode) {
+  const [start, end] = evidence.path.points;
+  const middle = (start[0] + end[0]) / 2;
+  const deadline = Date.now() + 4 * evidence.path.duration * 1000 + 10000;
+  let previous = first;
+  for (;;) {
+    const current = await read();
+    const x = current.platform?.center[0];
+    const previousX = previous.platform?.center[0];
+    if (
+      current.player?.visible &&
+      Number.isFinite(x) &&
+      Number.isFinite(previousX) &&
+      x < previousX &&
+      x > middle
+    )
+      return current;
+    previous = current;
+    assert(
+      Date.now() < deadline,
+      `${mode}: the moving platform never began its return sweep.`,
+    );
+    await new Promise((resolveWait) => setTimeout(resolveWait, 20));
+  }
+}
+
 async function runBounce(page, mode, report) {
   const read = async () =>
     compactTelemetry(await page.evaluate(() => window.__orbReadWorld()));
@@ -558,10 +591,18 @@ async function runBounce(page, mode, report) {
     `${mode}: player was not rendered before jump.`,
   );
   assert(beforeJump.platform, `${mode}: moving platform was not rendered.`);
-  const inputStartAt = beforeJump.atPerformanceMs;
-  let releaseAt;
   let cdp;
   let heldTouch = [];
+  if (mode === "touch") {
+    cdp = await touchSession(page);
+    heldTouch = [
+      await touchPoint(page, "Forward", 101),
+      await touchPoint(page, "Jump", 102),
+    ];
+  }
+  beforeJump = await awaitReturnSweep(read, beforeJump, mode);
+  const inputStartAt = beforeJump.atPerformanceMs;
+  let releaseAt;
   const samples = [beforeJump];
   const modeReport = {
     inputStartAt,
@@ -570,11 +611,6 @@ async function runBounce(page, mode, report) {
   };
   report[mode] = modeReport;
   if (mode === "touch") {
-    cdp = await touchSession(page);
-    heldTouch = [
-      await touchPoint(page, "Forward", 101),
-      await touchPoint(page, "Jump", 102),
-    ];
     await cdp.send("Input.dispatchTouchEvent", {
       type: "touchStart",
       touchPoints: heldTouch,
@@ -738,6 +774,7 @@ const report = {
     requestSummaries: [],
   },
   externalRequests: [],
+  abortedApiRequests: [],
   standaloneRequests: [],
   pageErrors: [],
   checks: {},
@@ -782,6 +819,15 @@ try {
     return route.abort();
   };
   await editorContext.route("**/*", (route) => rejectExternal(route));
+  // Model-backed and account routes stay offline; /api/generate is fulfilled
+  // by the fixture below.
+  await editorContext.route(
+    /\/api\/(generate\/review|generate\/campaign|chatgpt\/|publish|provider-session)(\/|\?|$)/,
+    (route) => {
+      report.abortedApiRequests.push(route.request().url());
+      return route.abort();
+    },
+  );
   await editorContext.route("**/api/trial", (route) =>
     route.fulfill({ json: { enabled: true, remaining: 3, limit: 3 } }),
   );
@@ -845,13 +891,17 @@ try {
   await editorPage.screenshot({ path: join(output, "editor-created.png") });
 
   await editorPage.reload();
+  // The workspace reopens the saved world directly on reload; the landing's
+  // "Continue your saved world" prompt is no longer part of this flow.
+  await expect(
+    editorPage.getByText("A moving bounce platform is ready.", {
+      exact: false,
+    }),
+  ).toBeVisible({ timeout: 15000 });
   await expect(
     editorPage.getByRole("button", { name: "Continue your saved world" }),
-  ).toBeVisible({ timeout: 15000 });
-  report.checks.reloadPrompt = true;
-  await editorPage
-    .getByRole("button", { name: "Continue your saved world" })
-    .click();
+  ).toHaveCount(0);
+  report.checks.reloadResume = "direct";
   await expect(
     editorPage.getByText("A moving bounce platform is ready.", {
       exact: false,
@@ -941,6 +991,19 @@ try {
   report.checks.standaloneReady = true;
   await runBounce(standalonePage, "touch", report);
   report.checks.touchBounce = true;
+  // The aborts keep the run offline; a flow that reaches for review, publish
+  // or any non-loopback host still fails rather than passing quietly.
+  assert.deepEqual(
+    report.abortedApiRequests,
+    [],
+    "The flow requested model-backed or account routes",
+  );
+  assert.deepEqual(
+    report.externalRequests,
+    [],
+    "The flow requested a non-loopback host",
+  );
+  report.checks.offline = true;
   report.status = "passed";
 } catch (error) {
   failure = error;
