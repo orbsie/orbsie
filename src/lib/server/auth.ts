@@ -1,5 +1,6 @@
 import { betterAuth, type BetterAuthOptions } from "better-auth";
 import { anonymous } from "better-auth/plugins";
+import { randomUUID } from "node:crypto";
 import { Pool } from "pg";
 import { ORBSIE_ACCOUNT_HEADER } from "../account-request";
 let pool: Pool | undefined;
@@ -19,6 +20,8 @@ export function getAuth() {
     secret: process.env.BETTER_AUTH_SECRET,
     baseURL: process.env.BETTER_AUTH_URL,
     emailAndPassword: { enabled: true, minPasswordLength: 8 },
+    // Kept so existing guest rows and sessions still resolve (ChatGPT logout
+    // and cancel revoke them); requireUser refuses them for cloud features.
     plugins: [
       anonymous({
         disableDeleteAnonymousUser: true,
@@ -76,6 +79,13 @@ export async function requireUser(request: Request) {
       401,
       "Sign in to publish or save to your cloud library.",
     );
+  // Guest sessions cannot own cloud saves, generated models, generation runs
+  // or published worlds: anyone could mint unlimited guests.
+  if ((session.user as { isAnonymous?: unknown }).isAnonymous === true)
+    throw new HttpError(
+      403,
+      "Create an account to save or publish worlds. Your local world is safe.",
+    );
   const expectedAccountId = request.headers.get(ORBSIE_ACCOUNT_HEADER);
   if (expectedAccountId !== null && expectedAccountId !== session.user.id)
     throw new HttpError(
@@ -107,15 +117,61 @@ export class HttpError extends Error {
     super(message);
   }
 }
-export function apiError(error: unknown) {
+function causeNames(error: unknown) {
+  const names: string[] = [];
+  let cause = error instanceof Error ? error.cause : undefined;
+  while (cause !== undefined && names.length < 3) {
+    names.push(cause instanceof Error ? cause.name : typeof cause);
+    cause = cause instanceof Error ? cause.cause : undefined;
+  }
+  return names;
+}
+function errorField(error: unknown, field: "code" | "constraint") {
+  if (!error || typeof error !== "object" || !(field in error))
+    return undefined;
+  const value = (error as Record<typeof field, unknown>)[field];
+  return typeof value === "string" ? value.slice(0, 120) : undefined;
+}
+/**
+ * Maps an error to its JSON response. Unexpected errors (anything that is not
+ * an HttpError) are logged as one structured line with a short request id that
+ * the response also returns, so a user report can be matched to the log.
+ * Deliberate 5xx HttpErrors (upstream Vercel or storage failures) are logged
+ * too, with their cause chain. Only identifiers are logged: never messages,
+ * pg detail, request bodies or tokens.
+ */
+export function apiError(error: unknown, route?: string) {
+  if (error instanceof HttpError) {
+    if (error.status >= 500)
+      console.error(
+        JSON.stringify({
+          event: "api-error",
+          route: route ?? null,
+          status: error.status,
+          causes: causeNames(error),
+        }),
+      );
+    return Response.json({ error: error.message }, { status: error.status });
+  }
+  const requestId = randomUUID().replaceAll("-", "").slice(0, 16);
+  console.error(
+    JSON.stringify({
+      event: "api-error",
+      route: route ?? null,
+      status: 500,
+      name: error instanceof Error ? error.name : typeof error,
+      code: errorField(error, "code") ?? null,
+      constraint: errorField(error, "constraint") ?? null,
+      causes: causeNames(error),
+      requestId,
+    }),
+  );
   return Response.json(
     {
-      error:
-        error instanceof HttpError
-          ? error.message
-          : "The request could not be completed. Your saved world is safe.",
+      error: "The request could not be completed. Your saved world is safe.",
+      requestId,
     },
-    { status: error instanceof HttpError ? error.status : 500 },
+    { status: 500 },
   );
 }
 export async function boundedJSON(request: Request, max = 500000) {
