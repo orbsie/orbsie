@@ -2734,6 +2734,20 @@ export function shouldHandleWorldKeyDown(
   return !buttonActivation;
 }
 
+/**
+ * Scene-review captures wait for an eased camera move to arrive, as in the
+ * WebGL renderer, so a review never sees a pose in flight. Play follows the
+ * avatar instead of the eased pose, and a renderer without motion draws the
+ * committed pose.
+ */
+export function softwareSceneReviewSettled(
+  workspaceSettled: boolean,
+  playing: boolean,
+  motion: Pick<WorldNavigationMotion, "settled"> | undefined,
+): boolean {
+  return workspaceSettled && (playing || !motion || motion.settled);
+}
+
 export default function SoftwareWorld({
   countdownHud,
   onGameFeedback,
@@ -3045,6 +3059,7 @@ export default function SoftwareWorld({
   const reviewProjectRef = useRef(project);
   const reviewPhaseRef = useRef(phase);
   const navigationReadyNotified = useRef(false);
+  // workspaceSettled also waits for an eased camera move to arrive.
   const drawnRevisionRef = useRef<
     | { projectId: string; revision: number; workspaceSettled: boolean }
     | undefined
@@ -3862,15 +3877,20 @@ export default function SoftwareWorld({
           setResidencyVisibleIds(drawResult.visibleEntityIds);
         }
         const drawnProject = drawnRevisionRef.current;
+        const reviewSettled = softwareSceneReviewSettled(
+          workspaceSettled,
+          current.playing,
+          motion,
+        );
         if (
           drawnProject?.projectId !== projectNow.id ||
           drawnProject.revision !== projectNow.revision ||
-          drawnProject.workspaceSettled !== workspaceSettled
+          drawnProject.workspaceSettled !== reviewSettled
         ) {
           drawnRevisionRef.current = {
             projectId: projectNow.id,
             revision: projectNow.revision,
-            workspaceSettled,
+            workspaceSettled: reviewSettled,
           };
           notifySceneReviewCaptureChanged();
         }
