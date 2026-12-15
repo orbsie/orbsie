@@ -306,6 +306,46 @@ it("leaves a spent free allowance to the connection dialog", async () => {
   expect(failed.generationRecovery?.prompt).toBe("Make a sunny island");
 });
 
+it.each([
+  [
+    "FREE_LIMIT_REACHED",
+    "No free prompts are available right now, so this prompt didn’t start.",
+  ],
+  [
+    "FREE_POOL_AT_CAPACITY",
+    "Free building is at capacity today, so this prompt didn’t start.",
+  ],
+])(
+  "says in the chat that a spent allowance (%s) stopped the prompt",
+  async (code, line) => {
+    const project = island();
+    await orb.getState().load(project);
+    await orb.getState().save();
+    vi.stubGlobal(
+      "fetch",
+      vi.fn(async () =>
+        Response.json(
+          { error: "No allowance remains", code, remaining: 0 },
+          { status: 429 },
+        ),
+      ),
+    );
+
+    await orb.getState().run("Add a lighthouse");
+
+    // The dialog explains the allowance; the toast stays empty.
+    expect(orb.getState().error).toBe("");
+    await vi.waitFor(() =>
+      expect(orb.getState().authoringActivity.at(-1)).toMatchObject({
+        kind: "failed",
+        message: line,
+      }),
+    );
+    expect(
+      orb.getState().authoringActivity.filter(({ message }) => !message.trim()),
+    ).toEqual([]);
+  },
+);
 
 it("ends a build whose stream goes silent and says so", async () => {
   const project = island();

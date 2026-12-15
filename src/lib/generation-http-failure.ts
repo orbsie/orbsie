@@ -133,6 +133,18 @@ export function generationHttpFailureCopy(
   }`;
 }
 
+/** Codes for a spent free allowance, which the connection dialog explains. */
+export function spentFreeAllowance(code: string | undefined) {
+  return code === "FREE_LIMIT_REACHED" || code === "FREE_POOL_AT_CAPACITY";
+}
+
+/** One short chat line for a spent allowance; the dialog says the rest. */
+export function spentFreeAllowanceActivity(code: string | undefined) {
+  return code === "FREE_POOL_AT_CAPACITY"
+    ? "Free building is at capacity today, so this prompt didn’t start."
+    : "No free prompts are available right now, so this prompt didn’t start.";
+}
+
 /** A refused request, with what the server said about it. */
 export class GenerationHttpError extends Error {
   constructor(readonly failure: GenerationHttpFailure) {

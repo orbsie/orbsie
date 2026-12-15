@@ -180,6 +180,8 @@ import {
   generationHttpFailureCopy,
   generationNetworkFailureCopy,
   parseGenerationHttpFailure,
+  spentFreeAllowance,
+  spentFreeAllowanceActivity,
 } from "./generation-http-failure";
 import {
   appendAuthoringActivity,
@@ -6779,6 +6781,11 @@ export const useOrb = create<State>((setState, getState) => ({
           error instanceof GenerationHttpError
             ? error.failure.retryAfterSeconds
             : undefined;
+        // The connection dialog explains a spent free allowance.
+        const spentAllowance =
+          error instanceof GenerationHttpError &&
+          connection.provider === "free" &&
+          spentFreeAllowance(error.failure.code);
         const recovery =
           pausedAtOutputLimit && savedRecovery
             ? { ...savedRecovery, pausedAtOutputLimit: true as const }
@@ -6821,12 +6828,8 @@ export const useOrb = create<State>((setState, getState) => ({
                           : catalogMissing
                             ? "A catalog model could not be loaded. Your last working scene is safe."
                             : error instanceof GenerationHttpError
-                              ? connection.provider === "free" &&
-                                (error.failure.code === "FREE_LIMIT_REACHED" ||
-                                  error.failure.code ===
-                                    "FREE_POOL_AT_CAPACITY")
-                                ? // The connection dialog explains a spent
-                                  // allowance; a toast would say it twice.
+                              ? spentAllowance
+                                ? // A toast would say it twice.
                                   ""
                                 : generationHttpFailureCopy(error.failure, {
                                     freeAccess: connection.provider === "free",
@@ -6927,8 +6930,11 @@ export const useOrb = create<State>((setState, getState) => ({
         else if (!reviewStarted || heldBuildRecovery)
           publishActivity(
             "failed",
-            getState().error ??
-              generationFailureCopy(failureReason ?? "stream-error"),
+            // Never an empty chat line, even when the dialog explains it.
+            getState().error ||
+              (spentAllowance && error instanceof GenerationHttpError
+                ? spentFreeAllowanceActivity(error.failure.code)
+                : generationFailureCopy(failureReason ?? "stream-error")),
           );
         if (reviewStarted && !heldBuildRecovery)
           publishActivity(
