@@ -1,0 +1,743 @@
+/**
+ * Measures how smoothly the fixture island builds, as streamed records
+ * trickle in or as one buffered burst, and how often the app shell commits
+ * while the finished game plays. Fixture generation only (no model calls).
+ *
+ * Usage:
+ *   TEST_URL=http://127.0.0.1:3741 node scripts/measure-build-smoothness.mjs
+ *
+ * Options (environment):
+ * - BUILD_VIEWPORTS=desktop,mobile   1440x900 and 390x844 (touch, DPR 2).
+ * - BUILD_STREAM=trickle|burst       trickle: the fixture server's paced
+ *                                    stream; burst: the whole stream in one
+ *                                    buffered response, as a resumed or
+ *                                    replayed stream arrives.
+ * - BUILD_FIXTURE=legacy|modern      the first-build fixture stream; modern
+ *                                    adds a game program whose crystals lie on
+ *                                    the held-forward route, so play scores.
+ * - BUILD_THROTTLE=4                 CDP CPU throttling rate after load.
+ * - BUILD_RUNS=6                     fresh pages per viewport.
+ * - BUILD_PLAY_SECONDS=10            play the finished island this long and
+ *                                    count app-shell commits (0 skips it).
+ *                                    Component names need an unmangled build
+ *                                    (`next build --profile --no-mangling`).
+ * - BUILD_MORPH=1                    sample every formation's morph progress
+ *                                    each frame (adds a little frame work).
+ * - BUILD_CPU_PROFILE=path-prefix    save a V8 CPU profile of each build.
+ * - BUILD_RENDERER=gpu|swiftshader   GL backend for headless Chromium.
+ * - BUILD_OUT=path.json              also write the full report there.
+ *
+ * Each build is measured from the Create click until 1.2 s after the
+ * completion message, so formation work and morphs that finish after the
+ * message count too. "After seed" windows start at the first visible seed.
+ * Long tasks come from PerformanceObserver("longtask"); under CPU throttling
+ * their durations are wall time, so they include the throttling factor.
+ * Requests to model, publication, account, cloud-write and non-loopback
+ * endpoints are aborted.
+ */
+import assert from "node:assert/strict";
+import { writeFile } from "node:fs/promises";
+import { build } from "esbuild";
+import { chromium } from "@playwright/test";
+import { installFixtureGeneration } from "./fixture-generation.mjs";
+
+const base = process.env.TEST_URL ?? "http://127.0.0.1:3741";
+const viewports = (process.env.BUILD_VIEWPORTS ?? "desktop,mobile")
+  .split(",")
+  .map((name) => name.trim())
+  .filter(Boolean);
+const stream = process.env.BUILD_STREAM ?? "trickle";
+const fixture = process.env.BUILD_FIXTURE ?? "legacy";
+assert(["legacy", "modern"].includes(fixture), `Unknown fixture ${fixture}`);
+assert(["trickle", "burst"].includes(stream), `Unknown stream ${stream}`);
+const throttle = Number(process.env.BUILD_THROTTLE ?? 4);
+const runs = Number(process.env.BUILD_RUNS ?? 6);
+const playSeconds = Number(process.env.BUILD_PLAY_SECONDS ?? 10);
+const morph = process.env.BUILD_MORPH === "1";
+/** Measurements run until this long after the completion message. */
+const SETTLE_MS = 1200;
+const rendererKind = process.env.BUILD_RENDERER ?? "gpu";
+const FLAGSHIP =
+  "Make a sunny little island game where I collect five glowing crystals, bounce across three moving platforms, and reach a portal. Add friendly trees and a pond.";
+
+const blockedAlways = [
+  /^\/api\/generate\/review/,
+  /^\/api\/generate\/campaign/,
+  /^\/api\/chatgpt\//,
+  /^\/api\/provider-session/,
+  /^\/api\/publish/,
+  /^\/api\/models/,
+  /^\/api\/generation-diagnostics/,
+  /^\/api\/waitlist/,
+  /^\/api\/auth\/sign-/,
+  /^\/api\/trial\/reset-recent/,
+];
+const blockedWrites = [
+  /^\/api\/projects/,
+  /^\/api\/generation-runs/,
+  /^\/api\/generated-models/,
+  /^\/api\/orb-session/,
+];
+const browserArgs =
+  rendererKind === "gpu"
+    ? [
+        "--use-gl=angle",
+        "--use-angle=vulkan",
+        "--enable-features=Vulkan",
+        "--ignore-gpu-blocklist",
+        "--enable-gpu",
+      ]
+    : [
+        "--no-sandbox",
+        "--use-gl=angle",
+        "--use-angle=swiftshader",
+        "--enable-unsafe-swiftshader",
+      ];
+const contexts = {
+  desktop: { viewport: { width: 1440, height: 900 } },
+  mobile: {
+    viewport: { width: 390, height: 844 },
+    deviceScaleFactor: 2,
+    isMobile: true,
+    hasTouch: true,
+    userAgent:
+      "Mozilla/5.0 (Linux; Android 14; Pixel 7a) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36",
+  },
+};
+
+/** The first-build fixture stream as one buffered NDJSON body. */
+async function burstBody() {
+  const bundled = await build({
+    entryPoints: ["src/lib/fixtures.ts"],
+    bundle: true,
+    write: false,
+    platform: "node",
+    format: "esm",
+  });
+  const { fixtureCommands, fixtureVariantCommands } = await import(
+    `data:text/javascript;base64,${Buffer.from(bundled.outputFiles[0].contents).toString("base64")}`
+  );
+  const commands =
+    fixture === "legacy"
+      ? fixtureCommands(false)
+      : fixtureVariantCommands(fixture, false);
+  return [...commands]
+    .map((command) => JSON.stringify(command) + "\n")
+    .join("");
+}
+
+/** Installed before any page script. */
+function probeScript({ morph }) {
+  return `(() => {
+    const PERFORMED_WORK = 1;
+    const COMPONENT_TAGS = new Set([0, 1, 11, 14, 15]);
+    const renderers = new Map();
+    const probe = (window.__buildProbe = {
+      counting: false,
+      commits: [],
+      longTasks: [],
+      animationFrames: [],
+      frames: [],
+      records: [],
+      morph: {},
+      submitAt: null,
+      firstVisibleAt: null,
+      completeAt: null,
+    });
+    window.__orbsieFormationVisibilityProbe = {};
+    ${morph ? "window.__orbsieLookProbe = {};" : ""}
+    const nameOf = (fiber) => {
+      const type = fiber.type;
+      if (!type || typeof type === "string") return null;
+      const name =
+        type.displayName || type.name || type.render?.displayName ||
+        type.render?.name || type.type?.displayName || type.type?.name;
+      return name ? name.replace(/\\d+$/, "") : null;
+    };
+    const isComponent = (fiber) => COMPONENT_TAGS.has(fiber.tag);
+    const tally = (fiber, record) => {
+      if (!isComponent(fiber)) return;
+      const name = nameOf(fiber);
+      if (name) record.rendered[name] = (record.rendered[name] ?? 0) + 1;
+    };
+    const mounted = (fiber, record) => {
+      tally(fiber, record);
+      for (let child = fiber.child; child; child = child.sibling)
+        mounted(child, record);
+    };
+    const updated = (next, previous, record) => {
+      if ((next.flags & PERFORMED_WORK) !== 0) tally(next, record);
+      if (next.child === previous.child) return;
+      for (let child = next.child; child; child = child.sibling)
+        if (child.alternate) updated(child, child.alternate, record);
+        else mounted(child, record);
+    };
+    window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = {
+      renderers,
+      supportsFiber: true,
+      isDisabled: false,
+      inject(internals) {
+        const id = renderers.size + 1;
+        renderers.set(id, internals);
+        return id;
+      },
+      checkDCE() {},
+      onScheduleFiberRoot() {},
+      onCommitFiberUnmount() {},
+      onPostCommitFiberRoot() {},
+      setStrictMode() {},
+      onCommitFiberRoot(id, root) {
+        if (!probe.counting) return;
+        const renderer = renderers.get(id)?.rendererPackageName ?? String(id);
+        const record = { at: performance.now(), renderer, rendered: {} };
+        // Only the DOM tree is walked: the app shell lives there.
+        if (renderer === "react-dom") {
+          const current = root.current;
+          if (current.alternate) updated(current, current.alternate, record);
+          else mounted(current, record);
+        }
+        probe.commits.push(record);
+      },
+    };
+    const observe = (type, options, map) => {
+      try {
+        new PerformanceObserver((list) => {
+          for (const entry of list.getEntries()) map(entry);
+        }).observe({ type, buffered: true, ...options });
+      } catch {}
+    };
+    observe("longtask", {}, (entry) =>
+      probe.longTasks.push({ start: entry.startTime, duration: entry.duration }),
+    );
+    observe("long-animation-frame", {}, (entry) =>
+      probe.animationFrames.push({
+        start: entry.startTime,
+        duration: entry.duration,
+        blocking: entry.blockingDuration,
+        scripts: (entry.scripts ?? [])
+          .filter((script) => script.duration >= 5)
+          .map((script) => ({
+            invoker: script.invoker,
+            source: (script.sourceFunctionName || "") + " " +
+              String(script.sourceURL || "").split("/").pop(),
+            duration: Math.round(script.duration),
+          })),
+      }),
+    );
+    const formations = (scene) => {
+      const found = [];
+      scene.traverse((object) => {
+        const id = object.userData?.orbsieEntityId;
+        if (!id || !object.userData.orbsieNavigationHit) return;
+        const glow = object.children.find(
+          (child) => child.name === "formation-glow",
+        );
+        const points = object.children.find((child) => child.isPoints);
+        const mesh = object.children.find(
+          (child) => child.isMesh && !child.name && child !== glow,
+        );
+        found.push({ id, group: object, glow, points, mesh });
+      });
+      return found;
+    };
+    const sampleMorph = (time) => {
+      const three = window.__orbsieLookProbe?.webgl?.three?.();
+      if (!three?.scene) return;
+      for (const { id, group, glow, points, mesh } of formations(three.scene)) {
+        const track = (probe.morph[id] ??= { samples: [] });
+        const progress = glow?.material?.uniforms?.uFormation?.value;
+        const visible = group.visible && (mesh?.visible || points?.visible);
+        const geometry = mesh?.geometry?.uuid ?? null;
+        const last = track.samples.at(-1);
+        const sample = [
+          Math.round(time),
+          typeof progress === "number" ? Math.round(progress * 1000) / 1000 : null,
+          visible ? 1 : 0,
+          points?.visible ? 1 : 0,
+          geometry,
+        ];
+        // Keep transitions and the frames of a running morph only.
+        if (
+          !last ||
+          last[1] !== sample[1] ||
+          last[2] !== sample[2] ||
+          last[3] !== sample[3] ||
+          last[4] !== sample[4]
+        )
+          track.samples.push(sample);
+      }
+    };
+    const frame = (time) => {
+      probe.frames.push(time);
+      const visible = window.__orbsieFormationVisibilityProbe;
+      if (
+        probe.submitAt !== null &&
+        probe.firstVisibleAt === null &&
+        visible &&
+        Object.values(visible).some(Boolean)
+      )
+        probe.firstVisibleAt = performance.now();
+      ${morph ? `if (probe.submitAt !== null && (probe.completeAt === null || time < probe.completeAt + ${SETTLE_MS})) sampleMorph(time);` : ""}
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+    document.addEventListener(
+      "submit",
+      (event) => {
+        const form = event.target;
+        if (!(form instanceof HTMLFormElement) || !form.matches(".prompt-form"))
+          return;
+        probe.submitAt = performance.now();
+        probe.firstVisibleAt = null;
+        probe.completeAt = null;
+        const visible = window.__orbsieFormationVisibilityProbe;
+        if (visible) for (const key of Object.keys(visible)) delete visible[key];
+      },
+      true,
+    );
+    // Build end: the completion message is shown and the activity pulse gone.
+    const watch = () => {
+      if (probe.submitAt === null || probe.completeAt !== null) return;
+      const pulse = document.querySelector(".authoring-activity-message .pulse-orb");
+      if (!pulse && (document.body?.innerText ?? "").includes("Your island is alive!"))
+        probe.completeAt = performance.now();
+    };
+    const attach = () => {
+      if (!document.documentElement || probe.observer) return;
+      probe.observer = new MutationObserver(watch);
+      probe.observer.observe(document.documentElement, {
+        subtree: true, childList: true, characterData: true, attributes: true,
+      });
+    };
+    attach();
+    document.addEventListener("DOMContentLoaded", attach, { once: true });
+    // Streamed record arrival, from a tee of the generation response.
+    const nativeFetch = window.fetch;
+    window.fetch = async function (input, init) {
+      const response = await nativeFetch.call(this, input, init);
+      try {
+        const url = new URL(
+          typeof input === "string" ? input : input?.url ?? String(input),
+          location.href,
+        );
+        if (url.pathname === "/api/generate" && response.body) {
+          const reader = response.clone().body.getReader();
+          const decoder = new TextDecoder();
+          let pending = "";
+          (async () => {
+            for (;;) {
+              const { value, done } = await reader.read();
+              if (done) break;
+              pending += decoder.decode(value, { stream: true });
+              const lines = pending.split("\\n");
+              pending = lines.pop() ?? "";
+              for (const line of lines)
+                if (line.trim()) {
+                  let type = "unknown";
+                  try {
+                    type = JSON.parse(line).type ?? "unknown";
+                  } catch {}
+                  probe.records.push({ at: performance.now(), type });
+                }
+            }
+          })().catch(() => {});
+        }
+      } catch {}
+      return response;
+    };
+  })();`;
+}
+
+function quantiles(values) {
+  if (!values.length) return null;
+  const sorted = [...values].sort((a, b) => a - b);
+  const pick = (q) =>
+    sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)];
+  const round = (value) => Math.round(value * 10) / 10;
+  return {
+    n: sorted.length,
+    p50: round(pick(0.5)),
+    p95: round(pick(0.95)),
+    p99: round(pick(0.99)),
+    max: round(sorted.at(-1)),
+    over33ms: sorted.filter((value) => value > 33.4).length,
+    over50ms: sorted.filter((value) => value > 50).length,
+  };
+}
+
+function frameStats(frames, from, to) {
+  const inside = frames.filter((time) => time >= from && time <= to);
+  return quantiles(inside.slice(1).map((time, index) => time - inside[index]));
+}
+
+function tasksBetween(tasks, from, to) {
+  return tasks.filter(
+    ({ start, duration }) => start + duration >= from && start <= to,
+  );
+}
+
+/**
+ * One morph per installed shape: the samples from a progress reset (or the
+ * first visible frame) until progress reaches 1. A shape that first shows at
+ * full progress without having morphed counts as a pop-in.
+ */
+function summarizeMorph(track) {
+  const segments = [];
+  let current;
+  let shownBefore = false;
+  for (const [at, progress, visible, particles, geometry] of track.samples) {
+    if (progress === null) continue;
+    const restarted =
+      current && progress < current.lastProgress - 1e-6 && visible;
+    if (restarted) {
+      segments.push(current);
+      current = undefined;
+    }
+    if (!current && visible && progress < 1) {
+      current = {
+        startAt: at,
+        startProgress: progress,
+        lastProgress: progress,
+        endAt: undefined,
+        particleSamples: 0,
+        geometries: new Set([geometry]),
+      };
+    }
+    if (current) {
+      current.lastProgress = progress;
+      if (particles) current.particleSamples += 1;
+      current.geometries.add(geometry);
+      if (progress >= 1 && current.endAt === undefined) current.endAt = at;
+    }
+    if (visible && !shownBefore) {
+      shownBefore = true;
+      if (progress >= 1 && !current)
+        segments.push({ popIn: true, startAt: at });
+    }
+  }
+  if (current) segments.push(current);
+  return segments.map((segment) =>
+    segment.popIn
+      ? segment
+      : {
+          startProgress: segment.startProgress,
+          durationMs:
+            segment.endAt === undefined
+              ? null
+              : Math.round(segment.endAt - segment.startAt),
+          particleSamples: segment.particleSamples,
+        },
+  );
+}
+
+async function openPage(browser, label, body) {
+  const context = await browser.newContext({
+    serviceWorkers: "block",
+    ...contexts[label],
+  });
+  const external = [];
+  await context.route("**/*", async (route) => {
+    const request = route.request();
+    const url = new URL(request.url());
+    if (!["127.0.0.1", "localhost"].includes(url.hostname)) {
+      if (url.protocol === "http:" || url.protocol === "https:") {
+        external.push(`${request.method()} ${url.origin}${url.pathname}`);
+        return route.abort();
+      }
+      return route.fallback();
+    }
+    if (
+      url.pathname.startsWith("/api/") &&
+      (blockedAlways.some((pattern) => pattern.test(url.pathname)) ||
+        (!["GET", "HEAD"].includes(request.method()) &&
+          blockedWrites.some((pattern) => pattern.test(url.pathname))))
+    )
+      return route.abort();
+    return route.fallback();
+  });
+  await installFixtureGeneration(context, { fixture });
+  if (body)
+    // Registered last, so it runs before the fixture's paced transport.
+    await context.route("**/api/generate", (route) => {
+      const project = JSON.parse(route.request().postData() ?? "{}").project;
+      if (project?.entities?.length) return route.fallback();
+      return route.fulfill({
+        status: 200,
+        headers: {
+          "content-type": "application/x-ndjson",
+          "cache-control": "no-store",
+        },
+        body,
+      });
+    });
+  await context.addInitScript({ content: probeScript({ morph }) });
+  const page = await context.newPage();
+  page.setDefaultTimeout(60000);
+  const errors = [];
+  page.on("pageerror", (error) => errors.push(error.message.slice(0, 300)));
+  return { context, page, external, errors };
+}
+
+async function press(locator, touch) {
+  if (touch) await locator.tap();
+  else await locator.click();
+}
+
+async function measureRun(browser, label, run, body) {
+  const touch = label === "mobile";
+  const { context, page, external, errors } = await openPage(
+    browser,
+    label,
+    body,
+  );
+  const cdp = await context.newCDPSession(page);
+  const result = { viewport: contexts[label].viewport, run };
+  try {
+    await page.goto(base, { waitUntil: "domcontentloaded" });
+    await page
+      .locator("main.app[data-renderer-availability=ready]")
+      .waitFor({ timeout: 90000 });
+    await page.waitForTimeout(2500);
+    if (throttle > 1)
+      await cdp.send("Emulation.setCPUThrottlingRate", { rate: throttle });
+    await page.waitForTimeout(1000);
+    await page.locator("#prompt").fill(FLAGSHIP);
+    await page.waitForTimeout(500);
+    const profiling = process.env.BUILD_CPU_PROFILE;
+    if (profiling) {
+      await cdp.send("Profiler.enable");
+      await cdp.send("Profiler.setSamplingInterval", { interval: 200 });
+      await cdp.send("Profiler.start");
+    }
+    await press(
+      page.getByRole("button", { name: "Create", exact: true }),
+      touch,
+    );
+    await page.waitForFunction(
+      () => window.__buildProbe.completeAt !== null,
+      null,
+      {
+        timeout: 180000,
+        polling: 250,
+      },
+    );
+    await page.waitForTimeout(SETTLE_MS + 250);
+    if (profiling) {
+      const { profile } = await cdp.send("Profiler.stop");
+      await writeFile(
+        `${profiling}-${stream}-${label}-${run}.cpuprofile`,
+        JSON.stringify(profile),
+      );
+    }
+    const data = await page.evaluate(() => {
+      const probe = window.__buildProbe;
+      return {
+        submitAt: probe.submitAt,
+        firstVisibleAt: probe.firstVisibleAt,
+        completeAt: probe.completeAt,
+        frames: probe.frames,
+        longTasks: probe.longTasks,
+        animationFrames: probe.animationFrames,
+        records: probe.records,
+        morph: probe.morph,
+        visible: { ...window.__orbsieFormationVisibilityProbe },
+      };
+    });
+    const { submitAt, firstVisibleAt, completeAt } = data;
+    // Formation work queued by the last records drains after the completion
+    // message; the window runs until their morphs have settled.
+    const settledAt = completeAt + SETTLE_MS;
+    assert(submitAt !== null, "The build was not submitted.");
+    const records = data.records.filter(({ at }) => at >= submitAt);
+    const afterSeed = tasksBetween(
+      data.longTasks,
+      firstVisibleAt ?? submitAt,
+      settledAt,
+    );
+    const building = tasksBetween(data.longTasks, submitAt, settledAt);
+    result.build = {
+      streamedRecords: records.length,
+      firstRecordMs: records.length
+        ? Math.round(records[0].at - submitAt)
+        : null,
+      lastRecordMs: records.length
+        ? Math.round(records.at(-1).at - submitAt)
+        : null,
+      submitToFirstVisibleSeedMs: firstVisibleAt
+        ? Math.round(firstVisibleAt - submitAt)
+        : null,
+      submitToCompleteMs: Math.round(completeAt - submitAt),
+      visibleObjects: Object.values(data.visible).filter(Boolean).length,
+      frames: frameStats(data.frames, submitAt, settledAt),
+      framesAfterFirstSeed: firstVisibleAt
+        ? frameStats(data.frames, firstVisibleAt, settledAt)
+        : null,
+      longTasks: {
+        whileBuilding: building.map(({ start, duration }) => ({
+          afterSubmitMs: Math.round(start - submitAt),
+          durationMs: Math.round(duration),
+        })),
+        afterFirstSeedOver50ms: afterSeed.filter(
+          ({ duration }) => duration > 50,
+        ).length,
+        afterFirstSeedMax: afterSeed.length
+          ? Math.round(Math.max(...afterSeed.map(({ duration }) => duration)))
+          : 0,
+        whileBuildingMax: building.length
+          ? Math.round(Math.max(...building.map(({ duration }) => duration)))
+          : 0,
+      },
+      longAnimationFrames: tasksBetween(
+        data.animationFrames,
+        submitAt,
+        settledAt,
+      )
+        .filter(({ duration }) => duration > 50)
+        .map(({ start, duration, blocking, scripts }) => ({
+          afterSubmitMs: Math.round(start - submitAt),
+          durationMs: Math.round(duration),
+          blockingMs: Math.round(blocking),
+          scripts,
+        })),
+    };
+    if (morph)
+      result.build.morph = Object.fromEntries(
+        Object.entries(data.morph).map(([id, track]) => [
+          id,
+          summarizeMorph(track),
+        ]),
+      );
+
+    if (playSeconds > 0) {
+      await page.waitForTimeout(1500);
+      await press(
+        page.locator(".play-toolbar button", { hasText: /^Play/ }),
+        touch,
+      );
+      await page.waitForTimeout(1500);
+      const from = await page.evaluate(() => {
+        const probe = window.__buildProbe;
+        probe.commits = [];
+        probe.counting = true;
+        return performance.now();
+      });
+      // Hold forward so the player moves, collides and scores.
+      await page.keyboard.down("ArrowUp");
+      await page.waitForTimeout(playSeconds * 1000);
+      await page.keyboard.up("ArrowUp");
+      const play = await page.evaluate(() => {
+        const probe = window.__buildProbe;
+        probe.counting = false;
+        return {
+          to: performance.now(),
+          commits: probe.commits,
+          frames: probe.frames,
+          playing: document.querySelector(".play-toolbar")?.textContent ?? "",
+        };
+      });
+      const seconds = (play.to - from) / 1000;
+      const dom = play.commits.filter(
+        ({ renderer }) => renderer === "react-dom",
+      );
+      const shell = dom.filter(({ rendered }) => rendered.Orbsie);
+      const rendered = {};
+      for (const commit of dom)
+        for (const [name, count] of Object.entries(commit.rendered))
+          rendered[name] = (rendered[name] ?? 0) + count;
+      result.play = {
+        seconds: Math.round(seconds * 10) / 10,
+        reactDomCommits: dom.length,
+        sceneCommits: play.commits.length - dom.length,
+        shellCommits: shell.length,
+        shellCommitsPerSecond: Math.round((shell.length / seconds) * 100) / 100,
+        namedComponents: Object.keys(rendered).length > 0,
+        topRendered: Object.fromEntries(
+          Object.entries(rendered)
+            .sort((a, b) => b[1] - a[1])
+            .slice(0, 12),
+        ),
+        frames: frameStats(play.frames, from, play.to),
+      };
+    }
+  } finally {
+    result.external = external;
+    result.pageErrors = errors;
+    await context.close();
+  }
+  return result;
+}
+
+const body = stream === "burst" ? await burstBody() : undefined;
+const browser = await chromium.launch({ headless: true, args: browserArgs });
+const report = {
+  base,
+  stream,
+  fixture,
+  throttle,
+  renderer: rendererKind,
+  measuredAt: new Date().toISOString(),
+  viewports: {},
+};
+try {
+  for (const label of viewports) {
+    assert(contexts[label], `Unknown viewport ${label}`);
+    const results = [];
+    for (let run = 1; run <= runs; run++) {
+      const result = await measureRun(browser, label, run, body);
+      results.push(result);
+      const { build: b } = result;
+      console.error(
+        `${stream} ${label} run ${run}: after-seed tasks >50ms ${b.longTasks.afterFirstSeedOver50ms} (max ${b.longTasks.afterFirstSeedMax} ms), building max task ${b.longTasks.whileBuildingMax} ms, frame max ${b.frames?.max} ms` +
+          (result.play
+            ? `, play shell commits ${result.play.shellCommits} in ${result.play.seconds}s`
+            : ""),
+      );
+    }
+    const builds = results.map(({ build: b }) => b);
+    report.viewports[label] = {
+      summary: {
+        runs: results.length,
+        runsWithAfterSeedTaskOver50ms: builds.filter(
+          (b) => b.longTasks.afterFirstSeedOver50ms > 0,
+        ).length,
+        afterSeedTaskMaxMs: builds.map((b) => b.longTasks.afterFirstSeedMax),
+        buildingTaskMaxMs: builds.map((b) => b.longTasks.whileBuildingMax),
+        runsWithBuildingTaskOver100ms: builds.filter(
+          (b) => b.longTasks.whileBuildingMax > 100,
+        ).length,
+        buildFrameMaxMs: builds.map((b) => b.frames?.max ?? null),
+        buildFrameP99Ms: builds.map((b) => b.frames?.p99 ?? null),
+        submitToCompleteMs: builds.map((b) => b.submitToCompleteMs),
+        visibleObjects: builds.map((b) => b.visibleObjects),
+        playShellCommitsPerSecond: results.map(
+          (result) => result.play?.shellCommitsPerSecond ?? null,
+        ),
+        pageErrors: results.reduce(
+          (total, result) => total + result.pageErrors.length,
+          0,
+        ),
+        external: results.reduce(
+          (total, result) => total + result.external.length,
+          0,
+        ),
+      },
+      runs: results,
+    };
+  }
+} finally {
+  await browser.close();
+}
+if (process.env.BUILD_OUT)
+  await writeFile(process.env.BUILD_OUT, JSON.stringify(report, null, 2));
+console.log(
+  JSON.stringify(
+    Object.fromEntries(
+      Object.entries(report.viewports).map(([label, { summary }]) => [
+        label,
+        summary,
+      ]),
+    ),
+    null,
+    2,
+  ),
+);
