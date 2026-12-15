@@ -240,9 +240,12 @@ describe("following construction", () => {
       ...projection,
       frameViewport: desktopSafe,
     });
+    // The view starts centered behind the chat panel, so it re-centers.
     expect(command?.type).toBe("frame_content");
+    const before = navigation;
     navigation = applyWorldNavigationCommand(navigation, command!);
-    expect(navigation.distance).toBeGreaterThan(24);
+    expect(navigation.distance).toBeGreaterThan(before.distance);
+    expect(navigation.heading).toBe(before.heading);
     for (const box of reserved)
       expect(
         worldNavigationBoundsInsideFrame(
@@ -262,6 +265,73 @@ describe("following construction", () => {
         frameViewport: desktopSafe,
       }),
     ).toBeUndefined();
+  });
+
+  it("zooms out about a centered parcel instead of re-centering on a hidden seed", () => {
+    // Phone: the toolbar above and the open sheet below leave a short band.
+    const phone = {
+      viewportAspect: 390 / 844,
+      verticalFovRadians: projection.verticalFovRadians,
+    };
+    const phoneSafe: WorldNavigationFrameViewport = {
+      left: -1,
+      right: 1,
+      top: 0.57,
+      bottom: -0.12,
+    };
+    const origin: WorldNavigationBounds = { min: [0, 0, 0], max: [0, 0, 0] };
+    let navigation = applyWorldNavigationCommand(createWorldNavigationState(), {
+      type: "frame_content",
+      committedEntityBounds: [origin],
+      ...phone,
+      frameViewport: phoneSafe,
+      minimumDistance: 24,
+    });
+    const centered = (state: typeof navigation) => {
+      const ndc = worldNavigationProjectBounds(
+        state,
+        origin,
+        phone.viewportAspect,
+        phone.verticalFovRadians,
+      )!;
+      return [
+        (ndc.left - (phoneSafe.left + phoneSafe.right) / 2) /
+          (phoneSafe.right - phoneSafe.left),
+        (ndc.top - (phoneSafe.top + phoneSafe.bottom) / 2) /
+          (phoneSafe.top - phoneSafe.bottom),
+      ];
+    };
+    for (const offset of centered(navigation))
+      expect(Math.abs(offset)).toBeLessThan(0.01);
+    const near = seed(0, 8);
+    expect(
+      worldNavigationBoundsInsideFrame(
+        navigation,
+        near,
+        phone.viewportAspect,
+        phone.verticalFovRadians,
+        phoneSafe,
+      ),
+    ).toBe(false);
+    const command = followConstructionCommand({
+      navigation,
+      bounds: [near],
+      ...phone,
+      frameViewport: phoneSafe,
+    });
+    expect(command?.type).toBe("transform_view");
+    navigation = applyWorldNavigationCommand(navigation, command!);
+    expect(
+      worldNavigationBoundsInsideFrame(
+        navigation,
+        near,
+        phone.viewportAspect,
+        phone.verticalFovRadians,
+        phoneSafe,
+      ),
+    ).toBe(true);
+    for (const offset of centered(navigation))
+      expect(Math.abs(offset)).toBeLessThan(0.05);
   });
 
   it("never zooms in, honors an authored minimum, and ignores unframeable content", () => {

@@ -5,6 +5,7 @@ import {
   type WorldNavigationCommand,
   type WorldNavigationFrameViewport,
   type WorldNavigationState,
+  type WorldNavigationVec2,
   type WorldNavigationVec3,
 } from "./world-navigation";
 
@@ -89,13 +90,22 @@ export type FollowConstructionInput = Readonly<{
   minimumDistance?: number;
 }>;
 
+/** Largest zoom-out that following tries before it re-centers instead. */
+const FOLLOW_MAX_ZOOM_OUT = 3;
+const FOLLOW_ZOOM_STEP = 1.1;
+/** Margin (normalized device units) a follow move leaves for the next one. */
+const FOLLOW_FIT_INSET = 0.06;
+
 /**
  * While a world builds, keep its new objects in the unobscured part of the
  * canvas without fighting the view. When every new object already projects
- * inside the safe rectangle nothing happens. Otherwise the returned
- * frame_content re-centers them, and its distance floor is the current
- * distance, so following can only zoom out or re-center, never zoom in. The
- * frame margin leaves room before the next move (hysteresis).
+ * inside the safe rectangle nothing happens. Otherwise following first
+ * zooms out about the middle of the safe rectangle, which keeps what is
+ * centered there in place (such as a new world's parcel), and only when a
+ * modest zoom-out is not enough does a frame_content re-center the new
+ * objects. Either way the distance never shrinks, so following can only zoom
+ * out or re-center, and its margin leaves room before the next move
+ * (hysteresis).
  */
 export function followConstructionCommand(
   input: FollowConstructionInput,
@@ -126,16 +136,52 @@ export function followConstructionCommand(
       )
     )
       return undefined;
+    const minimumDistance = Math.max(
+      input.navigation.distance,
+      input.minimumDistance ?? 0,
+    );
+    const rect = input.frameViewport;
+    const anchor: WorldNavigationVec2 = [
+      (rect.left + rect.right) / 2,
+      (rect.top + rect.bottom) / 2,
+    ];
+    for (
+      let factor = FOLLOW_ZOOM_STEP;
+      factor <= FOLLOW_MAX_ZOOM_OUT;
+      factor *= FOLLOW_ZOOM_STEP
+    ) {
+      const zoom: WorldNavigationCommand = {
+        type: "transform_view",
+        factor,
+        rotation: 0,
+        from: anchor,
+        to: anchor,
+        viewportAspect: input.viewportAspect,
+        verticalFovRadians: input.verticalFovRadians,
+        planeHeight: 0,
+      };
+      const zoomed = applyWorldNavigationCommand(input.navigation, zoom);
+      if (zoomed.distance <= input.navigation.distance) break;
+      if (
+        zoomed.distance >= minimumDistance &&
+        worldNavigationBoundsInsideFrame(
+          zoomed,
+          union,
+          input.viewportAspect,
+          input.verticalFovRadians,
+          rect,
+          FOLLOW_FIT_INSET,
+        )
+      )
+        return zoom;
+    }
     const command: WorldNavigationCommand = {
       type: "frame_content",
       committedEntityBounds: [union],
       viewportAspect: input.viewportAspect,
       verticalFovRadians: input.verticalFovRadians,
       frameViewport: input.frameViewport,
-      minimumDistance: Math.max(
-        input.navigation.distance,
-        input.minimumDistance ?? 0,
-      ),
+      minimumDistance,
     };
     // Content that cannot fit within the zoom limits is left alone rather
     // than reported: following is a courtesy, not a user request.
