@@ -13,12 +13,15 @@ import {
   softwareEntityMatrix,
   softwareGeometryVisibleInFrustum,
   softwarePickCenterIsVisible,
+  softwareSceneReviewSettled,
   terrainChunksForView,
   type TerrainChunkSelectionCache,
   type SoftwareGeometryEntry,
 } from "../src/components/software-world";
 import {
+  applyWorldNavigationCommand,
   createWorldNavigationState,
+  WorldNavigationMotion,
   worldNavigationFollowState,
   type WorldNavigationState,
 } from "../src/lib/world-navigation";
@@ -961,5 +964,57 @@ describe("software visibility and picking", () => {
     );
     expect(result.collected).toContain(collectible.id);
     entry.geometry.dispose();
+  });
+});
+
+describe("software scene-review readiness", () => {
+  const frame = 1 / 60;
+
+  it("waits for an eased zoom to arrive before a review capture", () => {
+    const motion = new WorldNavigationMotion();
+    const start = createWorldNavigationState({ distance: 24 });
+    motion.reset("p", start);
+    expect(softwareSceneReviewSettled(true, false, motion)).toBe(true);
+    const goal = applyWorldNavigationCommand(start, {
+      type: "zoom",
+      factor: 0.8,
+    });
+    motion.retarget("p", goal, "ease");
+    const drawn = motion.update("p", goal, frame, false);
+    expect(drawn.distance).not.toBe(goal.distance);
+    // Mid-ease: the drawn pose is not the committed one.
+    expect(softwareSceneReviewSettled(true, false, motion)).toBe(false);
+    // Play follows the avatar, not the eased pose.
+    expect(softwareSceneReviewSettled(true, true, motion)).toBe(true);
+    for (let elapsed = 0; elapsed < 1 && !motion.settled; elapsed += frame)
+      motion.update("p", goal, frame, false);
+    expect(motion.displayed("p")).toBe(goal);
+    expect(softwareSceneReviewSettled(true, false, motion)).toBe(true);
+  });
+
+  it("waits for a flight back to the content and never settles an unsettled workspace", () => {
+    // Frame content from far away flies (zoom out, across, zoom in).
+    const motion = new WorldNavigationMotion();
+    const far = createWorldNavigationState({ target: [12000, 0, 0] });
+    motion.reset("p", far);
+    const home = createWorldNavigationState({
+      target: [0, 1, 0],
+      distance: 30,
+    });
+    motion.retarget("p", home, "ease");
+    const readiness: boolean[] = [];
+    for (let elapsed = 0; elapsed < 2 && !motion.settled; elapsed += frame) {
+      motion.update("p", home, frame, false);
+      readiness.push(softwareSceneReviewSettled(true, false, motion));
+    }
+    expect(motion.settled).toBe(true);
+    // Every in-flight frame reports not ready; only the arrival is ready.
+    expect(readiness.length).toBeGreaterThan(10);
+    expect(readiness.slice(0, -1).every((ready) => !ready)).toBe(true);
+    expect(readiness.at(-1)).toBe(true);
+    expect(softwareSceneReviewSettled(false, false, motion)).toBe(false);
+    expect(softwareSceneReviewSettled(false, true, motion)).toBe(false);
+    // Without eased motion the drawn pose is the committed pose.
+    expect(softwareSceneReviewSettled(true, false, undefined)).toBe(true);
   });
 });

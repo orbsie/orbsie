@@ -167,7 +167,10 @@ import {
   usesObjectInspection,
   type WorldNavigationState,
 } from "@/lib/world-navigation";
-import type { WorldNavigationCommand } from "@/lib/world-navigation";
+import type {
+  WorldNavigationCommand,
+  WorldNavigationMotion,
+} from "@/lib/world-navigation";
 import { WorldNavigationGestureController } from "@/lib/world-navigation-gestures";
 import {
   selectWorldTerrainChunks,
@@ -238,7 +241,20 @@ type SoftwareWorldProps = {
   getNavigation: () => WorldNavigationState;
   navigationGestureController: WorldNavigationGestureController;
   navigationEnabled: boolean;
-  onNavigationCommand: (command: WorldNavigationCommand) => void;
+  /**
+   * The editor's presented navigation: the goal from getNavigation() eases
+   * into the pose drawn each frame, as in the WebGL renderer. Without it the
+   * committed `navigation` is drawn as is (deterministic fixtures).
+   */
+  navigationMotion?: WorldNavigationMotion;
+  /**
+   * "gesture" input is direct manipulation and shows at once; other input
+   * eases (see the editor's navigation dispatch).
+   */
+  onNavigationCommand: (
+    command: WorldNavigationCommand,
+    options?: { input?: "discrete" | "gesture" | "wheel" },
+  ) => void;
   onNavigationClickSuppression: (pointerId: number) => void;
   clearNavigationGestures: () => void;
   clearNavigationClickFallback: () => void;
@@ -2718,6 +2734,20 @@ export function shouldHandleWorldKeyDown(
   return !buttonActivation;
 }
 
+/**
+ * Scene-review captures wait for an eased camera move to arrive, as in the
+ * WebGL renderer, so a review never sees a pose in flight. Play follows the
+ * avatar instead of the eased pose, and a renderer without motion draws the
+ * committed pose.
+ */
+export function softwareSceneReviewSettled(
+  workspaceSettled: boolean,
+  playing: boolean,
+  motion: Pick<WorldNavigationMotion, "settled"> | undefined,
+): boolean {
+  return workspaceSettled && (playing || !motion || motion.settled);
+}
+
 export default function SoftwareWorld({
   countdownHud,
   onGameFeedback,
@@ -2725,6 +2755,7 @@ export default function SoftwareWorld({
   getNavigation,
   navigationGestureController,
   navigationEnabled,
+  navigationMotion,
   onNavigationCommand,
   onNavigationClickSuppression,
   clearNavigationGestures,
@@ -3016,10 +3047,10 @@ export default function SoftwareWorld({
   navigationEnabledRef.current =
     navigationEnabled && phase === "editing" && !playing;
   const previousViewportMobile = useRef<boolean | undefined>(undefined);
-  const landingPose = useMemo(
-    () => worldNavigationCameraPose(navigation),
-    [navigation],
-  );
+  const navigationMotionRef = useRef(navigationMotion);
+  navigationMotionRef.current = navigationMotion;
+  const getNavigationRef = useRef(getNavigation);
+  getNavigationRef.current = getNavigation;
   const onReadyRef = useRef(onReady);
   const onNavigationReadyRef = useRef(onNavigationReady);
   const onRendererReadyRef = useRef(onRendererReady);
@@ -3028,6 +3059,7 @@ export default function SoftwareWorld({
   const reviewProjectRef = useRef(project);
   const reviewPhaseRef = useRef(phase);
   const navigationReadyNotified = useRef(false);
+  // workspaceSettled also waits for an eased camera move to arrive.
   const drawnRevisionRef = useRef<
     | { projectId: string; revision: number; workspaceSettled: boolean }
     | undefined
@@ -3185,13 +3217,16 @@ export default function SoftwareWorld({
           software?: {
             capture: typeof captureSceneReview;
             read: () => SceneReviewSourceState;
+            camera: typeof source.getCameraView;
           };
         };
       }
     ).__orbsieSceneReviewFixture;
+    // Browser checks also sample the drawn camera pose, frame by frame.
     const fixtureEntry = {
       capture: captureSceneReview,
       read: source.getState,
+      camera: source.getCameraView,
     };
     if (fixtureProbe) fixtureProbe.software = fixtureEntry;
     notifySceneReviewCaptureChanged();
@@ -3621,6 +3656,24 @@ export default function SoftwareWorld({
             setPlaybackResidencyCell(focusCell.key);
           }
         }
+        const target = currentPhase === "landing" ? 0 : 1;
+        parcelTransitionController.setTarget(target);
+        const visible = document.visibilityState === "visible";
+        const reducedMotion = reduced();
+        // The goal lives in the editor's ref; the drawn pose eases toward it
+        // (springs and flights, as in the WebGL renderer).
+        const motion = navigationMotionRef.current;
+        const displayedNavigation = motion
+          ? motion.update(
+              projectNow.id,
+              getNavigationRef.current(),
+              visible ? frameDelta : 0,
+              reducedMotion,
+            )
+          : savedNavigation;
+        const settledAttribute = motion?.settled === false ? "false" : "true";
+        if (canvas.dataset.navigationSettled !== settledAttribute)
+          canvas.dataset.navigationSettled = settledAttribute;
         const activeNavigation = current.playing
           ? worldNavigationFollowState(
               savedNavigation,
@@ -3630,11 +3683,7 @@ export default function SoftwareWorld({
                 height: canvas.clientHeight,
               },
             )
-          : savedNavigation;
-        const target = currentPhase === "landing" ? 0 : 1;
-        parcelTransitionController.setTarget(target);
-        const visible = document.visibilityState === "visible";
-        const reducedMotion = reduced();
+          : displayedNavigation;
         const transition = parcelTransitionController.step(
           visible ? frameDelta : 0,
           reducedMotion,
@@ -3691,7 +3740,8 @@ export default function SoftwareWorld({
             canvas.clientHeight,
             landingTheme.hasRings,
             progress,
-            landingPose,
+            // The descent lands on the displayed editor pose.
+            worldNavigationCameraPose(displayedNavigation),
             descentPose?.islandPosition,
           );
           initializedScene.current = progress > 0.99;
@@ -3827,15 +3877,20 @@ export default function SoftwareWorld({
           setResidencyVisibleIds(drawResult.visibleEntityIds);
         }
         const drawnProject = drawnRevisionRef.current;
+        const reviewSettled = softwareSceneReviewSettled(
+          workspaceSettled,
+          current.playing,
+          motion,
+        );
         if (
           drawnProject?.projectId !== projectNow.id ||
           drawnProject.revision !== projectNow.revision ||
-          drawnProject.workspaceSettled !== workspaceSettled
+          drawnProject.workspaceSettled !== reviewSettled
         ) {
           drawnRevisionRef.current = {
             projectId: projectNow.id,
             revision: projectNow.revision,
-            workspaceSettled,
+            workspaceSettled: reviewSettled,
           };
           notifySceneReviewCaptureChanged();
         }
@@ -4023,7 +4078,10 @@ export default function SoftwareWorld({
       const rect = canvas.getBoundingClientRect();
       const camera = navigationCameraRef.current;
       if (!camera) return undefined;
-      const currentNavigation = getNavigation();
+      // Gestures act on what the user sees; an eased move in progress is
+      // adopted as the starting point (see the editor's dispatch).
+      const currentNavigation =
+        navigationMotion?.displayed(projectRef.current.id) ?? getNavigation();
       return {
         left: rect.left,
         top: rect.top,
@@ -4134,7 +4192,7 @@ export default function SoftwareWorld({
       for (const command of result.commands) {
         if (command.type === "rotate_to_heading")
           rotatingPointers.add(event.pointerId);
-        onNavigationCommand(command);
+        onNavigationCommand(command, { input: "gesture" });
       }
       if (result.handled && event.cancelable) event.preventDefault();
     };
@@ -4178,13 +4236,21 @@ export default function SoftwareWorld({
       const result = navigationGestureController.wheel(
         {
           deltaY: event.deltaY * pixelMultiplier,
+          deltaX: event.deltaX * pixelMultiplier,
+          deltaMode: event.deltaMode,
+          timeStamp: event.timeStamp,
+          pixelRatio: window.devicePixelRatio,
           x: event.clientX,
           y: event.clientY,
           ctrlKey: event.ctrlKey,
         },
         viewport,
       );
-      for (const command of result.commands) onNavigationCommand(command);
+      // A trackpad scroll pans under the fingers like a drag; zoom eases.
+      for (const command of result.commands)
+        onNavigationCommand(command, {
+          input: command.type === "pan" ? "gesture" : "wheel",
+        });
       if (result.handled && event.cancelable) event.preventDefault();
     };
     const contextMenu = (event: MouseEvent) => {
@@ -4257,6 +4323,7 @@ export default function SoftwareWorld({
     getNavigation,
     navigationEnabled,
     navigationGestureController,
+    navigationMotion,
     onNavigationClickSuppression,
     onNavigationCommand,
     project.id,

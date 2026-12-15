@@ -292,6 +292,7 @@ import {
   selectedModelQuality,
 } from "../lib/model-quality-presets";
 import { GraphicsGuidance } from "./graphics-guidance";
+import { NoticeCopy } from "./notice-copy";
 import {
   clearChatGPTStartupPreference,
   writeChatGPTStartupPreference,
@@ -4969,12 +4970,20 @@ export default function Orbsie() {
     generationRecovery?.pausedAtOutputLimit ||
     keptFinished !== undefined;
   // Notices without actions leave after about four seconds unless the
-  // pointer or focus is on them. Errors stay until dismissed.
+  // pointer or focus is on them, or the user expanded them with More.
+  // Errors stay until dismissed.
   const [toastHeld, setToastHeld] = useState("");
+  const [toastExpanded, setToastExpanded] = useState("");
   useEffect(() => {
     // A closed toast cannot report the pointer leaving it.
     if (!s.notice && !s.error) setToastHeld("");
-    if (!s.notice || s.error || canContinueBuild || toastHeld === s.notice)
+    if (
+      !s.notice ||
+      s.error ||
+      canContinueBuild ||
+      toastHeld === s.notice ||
+      toastExpanded === s.notice
+    )
       return;
     const notice = s.notice;
     const timer = window.setTimeout(() => {
@@ -4983,7 +4992,7 @@ export default function Orbsie() {
         current.set({ notice: "" });
     }, TOAST_NOTICE_MS);
     return () => window.clearTimeout(timer);
-  }, [s.notice, s.error, canContinueBuild, toastHeld]);
+  }, [s.notice, s.error, canContinueBuild, toastHeld, toastExpanded]);
   const checkedBuild =
     s.checkedBuild?.id === s.projectId ? s.checkedBuild : undefined;
   const newerCheckedBuild =
@@ -7068,7 +7077,14 @@ export default function Orbsie() {
               setToastHeld("");
           }}
         >
-          <span className="toast-copy">{s.error || s.notice}</span>
+          <NoticeCopy
+            key={s.error || s.notice}
+            text={s.error || s.notice}
+            clampable={!s.error && !canContinueBuild}
+            onExpandedChange={(expanded) =>
+              setToastExpanded(expanded ? s.notice : "")
+            }
+          />
           {(s.error || canContinueBuild) && (
             <div className="toast-actions">
               {s.error && interruptedReviewContinuation ? (
