@@ -135,6 +135,7 @@ import {
   worldNavigationFarPlane,
   worldNavigationFollowState,
   worldNavigationHeadingDelta,
+  worldNavigationMinimumFramedSize,
   WorldNavigationMotion,
   type WorldNavigationMotionMode,
   type WorldNavigationProjectState,
@@ -7055,10 +7056,13 @@ function World({
             : (bounds ?? committedWorldNavigationBounds(currentScene)),
           verticalFovRadians: (43 * Math.PI) / 180,
           ...viewport,
-          // A model under inspection fills the view however small it is.
-          ...(usesObjectInspection(currentScene)
-            ? { minimumFramedSize: 0 }
-            : {}),
+          minimumFramedSize: worldNavigationMinimumFramedSize(
+            usesObjectInspection(currentScene)
+              ? "inspection"
+              : selectedBounds
+                ? "selection"
+                : "world",
+          ),
         },
         { userInitiated, framesSelection: Boolean(selectedId) },
       );

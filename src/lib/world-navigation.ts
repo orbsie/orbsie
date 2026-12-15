@@ -79,7 +79,8 @@ export type WorldNavigationCommand =
       /**
        * Content smaller than a cube this many world units across is framed
        * as that cube. Defaults to WORLD_NAVIGATION_MIN_FRAMED_SIZE; 0 lets
-       * a small model under inspection fill the view.
+       * a small selected object or inspected model fill the view (see
+       * worldNavigationMinimumFramedSize).
        */
       minimumFramedSize?: number;
     }>;
@@ -116,6 +117,24 @@ export const WORLD_NAVIGATION_FRAME_MARGIN = 0.07;
  * of its surroundings instead of filling the view.
  */
 export const WORLD_NAVIGATION_MIN_FRAMED_SIZE = 2;
+
+/**
+ * What a frame_content shows: the whole world, the selected object, or a
+ * model under object inspection.
+ */
+export type WorldNavigationFrameSubject = "world" | "selection" | "inspection";
+
+/**
+ * Minimum framed size for a frame_content of `subject`. Only a whole-world
+ * frame keeps a lone small object in a few meters of its surroundings. A
+ * selected object or a model under inspection is what the user asked to see,
+ * so it fills the view, down to WORLD_NAVIGATION_LIMITS.minDistance.
+ */
+export function worldNavigationMinimumFramedSize(
+  subject: WorldNavigationFrameSubject,
+): number {
+  return subject === "world" ? WORLD_NAVIGATION_MIN_FRAMED_SIZE : 0;
+}
 const FULL_FRAME_VIEWPORT = { left: -1, right: 1, bottom: -1, top: 1 };
 
 /** Keep the play camera's horizontal framing at least as wide as a square view. */

@@ -8,7 +8,9 @@ import {
   WORLD_NAVIGATION_FRAME_MARGIN,
   WORLD_NAVIGATION_LIMITS,
   WORLD_NAVIGATION_MIN_FRAMED_SIZE,
+  worldNavigationMinimumFramedSize,
   type WorldNavigationBounds,
+  type WorldNavigationFrameSubject,
   type WorldNavigationFrameViewport,
   type WorldNavigationState,
 } from "../src/lib/world-navigation";
@@ -323,6 +325,80 @@ describe("tight content framing", () => {
           minimumFramedSize,
         }),
       ).toThrow(RangeError);
+  });
+
+  it("frames a small selected object as closely as before the tight fit", () => {
+    // A 0.4 x 0.8 m crystal: "Frame selected object" shows it large, kept
+    // only by the 4 m closest zoom, while a world holding just this crystal
+    // is framed at the minimum framed size.
+    const crystal = box([4.8, 0.2, -3.2], [5.2, 1, -2.8]);
+    const [halfX, halfY, halfZ] = [0.2, 0.4, 0.2];
+    const tangent = Math.tan(verticalFovRadians / 2);
+    expect(worldNavigationMinimumFramedSize("selection")).toBe(0);
+    expect(worldNavigationMinimumFramedSize("inspection")).toBe(0);
+    expect(worldNavigationMinimumFramedSize("world")).toBe(
+      WORLD_NAVIGATION_MIN_FRAMED_SIZE,
+    );
+    for (const view of LAYOUTS)
+      for (const heading of HEADINGS) {
+        const command = (subject: WorldNavigationFrameSubject) =>
+          ({
+            type: "frame_content",
+            committedEntityBounds: [crystal],
+            viewportAspect: view.viewportAspect,
+            verticalFovRadians,
+            frameViewport: view.frameViewport,
+            minimumFramedSize: worldNavigationMinimumFramedSize(subject),
+          }) as const;
+        const start = createWorldNavigationState({ distance: 40, heading });
+        const selected = applyWorldNavigationCommand(
+          start,
+          command("selection"),
+        );
+        const world = applyWorldNavigationCommand(start, command("world"));
+        // The padded bounding sphere fit that framed selections before.
+        const { left, right, bottom, top } = view.frameViewport;
+        const horizontal = tangent * view.viewportAspect;
+        const sphereDistance = Math.max(
+          WORLD_NAVIGATION_LIMITS.minDistance,
+          Math.hypot(halfX, halfY, halfZ) *
+            1.1 *
+            Math.max(
+              Math.hypot(1, Math.max(-left, right) * horizontal) /
+                (((right - left) / 2) * horizontal),
+              Math.hypot(1, Math.max(-bottom, top) * tangent) /
+                (((top - bottom) / 2) * tangent),
+            ),
+        );
+        expect(selected.distance).toBeGreaterThanOrEqual(
+          WORLD_NAVIGATION_LIMITS.minDistance,
+        );
+        // Within the few percent that the 7% margin on each side adds over
+        // the sphere's 10% padding (4.14 m against 4.07 m on the phone).
+        expect(selected.distance).toBeLessThanOrEqual(sphereDistance * 1.03);
+        expect(world.distance).toBeGreaterThan(selected.distance);
+        const projected = projectedRect(
+          selected,
+          [crystal],
+          view.viewportAspect,
+        );
+        const marginX = (right - left) * WORLD_NAVIGATION_FRAME_MARGIN;
+        const marginY = (top - bottom) * WORLD_NAVIGATION_FRAME_MARGIN;
+        expect(projected.left).toBeGreaterThanOrEqual(left + marginX - 1e-9);
+        expect(projected.right).toBeLessThanOrEqual(right - marginX + 1e-9);
+        expect(projected.bottom).toBeGreaterThanOrEqual(
+          bottom + marginY - 1e-9,
+        );
+        expect(projected.top).toBeLessThanOrEqual(top - marginY + 1e-9);
+        expect((projected.left + projected.right) / 2).toBeCloseTo(
+          (left + right) / 2,
+          6,
+        );
+        expect((projected.bottom + projected.top) / 2).toBeCloseTo(
+          (bottom + top) / 2,
+          6,
+        );
+      }
   });
 
   it("frames the union of entity boxes, not their bounding box", () => {
