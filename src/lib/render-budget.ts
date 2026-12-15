@@ -230,3 +230,25 @@ export class LandingOrbQuality {
     }
   }
 }
+
+/** A provably still editor scene renders at about 20 fps, shadows frozen. */
+export const IDLE_FRAME_INTERVAL_MS = 50;
+/** Coarse-pointer devices with fast displays render at most at 60 fps. */
+export const COARSE_POINTER_FRAME_INTERVAL_MS = 1000 / 60;
+/** Input or a store change keeps every display frame this long. */
+export const FRAME_ACTIVITY_GRACE_MS = 1200;
+/** Rendered frames with an unchanged scene before throttling starts. */
+export const FRAME_IDLE_SETTLE_FRAMES = 30;
+
+/**
+ * Display frames between rendered frames so the rate stays at or below the
+ * target with even pacing: 120 Hz renders every 2nd frame for 60 fps, while
+ * 60 and 90 Hz displays render every frame.
+ */
+export function frameStride(
+  displayIntervalMs: number,
+  targetIntervalMs: number,
+): number {
+  if (!(displayIntervalMs > 0) || !(targetIntervalMs > 0)) return 1;
+  return Math.max(1, Math.floor((targetIntervalMs + 1) / displayIntervalMs));
+}

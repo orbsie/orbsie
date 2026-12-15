@@ -1,5 +1,8 @@
 import { describe, expect, it } from "vitest";
 import {
+  COARSE_POINTER_FRAME_INTERVAL_MS,
+  frameStride,
+  IDLE_FRAME_INTERVAL_MS,
   maximumLandingRenderDpr,
   maximumRenderDpr,
   RenderBudget,
@@ -137,5 +140,19 @@ describe("adaptive rendering budget", () => {
     for (let i = 0; i < 100; i++) budget.sample(1, false);
     expect(frames(budget, 60, 10)).toEqual([]);
     expect(budget.dpr).toBe(1);
+  });
+
+  it("paces idle and coarse-pointer frames evenly on common displays", () => {
+    const hz = (rate: number) => 1000 / rate;
+    // Idle editor: about 20 fps whatever the display.
+    expect(frameStride(hz(60), IDLE_FRAME_INTERVAL_MS)).toBe(3);
+    expect(frameStride(hz(120), IDLE_FRAME_INTERVAL_MS)).toBe(6);
+    // Coarse pointer: 60 fps on 120 Hz, untouched at 60 and 90 Hz.
+    expect(frameStride(hz(120), COARSE_POINTER_FRAME_INTERVAL_MS)).toBe(2);
+    expect(frameStride(hz(60), COARSE_POINTER_FRAME_INTERVAL_MS)).toBe(1);
+    expect(frameStride(hz(90), COARSE_POINTER_FRAME_INTERVAL_MS)).toBe(1);
+    // Continuous rendering and nonsense inputs render every display frame.
+    expect(frameStride(hz(60), 0)).toBe(1);
+    expect(frameStride(Number.NaN, IDLE_FRAME_INTERVAL_MS)).toBe(1);
   });
 });

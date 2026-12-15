@@ -106,6 +106,11 @@ import {
 } from "@/lib/surface-material-loader";
 import { isAssetId, requirePlaybackAsset } from "@/lib/asset-playback-catalog";
 import {
+  COARSE_POINTER_FRAME_INTERVAL_MS,
+  FRAME_ACTIVITY_GRACE_MS,
+  FRAME_IDLE_SETTLE_FRAMES,
+  frameStride,
+  IDLE_FRAME_INTERVAL_MS,
   maximumRenderDpr,
   maximumLandingRenderDpr,
   LandingOrbQuality,
@@ -338,6 +343,153 @@ function AdaptiveResolution({
       document.visibilityState === "visible" && !paused?.current,
     );
     if (next !== undefined) onChange(next);
+  });
+  return null;
+}
+
+/** Order-sensitive fingerprint of everything that moves on screen. */
+function sceneMotionSignature(scene: THREE.Object3D, camera: THREE.Camera) {
+  let signature = 0;
+  let index = 1;
+  const add = (object: THREE.Object3D) => {
+    const { position: p, quaternion: q, scale: s } = object;
+    signature +=
+      index *
+      (p.x +
+        3 * p.y +
+        7 * p.z +
+        11 * q.x +
+        13 * q.y +
+        17 * q.z +
+        19 * q.w +
+        23 * s.x +
+        29 * s.y +
+        31 * s.z);
+    index += 1;
+  };
+  scene.traverseVisible(add);
+  add(camera);
+  return signature + index * 1e-3;
+}
+
+/**
+ * Renders on demand: every display frame while anything moves, about 20 fps
+ * with frozen shadow maps once an editor scene is provably still, and at most
+ * 60 fps on coarse-pointer devices with fast displays. Input and store
+ * changes wake it immediately, and any change in the scene ends the idle.
+ */
+function FrameCadence({
+  idleSource,
+  throttled,
+}: {
+  /** True while the Scene has nothing forming, playing or waiting to draw. */
+  idleSource: { current: (() => boolean) | undefined };
+  /** Shared with adaptive resolution, which ignores throttled frames. */
+  throttled: { current: boolean };
+}) {
+  const gl = useThree((state) => state.gl);
+  const scene = useThree((state) => state.scene);
+  const invalidate = useThree((state) => state.invalidate);
+  const [coarsePointer] = useState(
+    () => matchMedia("(pointer: coarse)").matches,
+  );
+  const cadence = useMemo(
+    () => ({
+      lastActivity: performance.now(),
+      stillFrames: 0,
+      signature: Number.NaN,
+      ticks: 0,
+      displayInterval: 1000 / 60,
+      lastTick: undefined as number | undefined,
+    }),
+    [],
+  );
+  const setThrottled = useCallback(
+    (next: boolean) => {
+      if (throttled.current === next) return;
+      throttled.current = next;
+      // A still scene keeps its last shadow map; any change redraws it.
+      gl.shadowMap.autoUpdate = !next;
+      if (!next) gl.shadowMap.needsUpdate = true;
+    },
+    [gl, throttled],
+  );
+  useEffect(() => {
+    const wake = () => {
+      cadence.lastActivity = performance.now();
+      cadence.stillFrames = 0;
+      setThrottled(false);
+      invalidate();
+    };
+    const unsubscribe = useOrb.subscribe(wake);
+    const events = [
+      "pointerdown",
+      "pointermove",
+      "pointerup",
+      "wheel",
+      "keydown",
+      "keyup",
+      "resize",
+    ] as const;
+    for (const type of events)
+      window.addEventListener(type, wake, { capture: true, passive: true });
+    document.addEventListener("visibilitychange", wake);
+    return () => {
+      unsubscribe();
+      for (const type of events)
+        window.removeEventListener(type, wake, { capture: true });
+      document.removeEventListener("visibilitychange", wake);
+      setThrottled(false);
+    };
+  }, [cadence, invalidate, setThrottled]);
+  const stride = useCallback(
+    () =>
+      frameStride(
+        cadence.displayInterval,
+        throttled.current
+          ? IDLE_FRAME_INTERVAL_MS
+          : coarsePointer
+            ? COARSE_POINTER_FRAME_INTERVAL_MS
+            : 0,
+      ),
+    [cadence, coarsePointer, throttled],
+  );
+  // Gated cadences: invalidate every `stride` display frames. The loop then
+  // stops after each frame, so this rAF also measures the display rate.
+  useEffect(() => {
+    let frame = requestAnimationFrame(function tick(now) {
+      frame = requestAnimationFrame(tick);
+      if (cadence.lastTick !== undefined) {
+        const interval = now - cadence.lastTick;
+        if (interval > 2 && interval < 100)
+          cadence.displayInterval += (interval - cadence.displayInterval) / 10;
+      }
+      cadence.lastTick = now;
+      cadence.ticks += 1;
+      const ticks = stride();
+      if (ticks <= 1 || cadence.ticks < ticks) return;
+      cadence.ticks = 0;
+      invalidate();
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [cadence, invalidate, stride]);
+  useFrame(({ camera }) => {
+    const candidate =
+      performance.now() - cadence.lastActivity > FRAME_ACTIVITY_GRACE_MS &&
+      parcelTransitionController.snapshot.settled &&
+      idleSource.current?.() === true;
+    const signature = candidate
+      ? sceneMotionSignature(scene, camera)
+      : Number.NaN;
+    cadence.stillFrames =
+      candidate && signature === cadence.signature
+        ? cadence.stillFrames + 1
+        : 0;
+    cadence.signature = signature;
+    setThrottled(cadence.stillFrames >= FRAME_IDLE_SETTLE_FRAMES);
+    // Every display frame: asking from inside the frame keeps the loop
+    // running into the next one without a skipped frame.
+    if (stride() <= 1) invalidate();
   });
   return null;
 }
@@ -3164,6 +3316,7 @@ function Scene({
   landingTheme,
   resume,
   playResumeSource,
+  frameIdleSource,
 }: {
   onReady?: () => void;
   onInputLatency?: (snapshot: PlayerInputLatencySnapshot) => void;
@@ -3182,7 +3335,10 @@ function Scene({
   landingTheme: LandingOrbTheme;
   /** Present only on a Canvas rebuilt after a lost WebGL context. */
   resume?: ScenePlayResume;
-  playResumeSource?: { current: (() => ScenePlayResume | undefined) | undefined };
+  playResumeSource?: {
+    current: (() => ScenePlayResume | undefined) | undefined;
+  };
+  frameIdleSource?: { current: (() => boolean) | undefined };
 }) {
   const project = useOrb(renderedProject);
   const projectId = project.id;
@@ -3383,6 +3539,29 @@ function Scene({
       setCompletionEpoch((current) => current + 1);
     });
   }, []);
+  // The frame cadence may throttle only an editor scene with nothing
+  // forming, nothing waiting for an authoring draw and no play session.
+  const formationsSettled = useMemo(() => {
+    const completed = formationCompletionRecords.current.get(projectId);
+    return entities.every(
+      (entity) =>
+        entity.stage === "ready" &&
+        completed?.get(entity.id) === recipeByEntity.get(entity.id),
+    );
+    // completionEpoch publishes changes to the completion records.
+  }, [completionEpoch, entities, projectId, recipeByEntity]);
+  useLayoutEffect(() => {
+    if (!frameIdleSource) return;
+    const idle = () =>
+      phase === "editing" &&
+      !playing &&
+      formationsSettled &&
+      !entities.some((entity) => hasPendingAuthoringDraw(projectId, entity));
+    frameIdleSource.current = idle;
+    return () => {
+      if (frameIdleSource.current === idle) frameIdleSource.current = undefined;
+    };
+  }, [entities, formationsSettled, frameIdleSource, phase, playing, projectId]);
   const resolvedScene = useMemo(() => {
     try {
       return resolveRuntimeScene(project);
@@ -5464,9 +5643,9 @@ export default function World({
   // Canvas reapplies its DPR prop on parent renders. Keep it in sync with
   // adaptation so typing and scene revisions cannot restore full resolution.
   const [renderDpr, setRenderDpr] = useState(1);
-  const renderBudgetsRef = useRef<AdaptiveRenderBudgets | undefined>(
-    undefined,
-  );
+  const renderBudgetsRef = useRef<AdaptiveRenderBudgets | undefined>(undefined);
+  const frameIdleSourceRef = useRef<(() => boolean) | undefined>(undefined);
+  const frameThrottledRef = useRef(false);
   // Keep gameplay's scene input exclusive to the player controls.
   const navigationGesturesEnabled =
     navigationReady && phase === "editing" && !playing;
@@ -5506,7 +5685,7 @@ export default function World({
           key={attempt}
           // A lost context keeps its canvas only to hear the restore event;
           // nothing simulates or draws until the rebuilt Canvas resumes play.
-          frameloop={currentRestore.lost ? "never" : "always"}
+          frameloop={currentRestore.lost ? "never" : "demand"}
           shadows={{ type: THREE.PCFShadowMap }}
           dpr={renderDpr}
           camera={{
@@ -5554,6 +5733,7 @@ export default function World({
             }
             onChange={setRenderDpr}
             budgets={renderBudgetsRef}
+            paused={frameThrottledRef}
           />
           <Scene
             countdownHud={countdownHud}
@@ -5573,6 +5753,11 @@ export default function World({
             landingTheme={landingTheme}
             resume={restoringContext ? currentRestore.resume : undefined}
             playResumeSource={playResumeSourceRef}
+            frameIdleSource={frameIdleSourceRef}
+          />
+          <FrameCadence
+            idleSource={frameIdleSourceRef}
+            throttled={frameThrottledRef}
           />
         </Canvas>
       </Boundary>

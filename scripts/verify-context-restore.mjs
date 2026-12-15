@@ -180,7 +180,8 @@ async function collectAndSettle(page) {
       const target = value.entities
         .filter(
           (entity) =>
-            entity.behavior === "collect" && !value.scoreIds.includes(entity.id),
+            entity.behavior === "collect" &&
+            !value.scoreIds.includes(entity.id),
         )
         .map((entity) => ({
           dx: entity.position[0] - x,
