@@ -427,6 +427,47 @@ describe("line of sight to the avatar", () => {
     }
   });
 
+  it("keeps checking its line of sight with reduced motion", () => {
+    const occluders = playCameraOccluders([treeBox(0, 0)]);
+    const north = createWorldNavigationState({ distance: 24 });
+    const camera = new PlayCamera();
+    const open: WorldNavigationVec3 = [-8, 0.4, -3];
+    const behind: WorldNavigationVec3 = [0, 0.4, -2];
+    camera.update({
+      saved: north,
+      player: open,
+      viewport: phonePlay,
+      occluders,
+      delta: 1 / 60,
+      reducedMotion: true,
+    });
+    let view = camera.update({
+      saved: north,
+      player: behind,
+      viewport: phonePlay,
+      occluders,
+      delta: 1 / 60,
+      reducedMotion: true,
+    });
+    for (let frame = 0; frame < 10; frame++)
+      view = camera.update({
+        saved: north,
+        player: behind,
+        viewport: phonePlay,
+        occluders,
+        delta: 1 / 60,
+        reducedMotion: true,
+      });
+    expect(
+      sightClear(
+        occluders,
+        worldNavigationFollowState(north, behind, phonePlay),
+        behind,
+      ),
+    ).toBe(false);
+    expect(sightClear(occluders, view, behind)).toBe(true);
+  });
+
   it("draws the follow view when nothing is in the way", () => {
     const camera = new PlayCamera();
     for (const viewport of [desktop, desktopPlay, phonePlay]) {

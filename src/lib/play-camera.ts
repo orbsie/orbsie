@@ -420,7 +420,10 @@ export class PlayCamera {
       occluders && occluders.count > 0 ? occluders : undefined;
     // Without anything in the way the choice is one look-ahead, made every
     // frame; with occluders it is made PLAY_OCCLUSION_CHECKS_PER_SECOND.
-    this.sinceCheck += this.started && Number.isFinite(delta) ? delta : 0;
+    // Timed by the frame's own delta: reduced motion snaps the view, but
+    // still checks it as often.
+    if (this.started && Number.isFinite(frame.delta) && frame.delta > 0)
+      this.sinceCheck += frame.delta;
     if (
       !this.started ||
       !sightOccluders ||
