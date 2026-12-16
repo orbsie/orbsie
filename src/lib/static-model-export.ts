@@ -22,6 +22,7 @@ import {
   surfaceSamplerKey,
   type LoadedSurfaceMaps,
 } from "./surface-material-loader";
+import { tintSurfaceMaps } from "./surface-material-tint";
 import {
   prepareAssignedSurfaceMaterialGeometry,
   prepareAssignedSurfaceMaterialSpans,
@@ -69,7 +70,12 @@ type OwnedAppearance = {
   readonly leasedBytes?: number;
 };
 
-type ExportSurface = { base: THREE.DataTexture; pbr: CatalogSurfaceTextures };
+type ExportSurface = {
+  base: THREE.DataTexture;
+  pbr: CatalogSurfaceTextures;
+  /** The recolour baked into `base`, as the renderers draw it. */
+  tint?: string;
+};
 type ExportSurfaceVariants = {
   readonly maps: LoadedSurfaceMaps;
   readonly textures: Map<string, ExportSurface>;
@@ -84,6 +90,7 @@ async function loadExportSurface(
   assignment: NamedSurfaceAssignment,
   loaders: ExportLoaders,
   signal?: AbortSignal,
+  tint?: string,
 ) {
   const surface = findSurfaceMaterial(assignment.id);
   if (!surface) throw Error("A surface material is unavailable.");
@@ -95,18 +102,25 @@ async function loadExportSurface(
     loaders.surfaces.set(surface.sha256, variants);
     mapsBytes = maps.byteLength;
   }
-  const key = surfaceSamplerKey(assignment);
+  const key = `${surfaceSamplerKey(assignment)}${tint === undefined ? "" : `:${tint}`}`;
   let appearance = variants.textures.get(key);
   if (!appearance) {
-    const maps = surfaceMapsForAssignment(variants.maps, assignment);
+    const maps = surfaceMapsForAssignment(
+      tintSurfaceMaps(variants.maps, tint),
+      assignment,
+    );
     appearance = {
       base: createAssetDataTexture(maps.base),
       pbr: createCatalogSurface(maps.surface),
+      tint,
     };
     const previous = variants.textures.values().next().value;
+    const sameBase = [...variants.textures.values()].find(
+      (variant) => variant.tint === tint,
+    );
     if (previous) {
       // GLTFExporter deduplicates embedded images by their shared source.
-      appearance.base.source = previous.base.source;
+      if (sameBase) appearance.base.source = sameBase.base.source;
       if (appearance.pbr.normal && previous.pbr.normal)
         appearance.pbr.normal.source = previous.pbr.normal.source;
       if (appearance.pbr.packed && previous.pbr.packed)
@@ -299,6 +313,7 @@ async function loadAppearance(
         entity.surface,
         loaders,
         signal,
+        recipe?.tint,
       );
       geometry = prepareAssignedSurfaceMaterialGeometry(
         geometry,
@@ -406,6 +421,7 @@ async function loadAppearance(
           entity.surface,
           loaders,
           signal,
+          recipe.tint,
         );
         geometry = prepareAssignedSurfaceMaterialGeometry(
           geometry,
