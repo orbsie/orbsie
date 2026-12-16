@@ -1758,12 +1758,16 @@ export function terrainChunksForView(
     const baseCell = worldTerrainChunkKeyAt(focusX, focusZ, 0);
     const heightBucket = Math.ceil(focusY / 4);
     terrainFocus = [focusX, heightBucket * 4, focusZ];
+    // The play camera eases its distance and rise: re-select once per
+    // 0.1 m or 0.25 degree of an ease, not on every frame of it.
     selectionKey = [
       baseCell.x,
       baseCell.z,
       heightBucket,
-      navigation.distance,
-      navigation.elevation,
+      Math.round(navigation.distance * 10),
+      navigation.elevation === undefined
+        ? "default"
+        : Math.round((navigation.elevation * 720) / Math.PI),
       aspect,
     ].join(":");
   } catch {
