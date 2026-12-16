@@ -53,6 +53,9 @@ export const editorStreamFeatures = [
   "rejected-records",
   // generation_continuation_paused may carry reason:"deadline".
   "pause-reasons",
+  // A standard review-bound run may spend one review slot on authoring_repair
+  // after a round whose only output was an unusable plan.
+  "plan-repair",
 ] as const;
 export type EditorStreamFeature = (typeof editorStreamFeatures)[number];
 export const EDITOR_STREAM_FEATURES_VALUE = editorStreamFeatures.join(",");
@@ -67,6 +70,7 @@ export function requestedEditorStreamFeatures(headers: Headers) {
   return {
     rejectedRecords: requested.has("rejected-records"),
     pauseReasons: requested.has("pause-reasons"),
+    planRepair: requested.has("plan-repair"),
   };
 }
 

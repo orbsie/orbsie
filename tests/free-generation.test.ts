@@ -1504,6 +1504,62 @@ it("does not repair a review-bound sponsored Astra hard rejection with a review 
 });
 
 it.each([
+  { features: "rejected-records,pause-reasons,plan-repair", repaired: true },
+  { features: "rejected-records,pause-reasons", repaired: false },
+])(
+  "spends one review slot on a review-bound round with only an unusable plan (features: $features)",
+  async ({ features, repaired }) => {
+    useSponsoredAstra();
+    vi.stubEnv("ORBSIE_AUTHORING_REVIEW", "1");
+    const reviewSlot = admitStandardReview();
+    // This request asked for no plan, so the server drops the plan record.
+    const unusablePlan = { type: "authoring_plan", version: 1, steps: [] };
+    const upstream = vi
+      .fn(async (_url: string, _init?: RequestInit) => ndjsonRound([]))
+      .mockResolvedValueOnce(ndjsonRound([unusablePlan]))
+      .mockResolvedValueOnce(
+        ndjsonRound([...sponsoredScene, winAtCrate("crate-0"), verifiedCommit]),
+      );
+    vi.stubGlobal("fetch", upstream);
+    vi.spyOn(console, "warn").mockImplementation(() => {});
+    vi.spyOn(console, "info").mockImplementation(() => {});
+
+    const records = await streamRecords(
+      await POST(featureRequest(features, { authoringReview: true })),
+    );
+
+    // An editor that cannot read a standard-run repair notice keeps today's
+    // failure and its full review budget.
+    expect(upstream).toHaveBeenCalledTimes(repaired ? 2 : 1);
+    expect(reviewSlot).toHaveBeenCalledTimes(repaired ? 1 : 0);
+    expect(quota.claimContinuation).not.toHaveBeenCalled();
+    if (repaired) {
+      const repair = JSON.parse(
+        JSON.parse(String(upstream.mock.calls[1][1]?.body)).messages.at(-1)
+          .content,
+      );
+      expect(repair).toMatchObject({
+        reason: "invalid-plan",
+        planCheck: "not-requested",
+      });
+      expect(records[0]).toEqual({
+        type: "authoring_repair",
+        version: 1,
+        remainingReviewCalls: 2,
+      });
+      expect(records.at(-1)).toMatchObject({ type: "commit_revision" });
+    } else {
+      expect(records.some(({ type }) => type === "authoring_repair")).toBe(
+        false,
+      );
+      expect(records.at(-1)).toMatchObject({
+        diagnostic: { protocolSubreason: "invalid-authoring-plan" },
+      });
+    }
+  },
+);
+
+it.each([
   { features: "rejected-records,pause-reasons", reason: "deadline" },
   { features: undefined, reason: undefined },
 ])(

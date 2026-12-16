@@ -1003,6 +1003,7 @@ export async function generateCommands({
   prepareBackgroundReview = false,
   campaignPlan,
   claimGenerationContinuation,
+  claimInvalidPlanRepair,
   claimOutputContinuation,
   claimCatalogContinuation,
   reasoningEffort,
@@ -1055,6 +1056,11 @@ export async function generateCommands({
   campaignPlan?: CampaignPlanCapture;
   /** Reserve inference capacity before continuing a validated draft. */
   claimGenerationContinuation?: ClaimContinuation;
+  /**
+   * Without claimGenerationContinuation, reserve one review slot only to
+   * repair a round whose only output was a plan the server dropped.
+   */
+  claimInvalidPlanRepair?: ClaimContinuation;
   /** Reserve inference capacity for each output-limit continuation. */
   claimOutputContinuation?: ClaimContinuation;
   /** Reserve one provider inference within the already accepted user prompt. */
@@ -1088,6 +1094,7 @@ export async function generateCommands({
   // operator allowance when this legacy all-continuations switch is off.
   if (process.env.ORBSIE_GENERATION_CONTINUATIONS === "0") {
     claimGenerationContinuation = undefined;
+    claimInvalidPlanRepair = undefined;
     claimOutputContinuation = undefined;
   }
   if (catalogLookupRoundLimit() === 0) {
@@ -3283,8 +3290,12 @@ export async function generateCommands({
               : missingFinalCommand
                 ? "commit-continuation"
                 : undefined;
+        // A run with no general repair budget may still repair an unusable plan.
+        const claimRepair =
+          claimGenerationContinuation ??
+          (invalidPlanStop ? claimInvalidPlanRepair : undefined);
         const canContinue = Boolean(
-          claimGenerationContinuation &&
+          claimRepair &&
           additionalRounds < MAX_ADDITIONAL_GENERATION_ROUNDS &&
           !(claimCompaction && finishReason === "length") &&
           (deepSeekCorePass || directOpenAI) &&
@@ -3306,7 +3317,7 @@ export async function generateCommands({
           (!pendingCommit || (incomplete && firstRoundFailed)) &&
           continuationPhase,
         );
-        if (canContinue && claimGenerationContinuation && continuationPhase) {
+        if (canContinue && claimRepair && continuationPhase) {
           const diagnostic = firstRoundFailed
             ? generationDiagnostic(firstRoundError, count, finishReason)
             : undefined;
@@ -3381,9 +3392,9 @@ export async function generateCommands({
             encoder.encode(continuationBody).byteLength <=
             MAX_PROVIDER_REQUEST_BYTES
           ) {
-            const admitted = await claimGenerationContinuation(
-              streamSignal,
-            ).catch(() => false);
+            const admitted = await claimRepair(streamSignal).catch(
+              () => false,
+            );
             streamSignal.throwIfAborted();
             if (admitted) {
               additionalRounds++;

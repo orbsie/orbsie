@@ -4491,6 +4491,7 @@ export const useOrb = create<State>((setState, getState) => ({
     let remainingReviewCalls = AUTHORING_RUN_REVIEW_SLOTS;
     let compactionAttempts = 0;
     let catalogLookupAttempts = 0;
+    let standardPlanRepaired = false;
     let continuationPaused = false;
     // Commands the server skipped in this run. The server's summary before
     // commit_revision replaces this with the skips nothing later resolved.
@@ -6000,12 +6001,22 @@ export const useOrb = create<State>((setState, getState) => ({
             if (!currentAt()) return false;
             const repaired = authoringRepairNoticeSchema.safeParse(record);
             if (
-              !extendedReviewSignal ||
               !repaired.success ||
               lastAppliedCommand === "commit_revision" ||
-              remainingReviewCalls !== EXTENDED_AUTHORING_RUN_REVIEW_SLOTS
+              (extendedReviewSignal
+                ? remainingReviewCalls !== EXTENDED_AUTHORING_RUN_REVIEW_SLOTS ||
+                  repaired.data.remainingReviewCalls !==
+                    EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1
+                : // A standard review run spends one review slot, once, to
+                  // repair a round that applied nothing (an unusable plan).
+                  !authoringRunId ||
+                  standardPlanRepaired ||
+                  lastAppliedCommand !== undefined ||
+                  repaired.data.remainingReviewCalls !==
+                    remainingReviewCalls - 1)
             )
               throw Error("The build returned an invalid repair budget.");
+            if (!extendedReviewSignal) standardPlanRepaired = true;
             remainingReviewCalls = repaired.data.remainingReviewCalls;
             endInitialWait();
             publishActivity(

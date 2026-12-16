@@ -3382,6 +3382,103 @@ describe("structured generation envelopes", () => {
     warn.mockRestore();
   });
 
+  // A standard review-bound run has no general repair budget. It may spend
+  // one review slot on this repair, and on no other kind of repair.
+  it("repairs an unusable plan with the review-slot claim when no repair budget exists", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [unusablePlan])),
+      )
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [refine, commit])),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const reviewSlot = vi.fn(async () => ({ remainingReviewCalls: 2 }));
+    const onFailure = vi.fn();
+    const records = await recordsOf(
+      await generateCommands({
+        ...planStopOptions("json-object"),
+        claimInvalidPlanRepair: reviewSlot,
+        lifecycle: { onFailure },
+      }),
+    );
+
+    expect(reviewSlot).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const retry = JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body));
+    expect(JSON.parse(retry.messages.at(-1).content)).toMatchObject({
+      reason: "invalid-plan",
+      planCheck: "schema",
+    });
+    expect(records).toEqual([
+      { type: "authoring_repair", version: 1, remainingReviewCalls: 2 },
+      refine,
+      commit,
+    ]);
+    expect(onFailure).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it.each([
+    { name: "a notes-only round", commands: [planNote] },
+    { name: "a round without commit", commands: [refine] },
+  ])(
+    "spends no review slot to repair $name",
+    async ({ commands }) => {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(
+          responseFor(encodePlanResponse("json-object", commands)),
+        );
+      vi.stubGlobal("fetch", fetcher);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const reviewSlot = vi.fn(async () => ({ remainingReviewCalls: 2 }));
+      const records = await recordsOf(
+        await generateCommands({
+          ...planStopOptions("json-object"),
+          claimInvalidPlanRepair: reviewSlot,
+        }),
+      );
+
+      expect(reviewSlot).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledOnce();
+      expect(records.some((record) => record.type === "authoring_repair")).toBe(
+        false,
+      );
+      expect(records.at(-1)).toMatchObject({ code: "INVALID_SCENE_PROTOCOL" });
+      warn.mockRestore();
+    },
+  );
+
+  it("keeps the general repair budget ahead of the review-slot claim", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [unusablePlan])),
+      )
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [refine, commit])),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const general = vi.fn(async () => true);
+    const reviewSlot = vi.fn(async () => ({ remainingReviewCalls: 2 }));
+    const records = await recordsOf(
+      await generateCommands({
+        ...planStopOptions("json-object"),
+        claimGenerationContinuation: general,
+        claimInvalidPlanRepair: reviewSlot,
+      }),
+    );
+
+    expect(general).toHaveBeenCalledOnce();
+    expect(reviewSlot).not.toHaveBeenCalled();
+    expect(records).toEqual([refine, commit]);
+    warn.mockRestore();
+  });
+
   const prematureStep = {
     type: "authoring_step",
     version: 1,
