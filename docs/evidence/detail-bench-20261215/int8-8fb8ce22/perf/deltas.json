@@ -1,0 +1,913 @@
+{
+ "rule": "A delta counts only if |relative| > max(3 x noise, 5%) (summary: median-to-median noise; captures: per-capture noise). Relative deltas divide by max(|before|, a per-metric floor), so changes from 0 stay finite.",
+ "compared": {
+  "captures": 0,
+  "onlyBefore": 0,
+  "onlyAfter": 0
+ },
+ "before": {
+  "createdAt": "2026-12-15T23:28:30.940Z",
+  "commit": "709e50ced0ff05e4ab2c05ffba483bcd1f6f628c"
+ },
+ "after": {
+  "createdAt": "2026-12-16T03:22:21.639Z",
+  "commit": "8fb8ce22ecfc7b10591085868163376d0e5444c6"
+ },
+ "counts": {
+  "better": 0,
+  "worse": 0,
+  "within noise": 0
+ },
+ "summary": {},
+ "captures": {},
+ "structural": {},
+ "perf": {
+  "astra/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 10684,
+    "after": 10668
+   },
+   "drawCalls": {
+    "before": 76,
+    "after": 75
+   }
+  },
+  "astra/phone-emu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 8604,
+    "after": 8588
+   },
+   "drawCalls": {
+    "before": 56,
+    "after": 55
+   }
+  },
+  "astra/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 8604,
+    "after": 8588
+   },
+   "drawCalls": {
+    "before": 56,
+    "after": 55
+   }
+  },
+  "courier/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 16938,
+    "after": 16938
+   },
+   "drawCalls": {
+    "before": 24,
+    "after": 24
+   }
+  },
+  "courier/phone-emu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 14372,
+    "after": 14372
+   },
+   "drawCalls": {
+    "before": 16,
+    "after": 16
+   }
+  },
+  "courier/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 14372,
+    "after": 14372
+   },
+   "drawCalls": {
+    "before": 16,
+    "after": 16
+   }
+  },
+  "clockwork-theatre/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 14604,
+    "after": 14604
+   },
+   "drawCalls": {
+    "before": 37,
+    "after": 37
+   }
+  },
+  "clockwork-theatre/phone-emu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 12032,
+    "after": 12032
+   },
+   "drawCalls": {
+    "before": 26,
+    "after": 26
+   }
+  },
+  "clockwork-theatre/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 12032,
+    "after": 12032
+   },
+   "drawCalls": {
+    "before": 26,
+    "after": 26
+   }
+  },
+  "lantern/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 16938,
+    "after": 16938
+   },
+   "drawCalls": {
+    "before": 24,
+    "after": 24
+   }
+  },
+  "lantern/phone-emu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 14372,
+    "after": 14372
+   },
+   "drawCalls": {
+    "before": 16,
+    "after": 16
+   }
+  },
+  "lantern/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 14372,
+    "after": 14372
+   },
+   "drawCalls": {
+    "before": 16,
+    "after": 16
+   }
+  },
+  "tidepool/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 17228,
+    "after": 17228
+   },
+   "drawCalls": {
+    "before": 36,
+    "after": 36
+   }
+  },
+  "tidepool/phone-emu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 15170,
+    "after": 15170
+   },
+   "drawCalls": {
+    "before": 27,
+    "after": 27
+   }
+  },
+  "tidepool/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 15170,
+    "after": 15170
+   },
+   "drawCalls": {
+    "before": 27,
+    "after": 27
+   }
+  },
+  "gateway-r5/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 26676,
+    "after": 26100
+   },
+   "drawCalls": {
+    "before": 53,
+    "after": 52
+   }
+  },
+  "gateway-r5/phone-emu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 24112,
+    "after": 23536
+   },
+   "drawCalls": {
+    "before": 46,
+    "after": 45
+   }
+  },
+  "gateway-r5/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 24112,
+    "after": 23536
+   },
+   "drawCalls": {
+    "before": 46,
+    "after": 45
+   }
+  },
+  "flagship-openrouter/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 13906,
+    "after": 13890
+   },
+   "drawCalls": {
+    "before": 53,
+    "after": 52
+   }
+  },
+  "flagship-openrouter/phone-emu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 10828,
+    "after": 10812
+   },
+   "drawCalls": {
+    "before": 44,
+    "after": 43
+   }
+  },
+  "flagship-openrouter/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 10828,
+    "after": 10812
+   },
+   "drawCalls": {
+    "before": 44,
+    "after": 43
+   }
+  },
+  "garden/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 35810,
+    "after": 12866
+   },
+   "drawCalls": {
+    "before": 38,
+    "after": 38
+   }
+  },
+  "garden/phone-emu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 33750,
+    "after": 10806
+   },
+   "drawCalls": {
+    "before": 28,
+    "after": 28
+   }
+  },
+  "garden/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 33750,
+    "after": 10806
+   },
+   "drawCalls": {
+    "before": 28,
+    "after": 28
+   }
+  },
+  "strawberry/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 8046,
+    "after": 8046
+   },
+   "drawCalls": {
+    "before": 28,
+    "after": 28
+   }
+  },
+  "strawberry/phone-emu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 5476,
+    "after": 5476
+   },
+   "drawCalls": {
+    "before": 18,
+    "after": 18
+   }
+  },
+  "strawberry/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 5476,
+    "after": 5476
+   },
+   "drawCalls": {
+    "before": 18,
+    "after": 18
+   }
+  },
+  "chatgpt-input-game/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 26372,
+    "after": 26372
+   },
+   "drawCalls": {
+    "before": 19,
+    "after": 19
+   }
+  },
+  "chatgpt-input-game/phone-emu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 24832,
+    "after": 24832
+   },
+   "drawCalls": {
+    "before": 14,
+    "after": 14
+   }
+  },
+  "chatgpt-input-game/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 24832,
+    "after": 24832
+   },
+   "drawCalls": {
+    "before": 14,
+    "after": 14
+   }
+  },
+  "post-residency/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 9818,
+    "after": 10306
+   },
+   "drawCalls": {
+    "before": 22,
+    "after": 22
+   }
+  },
+  "post-residency/phone-emu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 7764,
+    "after": 8252
+   },
+   "drawCalls": {
+    "before": 15,
+    "after": 15
+   }
+  },
+  "post-residency/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 7764,
+    "after": 8252
+   },
+   "drawCalls": {
+    "before": 15,
+    "after": 15
+   }
+  },
+  "seven-export/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 15024,
+    "after": 15008
+   },
+   "drawCalls": {
+    "before": 54,
+    "after": 53
+   }
+  },
+  "seven-export/phone-emu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 11944,
+    "after": 11928
+   },
+   "drawCalls": {
+    "before": 44,
+    "after": 43
+   }
+  },
+  "seven-export/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 11944,
+    "after": 11928
+   },
+   "drawCalls": {
+    "before": 44,
+    "after": 43
+   }
+  },
+  "solid-wall/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 7284,
+    "after": 7772
+   },
+   "drawCalls": {
+    "before": 20,
+    "after": 20
+   }
+  },
+  "solid-wall/phone-emu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 4722,
+    "after": 5210
+   },
+   "drawCalls": {
+    "before": 14,
+    "after": 14
+   }
+  },
+  "solid-wall/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 4722,
+    "after": 5722
+   },
+   "drawCalls": {
+    "before": 14,
+    "after": 15
+   }
+  },
+  "moving-bounce/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 6516,
+    "after": 6516
+   },
+   "drawCalls": {
+    "before": 14,
+    "after": 14
+   }
+  },
+  "moving-bounce/phone-emu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 4468,
+    "after": 4468
+   },
+   "drawCalls": {
+    "before": 10,
+    "after": 10
+   }
+  },
+  "moving-bounce/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 4468,
+    "after": 4468
+   },
+   "drawCalls": {
+    "before": 10,
+    "after": 10
+   }
+  },
+  "kind-gallery/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 45890,
+    "after": 33090
+   },
+   "drawCalls": {
+    "before": 121,
+    "after": 121
+   }
+  },
+  "kind-gallery/phone-emu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 39682,
+    "after": 26882
+   },
+   "drawCalls": {
+    "before": 77,
+    "after": 77
+   }
+  },
+  "kind-gallery/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 39682,
+    "after": 26882
+   },
+   "drawCalls": {
+    "before": 77,
+    "after": 77
+   }
+  },
+  "stress-96/desktop-gpu": {
+   "orbitP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.7
+   },
+   "triangles": {
+    "before": 265424,
+    "after": 95056
+   },
+   "drawCalls": {
+    "before": 288,
+    "after": 288
+   }
+  },
+  "stress-96/phone-emu": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 105824,
+    "after": 59744
+   },
+   "drawCalls": {
+    "before": 169,
+    "after": 169
+   }
+  },
+  "stress-96/phone-emu-cpu4": {
+   "orbitP95": {
+    "before": 16.8,
+    "after": 16.8
+   },
+   "playP95": {
+    "before": 16.7,
+    "after": 16.8
+   },
+   "triangles": {
+    "before": 105824,
+    "after": 59744
+   },
+   "drawCalls": {
+    "before": 169,
+    "after": 169
+   }
+  }
+ },
+ "bundle": {
+  "before": {
+   "runtimeJs": 2624258,
+   "generatedGeometryWorker": 853292,
+   "assetGeometryWorker": 497592,
+   "modelingWorker": 545550,
+   "note": "Sizes of the target's committed or locally built public/ bundles."
+  },
+  "after": {
+   "source": "committed",
+   "note": "git HEAD:public/ of /home/marcos/Disk-Combined-8TB/Projects/Personal/.orbsie-bic-20261214/rel-bench; candidates do not commit public/player, so this is not their build.",
+   "runtimeJs": 2652027,
+   "runtimeCss": 18748,
+   "generatedGeometryWorker": 853292,
+   "assetGeometryWorker": 497592,
+   "assetStandaloneWorker": 460870,
+   "modelingWorker": 545666,
+   "runtimeJsSha256": "c8fd139dab556035c45e45f8315460f544f11307724eaa942e653f4926674588"
+  },
+  "beforeSource": "committed",
+  "afterSource": "committed",
+  "note": "No fresh build in the candidate run (sizes are committed files or absent); run with --profile bundle for a real delta."
+ }
+}

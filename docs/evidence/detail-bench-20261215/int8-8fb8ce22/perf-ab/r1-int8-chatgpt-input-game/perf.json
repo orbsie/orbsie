@@ -1,0 +1,256 @@
+{
+ "seconds": 10,
+ "profiles": [
+  "desktop-gpu",
+  "phone-emu",
+  "phone-emu-cpu4"
+ ],
+ "worlds": {
+  "chatgpt-input-game": {
+   "desktop-gpu": {
+    "world": "chatgpt-input-game",
+    "profile": "desktop-gpu",
+    "restoreToSettledMs": 3784,
+    "ready": true,
+    "restoreLongTasks": {
+     "count": 4,
+     "over50ms": 4,
+     "maxMs": 81
+    },
+    "shadowMapSize": 2048,
+    "pixelRatio": 1,
+    "proxies": 0,
+    "fullFormations": 2,
+    "gpuTimer": true,
+    "orbit": {
+     "frames": 590,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 183.3,
+     "over20ms": 1,
+     "gpuMs": {
+      "p50": 0.07,
+      "p95": 0.24,
+      "samples": 295
+     },
+     "drawCalls": {
+      "p50": 20,
+      "max": 38
+     },
+     "triangles": {
+      "p50": 26884,
+      "max": 27908
+     },
+     "longTasks": {
+      "count": 0,
+      "over50ms": 0,
+      "maxMs": 0
+     },
+     "programs": 75,
+     "geometries": 63,
+     "textures": 12,
+     "heapMB": 77.63
+    },
+    "play": {
+     "frames": 663,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 33.3,
+     "over20ms": 2,
+     "gpuMs": {
+      "p50": 0.07,
+      "p95": 0.2,
+      "samples": 299
+     },
+     "drawCalls": {
+      "p50": 21,
+      "max": 35
+     },
+     "triangles": {
+      "p50": 31404,
+      "max": 35638
+     },
+     "longTasks": {
+      "count": 0,
+      "over50ms": 0,
+      "maxMs": 0
+     },
+     "programs": 78,
+     "geometries": 57,
+     "textures": 14,
+     "heapMB": 77.63
+    },
+    "pageErrors": []
+   },
+   "phone-emu": {
+    "world": "chatgpt-input-game",
+    "profile": "phone-emu",
+    "restoreToSettledMs": 3705,
+    "ready": true,
+    "restoreLongTasks": {
+     "count": 1,
+     "over50ms": 1,
+     "maxMs": 64
+    },
+    "shadowMapSize": 1024,
+    "pixelRatio": 1.5,
+    "proxies": 0,
+    "fullFormations": 2,
+    "gpuTimer": true,
+    "orbit": {
+     "frames": 600,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 16.8,
+     "over20ms": 0,
+     "gpuMs": {
+      "p50": 0.05,
+      "p95": 0.17,
+      "samples": 300
+     },
+     "drawCalls": {
+      "p50": 14,
+      "max": 30
+     },
+     "triangles": {
+      "p50": 24832,
+      "max": 25344
+     },
+     "longTasks": {
+      "count": 0,
+      "over50ms": 0,
+      "maxMs": 0
+     },
+     "programs": 73,
+     "geometries": 53,
+     "textures": 10,
+     "heapMB": 57.51
+    },
+    "play": {
+     "frames": 658,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 250,
+     "over20ms": 1,
+     "gpuMs": {
+      "p50": 0.04,
+      "p95": 0.16,
+      "samples": 289
+     },
+     "drawCalls": {
+      "p50": 15,
+      "max": 22
+     },
+     "triangles": {
+      "p50": 29352,
+      "max": 30002
+     },
+     "longTasks": {
+      "count": 0,
+      "over50ms": 0,
+      "maxMs": 0
+     },
+     "programs": 76,
+     "geometries": 53,
+     "textures": 12,
+     "heapMB": 57.51
+    },
+    "pageErrors": []
+   },
+   "phone-emu-cpu4": {
+    "world": "chatgpt-input-game",
+    "profile": "phone-emu-cpu4",
+    "restoreToSettledMs": 9211,
+    "ready": true,
+    "restoreLongTasks": {
+     "count": 8,
+     "over50ms": 8,
+     "maxMs": 1420
+    },
+    "shadowMapSize": 1024,
+    "pixelRatio": 1.5,
+    "proxies": 0,
+    "fullFormations": 2,
+    "gpuTimer": true,
+    "orbit": {
+     "frames": 599,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 33.3,
+     "over20ms": 2,
+     "gpuMs": {
+      "p50": 0.04,
+      "p95": 0.04,
+      "samples": 299
+     },
+     "drawCalls": {
+      "p50": 14,
+      "max": 32
+     },
+     "triangles": {
+      "p50": 24832,
+      "max": 25548
+     },
+     "longTasks": {
+      "count": 0,
+      "over50ms": 0,
+      "maxMs": 0
+     },
+     "programs": 73,
+     "geometries": 53,
+     "textures": 10,
+     "heapMB": 57.51
+    },
+    "play": {
+     "frames": 689,
+     "p50": 16.7,
+     "p95": 16.8,
+     "p99": 16.8,
+     "max": 100,
+     "over20ms": 2,
+     "gpuMs": {
+      "p50": 0.04,
+      "p95": 0.04,
+      "samples": 297
+     },
+     "drawCalls": {
+      "p50": 15,
+      "max": 22
+     },
+     "triangles": {
+      "p50": 29352,
+      "max": 30002
+     },
+     "longTasks": {
+      "count": 1,
+      "over50ms": 1,
+      "maxMs": 82
+     },
+     "programs": 76,
+     "geometries": 53,
+     "textures": 12,
+     "heapMB": 57.51
+    },
+    "pageErrors": []
+   }
+  }
+ },
+ "concurrency": 1,
+ "guard": {
+  "requests": 219,
+  "violations": 0,
+  "violationList": [],
+  "blockedWrites": [],
+  "api": {
+   "GET /api/trial": 6,
+   "GET /api/config": 6,
+   "GET /api/auth/get-session": 6
+  }
+ },
+ "seconds_total": 89
+}

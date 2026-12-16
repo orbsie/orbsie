@@ -1,0 +1,11 @@
+int8 stress-96 exit 0
+base stress-96 exit 0
+int8 chatgpt-input-game exit 0
+base chatgpt-input-game exit 0
+int8 solid-wall exit 0
+base solid-wall exit 0
+int8 kind-gallery exit 0
+base kind-gallery exit 0
+int8 astra exit 0
+base astra exit 0
+done
