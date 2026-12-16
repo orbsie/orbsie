@@ -26,6 +26,7 @@ import {
 } from "../src/lib/level-layout";
 import { decodeWorld, encodeWorld } from "../src/lib/export";
 import { entityGeometry } from "../src/lib/geometry";
+import { completeGenerationSurfaces } from "../src/lib/server/complete-generation-surfaces";
 import {
   applyOperation,
   blankProject,
@@ -1801,7 +1802,37 @@ describe("faceted level dressing", () => {
       new Set(parts.map((part) => part.color)).size,
     ).toBeGreaterThanOrEqual(4);
     const [boulder] = dressingProps(["boulder"], ["#8f99a3"]);
-    expect(boulder.geometry).toEqual({ kind: "rock", detail: "refined" });
+    expect(boulder.geometry?.kind).toBe("rock");
+    expect(boulder.geometry?.detail).toBe("refined");
+  });
+
+  it("keeps automatic whole-object surfaces off dressing boulders", () => {
+    // The pre-kit boulder was a two-colour custom prop, so generation never
+    // mapped one surface over it. The kit boulder keeps a darker chip part
+    // for the same reason: it keeps its facet tones and spends none of the
+    // automatic surface budget. A one-colour rock in the same draft
+    // still gets the default rock finish, which keeps this check live.
+    const boulders = dressingProps(["boulder"], ["#8f99a3"]);
+    expect(boulders.length).toBeGreaterThan(0);
+    const control = {
+      ...boulders[0],
+      id: "lone-rock",
+      geometry: { kind: "rock", detail: "refined" },
+    } as Entity;
+    const commands = completeGenerationSurfaces({
+      baseline: makeProject(),
+      draft: makeProject({ entities: [...boulders, control] }),
+      prompt: "Build a quiet glade with a few boulders",
+      scopedToSelected: false,
+      surfaceSlotEditing: true,
+      uniformProcedural: new Set(),
+      explicitSurfaces: new Set(),
+      gridLayouts: new Set(),
+      availableCommands: 40,
+    });
+    expect(commands).toEqual([
+      { type: "set_surface", id: "lone-rock", surface: { id: "split-slate" } },
+    ]);
   });
 
   it("scales a boulder's axes with the zone's uniform dressing scale", () => {

@@ -2374,9 +2374,23 @@ function buildDressingGeometry(
       };
     case "boulder":
       // The faceted built-in rock, squeezed to the old two-sphere boulder's
-      // footprint and height.
+      // footprint and height, with a darker stone chip at its foot. Like the
+      // old two-tone boulder it then has a coloured sub-part, so generation
+      // never maps one whole-object surface over it.
       return {
-        geometry: { kind: "rock", detail: "refined" },
+        geometry: {
+          kind: "rock",
+          detail: "refined",
+          parts: [
+            {
+              shape: "box",
+              position: [0.3, -0.06, 0.42],
+              scale: [0.22, 0.16, 0.2],
+              rotation: [0.3, 0.7, 0.25],
+              color: dark,
+            },
+          ],
+        },
         baseOffsetY: 0.12,
         radius: 0.65,
         scale: [0.775, 0.8, 0.88],
