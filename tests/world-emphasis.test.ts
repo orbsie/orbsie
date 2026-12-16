@@ -6,6 +6,7 @@ import type { Entity } from "../src/lib/protocol";
 import {
   CONTACT_SHADE_READY,
   CONTACT_SHADE_SEED,
+  CONTACT_SHADE_SEED_PALE,
   CONTACT_SHADE_SEED_SPREAD,
   contactShadeStrength,
   EMPHASIS_NEUTRAL_GLOW,
@@ -14,6 +15,10 @@ import {
   emphasisGlowColor,
   groundMarkHeightFade,
   groundMarkRadius,
+  groundPaleness,
+  SEED_GLOW_PALE_GAIN,
+  seedGlowGain,
+  seedPoolDepth,
   worldEmphasis,
 } from "../src/lib/world-emphasis";
 
@@ -294,6 +299,50 @@ describe("contact shade", () => {
       5,
     );
     expect(CONTACT_SHADE_SEED).toBeGreaterThan(CONTACT_SHADE_READY);
+  });
+
+  it("deepens a seed's pool and brightens its glow on pale ground only", () => {
+    // sRGB luma of the terrain colour under the landing parcel: the dark
+    // planets stay as they were; the pale planets and the default meadow
+    // (#91b977) get the full pale treatment.
+    const ground = (hex: string) => {
+      const { r, g, b } = new THREE.Color(hex).getRGB(
+        { r: 0, g: 0, b: 0 },
+        THREE.SRGBColorSpace,
+      );
+      return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    };
+    for (const dark of ["#0b1f3d", "#11455f", "#3d5d5e", "#945230"]) {
+      expect(groundPaleness(ground(dark)), dark).toBe(0);
+      expect(seedPoolDepth(groundPaleness(ground(dark)))).toBe(
+        CONTACT_SHADE_SEED,
+      );
+      expect(seedGlowGain(groundPaleness(ground(dark)))).toBe(1);
+    }
+    for (const pale of ["#9fc7da", "#c7beae", "#e09baf", "#d39ba1", "#91b977"])
+      expect(groundPaleness(ground(pale)), pale).toBeGreaterThan(0.9);
+    expect(seedPoolDepth(1)).toBe(CONTACT_SHADE_SEED_PALE);
+    expect(seedGlowGain(1)).toBe(SEED_GLOW_PALE_GAIN);
+    expect(CONTACT_SHADE_SEED_PALE).toBeGreaterThan(CONTACT_SHADE_SEED);
+    expect(CONTACT_SHADE_SEED_PALE).toBeLessThan(0.7);
+    // No terrain (or a broken value) keeps the base pool and glow.
+    for (const unknown of [undefined, Number.NaN]) {
+      expect(groundPaleness(unknown)).toBe(0);
+      expect(seedPoolDepth(groundPaleness(unknown))).toBe(CONTACT_SHADE_SEED);
+    }
+    // Continuous, so a parcel settling from a dark planet into a pale meadow
+    // never steps.
+    let previous = seedPoolDepth(groundPaleness(0));
+    for (let lightness = 0; lightness <= 1; lightness += 0.01) {
+      const depth = seedPoolDepth(groundPaleness(lightness));
+      expect(depth).toBeGreaterThanOrEqual(previous);
+      expect(depth - previous).toBeLessThan(0.02);
+      previous = depth;
+    }
+    // A flat seed on pale ground takes the pale pool.
+    expect(
+      contactShadeStrength(0.1, 4, 0, 1, true, seedPoolDepth(1)),
+    ).toBeCloseTo(CONTACT_SHADE_SEED_PALE, 6);
   });
 
   it("survives degenerate footprints", () => {

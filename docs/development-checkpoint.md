@@ -89,7 +89,7 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
   - each streamed `set_material` record costs 27-47 ms at 4x, because World subscribes to the whole project (narrow its selector and make Scene's memos incremental);
   - a follow-up submit in a 100-object world is a 318-473 ms task at 4x (scene-review capture inside the submit handler);
   - burst completion at 4x is 1.25-1.5 s, against about 1 s before WP19, because shapes commit one per frame;
-  - the ringed-gas-giant descent continuity is ΔE 10.39 against a limit of 10, so the look check reports it;
+  - after the faceted kit, the mobile garden's luminance std is 0.1007 against the 0.10 floor of `verify-look-metrics` (rel/look gave the pond's shallows and the flower's inner petals their own colour), so re-run it after any kit restyle;
   - the cost of the compact tier is not measured on a real Android device;
   - in a 650x420 fine-pointer window, the heading-row notice sits above the scrolled view;
   - on the planet controller, step-down reach depends on frame rate below about 45 Hz;
