@@ -527,6 +527,14 @@ describe("authoring activity", () => {
     ["Wall left", "wall"],
     ["East", "east"],
     ["Pebbles", "pebbles"],
+    // A pose before a preposition, an instruction, and a placement word that
+    // is the object itself.
+    ["Arrow pointing to exit", "arrow"],
+    ["Lamp hanging from the ceiling", "lamp"],
+    ["Back to planet", "planet"],
+    ["Click to release the drummer", "drummer"],
+    ["Go to the next level", "level"],
+    ["Spinning top", "top"],
   ])("names %j by its head noun %j", (label, noun) => {
     expect(authoringLabelNoun(label)).toBe(noun);
   });

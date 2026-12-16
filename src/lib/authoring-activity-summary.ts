@@ -183,6 +183,54 @@ const PLACEMENT_WORDS = new Set([
 ]);
 // "Tree west side" and "Rock north corner" are still a tree and a rock.
 const PLACEMENT_NOUNS = new Set(["side", "corner", "end", "edge"]);
+// A pose before a preposition: "Arrow pointing to exit" is an arrow.
+const POSE_PARTICIPLES = new Set([
+  "pointing",
+  "hanging",
+  "leading",
+  "facing",
+  "sitting",
+  "standing",
+  "floating",
+  "resting",
+  "leaning",
+]);
+// Words that open an instruction or a direction rather than name an object:
+// "Click to release the drummer", "Back to planet".
+const LEADING_NON_NOUNS = new Set([
+  "click",
+  "tap",
+  "press",
+  "touch",
+  "push",
+  "pull",
+  "hold",
+  "use",
+  "go",
+  "return",
+  "back",
+]);
+
+/** The words before a label's first preposition, or after it for an instruction. */
+function headWords(words: string[]): string[] {
+  const preposition = words.findIndex(
+    (word, index) => index > 0 && PREPOSITIONS.has(word.toLowerCase()),
+  );
+  if (preposition <= 0) return words;
+  const before = words.slice(0, preposition);
+  let after = words.slice(preposition + 1);
+  while (after.length > 1 && /^(?:the|a|an)$/i.test(after[0]))
+    after = after.slice(1);
+  if (
+    after.length &&
+    before.every((word) => LEADING_NON_NOUNS.has(word.toLowerCase()))
+  )
+    return headWords(after);
+  return before.length > 1 &&
+    POSE_PARTICIPLES.has(before.at(-1)!.toLowerCase())
+    ? before.slice(0, -1)
+    : before;
+}
 
 /**
  * The everyday noun a label groups under: "Crystal 3" and "crystal" are both
@@ -199,15 +247,14 @@ export function authoringLabelNoun(label: string): string {
   const stem = (head ?? "").replace(/[\s#._-]*\d+$/u, "").trim();
   let words: string[] = stem.match(/\p{L}+(?:['’-]\p{L}+)*/gu) ?? [];
   if (!words.length) return label.trim();
-  const preposition = words.findIndex(
-    (word, index) => index > 0 && PREPOSITIONS.has(word.toLowerCase()),
-  );
-  if (preposition > 0) words = words.slice(0, preposition);
+  words = headWords(words);
   while (words.length > 1) {
     const last = words.at(-1)!.toLowerCase();
     const before = words.at(-2)!.toLowerCase();
     if (
-      PLACEMENT_WORDS.has(last) ||
+      // "Spinning top" is a top, not a placement.
+      (PLACEMENT_WORDS.has(last) &&
+        !((last === "top" || last === "back") && before.endsWith("ing"))) ||
       // A trailing single letter is an identifier: "Tree B".
       /^\p{L}$/u.test(last) ||
       (PLACEMENT_NOUNS.has(last) && PLACEMENT_WORDS.has(before))
