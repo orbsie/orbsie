@@ -78,6 +78,7 @@ import { browserProceduralSourceSchema } from "./browser-procedural";
 import {
   detailGeneratorProvenanceSchema,
   detailGeometrySchema,
+  sha256HexSchema,
 } from "./detail-generators/schema";
 import { DETAIL_GENERATORS_MODEL_FACING } from "./detail-generators/flags";
 import {
@@ -239,7 +240,7 @@ export const assetGeometrySchema = z.object({
 const browserProceduralAuthoringSchema = z
   .object({
     source: browserProceduralSourceSchema,
-    sourceHash: z.string().regex(/^[a-f0-9]{64}$/),
+    sourceHash: sha256HexSchema,
   })
   .strict();
 /** Where a stored recipe came from: procedural source or a detail generator. */

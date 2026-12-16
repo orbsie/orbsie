@@ -54,7 +54,14 @@ export const detailGeometrySchema = z.strictObject({
 });
 export type DetailGeometry = z.infer<typeof detailGeometrySchema>;
 
-/** Provenance of a recipe expanded from a generator spec. */
+/** A lowercase SHA-256 hex digest. */
+export const sha256HexSchema = z.string().regex(/^[a-f0-9]{64}$/);
+
+/**
+ * Provenance of a recipe expanded from a generator spec. `specHash` names the
+ * spec; `recipeHash` is the SHA-256 of the canonical recipe it built, so a
+ * snapshot can tell an unedited recipe from its spec without rebuilding it.
+ */
 export const detailGeneratorProvenanceSchema = z.strictObject({
   generator: z.strictObject({
     id: detailGeneratorIdSchema,
@@ -63,7 +70,8 @@ export const detailGeneratorProvenanceSchema = z.strictObject({
     size: detailSizeSchema,
     params: detailParamsSchema,
   }),
-  specHash: z.string().regex(/^[a-f0-9]{64}$/),
+  specHash: sha256HexSchema,
+  recipeHash: sha256HexSchema,
 });
 export type DetailGeneratorProvenance = z.infer<
   typeof detailGeneratorProvenanceSchema

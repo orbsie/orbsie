@@ -81,6 +81,11 @@ function resolve(spec: DetailGeometry): {
   return { generator, params };
 }
 
+/** SHA-256 of a recipe's canonical JSON, recorded in generator provenance. */
+export function detailRecipeHash(recipe: BrowserModelRecipe) {
+  return createHash("sha256").update(canonicalDetailJson(recipe)).digest("hex");
+}
+
 /** Stable identity of a generator spec: id, version, seed, size and params. */
 export function detailSpecHash(
   generator: Pick<Generator, "id" | "version">,
@@ -133,6 +138,7 @@ export function expandDetailSpec(input: unknown): DetailExpansion {
           params,
         },
         specHash,
+        recipeHash: detailRecipeHash(build.recipe),
       },
     };
     if (cache.size >= CACHE_LIMIT)
@@ -206,7 +212,10 @@ export function expandDetailCommand(
 
 /**
  * The compact spec for a stored recipe, or undefined when the recipe is not
- * exactly what its recorded generator spec builds today.
+ * exactly what its recorded generator spec built. Snapshots call this for
+ * every generator object, so it never rebuilds the recipe: the spec must
+ * hash to its recorded specHash, at the generator's current version, and the
+ * stored recipe must hash to the recipeHash recorded at expansion.
  */
 export function compactDetailGeometry(
   recipe: BrowserModelRecipe,
@@ -222,16 +231,16 @@ export function compactDetailGeometry(
     size,
     ...(Object.keys(params).length ? { params } : {}),
   };
-  let expansion: DetailExpansion;
   try {
-    expansion = expandDetailSpec(spec);
+    const checked = detailGeometrySchema.parse(spec);
+    if (
+      detailSpecHash(generator, checked, resolve(checked).params) !==
+      provenance.specHash
+    )
+      return undefined;
   } catch {
     return undefined;
   }
-  if (expansion.provenance.specHash !== provenance.specHash) return undefined;
-  if (
-    canonicalDetailJson(expansion.build.recipe) !== canonicalDetailJson(recipe)
-  )
-    return undefined;
+  if (detailRecipeHash(recipe) !== provenance.recipeHash) return undefined;
   return spec;
 }

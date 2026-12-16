@@ -53,12 +53,11 @@ export function bakeBrowserModelGLB(
     geometry.setAttribute("position", new BufferAttribute(mesh.vertices, 3));
     geometry.setIndex(new BufferAttribute(mesh.indices, 1));
     // Split hard edges while preserving smooth curved surfaces. A recipe can
-    // lower the crease so faceted rocks and crystals keep crisp faces.
+    // lower the crease so faceted rocks and crystals keep crisp faces; the
+    // default 60 degrees is exactly Math.PI / 3 in floating point.
     shaded = toCreasedNormals(
       geometry,
-      material.creaseDegrees === undefined
-        ? Math.PI / 3
-        : (material.creaseDegrees * Math.PI) / 180,
+      ((material.creaseDegrees ?? 60) * Math.PI) / 180,
     );
     const vertices = shaded.getAttribute("position").array as Float32Array;
     const normals = shaded.getAttribute("normal").array as Float32Array;

@@ -713,6 +713,67 @@ describe("authoring snapshots", () => {
       (snapshot.entities[2].geometry as { kind?: string } | undefined)?.kind,
     ).toBe("detail");
   });
+
+  it("compacts from recorded digests without rebuilding any recipe", () => {
+    const project = world("generator");
+    const builds = detailGenerators.map((generator) =>
+      vi.spyOn(generator, "build"),
+    );
+    try {
+      const snapshot = modelingSceneSnapshot(project, {
+        compactGenerators: true,
+      });
+      expect(
+        snapshot.entities.filter(
+          (entity) =>
+            (entity.geometry as { kind?: string } | undefined)?.kind ===
+            "detail",
+        ),
+      ).toHaveLength(30);
+      for (const build of builds) expect(build).not.toHaveBeenCalled();
+    } finally {
+      for (const build of builds) build.mockRestore();
+    }
+    // Provenance whose spec or recipe digest does not match keeps the recipe.
+    const entity = project.entities[0];
+    if (
+      entity.geometry?.kind !== "generated" ||
+      !("backend" in entity.geometry.job) ||
+      !entity.geometry.job.authoring ||
+      !("generator" in entity.geometry.job.authoring)
+    )
+      throw Error("Expected generator provenance.");
+    const { authoring } = entity.geometry.job;
+    const tampered = [
+      { ...authoring, recipeHash: "0".repeat(64) },
+      { ...authoring, specHash: "0".repeat(64) },
+      {
+        ...authoring,
+        generator: {
+          ...authoring.generator,
+          seed: authoring.generator.seed + 1,
+        },
+      },
+    ].map((provenance) =>
+      projectSchema.parse({
+        ...project,
+        entities: [
+          {
+            ...entity,
+            geometry: {
+              ...entity.geometry,
+              job: { ...entity.geometry.job, authoring: provenance },
+            },
+          },
+        ],
+      }),
+    );
+    for (const world of tampered)
+      expect(
+        modelingSceneSnapshot(world, { compactGenerators: true }).entities[0]
+          .geometry?.kind,
+      ).toBe("generated");
+  });
 });
 
 describe("flag-on transcript", () => {
