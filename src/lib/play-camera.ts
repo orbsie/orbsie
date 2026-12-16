@@ -16,6 +16,7 @@ import {
   type WorldNavigationBounds,
   type WorldNavigationFrameViewport,
   type WorldNavigationPlayFraming,
+  type WorldNavigationScreenRect,
   type WorldNavigationState,
   type WorldNavigationVec3,
   type WorldNavigationViewportSize,
@@ -33,10 +34,18 @@ import {
  * - Line of sight: about ten times a second the segments from the camera to
  *   the avatar's middle and head are tested against the world's entity
  *   boxes. When one is blocked the camera pulls in along the view axis or
- *   rises toward the steepest elevation until both are clear; it lets go
- *   slowly once the view behind is clear again. Each candidate is tested
+ *   rises toward the steepest elevation until both are clear, preferring a
+ *   pull-in or a small rise to a steep one. It keeps that view while it
+ *   still sees the avatar, and lets go, slowly, only once a lesser change
+ *   has seen it for PLAY_OCCLUSION_LET_GO_SECONDS, so walking past a row of
+ *   trees does not pump the camera up and down. Each candidate is tested
  *   with the look-ahead it would be drawn with. The segment test works in
  *   scalars on a packed box array, so it allocates nothing.
+ *
+ * With reduced motion the view snaps, never eases: the line of sight is
+ * chosen once as Play starts and then held, so the view never cuts while
+ * walking (the see-through silhouette shows a hidden avatar), and the
+ * look-ahead stays off.
  *
  * Heading never changes: movement keys keep their basis.
  */
@@ -45,6 +54,19 @@ import {
 export const PLAY_OBJECTIVE_RADIUS = 25;
 /** Line-of-sight tests per second of play. */
 export const PLAY_OCCLUSION_CHECKS_PER_SECOND = 10;
+/**
+ * A pull-in or rise is kept while it still sees the avatar, until a lesser
+ * change has seen it this long.
+ */
+export const PLAY_OCCLUSION_LET_GO_SECONDS = 0.8;
+/**
+ * A view sees the avatar when it does now and where the avatar will be
+ * this many seconds on at its current ground speed, so the camera moves
+ * before a tree hides it and does not settle on a view it is about to lose.
+ */
+const SIGHT_LEAD_SECONDS = 0.5;
+/** Ground travel between checks beyond this is a respawn, not a walk. */
+const SIGHT_LEAD_MAX_STEP = 3;
 /**
  * Heights above the player position (the capsule centre) that must show:
  * with the lower one in sight behind a level edge, the top two thirds of
@@ -57,12 +79,15 @@ const PLAY_MAX_ELEVATION = WORLD_NAVIGATION_PLAY_MAX_ELEVATION_RADIANS;
 /**
  * Pull-in and rise candidates, least change first: each pair is the share
  * of the play distance kept and how far the camera rises toward
- * PLAY_MAX_ELEVATION. When none sees the avatar the last one is used.
+ * PLAY_MAX_ELEVATION. Pulling in (the avatar reads larger) and small rises
+ * come before steep ones. A rise also comes in along the steeper view as
+ * far as keeps the avatar readable (riseKeep).
  */
 const OCCLUSION_CANDIDATES = [
-  1, 0, 1, 0.4, 1, 1, 0.75, 0, 0.75, 0.4, 0.75, 1, 0.55, 0.4, 0.55, 1, 0.4, 1,
-  0.28, 1,
+  1, 0, 1, 0.4, 0.75, 0, 0.75, 0.4, 0.55, 0, 0.55, 0.4, 1, 0.7, 0.75, 0.7, 0.55,
+  0.7, 0.4, 0.4, 0.4, 0.7, 1, 1, 0.75, 1, 0.55, 1, 0.4, 1, 0.28, 1,
 ] as const;
+const OCCLUSION_CANDIDATE_COUNT = OCCLUSION_CANDIDATES.length / 2;
 /** A box must be at least this thick to hide half the avatar. */
 const OCCLUDER_MIN_SIZE = 0.3;
 /** Boxes this close around a sight point are the avatar's own surroundings. */
@@ -77,6 +102,16 @@ const OCCLUSION_OUT_RATE = 2.5;
 const LOOK_AHEAD_SIDE = 0.6;
 const LOOK_AHEAD_LOW = 0.12;
 const LOOK_AHEAD_HIGH = 0.45;
+/** Distances the look-ahead tries, from the play view's back to its reach. */
+const LOOK_AHEAD_STEPS = 6;
+/**
+ * How far the drawn avatar reaches from its anchor point (the capsule
+ * centre), in metres, with some room: down to the feet, up to the head,
+ * and to either side. Look-ahead keeps that much clear of touch controls.
+ */
+const AVATAR_REACH_BELOW = 0.55;
+const AVATAR_REACH_ABOVE = 0.75;
+const AVATAR_REACH_SIDE = 0.5;
 
 /** Entity boxes that can hide the avatar, packed min xyz then max xyz. */
 export type PlayCameraOccluders = Readonly<{
@@ -227,17 +262,70 @@ export function playCameraObjective(
 type LookAhead = { anchorX: number; anchorY: number; distance: number };
 
 /**
+ * Move the anchor (x, y) within [fromX, toX] x [fromY, toY] until the
+ * avatar drawn there, reaching `below`, `above` and `side` from it, is clear
+ * of every control: up over a control or beside it, whichever moves it
+ * less on screen. False when no such move stays in the interval.
+ */
+function clearOfControls(
+  controls: readonly WorldNavigationScreenRect[],
+  x: number,
+  y: number,
+  fromX: number,
+  toX: number,
+  fromY: number,
+  toY: number,
+  below: number,
+  above: number,
+  side: number,
+  aspect: number,
+  out: LookAhead,
+): boolean {
+  for (let pass = 0; pass <= controls.length; pass++) {
+    let hit: WorldNavigationScreenRect | undefined;
+    for (const control of controls)
+      if (
+        x + side > control.left &&
+        x - side < control.right &&
+        y - below < control.top &&
+        y + above > control.bottom
+      ) {
+        hit = control;
+        break;
+      }
+    if (!hit) {
+      out.anchorX = x;
+      out.anchorY = y;
+      return true;
+    }
+    const raised = hit.top + below;
+    const beside =
+      (hit.left + hit.right) / 2 < x ? hit.right + side : hit.left - side;
+    const canRaise = raised <= toY && raised >= fromY;
+    const canMove = beside >= fromX && beside <= toX;
+    if (!canRaise && !canMove) return false;
+    if (canRaise && (!canMove || raised - y <= Math.abs(beside - x) * aspect))
+      y = raised;
+    else x = beside;
+  }
+  return false;
+}
+
+/**
  * Where a portrait view puts the avatar, and how far back it stands, so
  * the objective at `objective` reads inside the frame: the smallest change
  * from the play anchor and distance that does it, within the lower part of
- * the frame and the avatar's minimum size. When nothing fits, the play
- * anchor and distance stay as they are. `elevation` and `pull` are the
- * rise and pull-in for line of sight that the view is drawn with.
+ * the frame and the avatar's minimum size, and with the avatar clear of
+ * the touch controls. When nothing fits, the play anchor and distance stay
+ * as they are. `elevation` and `pull` are the rise and pull-in for line of
+ * sight that the view is drawn with, and `keep` that pull-in with the
+ * rise's own (riseKeep): the drawn distance is `distance`·`keep`.
  */
 function portraitLookAhead(
   saved: WorldNavigationState,
   elevation: number,
   pull: number,
+  keep: number,
   player: WorldNavigationVec3,
   objective: WorldNavigationVec3,
   viewport: WorldNavigationViewportSize | undefined,
@@ -246,6 +334,7 @@ function portraitLookAhead(
   out: LookAhead,
 ) {
   const [anchorX, anchorY] = worldNavigationPlayAnchor(viewport);
+  const controls = viewport?.frameViewport?.controls;
   out.anchorX = anchorX;
   out.anchorY = anchorY;
   out.distance = distance;
@@ -289,12 +378,14 @@ function portraitLookAhead(
     distance,
     Math.min(editor, worldNavigationPlayAvatarDistance(viewport, elevation)),
   );
-  for (let step = 0; step <= 4; step++) {
-    const candidate = distance + ((reach - distance) * step) / 4;
-    const drawn = Math.max(
-      WORLD_NAVIGATION_LIMITS.minDistance,
-      candidate * pull,
-    );
+  // Drawn distances from the risen view's (which came in to keep the
+  // avatar's size) back to the farthest the avatar still reads at; the
+  // objective gives up the rise's pull-in before anything else.
+  const near = Math.max(WORLD_NAVIGATION_LIMITS.minDistance, distance * keep);
+  const far = Math.max(near, reach * pull);
+  for (let step = 0; step <= LOOK_AHEAD_STEPS; step++) {
+    const drawn = near + ((far - near) * step) / LOOK_AHEAD_STEPS;
+    const candidate = drawn / keep;
     const depth = drawn + ahead;
     if (depth < 1) continue;
     // The anchor interval along each image axis that shows the objective
@@ -312,10 +403,31 @@ function portraitLookAhead(
     if (fromX <= toX && fromY <= toY) {
       out.anchorX = Math.min(toX, Math.max(fromX, anchorX));
       out.anchorY = Math.min(toY, Math.max(fromY, anchorY));
-      out.distance = candidate;
-      return;
+      if (
+        !controls?.length ||
+        clearOfControls(
+          controls,
+          out.anchorX,
+          out.anchorY,
+          fromX,
+          toX,
+          fromY,
+          toY,
+          AVATAR_REACH_BELOW / (vertical * drawn),
+          AVATAR_REACH_ABOVE / (vertical * drawn),
+          AVATAR_REACH_SIDE / (horizontal * drawn),
+          worldNavigationPlayAspect(viewport),
+          out,
+        )
+      ) {
+        out.distance = candidate;
+        return;
+      }
+      // Under the controls at this distance: one farther back may fit.
+      out.anchorX = anchorX;
+      out.anchorY = anchorY;
     }
-    if (reach === distance) break;
+    if (far === near) break;
   }
   // Out of reach even at the farthest distance: keep the play view rather
   // than push the avatar aside for an objective that still would not show.
@@ -327,6 +439,31 @@ function liftedElevation(elevation: number, lift: number) {
     PLAY_MAX_ELEVATION,
     elevation + Math.max(0, PLAY_MAX_ELEVATION - elevation) * lift,
   );
+}
+
+/**
+ * How much of `distance` a view risen from `elevation` to `pitch` keeps:
+ * a rise foreshortens the avatar, so the camera comes in along the steeper
+ * view as far as keeps it PLAY_AVATAR_MIN_PIXELS tall (worldNavigationPlay
+ * AvatarDistance at the pitch), and never closer than keeps the size it had
+ * before the rise. A feet-to-head segment reads (cos e + a·tanV·sin e) /
+ * (d·tanV) of the half-height at anchor height a, to first order.
+ */
+function riseKeep(
+  viewport: WorldNavigationViewportSize | undefined,
+  elevation: number,
+  pitch: number,
+  anchorY: number,
+  distance: number,
+) {
+  if (!(pitch > elevation) || !(distance > 0)) return 1;
+  const tangent = Math.tan((43 * Math.PI) / 360) * anchorY;
+  const at = (angle: number) => Math.cos(angle) + tangent * Math.sin(angle);
+  const sameSize = at(pitch) / at(elevation);
+  const readable =
+    worldNavigationPlayAvatarDistance(viewport, pitch) / distance;
+  const keep = Math.max(sameSize, readable);
+  return keep > 0 && keep < 1 ? keep : 1;
 }
 
 function ease(current: number, goal: number, rate: number, delta: number) {
@@ -376,6 +513,19 @@ export class PlayCamera {
     distance: 0,
   };
   private sinceCheck = 0;
+  /** The share of the distance the last candidate looked at keeps. */
+  private candidateKeep = 1;
+  /** The goal's pull-in and rise: an index into OCCLUSION_CANDIDATES. */
+  private option = 0;
+  /** Seconds a lesser change than `option` has seen the avatar. */
+  private letGo = 0;
+  /** The player at the last check, and where it heads SIGHT_LEAD_SECONDS on. */
+  private readonly lastPlayer: [number, number, number] = [0, 0, 0];
+  private readonly lead: [number, number, number] = [0, 0, 0];
+  private leading = false;
+  /** The view last drawn, and the player it was drawn around. */
+  private drawn: WorldNavigationState | undefined;
+  private readonly drawnFrom: [number, number, number] = [0, 0, 0];
 
   /** The next frame starts a fresh view, with nothing eased. */
   reset() {
@@ -384,11 +534,34 @@ export class PlayCamera {
     this.pull = this.goal.pull = 1;
     this.lift = this.goal.lift = 0;
     this.sinceCheck = 0;
+    this.option = 0;
+    this.letGo = 0;
+    this.leading = false;
+    this.drawn = undefined;
   }
 
   /** How far the line-of-sight adjustment has pulled in and risen. */
   get occlusion(): Readonly<{ pull: number; lift: number }> {
     return { pull: this.pull, lift: this.lift };
+  }
+
+  /**
+   * The view last drawn, moved with the player to `focus`: what Play shows
+   * around there, look-ahead and line of sight included (for choosing which
+   * entities get full models). Undefined until a view is drawn.
+   */
+  viewAt(focus: WorldNavigationVec3): WorldNavigationState | undefined {
+    const view = this.drawn;
+    if (!view || !this.started) return undefined;
+    const from = this.drawnFrom;
+    return {
+      ...view,
+      target: [
+        view.target[0] + focus[0] - from[0],
+        view.target[1] + focus[1] - from[1],
+        view.target[2] + focus[2] - from[2],
+      ],
+    };
   }
 
   /** The play view to draw this frame. */
@@ -400,8 +573,10 @@ export class PlayCamera {
       !Array.isArray(player) ||
       player.length !== 3 ||
       !player.every(Number.isFinite)
-    )
+    ) {
+      this.drawn = undefined;
       return worldNavigationFollowState(saved, player, viewport, framing);
+    }
     if (framing !== this.framing) {
       this.reset();
       this.framing = framing;
@@ -429,6 +604,7 @@ export class PlayCamera {
       !sightOccluders ||
       this.sinceCheck >= 1 / PLAY_OCCLUSION_CHECKS_PER_SECOND
     ) {
+      const interval = this.sinceCheck;
       this.sinceCheck = 0;
       this.choose(
         saved,
@@ -442,6 +618,7 @@ export class PlayCamera {
         elevation,
         aspect,
         sightOccluders,
+        interval,
       );
     }
     const goal = this.goal;
@@ -487,18 +664,27 @@ export class PlayCamera {
       raised,
       aspect,
     );
-    return createWorldNavigationState(
+    this.drawn = createWorldNavigationState(
       { target, heading, distance, elevation: raised },
       PLAY_MAX_ELEVATION,
     );
+    this.drawnFrom[0] = player[0];
+    this.drawnFrom[1] = player[1];
+    this.drawnFrom[2] = player[2];
+    return this.drawn;
   }
 
   /**
-   * Set the goal view: the first candidate pull-in and rise (least change
-   * first) whose sight lines to the avatar are clear, with the look-ahead
-   * anchor and distance that candidate is drawn with; the last candidate
-   * when none is clear. Without occluders, the plain view and its
-   * look-ahead.
+   * Set the goal view: a candidate pull-in and rise whose sight lines to
+   * the avatar are clear, with the look-ahead anchor and distance that
+   * candidate is drawn with. When none is clear Play starts from the last
+   * candidate, and later keeps the current one. Without occluders, the
+   * plain view and its look-ahead.
+   *
+   * The current candidate is kept while it is clear, until a lesser change
+   * (an earlier candidate) has been clear for PLAY_OCCLUSION_LET_GO_SECONDS;
+   * once it is blocked, the first clear candidate takes over at once. With
+   * reduced motion (`still`) the candidate chosen at the start is held.
    */
   private choose(
     saved: WorldNavigationState,
@@ -510,9 +696,9 @@ export class PlayCamera {
     elevation: number,
     aspect: number,
     occluders: PlayCameraOccluders | undefined,
+    interval: number,
   ) {
     const base = worldNavigationPlayDistance(saved, viewport, this.framing);
-    const [anchorX, anchorY] = worldNavigationPlayAnchor(viewport);
     const playFrame = worldNavigationPlayFrame(viewport);
     const portrait =
       viewport !== undefined &&
@@ -522,50 +708,170 @@ export class PlayCamera {
       portrait && !still
         ? playCameraObjective(this.framing, player, collected)
         : undefined;
-    const candidates = occluders ? OCCLUSION_CANDIDATES.length / 2 : 1;
+    this.leadFrom(player, interval);
+    const sight = (index: number) =>
+      this.candidateInSight(
+        index,
+        occluders,
+        saved,
+        player,
+        viewport,
+        objective,
+        playFrame,
+        base,
+        heading,
+        elevation,
+        aspect,
+      );
+    if (!occluders) {
+      this.option = 0;
+      this.letGo = 0;
+    } else if (!(still && this.started)) {
+      let first = -1;
+      for (let index = 0; index < OCCLUSION_CANDIDATE_COUNT; index++)
+        if (sight(index)) {
+          first = index;
+          break;
+        }
+      if (first < 0) {
+        // Nothing sees the avatar (it stands right behind something tall):
+        // Play starts from the steepest, closest view, and a walk keeps
+        // the view it has rather than swing to one that does not help.
+        if (!this.started) this.option = OCCLUSION_CANDIDATE_COUNT - 1;
+        this.letGo = 0;
+      } else if (!this.started || first >= this.option) {
+        this.option = first;
+        this.letGo = 0;
+      } else {
+        this.letGo += interval;
+        if (
+          this.letGo >= PLAY_OCCLUSION_LET_GO_SECONDS ||
+          !sight(this.option)
+        ) {
+          this.option = first;
+          this.letGo = 0;
+        }
+      }
+    }
+    // The chosen candidate's look-ahead, into this.candidate.
+    this.candidateInSight(
+      this.option,
+      undefined,
+      saved,
+      player,
+      viewport,
+      objective,
+      playFrame,
+      base,
+      heading,
+      elevation,
+      aspect,
+    );
+    const goal = this.goal;
     const look = this.candidate;
-    for (let index = 0; index < candidates; index++) {
-      const keep = occluders ? OCCLUSION_CANDIDATES[index * 2] : 1;
-      const lifted = occluders ? OCCLUSION_CANDIDATES[index * 2 + 1] : 0;
-      const pitch = liftedElevation(elevation, lifted);
-      look.anchorX = anchorX;
-      look.anchorY = anchorY;
-      look.distance = base;
-      if (objective)
-        portraitLookAhead(
-          saved,
-          pitch,
-          keep,
-          player,
-          objective,
-          viewport,
-          playFrame,
-          base,
-          look,
-        );
-      if (
-        occluders &&
-        index < candidates - 1 &&
-        !this.inSight(
+    goal.anchorX = look.anchorX;
+    goal.anchorY = look.anchorY;
+    goal.distance = look.distance;
+    goal.pull = occluders ? this.candidateKeep : 1;
+    goal.lift = occluders ? OCCLUSION_CANDIDATES[this.option * 2 + 1] : 0;
+  }
+
+  /**
+   * Candidate `index`'s look-ahead, into this.candidate, and whether its
+   * sight lines to the avatar are clear of `occluders` (true without any).
+   */
+  private candidateInSight(
+    index: number,
+    occluders: PlayCameraOccluders | undefined,
+    saved: WorldNavigationState,
+    player: WorldNavigationVec3,
+    viewport: WorldNavigationViewportSize | undefined,
+    objective: WorldNavigationVec3 | undefined,
+    playFrame: WorldNavigationFrameViewport,
+    base: number,
+    heading: number,
+    elevation: number,
+    aspect: number,
+  ): boolean {
+    const pitch = liftedElevation(
+      elevation,
+      OCCLUSION_CANDIDATES[index * 2 + 1],
+    );
+    const look = this.candidate;
+    const [anchorX, anchorY] = worldNavigationPlayAnchor(viewport);
+    const pull = OCCLUSION_CANDIDATES[index * 2];
+    const keep =
+      pull * riseKeep(viewport, elevation, pitch, anchorY, base * pull);
+    this.candidateKeep = keep;
+    look.anchorX = anchorX;
+    look.anchorY = anchorY;
+    look.distance = base;
+    if (objective)
+      portraitLookAhead(
+        saved,
+        pitch,
+        pull,
+        keep,
+        player,
+        objective,
+        viewport,
+        playFrame,
+        base,
+        look,
+      );
+    if (!occluders) return true;
+    const distance = Math.max(
+      WORLD_NAVIGATION_LIMITS.minDistance,
+      look.distance * keep,
+    );
+    return (
+      this.inSight(
+        occluders,
+        player,
+        heading,
+        pitch,
+        aspect,
+        look.anchorX,
+        look.anchorY,
+        distance,
+      ) &&
+      (!this.leading ||
+        this.inSight(
           occluders,
-          player,
+          this.lead,
           heading,
           pitch,
           aspect,
           look.anchorX,
           look.anchorY,
-          Math.max(WORLD_NAVIGATION_LIMITS.minDistance, look.distance * keep),
-        )
-      )
-        continue;
-      const goal = this.goal;
-      goal.anchorX = look.anchorX;
-      goal.anchorY = look.anchorY;
-      goal.distance = look.distance;
-      goal.pull = keep;
-      goal.lift = lifted;
-      return;
+          distance,
+        ))
+    );
+  }
+
+  /**
+   * Where the player heads SIGHT_LEAD_SECONDS on at the ground speed since
+   * the last check (`interval` seconds ago), into this.lead.
+   */
+  private leadFrom(player: WorldNavigationVec3, interval: number) {
+    const last = this.lastPlayer;
+    const stepX = player[0] - last[0];
+    const stepZ = player[2] - last[2];
+    const step = Math.hypot(stepX, stepZ);
+    this.leading =
+      this.started &&
+      interval > 0 &&
+      step > 1e-3 &&
+      step <= SIGHT_LEAD_MAX_STEP;
+    if (this.leading) {
+      const scale = SIGHT_LEAD_SECONDS / interval;
+      this.lead[0] = player[0] + stepX * scale;
+      this.lead[1] = player[1];
+      this.lead[2] = player[2] + stepZ * scale;
     }
+    last[0] = player[0];
+    last[1] = player[1];
+    last[2] = player[2];
   }
 
   /**

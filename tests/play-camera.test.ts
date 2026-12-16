@@ -424,48 +424,146 @@ describe("line of sight to the avatar", () => {
       expect(view.elevation).toBeGreaterThan(
         blocked.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
       );
+      // Looking down foreshortens the avatar; the camera comes in along
+      // the steeper view so it still reads its minimum size (it used to
+      // drop to about two thirds of it).
+      const minimum =
+        viewport === desktopPlay
+          ? PLAY_AVATAR_MIN_PIXELS
+          : PLAY_AVATAR_MIN_PIXELS_PHONE;
+      expect(avatarPixels(player, view, viewport)).toBeGreaterThanOrEqual(
+        Math.min(minimum, avatarPixels(player, blocked, viewport)) * 0.98,
+      );
     }
   });
 
-  it("keeps checking its line of sight with reduced motion", () => {
-    const occluders = playCameraOccluders([treeBox(0, 0)]);
+  /** Trees' boxes (canopy included) every `spacing` m along x, `back` m up the screen from the path. */
+  const treeRow = (spacing: number, back: number) => {
+    const boxes = [];
+    for (let x = -30; x <= 30; x += spacing)
+      boxes.push({
+        min: [x - 1.1, 0, back - 1.1] as WorldNavigationVec3,
+        max: [x + 1.1, 4.2, back + 1.1] as WorldNavigationVec3,
+      });
+    return boxes;
+  };
+  /** Elevation swings of more than 3 degrees, and the largest step. */
+  const elevationTrace = (elevations: number[]) => {
+    let swings = 0;
+    let reference = elevations[0];
+    let direction = 0;
+    let largestStep = 0;
+    for (const [index, elevation] of elevations.entries()) {
+      if (index > 0)
+        largestStep = Math.max(
+          largestStep,
+          Math.abs(elevation - elevations[index - 1]),
+        );
+      if (direction >= 0 && elevation < reference - 3) {
+        swings++;
+        direction = -1;
+        reference = elevation;
+      } else if (direction <= 0 && elevation > reference + 3) {
+        swings++;
+        direction = 1;
+        reference = elevation;
+      } else if (
+        (direction > 0 && elevation > reference) ||
+        (direction < 0 && elevation < reference)
+      )
+        reference = elevation;
+    }
+    return { swings, largestStep };
+  };
+  const walkPastTrees = (
+    viewport: WorldNavigationViewportSize,
+    occluders: PlayCameraOccluders,
+    reducedMotion: boolean,
+  ) => {
     const north = createWorldNavigationState({ distance: 24 });
     const camera = new PlayCamera();
-    const open: WorldNavigationVec3 = [-8, 0.4, -3];
-    const behind: WorldNavigationVec3 = [0, 0.4, -2];
-    camera.update({
-      saved: north,
-      player: open,
-      viewport: phonePlay,
-      occluders,
-      delta: 1 / 60,
-      reducedMotion: true,
-    });
-    let view = camera.update({
-      saved: north,
-      player: behind,
-      viewport: phonePlay,
-      occluders,
-      delta: 1 / 60,
-      reducedMotion: true,
-    });
-    for (let frame = 0; frame < 10; frame++)
-      view = camera.update({
+    const elevations: number[] = [];
+    const distances: number[] = [];
+    let hidden = 0;
+    let longestHidden = 0;
+    for (let frame = 0; frame < 600; frame++) {
+      const player: WorldNavigationVec3 = [-15 + frame * 0.0667, 0.4, 0];
+      const view = camera.update({
         saved: north,
-        player: behind,
-        viewport: phonePlay,
+        player,
+        viewport,
+        occluders,
+        delta: 1 / 60,
+        reducedMotion,
+      });
+      elevations.push(((view.elevation ?? 0) * 180) / Math.PI);
+      distances.push(view.distance);
+      hidden = sightClear(occluders, view, player) ? 0 : hidden + 1 / 60;
+      longestHidden = Math.max(longestHidden, hidden);
+    }
+    return { ...elevationTrace(elevations), distances, longestHidden };
+  };
+
+  it("does not pump the camera up and down past a row of trees", () => {
+    // Walking 10 s past trees every 3 to 6 m: the earlier choice, with no
+    // hold before letting go, swung the view 13 to 26 times.
+    for (const viewport of [desktopPlay, phonePlay])
+      for (const spacing of [3, 4, 6])
+        for (const back of [2, 3.5]) {
+          const trees = playCameraOccluders(treeRow(spacing, back));
+          const { swings, longestHidden } = walkPastTrees(
+            viewport,
+            trees,
+            false,
+          );
+          expect(swings).toBeLessThanOrEqual(2);
+          // Trees 2 m up the screen stand too close for any view to see
+          // past (the silhouette shows the avatar there).
+          if (back > 2) expect(longestHidden).toBeLessThanOrEqual(0.3);
+        }
+  });
+
+  it("holds the view it starts with under reduced motion, so walking never cuts", () => {
+    const north = createWorldNavigationState({ distance: 24 });
+    // A wall right in front of the spawn, then a row of trees.
+    const occluders = playCameraOccluders([
+      { min: [-3, 0, 2], max: [3, 3, 3] },
+      ...treeRow(3, 2).filter(({ min }) => min[0] > 3),
+    ]);
+    for (const viewport of [desktopPlay, phonePlay]) {
+      const camera = new PlayCamera();
+      const start: WorldNavigationVec3 = [0, 0.4, 0];
+      const first = camera.update({
+        saved: north,
+        player: start,
+        viewport,
         occluders,
         delta: 1 / 60,
         reducedMotion: true,
       });
-    expect(
-      sightClear(
-        occluders,
-        worldNavigationFollowState(north, behind, phonePlay),
-        behind,
-      ),
-    ).toBe(false);
-    expect(sightClear(occluders, view, behind)).toBe(true);
+      // The view Play starts with sees the avatar over the wall...
+      expect(
+        sightClear(
+          occluders,
+          worldNavigationFollowState(north, start, viewport),
+          start,
+        ),
+      ).toBe(false);
+      expect(sightClear(occluders, first, start)).toBe(true);
+      // ...and then never moves but with the avatar: no pitch or zoom cut.
+      for (let frame = 1; frame < 600; frame++) {
+        const view = camera.update({
+          saved: north,
+          player: [frame * 0.05, 0.4, 0],
+          viewport,
+          occluders,
+          delta: 1 / 60,
+          reducedMotion: true,
+        });
+        expect(view.elevation).toBe(first.elevation);
+        expect(view.distance).toBe(first.distance);
+      }
+    }
   });
 
   it("draws the follow view when nothing is in the way", () => {
@@ -678,6 +776,111 @@ describe("portrait look-ahead", () => {
         expect(spread((view) => view.target[0])).toBeLessThan(1e-3);
         expect(sightClear(occluders, settled[0], player)).toBe(true);
       }
+  });
+
+  it("keeps a look-ahead avatar out from under the touch controls", () => {
+    // The editor's phone layout in Play: the stick pad and the Jump button
+    // (CSS px), measured into the frame as the canvas's NDC.
+    const stick = { left: 20, top: 649, right: 148, bottom: 777 };
+    const jump = { left: 298, top: 705, right: 370, bottom: 777 };
+    const toNdc = ({ left, top, right, bottom }: typeof stick) => ({
+      left: (left / 390) * 2 - 1,
+      right: (right / 390) * 2 - 1,
+      top: 1 - (top / 844) * 2,
+      bottom: 1 - (bottom / 844) * 2,
+    });
+    const withControls = {
+      ...phone,
+      frameViewport: { ...phoneFrame, controls: [stick, jump].map(toNdc) },
+    };
+    /** The drawn avatar's screen box in CSS px: feet to head, 0.3 m aside. */
+    const avatarBox = (view: WorldNavigationState) => {
+      const points = [-AVATAR_HALF_HEIGHT, 0.56].flatMap((up) =>
+        [-0.3, 0.3].map((side) => {
+          const right = [Math.cos(view.heading), 0, -Math.sin(view.heading)];
+          return ndc(
+            [
+              spawn[0] + right[0] * side,
+              spawn[1] + up,
+              spawn[2] + right[2] * side,
+            ],
+            view,
+            phone,
+          );
+        }),
+      );
+      const xs = points.map((point) => ((point.x + 1) / 2) * 390);
+      const ys = points.map((point) => ((1 - point.y) / 2) * 844);
+      return {
+        left: Math.min(...xs),
+        right: Math.max(...xs),
+        top: Math.min(...ys),
+        bottom: Math.max(...ys),
+      };
+    };
+    const under = (box: ReturnType<typeof avatarBox>) =>
+      [stick, jump].some(
+        (control) =>
+          box.left < control.right &&
+          box.right > control.left &&
+          box.top < control.bottom &&
+          box.bottom > control.top,
+      );
+    let placements = 0;
+    let underBefore = 0;
+    let lookedAhead = 0;
+    let lookedAheadClear = 0;
+    for (const heading of [0, DEFAULT_MOVEMENT_HEADING])
+      for (let x = -24; x <= 24; x += 2)
+        for (let z = -24; z <= 24; z += 2) {
+          const reach = Math.hypot(x, z);
+          if (reach > 24 || reach < 3) continue;
+          const objectiveFraming = worldNavigationPlayFraming(
+            {
+              entities: [
+                {
+                  id: "gem",
+                  position: [spawn[0] + x, 0.5, spawn[2] + z],
+                  scale: [1, 1, 1],
+                  behavior: { type: "collect" },
+                },
+              ],
+              environment: {},
+            },
+            spawn,
+          );
+          const view = (viewport: WorldNavigationViewportSize) =>
+            new PlayCamera().update({
+              saved: createWorldNavigationState({ distance: 24, heading }),
+              player: spawn,
+              viewport,
+              framing: objectiveFraming,
+              delta: 1 / 60,
+            });
+          placements++;
+          const plain = worldNavigationFollowState(
+            createWorldNavigationState({ distance: 24, heading }),
+            spawn,
+            phonePlay,
+            objectiveFraming,
+          );
+          const moved = (view: WorldNavigationState) =>
+            view.target.some(
+              (value, axis) => Math.abs(value - plain.target[axis]) > 1e-6,
+            );
+          const before = view(phonePlay);
+          if (moved(before)) lookedAhead++;
+          if (under(avatarBox(before))) underBefore++;
+          const clear = view(withControls);
+          expect(under(avatarBox(clear))).toBe(false);
+          if (moved(clear)) lookedAheadClear++;
+        }
+    // Without the controls in the frame some placements sat under them.
+    // Keeping clear of them still looks ahead for nearly every objective
+    // that needed it.
+    expect(placements).toBeGreaterThan(800);
+    expect(underBefore).toBeGreaterThan(0);
+    expect(lookedAheadClear).toBeGreaterThanOrEqual(0.9 * lookedAhead);
   });
 
   it("keeps the plain anchor with reduced motion", () => {

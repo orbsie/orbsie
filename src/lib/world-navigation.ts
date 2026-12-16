@@ -19,6 +19,20 @@ export type WorldNavigationFrameViewport = Readonly<{
   right: number;
   bottom: number;
   top: number;
+  /**
+   * On-screen controls laid over the canvas, in the same coordinates: a
+   * phone's stick pad and Jump button. They do not narrow the frame, but
+   * Play's look-ahead keeps the avatar out from under them.
+   */
+  controls?: readonly WorldNavigationScreenRect[];
+}>;
+
+/** A rectangle in the full canvas's normalized device coordinates. */
+export type WorldNavigationScreenRect = Readonly<{
+  left: number;
+  right: number;
+  bottom: number;
+  top: number;
 }>;
 
 /** World-space axis-aligned bounds for one committed entity. */

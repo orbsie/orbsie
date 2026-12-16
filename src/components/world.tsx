@@ -5705,16 +5705,20 @@ const Scene = memo(function Scene({
   // What play residency sees from the follow camera at a focus.
   const playbackResidencyView = useCallback(
     (focus: WorldNavigationVec3): FormationResidencyView => {
-      const follow = worldNavigationFollowState(
-        navigation,
-        focus,
-        {
-          width: size.width,
-          height: size.height,
-          frameViewport: playFrameViewport?.current,
-        },
-        playFraming,
-      );
+      // The play camera's drawn view (look-ahead and line of sight
+      // included) once it draws; the plain follow view before that.
+      const follow =
+        playCamera.viewAt(focus) ??
+        worldNavigationFollowState(
+          navigation,
+          focus,
+          {
+            width: size.width,
+            height: size.height,
+            frameViewport: playFrameViewport?.current,
+          },
+          playFraming,
+        );
       const visibleIds = visibleWebGLNavigationEntityIds(
         project,
         boundsByEntity,
@@ -5735,6 +5739,7 @@ const Scene = memo(function Scene({
     [
       boundsByEntity,
       navigation,
+      playCamera,
       playFrameViewport,
       playFraming,
       project,

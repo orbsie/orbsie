@@ -1,6 +1,7 @@
 import {
   WORLD_NAVIGATION_FRAME_MARGIN,
   type WorldNavigationFrameViewport,
+  type WorldNavigationScreenRect,
 } from "./world-navigation";
 
 type FrameRect = Readonly<{
@@ -32,6 +33,9 @@ const overlaySelector =
   ".chat-panel, .world-navigation-controls, .workspace-heading, .play-toolbar, .editor-camera-slot, .topbar > *";
 /** In Play the game HUD (score, objectives, countdown) also covers the world. */
 const playOverlaySelector = `${overlaySelector}, .game-hud-stack`;
+/** A phone's touch controls: the root, and its stick pad and action button. */
+const touchControlsSelector = "[data-touch-controller]";
+const touchControlSelector = `${touchControlsSelector} > *`;
 
 function intersect(a: FrameRect, b: FrameRect): FrameRect | null {
   const left = Math.max(a.left, b.left);
@@ -302,17 +306,60 @@ export function measurePlayFrameViewport(
   host: HTMLElement,
   seen: WeakSet<Element> = new WeakSet(),
 ): EditorFrameViewport | null {
-  return (
-    measureEditorFrameLayout(
-      host,
-      undefined,
-      playOverlaySelector,
-      (element, shown) => {
-        if (shown) seen.add(element);
-        return shown || seen.has(element);
-      },
-    )?.viewport ?? null
-  );
+  const viewport = measureEditorFrameLayout(
+    host,
+    undefined,
+    playOverlaySelector,
+    (element, shown) => {
+      if (shown) seen.add(element);
+      return shown || seen.has(element);
+    },
+  )?.viewport;
+  if (!viewport) return null;
+  const controls = measurePlayControls(host);
+  return controls.length
+    ? { ...viewport, frameViewport: { ...viewport.frameViewport, controls } }
+    : viewport;
+}
+
+/**
+ * The touch controls over `host`'s canvas in its normalized device
+ * coordinates: each laid-out stick pad and action button, in the editor or
+ * the standalone player. They sit inside the play frame rather than
+ * narrowing it; the play camera keeps the avatar out from under them.
+ * Controls hidden for a moment (behind a start card) still count, and a
+ * stick pad counts at its rest position, not where it follows the thumb.
+ */
+export function measurePlayControls(
+  host: HTMLElement,
+): WorldNavigationScreenRect[] {
+  const canvas = (host.querySelector("canvas") ?? host).getBoundingClientRect();
+  const width = canvas.right - canvas.left;
+  const height = canvas.bottom - canvas.top;
+  if (!(width > 0 && height > 0)) return [];
+  const controls: WorldNavigationScreenRect[] = [];
+  for (const element of host.ownerDocument.querySelectorAll<HTMLElement>(
+    touchControlSelector,
+  )) {
+    const rect = element.getBoundingClientRect();
+    if (!(rect.right > rect.left && rect.bottom > rect.top)) continue;
+    const shiftX =
+      Number.parseFloat(element.style.getPropertyValue("--touch-pad-x")) || 0;
+    const shiftY =
+      Number.parseFloat(element.style.getPropertyValue("--touch-pad-y")) || 0;
+    const left = Math.max(canvas.left, rect.left - shiftX);
+    const right = Math.min(canvas.right, rect.right - shiftX);
+    const top = Math.max(canvas.top, rect.top - shiftY);
+    const bottom = Math.min(canvas.bottom, rect.bottom - shiftY);
+    if (!(right > left && bottom > top)) continue;
+    controls.push({
+      left: (2 * (left - canvas.left)) / width - 1,
+      right: (2 * (right - canvas.left)) / width - 1,
+      top: 1 - (2 * (top - canvas.top)) / height,
+      bottom: 1 - (2 * (bottom - canvas.top)) / height,
+    });
+  }
+  return controls;
 }
 
 export function sameEditorFrameViewport(
@@ -335,7 +382,9 @@ export function observeEditorFrameViewport(
   onChange: () => void,
   { play = false }: { play?: boolean } = {},
 ) {
-  const overlays = play ? playOverlaySelector : overlaySelector;
+  const overlays = play
+    ? `${playOverlaySelector}, ${touchControlsSelector}`
+    : overlaySelector;
   const geometrySelector = `${overlays}, canvas`;
   const editor = host.closest(editorSelector);
   const viewport = window.visualViewport;
@@ -392,6 +441,11 @@ export function observeEditorFrameViewport(
         .querySelectorAll(overlays)
         .forEach((element) => elements.add(element));
     }
+    // The standalone player's touch controls sit outside any editor.
+    if (play)
+      host.ownerDocument
+        .querySelectorAll(touchControlsSelector)
+        .forEach((element) => elements.add(element));
     for (const element of observed) {
       if (elements.has(element)) continue;
       resize?.unobserve(element);
