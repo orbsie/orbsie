@@ -507,7 +507,7 @@ describe("rendered environment transitions", () => {
   it("lands in the planet colour and settles into the project ground at arrival", () => {
     expect(landingGroundBlend(0)).toBe(0);
     expect(landingGroundBlend(0.88)).toBe(0);
-    // The parcel is fully faded in by p = 0.9 and still in the planet colour.
+    // The parcel is about 98% opaque by p = 0.9 and still in the planet colour.
     expect(landingGroundBlend(0.9)).toBe(0);
     expect(landingGroundBlend(0.95)).toBeCloseTo(0.5, 5);
     expect(landingGroundBlend(1)).toBe(1);

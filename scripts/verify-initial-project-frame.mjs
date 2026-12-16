@@ -5,8 +5,11 @@ import { resolve, sep } from "node:path";
 import { build } from "esbuild";
 import { chromium, expect } from "@playwright/test";
 
+// Usage: node scripts/verify-initial-project-frame.mjs [EVIDENCE_DIRECTORY]
+// Without a directory it rewrites the committed evidence set below; give a
+// new directory for routine runs so the checkout stays clean.
 const output = resolve(
-  "docs/evidence/initial-project-framing-failure-20260924",
+  process.argv[2] ?? "docs/evidence/initial-project-framing-failure-20260924",
 );
 const reviewFailure =
   "Scene saved, but review could not finish. Your world is safe.";
