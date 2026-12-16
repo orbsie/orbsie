@@ -554,6 +554,13 @@ export async function POST(request: Request) {
             : deepSeek && !free && !authoringAdmission
               ? async () => true
               : undefined,
+      // A standard review-bound run spends one review slot only to repair a
+      // round whose only output was an unusable plan, and only for an editor
+      // that accepts that repair notice.
+      claimInvalidPlanRepair:
+        reviewProfile !== "extended" && streamFeatures.planRepair
+          ? authoringAdmission?.claimInitialContinuation
+          : undefined,
       claimOutputContinuation,
       ...(enableCatalogLookup
         ? {

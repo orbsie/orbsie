@@ -83,23 +83,186 @@ function looksPlural(noun: string) {
   return /[^su]s$/.test(noun) && !/(?:ss|is|us)$/.test(noun);
 }
 
+// A label's head noun comes before these: "Pine by the dock" is a pine.
+const PREPOSITIONS = new Set([
+  "of",
+  "by",
+  "near",
+  "on",
+  "in",
+  "at",
+  "with",
+  "beside",
+  "behind",
+  "under",
+  "over",
+  "above",
+  "below",
+  "beneath",
+  "for",
+  "from",
+  "to",
+  "along",
+  "alongside",
+  "across",
+  "around",
+  "between",
+  "inside",
+  "outside",
+  "next",
+  "atop",
+  "against",
+  "beyond",
+  "among",
+  "past",
+  "through",
+  "into",
+  "onto",
+  "toward",
+  "towards",
+  "facing",
+  "opposite",
+  "within",
+  "upon",
+]);
+
+// Words that place or number an object rather than name it, when they follow
+// the noun: "Tall pine east", "Glow crystal five", "Tree B".
+const PLACEMENT_WORDS = new Set([
+  "north",
+  "south",
+  "east",
+  "west",
+  "northeast",
+  "northwest",
+  "southeast",
+  "southwest",
+  "north-east",
+  "north-west",
+  "south-east",
+  "south-west",
+  "left",
+  "right",
+  "front",
+  "rear",
+  "back",
+  "center",
+  "centre",
+  "middle",
+  "top",
+  "bottom",
+  "upper",
+  "lower",
+  "inner",
+  "outer",
+  "near",
+  "far",
+  "one",
+  "two",
+  "three",
+  "four",
+  "five",
+  "six",
+  "seven",
+  "eight",
+  "nine",
+  "ten",
+  "eleven",
+  "twelve",
+  "first",
+  "second",
+  "third",
+  "fourth",
+  "fifth",
+  "sixth",
+  "seventh",
+  "eighth",
+  "ninth",
+  "tenth",
+  "last",
+]);
+// "Tree west side" and "Rock north corner" are still a tree and a rock.
+const PLACEMENT_NOUNS = new Set(["side", "corner", "end", "edge"]);
+// A pose before a preposition: "Arrow pointing to exit" is an arrow.
+const POSE_PARTICIPLES = new Set([
+  "pointing",
+  "hanging",
+  "leading",
+  "facing",
+  "sitting",
+  "standing",
+  "floating",
+  "resting",
+  "leaning",
+]);
+// Words that open an instruction or a direction rather than name an object:
+// "Click to release the drummer", "Back to planet".
+const LEADING_NON_NOUNS = new Set([
+  "click",
+  "tap",
+  "press",
+  "touch",
+  "push",
+  "pull",
+  "hold",
+  "use",
+  "go",
+  "return",
+  "back",
+]);
+
+/** The words before a label's first preposition, or after it for an instruction. */
+function headWords(words: string[]): string[] {
+  const preposition = words.findIndex(
+    (word, index) => index > 0 && PREPOSITIONS.has(word.toLowerCase()),
+  );
+  if (preposition <= 0) return words;
+  const before = words.slice(0, preposition);
+  let after = words.slice(preposition + 1);
+  while (after.length > 1 && /^(?:the|a|an)$/i.test(after[0]))
+    after = after.slice(1);
+  if (
+    after.length &&
+    before.every((word) => LEADING_NON_NOUNS.has(word.toLowerCase()))
+  )
+    return headWords(after);
+  return before.length > 1 &&
+    POSE_PARTICIPLES.has(before.at(-1)!.toLowerCase())
+    ? before.slice(0, -1)
+    : before;
+}
+
 /**
  * The everyday noun a label groups under: "Crystal 3" and "crystal" are both
- * "crystal", "Friendly tree" is "tree" and "Tree of life" is "tree". Labels
- * that are not plain words keep their own name.
+ * "crystal", "Friendly tree" is "tree", "Tree of life" and "Pine by the dock"
+ * name their first noun, and "Tall pine east" is a pine. A tail after a dash
+ * or colon is a note about the object, not its name. Labels that are not
+ * plain words keep their own name.
  */
 export function authoringLabelNoun(label: string): string {
-  const stem = label
+  const head = label
     .replace(/\s*\([^)]*\)\s*$/u, "")
-    .replace(/[\s#._-]*\d+$/u, "")
-    .trim();
-  const words = stem.match(/\p{L}+(?:['’-]\p{L}+)*/gu) ?? [];
+    .split(/\s+[—–-]\s+|\s*[—–:;,→]\s*/u)
+    .find((part) => /\p{L}/u.test(part));
+  const stem = (head ?? "").replace(/[\s#._-]*\d+$/u, "").trim();
+  let words: string[] = stem.match(/\p{L}+(?:['’-]\p{L}+)*/gu) ?? [];
   if (!words.length) return label.trim();
-  const of = words.findIndex(
-    (word, index) => index > 0 && word.toLowerCase() === "of",
-  );
-  const noun = of > 0 ? words[of - 1] : words.at(-1)!;
-  return noun.toLowerCase();
+  words = headWords(words);
+  while (words.length > 1) {
+    const last = words.at(-1)!.toLowerCase();
+    const before = words.at(-2)!.toLowerCase();
+    if (
+      // "Spinning top" is a top, not a placement.
+      (PLACEMENT_WORDS.has(last) &&
+        !((last === "top" || last === "back") && before.endsWith("ing"))) ||
+      // A trailing single letter is an identifier: "Tree B".
+      /^\p{L}$/u.test(last) ||
+      (PLACEMENT_NOUNS.has(last) && PLACEMENT_WORDS.has(before))
+    )
+      words = words.slice(0, -1);
+    else break;
+  }
+  return words.at(-1)!.toLowerCase();
 }
 
 function countPhrase(noun: string, count: number) {

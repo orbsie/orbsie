@@ -348,6 +348,93 @@ describe("generation continuation records", () => {
     },
   );
 
+  // A standard review run may spend one review slot repairing a round whose
+  // only output was an unusable plan; nothing was applied before it.
+  const planRepair = (remainingReviewCalls: number) => ({
+    type: "authoring_repair",
+    version: 1,
+    remainingReviewCalls,
+  });
+  const lookup = {
+    type: "generation_catalog_lookup",
+    version: 1,
+    attempt: 1,
+    remainingReviewCalls: 2,
+  };
+
+  it.each([
+    {
+      label: "a full budget",
+      notices: [planRepair(2)],
+      expected: ["review", "final-review"],
+    },
+    {
+      label: "a catalog lookup",
+      notices: [lookup, planRepair(1)],
+      expected: ["final-review"],
+    },
+  ])(
+    "spends one standard review slot on an unusable-plan repair after $label",
+    async ({ notices, expected }) => {
+      const phases: string[] = [];
+      const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+        if (url === "/api/generate")
+          return response([...notices, update, commit], reviewHeaders);
+        expect(url).toBe("/api/generate/review");
+        const body = JSON.parse(String(init?.body));
+        phases.push(body.phase);
+        return reviewReply(
+          body.project,
+          body.phase === "review" ? { ...update, color: "#336644" } : undefined,
+          body.phase === "review" ? 1 : 0,
+        );
+      });
+      vi.stubGlobal("fetch", fetcher);
+      const saved = await useOrb.getState().run(prompt, review);
+      expect(saved).toMatchObject({ projectId: before.id });
+      expect(phases).toEqual(expected);
+      expect(fetcher).toHaveBeenCalledTimes(expected.length + 1);
+      expect(
+        useOrb.getState().authoringActivity.some(
+          ({ kind }) => kind === "failed",
+        ),
+      ).toBe(false);
+    },
+  );
+
+  it.each([
+    {
+      label: "an unchanged review budget",
+      records: [planRepair(3), update, commit],
+      headers: reviewHeaders,
+    },
+    {
+      label: "a second repair",
+      records: [planRepair(2), planRepair(1), update, commit],
+      headers: reviewHeaders,
+    },
+    {
+      label: "a repair after an applied command",
+      records: [update, planRepair(2), commit],
+      headers: reviewHeaders,
+    },
+    {
+      label: "a repair outside a review run",
+      records: [planRepair(2), update, commit],
+    },
+  ])(
+    "rejects $label in a standard run without applying the commit",
+    async ({ records, headers }) => {
+      const fetcher = vi.fn(async () => response(records, headers));
+      vi.stubGlobal("fetch", fetcher);
+      await useOrb.getState().run(prompt, headers ? review : connection);
+      const state = useOrb.getState();
+      expect(fetcher).toHaveBeenCalledOnce();
+      expect(state.project).toEqual(before);
+      expect(state.authoringActivity.at(-1)?.kind).toBe("failed");
+    },
+  );
+
   it("rejects continuation metadata after a complete commit", async () => {
     const fetcher = vi.fn(async () => response([update, commit, compact(1)]));
     vi.stubGlobal("fetch", fetcher);

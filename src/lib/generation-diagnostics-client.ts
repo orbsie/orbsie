@@ -64,6 +64,7 @@ const terminalReasons = new Set<GenerationObservationTerminalReason>([
   "transport-error",
   "stale-run",
   "credential-finalization-failed",
+  "review-failure",
   "unknown",
 ]);
 const failureCodes = new Set<GenerationObservationFailureCode>([
@@ -78,6 +79,7 @@ const failureCodes = new Set<GenerationObservationFailureCode>([
   "output-limit",
   "parser",
   "transport",
+  "review",
   "unknown",
 ]);
 const abortSources = new Set([
@@ -667,6 +669,7 @@ function load() {
   loadedStorage = storage;
   entries = storedEntries(storage);
   if (typeof window === "undefined") return;
+  outbox?.dispose();
   outbox = createGenerationIncidentOutbox(
     storage,
     entries.flatMap((entry) => {
@@ -713,8 +716,10 @@ export function clearGenerationDiagnostics() {
   const storage = browserStorage();
   clearGeneration += 1;
   entries = [];
-  if (typeof window !== "undefined" && (!loaded || loadedStorage !== storage))
+  if (typeof window !== "undefined" && (!loaded || loadedStorage !== storage)) {
+    outbox?.dispose();
     outbox = createGenerationIncidentOutbox(storage, []);
+  }
   outbox?.clear();
   // Keep the in-memory clear authoritative for this storage instance even if
   // persistence is unavailable. A later browser-storage replacement (as can

@@ -490,6 +490,75 @@ describe("authoring activity", () => {
     );
   });
 
+  // Labels recorded in the release replays (scenarios b, c and the edit) and
+  // in docs/evidence scene reports. The noun is the object's head noun, not
+  // the label's last word.
+  it.each([
+    ["Tall pine east", "pine"],
+    ["Forest tree west", "tree"],
+    ["Pine by the dock", "pine"],
+    ["Red mushroom", "mushroom"],
+    ["Locked brass gate", "gate"],
+    ["Purple delivery dock", "dock"],
+    ["Decorative Gear 11", "gear"],
+    ["Blue courier key 17", "key"],
+    ["Terrazzo puzzle floor", "floor"],
+    ["Glowing crystal 2 of 5", "crystal"],
+    ["Glow Crystal Five", "crystal"],
+    ["Sunny Tree Three", "tree"],
+    ["Moving Platform One", "platform"],
+    ["Moving platforms 1 → 2 → 3", "platforms"],
+    ["Rose on the first arc", "rose"],
+    ["Stone landing beside the lamp", "landing"],
+    ["Stone reference outside the lamp radius", "reference"],
+    ["Collectible behind wall", "collectible"],
+    ["Golden arcade courier with navy cap and sneakers", "courier"],
+    ["Crab — waiting for sea lavender tea", "crab"],
+    ["Gull — waiting for sea mint tea", "gull"],
+    ["Sea-glass stove — tap to brew or improve", "stove"],
+    ["Sea lavender — gather in wave two", "lavender"],
+    ["Drummer beat lamp — green means NOW", "lamp"],
+    [
+      "Final velvet curtain — click after the golden lighting change",
+      "curtain",
+    ],
+    ["Stage lighting wash — blue to gold", "wash"],
+    ["Handheld mint frosted-glass lantern", "lantern"],
+    ["Crystal-powered portal", "portal"],
+    ["Built-in crystal", "crystal"],
+    ["Middle platform", "platform"],
+    ["Last platform", "platform"],
+    ["Tree B", "tree"],
+    ["Rock north corner", "rock"],
+    ["Wall left", "wall"],
+    ["East", "east"],
+    ["Pebbles", "pebbles"],
+    // A pose before a preposition, an instruction, and a placement word that
+    // is the object itself.
+    ["Arrow pointing to exit", "arrow"],
+    ["Lamp hanging from the ceiling", "lamp"],
+    ["Back to planet", "planet"],
+    ["Click to release the drummer", "drummer"],
+    ["Go to the next level", "level"],
+    ["Spinning top", "top"],
+  ])("names %j by its head noun %j", (label, noun) => {
+    expect(authoringLabelNoun(label)).toBe(noun);
+  });
+
+  it("summarizes the replayed forest build without direction words", () => {
+    const summary = (labels: string[]) =>
+      summarizeAuthoringUpdates(
+        labels.map((label) => ({ verb: "Shaping" as const, label })),
+      );
+    expect(summary(["Locked brass gate", "Tall pine east"])).toBe(
+      "Shaping a gate and a pine…",
+    );
+    expect(
+      summary(["Forest tree west", "Tall pine east", "Red mushroom"]),
+    ).toBe("Shaping a tree, a pine, and a mushroom…");
+    expect(summary(["Pine by the dock"])).toBe("Shaping a pine…");
+  });
+
   it("names object groups with everyday counted nouns", () => {
     expect(authoringLabelNoun("Crystal 3")).toBe("crystal");
     expect(authoringLabelNoun("Moving platform 2 (left)")).toBe("platform");

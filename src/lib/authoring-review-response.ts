@@ -79,10 +79,16 @@ export function savedAuthoringReviewFailureCopy(
   return `Scene saved. ${reason}${retry}`;
 }
 
+// The editor checks the balance against its run: Extended repairs from a full
+// budget; a standard run spends one slot on an unusable-plan repair.
 export const authoringRepairNoticeSchema = z.strictObject({
   type: z.literal("authoring_repair"),
   version: z.literal(1),
-  remainingReviewCalls: z.literal(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1),
+  remainingReviewCalls: z
+    .number()
+    .int()
+    .min(1)
+    .max(EXTENDED_AUTHORING_RUN_REVIEW_SLOTS - 1),
 });
 
 const remainingReviewCallsSchema = z

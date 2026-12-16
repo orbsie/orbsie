@@ -15,9 +15,70 @@ export const GENERATION_INCIDENT_LIMITS = {
 // The storage cap and individual quotas therefore apply across running instances.
 const GENERATION_INCIDENT_LOCK = 793625011;
 
+/**
+ * The browser posts its queued reports as soon as the app loads, so the first
+ * one usually reaches a fresh function instance. That instance opens its
+ * first database connection (TLS, authentication and, after idle, the
+ * database compute resuming), which took longer than the old 1 s acquire
+ * budget: production answered 503 to the first post of a page load and 202
+ * to the ones right behind it on the now-warm pool. 4 s covers a cold
+ * connection and still fits the route's 10 s limit.
+ */
+export const GENERATION_INCIDENT_ACQUIRE_TIMEOUT_MS = 4000;
+// One retry, only after a fast connection failure (such as a pooled
+// connection that closed while the instance was idle), within this budget.
+const RETRY_WITHIN_MS = 3000;
+
+const CONNECTION_ERROR_CODES = new Set([
+  "ECONNRESET",
+  "ECONNREFUSED",
+  "EPIPE",
+  "ETIMEDOUT",
+  "EAI_AGAIN",
+  "57P01",
+  "57P02",
+  "57P03",
+  "08000",
+  "08001",
+  "08003",
+  "08004",
+  "08006",
+]);
+
+/** A failure of the database connection itself, not of a statement. */
+export function isTransientIncidentStoreError(error: unknown) {
+  if (!(error instanceof Error)) return false;
+  const code = (error as { code?: unknown }).code;
+  if (typeof code === "string" && CONNECTION_ERROR_CODES.has(code)) return true;
+  return /^(?:Connection terminated|Client has encountered a connection error|Database connection acquisition timed out)/.test(
+    error.message,
+  );
+}
+
 export async function storeGenerationIncident(
   identity: ReturnType<typeof trialIdentity>,
   report: GenerationIncident,
+) {
+  const started = Date.now();
+  try {
+    return await storeOnce(
+      identity,
+      report,
+      GENERATION_INCIDENT_ACQUIRE_TIMEOUT_MS,
+    );
+  } catch (error) {
+    const elapsed = Date.now() - started;
+    if (!isTransientIncidentStoreError(error) || elapsed >= RETRY_WITHIN_MS)
+      throw error;
+    // The insert is idempotent on run_id, so a retry never duplicates a report.
+    return storeOnce(identity, report, RETRY_WITHIN_MS);
+  }
+}
+
+async function storeOnce(
+  identity: ReturnType<typeof trialIdentity>,
+  report: GenerationIncident,
+  acquireTimeoutMs: number,
 ) {
   const networkKey = identity.buckets.find(({ key }) =>
     key.startsWith("network:"),
@@ -75,6 +136,6 @@ export async function storeGenerationIncident(
       );
       return "accepted";
     },
-    { acquireTimeoutMs: 1000, lockTimeoutMs: 500, statementTimeoutMs: 2000 },
+    { acquireTimeoutMs, lockTimeoutMs: 500, statementTimeoutMs: 2000 },
   );
 }

@@ -3231,6 +3231,254 @@ describe("structured generation envelopes", () => {
     );
   });
 
+  // A round whose only record is a plan the server drops gets one repair
+  // round that names the failed check, instead of ending the build.
+  const unusablePlan = { ...plan, version: 2 };
+  it.each([
+    { format: "json-object", withNotes: false },
+    { format: "json-object", withNotes: true },
+    { format: "ndjson", withNotes: false },
+  ] as const)(
+    "repairs a $format round that carried only an unusable plan (notes: $withNotes)",
+    async ({ format, withNotes }) => {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(
+          responseFor(
+            encodePlanResponse(
+              format,
+              withNotes ? [planNote, unusablePlan] : [unusablePlan],
+            ),
+          ),
+        )
+        .mockResolvedValueOnce(
+          responseFor(encodePlanResponse(format, [refine, commit])),
+        );
+      vi.stubGlobal("fetch", fetcher);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const options = planStopOptions(format);
+      const claim = vi.fn(async () => ({ remainingReviewCalls: 1 }));
+      const onComplete = vi.fn();
+      const onFailure = vi.fn();
+      const sink = vi.fn();
+      const records = await recordsOf(
+        await generateCommands({
+          ...options,
+          claimGenerationContinuation: claim,
+          lifecycle: { onComplete, onFailure },
+          observability: createGenerationObservation({
+            layer: "provider",
+            sink,
+          }),
+        }),
+      );
+
+      expect(claim).toHaveBeenCalledOnce();
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      const retry = JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body));
+      const repair = JSON.parse(retry.messages.at(-1).content);
+      expect(repair).toEqual({
+        reason: "invalid-plan",
+        continuation: expect.stringContaining(
+          "Do not send another authoring_plan",
+        ),
+        planCheck: "schema",
+        planIssues: [expect.objectContaining({ path: "version" })],
+        project: options.project,
+      });
+      expect(JSON.stringify(repair)).not.toContain(
+        '"authoring_plan","version"',
+      );
+      expect(records).toEqual([
+        ...(withNotes ? [planNote] : []),
+        { type: "authoring_repair", version: 1, remainingReviewCalls: 1 },
+        refine,
+        commit,
+      ]);
+      expect(onFailure).not.toHaveBeenCalled();
+      expect(onComplete).toHaveBeenCalledExactlyOnceWith(
+        expect.objectContaining({
+          project: expect.objectContaining({
+            revision: 55,
+            entities: [
+              { ...savedTree, geometry: refine.geometry },
+              savedMarker,
+            ],
+          }),
+        }),
+      );
+      expect(sink).toHaveBeenCalledWith(
+        expect.objectContaining({ phase: "authoring-plan-dropped" }),
+      );
+      expect(sink).toHaveBeenCalledWith(
+        expect.objectContaining({ phase: "invalid-plan-continuation" }),
+      );
+      expect(sink).toHaveBeenLastCalledWith(
+        expect.objectContaining({ terminalReason: "completed" }),
+      );
+      warn.mockRestore();
+    },
+  );
+
+  it.each([
+    {
+      name: "the repair budget is exhausted",
+      response: undefined,
+      phase: "invalid-plan-continuation-budget-unavailable",
+    },
+    {
+      name: "the repair sends only progress notes",
+      response: [planNote],
+      phase: "invalid-plan-continuation",
+    },
+    {
+      name: "the repair sends another unusable plan",
+      response: [unusablePlan],
+      phase: "invalid-plan-continuation",
+    },
+  ])("still fails as invalid-authoring-plan when $name", async (test) => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [unusablePlan])),
+      );
+    if (test.response)
+      fetcher.mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", test.response)),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const options = planStopOptions("json-object");
+    const claim = vi.fn(async () => Boolean(test.response));
+    const onComplete = vi.fn();
+    const onFailure = vi.fn();
+    const sink = vi.fn();
+    const records = await recordsOf(
+      await generateCommands({
+        ...options,
+        claimGenerationContinuation: claim,
+        lifecycle: { onComplete, onFailure },
+        observability: createGenerationObservation({
+          layer: "provider",
+          sink,
+        }),
+      }),
+    );
+
+    expect(records.at(-1)).toMatchObject({
+      code: "INVALID_SCENE_PROTOCOL",
+      diagnostic: { protocolSubreason: "invalid-authoring-plan" },
+    });
+    // One repair at most: the build never loops on a bad plan.
+    expect(claim).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledTimes(test.response ? 2 : 1);
+    expect(onComplete).not.toHaveBeenCalled();
+    expect(onFailure).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ project: options.project }),
+    );
+    expect(sink).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: test.phase }),
+    );
+    warn.mockRestore();
+  });
+
+  // A standard review-bound run has no general repair budget. It may spend
+  // one review slot on this repair, and on no other kind of repair.
+  it("repairs an unusable plan with the review-slot claim when no repair budget exists", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [unusablePlan])),
+      )
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [refine, commit])),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const reviewSlot = vi.fn(async () => ({ remainingReviewCalls: 2 }));
+    const onFailure = vi.fn();
+    const records = await recordsOf(
+      await generateCommands({
+        ...planStopOptions("json-object"),
+        claimInvalidPlanRepair: reviewSlot,
+        lifecycle: { onFailure },
+      }),
+    );
+
+    expect(reviewSlot).toHaveBeenCalledOnce();
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    const retry = JSON.parse(String(fetcher.mock.calls[1]?.[1]?.body));
+    expect(JSON.parse(retry.messages.at(-1).content)).toMatchObject({
+      reason: "invalid-plan",
+      planCheck: "schema",
+    });
+    expect(records).toEqual([
+      { type: "authoring_repair", version: 1, remainingReviewCalls: 2 },
+      refine,
+      commit,
+    ]);
+    expect(onFailure).not.toHaveBeenCalled();
+    warn.mockRestore();
+  });
+
+  it.each([
+    { name: "a notes-only round", commands: [planNote] },
+    { name: "a round without commit", commands: [refine] },
+  ])(
+    "spends no review slot to repair $name",
+    async ({ commands }) => {
+      const fetcher = vi
+        .fn()
+        .mockResolvedValueOnce(
+          responseFor(encodePlanResponse("json-object", commands)),
+        );
+      vi.stubGlobal("fetch", fetcher);
+      const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+      const reviewSlot = vi.fn(async () => ({ remainingReviewCalls: 2 }));
+      const records = await recordsOf(
+        await generateCommands({
+          ...planStopOptions("json-object"),
+          claimInvalidPlanRepair: reviewSlot,
+        }),
+      );
+
+      expect(reviewSlot).not.toHaveBeenCalled();
+      expect(fetcher).toHaveBeenCalledOnce();
+      expect(records.some((record) => record.type === "authoring_repair")).toBe(
+        false,
+      );
+      expect(records.at(-1)).toMatchObject({ code: "INVALID_SCENE_PROTOCOL" });
+      warn.mockRestore();
+    },
+  );
+
+  it("keeps the general repair budget ahead of the review-slot claim", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [unusablePlan])),
+      )
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [refine, commit])),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const general = vi.fn(async () => true);
+    const reviewSlot = vi.fn(async () => ({ remainingReviewCalls: 2 }));
+    const records = await recordsOf(
+      await generateCommands({
+        ...planStopOptions("json-object"),
+        claimGenerationContinuation: general,
+        claimInvalidPlanRepair: reviewSlot,
+      }),
+    );
+
+    expect(general).toHaveBeenCalledOnce();
+    expect(reviewSlot).not.toHaveBeenCalled();
+    expect(records).toEqual([refine, commit]);
+    warn.mockRestore();
+  });
+
   const prematureStep = {
     type: "authoring_step",
     version: 1,
@@ -3238,10 +3486,6 @@ describe("structured generation envelopes", () => {
   };
   it.each([
     { commands: [], subreason: "no-supported-commands" },
-    {
-      commands: [{ ...plan, version: 2 }],
-      subreason: "invalid-authoring-plan",
-    },
     { commands: [prematureStep], subreason: "invalid-authoring-step" },
     { commands: [plan, prematureStep], subreason: "invalid-authoring-step" },
     {
