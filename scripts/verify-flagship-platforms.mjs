@@ -980,6 +980,76 @@ async function runPlatform(page, entity, mapping, run, asset) {
         `Could not approach ${entity.id} within the bounded driver window.`,
       );
   }
+  // Time the jump the way a player would. Platforms follow the wall clock
+  // from page load, so the sweep phase at this point depends on how long
+  // loading and the start card took. A slow software-rendered frame in mid
+  // sweep can carry the platform past the airborne correction; near the end
+  // of a sweep it barely moves. Keep under the platform, watch for one
+  // turnaround, then jump so the landing falls on the next one.
+  const axisIndex = { x: 0, y: 1, z: 2 }[entity.behavior?.axis ?? "y"];
+  const halfPeriodMs = (Math.PI / (entity.behavior?.speed ?? 1)) * 1000;
+  const landingLeadMs = (JUMP_SPEED / GRAVITY) * 1000 + 150;
+  const jumpTiming = {
+    halfPeriodMs,
+    landingLeadMs,
+    turnaroundsAtPerformanceMs: [],
+    plannedTurnaroundAtPerformanceMs: null,
+  };
+  run.jumpTiming = jumpTiming;
+  run.timingSamples = [];
+  if (axisIndex !== 1) {
+    let previous;
+    let direction = 0;
+    let lastTurnAt;
+    const deadline = 3 * halfPeriodMs + 2000;
+    let firstAt;
+    for (let step = 0; step < 400; step++) {
+      const current = await sample("timing");
+      run.timingSamples.push(current);
+      const view = current.platforms[entity.id];
+      if (!current.player || !view)
+        throw Error(`Missing rendered telemetry for ${entity.id}.`);
+      const at = current.atPerformanceMs;
+      firstAt ??= at;
+      const coordinate = view.center[axisIndex];
+      if (previous) {
+        const delta = coordinate - previous.coordinate;
+        // Repeated frames and sub-centimetre noise say nothing about direction.
+        if (Math.abs(delta) > 0.01) {
+          const next = Math.sign(delta);
+          if (direction && next !== direction) {
+            lastTurnAt = previous.at;
+            jumpTiming.turnaroundsAtPerformanceMs.push(lastTurnAt);
+          }
+          direction = next;
+          previous = { coordinate, at };
+        }
+      } else previous = { coordinate, at };
+      const dx = view.center[0] - current.player.center[0];
+      const dz = view.center[2] - current.player.center[2];
+      if (lastTurnAt !== undefined) {
+        // Landing within about 0.3 s of the turnaround keeps the platform
+        // within about ten centimetres of its end point.
+        let nextTurnAt = lastTurnAt + halfPeriodMs;
+        while (nextTurnAt - at < landingLeadMs - 300)
+          nextTurnAt += halfPeriodMs;
+        if (
+          nextTurnAt - at <= landingLeadMs + 100 &&
+          Math.hypot(dx, dz) <= 0.3
+        ) {
+          jumpTiming.plannedTurnaroundAtPerformanceMs = nextTurnAt;
+          break;
+        }
+      }
+      if (at - firstAt > deadline) break;
+      await setKeys(
+        Math.hypot(dx, dz) > 0.12 ? movementKeys(dx, dz) : [],
+        "timing",
+      );
+      await page.waitForTimeout(30);
+    }
+  }
+  jumpTiming.timed = jumpTiming.plannedTurnaroundAtPerformanceMs !== null;
   await release("pre-jump-release");
   await page.waitForTimeout(70);
   const beforeJump = await sample("before-jump");
