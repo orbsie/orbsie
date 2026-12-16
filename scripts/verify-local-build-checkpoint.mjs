@@ -453,7 +453,7 @@ try {
     gamePage.getByText("Final score: 4", { exact: true }),
   ).toBeVisible();
   await gamePage.keyboard.up("Space");
-  await gamePage.getByRole("button", { name: "One more adventure" }).click();
+  await gamePage.getByRole("button", { name: "Play again" }).click();
   await gamePage.waitForFunction(
     () => window.__ORBSIE_GAMEPLAY_READ__?.()?.status === "playing",
   );

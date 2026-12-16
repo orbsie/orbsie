@@ -371,24 +371,29 @@ try {
         await expect
           .poll(async () => (await read())?.collected)
           .toEqual(["first"]);
-        await expect(page.locator(".game-hud strong")).toHaveText("5");
+        // The HUD counts toward the collect goal (two shards).
+        await expect(page.locator(".game-hud strong")).toHaveText("1 / 2");
         await page.keyboard.down("w");
+        await expect
+          .poll(async () => (await read())?.status, { timeout: 15_000 })
+          .toBe("won");
+        await page.keyboard.up("w");
+        // The win's card waits for its burst to play around the avatar.
         await expect(
           page.getByRole("heading", { name: "Adventure complete" }),
-        ).toBeVisible();
-        await page.keyboard.up("w");
-        await expect(
-          page.getByText("Final score: 10", { exact: true }),
-        ).toBeVisible();
-        await page.getByRole("button", { name: "One more adventure" }).click();
+        ).toBeVisible({ timeout: 10_000 });
+        await expect(page.locator("#play-result-detail")).toHaveText(
+          "You collected all 2 shards.",
+        );
+        await page.getByRole("button", { name: "Play again" }).click();
         await expect.poll(async () => (await read())?.status).toBe("playing");
-        await expect(page.locator(".game-hud strong")).toHaveText("0");
+        await expect(page.locator(".game-hud strong")).toHaveText("0 / 2");
         await page.keyboard.down("a");
         await expect(
-          page.getByRole("heading", { name: "Try another adventure" }),
+          page.getByRole("heading", { name: "So close! Try again?" }),
         ).toBeVisible();
         await page.keyboard.up("a");
-        await page.getByRole("button", { name: "One more adventure" }).click();
+        await page.getByRole("button", { name: "Play again" }).click();
         await expect.poll(async () => (await read())?.status).toBe("playing");
       }
       if (fixture.id === "verified") {
@@ -407,10 +412,10 @@ try {
           page.getByRole("heading", { name: "Adventure complete" }),
         ).toBeVisible();
         await page.keyboard.up("Space");
-        await expect(
-          page.getByText("Final score: 4", { exact: true }),
-        ).toBeVisible();
-        await page.getByRole("button", { name: "One more adventure" }).click();
+        await expect(page.locator("#play-result-detail")).toHaveText(
+          "Final score: 4",
+        );
+        await page.getByRole("button", { name: "Play again" }).click();
         await expect(
           page.getByRole("heading", { name: "Adventure complete" }),
         ).toHaveCount(0);

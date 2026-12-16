@@ -131,7 +131,7 @@ const commands = [
   },
 ];
 const verified =
-  "Game saved. Verified character movement, loss, score, restart, and controls.";
+  "Game saved. Verified object movement, loss, score, restart, and controls.";
 const browser = await chromium.launch({
   args: [
     "--use-gl=angle",
@@ -183,7 +183,7 @@ async function play(page, editor, renderer) {
     return mover && Math.abs(mover.position[2]) > 1.2;
   });
   await expect(
-    page.getByRole("heading", { name: "Try another adventure" }),
+    page.getByRole("heading", { name: "So close! Try again?" }),
   ).toBeVisible({ timeout: 12_000 });
   await expect(page.getByText("Final score: 3", { exact: true })).toBeVisible();
   const first = await read();
@@ -194,7 +194,7 @@ async function play(page, editor, renderer) {
   );
   await page
     .getByRole("button", {
-      name: editor ? "One more adventure" : "Play again",
+      name: "Play again",
       exact: true,
     })
     .click();

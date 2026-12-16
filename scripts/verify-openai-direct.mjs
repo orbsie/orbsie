@@ -508,7 +508,7 @@ async function playAndExport(page, project) {
     assert((await frame()).collected.includes(pellets[index].id));
   }
   await expect.poll(async () => (await frame())?.status).toBe("won");
-  await button(page, "One more adventure").click();
+  await button(page, "Play again").click();
   await expect
     .poll(async () => {
       const state = await frame();

@@ -420,6 +420,94 @@ describe("GLB model export", () => {
     geometry.dispose();
   });
 
+  it("bakes a recolour into an exported whole surface's base map", async () => {
+    const finish = findSurfaceMaterial("satin-brass")!;
+    const path = `/${surfaceMaterialPath(finish)}`;
+    const fetchProvenance = globalThis.fetch;
+    vi.stubGlobal(
+      "fetch",
+      async (url: RequestInfo | URL, init?: RequestInit) =>
+        url === path
+          ? new Response(await readFile(`public${path}`))
+          : fetchProvenance(url, init),
+    );
+    const geometry = makeColoredBox([1, 1, 1]);
+    loaderMocks.generated.mockResolvedValue({
+      geometry,
+      release: vi.fn(),
+      byteLength: 100,
+    });
+    const gate = (id: string, tint?: string) =>
+      entity(
+        id,
+        `Gate ${id}`,
+        {
+          kind: "generated",
+          detail: "refined",
+          collision: "none",
+          job: {} as never,
+          model: {
+            version: 1,
+            sha256: "b".repeat(64),
+            bytes: 100,
+            bounds: { min: [-0.5, -0.5, -0.5], max: [0.5, 0.5, 0.5] },
+            createdAt: "2026-12-01T00:00:00.000Z",
+            source: "browser-manifold",
+            kernelVersion: "3.3.2",
+          },
+          ...(tint && { tint }),
+        },
+        { surface: { id: finish.id, repeatMeters: 0.35 } },
+      );
+    const brass = gate("brass");
+    const blue = gate("blue", "#3b7bd8");
+    // A procedural finish keeps its own colours, as it always rendered.
+    const plank = entity(
+      "plank",
+      "Plank",
+      { kind: "platform", detail: "refined", tint: "#3b7bd8" },
+      { surface: { id: finish.id, repeatMeters: 0.35 } },
+    );
+    const mean = (texture: THREE.Texture | null) => {
+      const data = (texture?.image as { data: Uint8Array }).data;
+      const sum = [0, 0, 0];
+      for (let offset = 0; offset < data.length; offset += 4)
+        for (let channel = 0; channel < 3; channel++)
+          sum[channel] += data[offset + channel];
+      return sum.map((value) => value / (data.length / 4));
+    };
+    await withStaticModelScene(
+      projectWith([brass, blue, plank]),
+      undefined,
+      (scene) => {
+        const [brassMaterial, blueMaterial, plankMaterial] = [
+          brass,
+          blue,
+          plank,
+        ].map(
+          ({ label }) =>
+            (scene.getObjectByName(label) as THREE.Mesh)
+              .material as THREE.MeshStandardMaterial,
+        );
+        const [r, g, b] = mean(blueMaterial.map);
+        expect(b).toBeGreaterThan(r * 1.6);
+        expect(b).toBeGreaterThan(110);
+        const [brassR, , brassB] = mean(brassMaterial.map);
+        expect(brassR).toBeGreaterThan(brassB);
+        expect(blueMaterial.map?.source).not.toBe(brassMaterial.map?.source);
+        expect(mean(plankMaterial.map)).toEqual(mean(brassMaterial.map));
+        // The sheen maps are the material's own, shared by both gates.
+        expect(blueMaterial.roughnessMap?.source).toBe(
+          brassMaterial.roughnessMap?.source,
+        );
+        expect(blueMaterial.normalMap?.source).toBe(
+          brassMaterial.normalMap?.source,
+        );
+      },
+    );
+    geometry.dispose();
+  });
+
   it("exports vertex colors and exact grouped transforms without flattening shear", async () => {
     const object = entity("leaf", "Rotated Box");
     object.parentId = "wide-parent";

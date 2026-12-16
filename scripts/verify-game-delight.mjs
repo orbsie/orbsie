@@ -970,7 +970,7 @@ async function compactCompiler(page) {
   for (const x of [4, 5, 6, 7]) await walk("ArrowRight", [x, 0.42, 2]);
   await expect(page.getByText("Final score: 1", { exact: true })).toBeVisible();
   await capture(page, "compiled-gate-win");
-  await button(page, "One more adventure").click();
+  await button(page, "Play again").click();
   await expect.poll(position).toEqual(compactSpawn);
   assert.equal((await read(page)).gameScore, 0);
   await expect(cue).toBeHidden();
@@ -999,13 +999,13 @@ async function completed(page, scenario) {
   assert.deepEqual(await roundState(page), atSpawn);
   await keyMove(page, lossKey);
   await expect.poll(async () => (await read(page))?.status).toBe("lost");
-  await restart(page, "One more adventure");
+  await restart(page, "Play again");
   await playRoute(page);
   const coreWinMs = ms(submitted);
   assert.equal(scenario.requests[0].ended, undefined);
   assert(!scenario.requests[0].records.includes("commit_revision"));
   await capture(page, "core-win-stream-open");
-  await restart(page, "One more adventure");
+  await restart(page, "Play again");
   const sampledMoveMs = await inputLatency(page, () =>
     keyMove(page, "ArrowUp"),
   );
@@ -1086,7 +1086,7 @@ async function completed(page, scenario) {
   await expect(stage(page)).toBeFocused();
   await expect.poll(() => roundState(page)).toEqual(atSpawn);
   await playRoute(page);
-  await restart(page, "One more adventure");
+  await restart(page, "Play again");
   report.playable.reloaded = true;
   report.playable.reloadedWinAndReset = true;
   await capture(page, "final-desktop-restarted");

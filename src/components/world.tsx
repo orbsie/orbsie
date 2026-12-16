@@ -124,6 +124,7 @@ import {
   surfaceSamplerKey,
   type LoadedSurfaceMaps,
 } from "@/lib/surface-material-loader";
+import { tintSurfaceMaps, wholeSurfaceTint } from "@/lib/surface-material-tint";
 import { isAssetId, requirePlaybackAsset } from "@/lib/asset-playback-catalog";
 import {
   COARSE_POINTER_FRAME_INTERVAL_MS,
@@ -881,6 +882,17 @@ function LandingSceneLights({
     | undefined
   >(undefined);
   const groundBounce = useMemo(() => new THREE.Color(), []);
+  const camera = useThree((state) => state.camera);
+  const localSun = useMemo(
+    () => ({
+      up: new THREE.Vector3(),
+      tilt: new THREE.Quaternion(),
+      direction: new THREE.Vector3(),
+      // The tilted direction, rewritten each frame without allocating.
+      tuple: [0, 1, 0] as [number, number, number],
+    }),
+    [],
+  );
 
   useFrame((_, dt) => {
     if (!ambient.current || !hemisphere.current || !key.current) return;
@@ -953,10 +965,22 @@ function LandingSceneLights({
     // DirectionalLightShadow's own depth range outside the follow mode.
     let near = 0.5;
     let far = 500;
+    // Planet play turns the camera's up to the ground's normal under the
+    // player (elsewhere it is +Y). Keep the sun and sky above that ground, as
+    // on a flat world: a world-fixed sun leaves the far side of the planet
+    // unlit and the player in the planet's own shadow.
+    localSun.up.copy(follow ? camera.up : THREE.Object3D.DEFAULT_UP);
+    if (localSun.up.lengthSq() < 1e-6) localSun.up.set(0, 1, 0);
+    localSun.up.normalize();
+    hemisphere.current.position.copy(localSun.up);
     if (follow) {
+      localSun.tilt.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, localSun.up);
       const placement = keyLightFollow(
         follow.target,
-        lightDirection,
+        localSun.direction
+          .fromArray(lightDirection)
+          .applyQuaternion(localSun.tilt)
+          .toArray(localSun.tuple),
         follow.distance,
         shadow.mapSize.x,
       );
@@ -2264,13 +2288,23 @@ function Formation({
           procedural = { source: new WeakRef(shared), maxPoints };
         }
       }
+      const wholeSurfaced = Boolean(wholeMaps && wholeSurface);
       if (wholeMaps && wholeSurface) {
         source = prepareAssignedSurfaceMaterialGeometry(source, wholeSurface);
-        const loaded = surfaceMapsForAssignment(wholeMaps, wholeSurface);
+        // A recolour takes the surface's hue, not a multiply into its map.
+        const loaded = surfaceMapsForAssignment(
+          tintSurfaceMaps(wholeMaps, wholeSurfaceTint(entity.geometry)),
+          wholeSurface,
+        );
         sourceTexture = createAssetDataTexture(loaded.base);
         sourceSurface = createCatalogSurface(loaded.surface);
       }
-      if (assetRecipe?.tint && asset?.geometry && !catalog?.partsApplied) {
+      if (
+        assetRecipe?.tint &&
+        asset?.geometry &&
+        !catalog?.partsApplied &&
+        !wholeSurfaced
+      ) {
         const tint = new THREE.Color(assetRecipe.tint);
         const colors = source.getAttribute("color");
         if (colors) {
@@ -4211,11 +4245,18 @@ function Player({
       return;
     }
     const dt = Math.min(delta, 0.04);
+    // Moving platforms and every other timed pose follow this clock, while
+    // the avatar's step is capped. Below 25 fps, hold the clock back by the
+    // part of the frame the avatar did not simulate so both advance together
+    // and a jump lands where it would at full frame rate. This callback runs
+    // first (priority -1): the gameplay step below and every later frame
+    // callback read the same simulation time.
+    if (delta > dt) clock.elapsedTime -= delta - dt;
     const pressed = input.consumePressed();
     if (pressed.length > 0)
       onInputLatencyRef.current?.(input.getLatencySnapshot());
     for (const action of pressed) session.queueInput(action);
-    session.advanceFrame(dt, performance.now());
+    session.advanceFrame(dt, performance.now(), (delta - dt) * 1000);
     const didResetBeforeWorld = resetAvatar(true);
     const continuePhysics =
       !didResetBeforeWorld &&

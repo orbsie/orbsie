@@ -218,14 +218,16 @@ async function playRoute(page, { editor, software = false }) {
   await cell([1.6, 0.42, -1.6], 5);
   await tap("ArrowRight", "d");
   await cell([3.2, 0.42, -1.6], 10);
+  // Both HUDs count toward the goal of ten chips.
   await expect(page.locator(editor ? ".game-hud strong" : ".score")).toHaveText(
-    editor ? "10" : "Score: 10",
+    editor ? "10 / 10" : "◆ 10 / 10 Chips",
   );
   await tap("ArrowDown", "s");
   await cell([3.2, 0.42, 0], 10, "won");
+  // Both result cards report the collect goal.
   await expect(
-    page.getByText("Final score: 10", { exact: true }),
-  ).toBeVisible();
+    page.locator(editor ? "#play-result-detail" : "#player-result-detail"),
+  ).toHaveText("You collected all 10 chips.");
   if (screenshots) {
     const stage = editor
       ? software
@@ -236,7 +238,7 @@ async function playRoute(page, { editor, software = false }) {
   }
   await page
     .getByRole("button", {
-      name: editor ? "One more adventure" : "Play again",
+      name: "Play again",
       exact: true,
     })
     .click();

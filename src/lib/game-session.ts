@@ -636,15 +636,28 @@ export class GameSession {
     }
   }
 
-  /** Advance a foreground frame with a shared active clock for countdowns and keyframes. */
-  advanceFrame(delta: number, nowMs: number): GameProgramState | undefined {
+  /**
+   * Advance a foreground frame with a shared active clock for countdowns and
+   * keyframes. `heldMs` is the part of this frame's wall time that play did
+   * not simulate (a slow frame past the physics step's cap): countdowns and
+   * keyframes skip it, so they keep pace with the moving world.
+   */
+  advanceFrame(
+    delta: number,
+    nowMs: number,
+    heldMs = 0,
+  ): GameProgramState | undefined {
     if (this.deferForPhysics()) {
       this.resetCountdownTime();
       return this.currentState;
     }
     const countdownSeconds =
       this.pendingCountdownSeconds +
-      Math.max(0, nowMs - (this.countdownActiveAtMs ?? nowMs)) / 1000;
+      Math.max(
+        0,
+        nowMs - (this.countdownActiveAtMs ?? nowMs) - Math.max(0, heldMs),
+      ) /
+        1000;
     this.pendingCountdownSeconds = 0;
     this.countdownActiveAtMs = nowMs;
     return this.advanceEvents(delta, [], undefined, {

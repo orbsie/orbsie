@@ -522,6 +522,7 @@ const code = await build({
       'export { applyOperation, blankProject, projectSchema } from "./src/lib/protocol";',
       'export { runGameVerification } from "./src/lib/authoring-playtest";',
       'export { missingGameVerificationCoverage } from "./src/lib/game-verification-plan";',
+      'export { evaluateGameProgress, gameProgressGoal, progressResultDetail } from "./src/lib/game-progress";',
     ].join("\n"),
     resolveDir: root,
   },
@@ -541,6 +542,43 @@ const app = await (async () => {
     await rm(bundleDir, { recursive: true, force: true });
   }
 })();
+
+/**
+ * The result card's goal line for a round's expected outcome, as the product
+ * words it from the fixture's own goal ("You collected all 1 beacon.",
+ * "Final score: 2"): a pattern only where the count comes from a variable the
+ * gameplay read does not expose.
+ */
+function expectedResultDetail(fixture, expected, status) {
+  const goal = app.gameProgressGoal(fixture.project);
+  if (!goal) return `Final score: ${expected.score}`;
+  const won = status === "won";
+  const detail = (variables) =>
+    app.progressResultDetail(
+      app.evaluateGameProgress(goal, {
+        score: expected.score,
+        collected: expected.collected ?? [],
+        ...(variables && { variables }),
+      }),
+      won,
+    );
+  if (goal.operand.type !== "variable") return detail();
+  const { name, initial } = goal.operand;
+  // A won round met the goal: "You collected all 2 crates.", "Crests: 2 / 2".
+  if (won && (goal.collects || goal.comparison === "eq"))
+    return detail({ [name]: goal.target });
+  // Any count, with the goal's own noun and target.
+  const escaped = detail({ [name]: initial }).replace(
+    /[.*+?^${}()|[\]\\]/g,
+    "\\$&",
+  );
+  return new RegExp(
+    `^${escaped.replace(
+      goal.collects ? /^(You collected )\S+/ : /(: )\S+(?= \/ )/,
+      "$1[\\d.]+",
+    )}$`,
+  );
+}
 
 async function verifyRuntime(project, fixture) {
   assert.deepEqual(
@@ -594,6 +632,7 @@ for (const [index, fixture] of fixtures.entries()) {
     ));
   }
   project = app.projectSchema.parse(project);
+  fixture.project = project;
   const witness = await verifyRuntime(project, fixture);
   const reloaded = app.projectSchema.parse(JSON.parse(JSON.stringify(project)));
   assert.deepEqual(await verifyRuntime(reloaded, fixture), witness);
@@ -606,6 +645,15 @@ for (const [index, fixture] of fixtures.entries()) {
     digest: witness.digest,
     verification: witness.cases,
     serializedReplayMatched: true,
+    resultDetail: Object.fromEntries(
+      [
+        ["won", fixture.browser.win],
+        ["lost", fixture.browser.loss],
+      ].map(([status, expected]) => [
+        status,
+        String(expectedResultDetail(fixture, expected, status)),
+      ]),
+    ),
   });
   if (fixture.id === survival.id) {
     const harder = app.projectSchema.parse({
@@ -733,9 +781,7 @@ async function resetRound(page, editorMode, expectedSpawn) {
       ? editorMode
         ? "Restart game"
         : /Restart$/
-      : editorMode
-        ? "One more adventure"
-        : "Play again";
+      : "Play again";
   await page.getByRole("button", { name, exact: true }).click({ force: true });
   await page.clock.runFor(80);
   const state = await read(page);
@@ -791,9 +837,13 @@ async function verifyBrowserRounds(page, fixture, editorMode) {
       assert.equal(state.player.position[0], fixture.game.spawn[0]);
     }
     if (status !== "playing") {
+      // The card reports the goal's progress when the game has one
+      // ("You collected all 3 keys."), else the score.
       await expect(
-        page.getByText(`Final score: ${expected.score}`, { exact: true }),
-      ).toBeVisible();
+        page.locator(
+          editorMode ? "#play-result-detail" : "#player-result-detail",
+        ),
+      ).toHaveText(expectedResultDetail(fixture, expected, status));
     }
     return {
       status,
@@ -894,7 +944,14 @@ async function verifyEditor(fixture) {
       saved,
     );
     await play.click();
-    await page.getByText("Objectives", { exact: true }).click();
+    // Play opens the objectives briefly. A player's own toggle keeps them
+    // open, so close them first if they are open, then open them.
+    const objectives = page.getByText("Objectives", { exact: true });
+    const panel = page.locator("details").filter({ has: objectives });
+    if (await panel.evaluate((element) => element.open))
+      await objectives.click();
+    await objectives.click();
+    await expect(panel).toHaveJSProperty("open", true);
     await expect(
       page.getByText(fixture.game.instructions, { exact: true }),
     ).toBeVisible();
