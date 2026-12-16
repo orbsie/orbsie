@@ -21,6 +21,32 @@ export const BOUNCE_LAUNCH_SPEED = JUMP_SPEED * 1.18;
 export const HANDOFF_REACH_EFFICIENCY = 0.85;
 export const HANDOFF_FOOTPRINT_INSET = 0.18;
 export const HANDOFF_MIN_REMAINING_SECONDS = 0.2;
+// src/components/world.tsx steps gameplay by Math.min(delta, 0.04) for each
+// rendered frame (src/lib/gameplay.ts clamps the same), so below 25 fps the
+// game runs slower than the wall clock.
+export const RUNTIME_MAX_FRAME_MS = 40;
+
+/**
+ * Give each rendered frame `gameMs`: the gameplay time the runtime has
+ * simulated since the first frame. `frames` are consecutive and follow
+ * `previous`, the last frame already timed (if any). Wall-clock deltas come
+ * from performance.now(), which is what the runtime's clock reads.
+ * @template {{ atPerformanceMs?: number }} T
+ * @param {T[]} frames
+ * @param {{ gameMs?: number, atPerformanceMs?: number }} [previous]
+ * @returns {(T & { gameMs: number })[]}
+ */
+export function withGameTime(frames, previous) {
+  let gameMs = Number.isFinite(previous?.gameMs) ? previous.gameMs : 0;
+  let lastAt = previous?.atPerformanceMs;
+  return (frames ?? []).map((frame) => {
+    const at = frame?.atPerformanceMs;
+    if (Number.isFinite(lastAt) && Number.isFinite(at))
+      gameMs += Math.min(Math.max(at - lastAt, 0), RUNTIME_MAX_FRAME_MS);
+    if (Number.isFinite(at)) lastAt = at;
+    return { ...frame, gameMs };
+  });
+}
 
 /**
  * Seconds until a player at height `y`, moving vertically at `velocityY`,
@@ -215,7 +241,13 @@ export function bounceStageTransition(
     const previous = samples[index - 1];
     const current = samples[index];
     if (sampleTime(current) < startAt) continue;
-    const evidence = sourceLandingEvidence(previous, current, entity, asset);
+    const evidence = sourceLandingEvidence(
+      previous,
+      current,
+      entity,
+      asset,
+      samples[index - 2],
+    );
     if (!evidence.accepted) continue;
 
     let minimumIndex = index;

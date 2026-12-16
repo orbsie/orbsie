@@ -7,9 +7,12 @@ import {
   observedLoopMode,
   platformFootprintSteeringNeeded,
   predictTwoPointLoopCenter,
+  RUNTIME_MAX_FRAME_MS,
   secondsUntilDescendingTo,
   sequentialRouteAnalysis,
+  withGameTime,
 } from "../scripts/lib/saved-bounce-route.mjs";
+import { sourceLandingEvidence } from "../scripts/lib/flagship-platforms-verifier.mjs";
 
 const asset = {
   bounds: {
@@ -275,6 +278,56 @@ describe("saved moving-bounce route evidence", () => {
       ).toBe(false);
     },
   );
+
+  it("accepts a landing whose last fall step the runtime clamped short", () => {
+    // Recorded platform1 frames (cde248b3 on a loaded host): the frame before
+    // contact ended 0.58 mm above the surface, so the contact frame drops less
+    // than the descent threshold; the fall shows on the step before it.
+    const contactY = 0.65 + asset.bounds.max[1] + 0.42;
+    const samples = [
+      sample(0, 1.5657598458737437),
+      sample(1, 1.4130018458767306),
+      sample(2, 1.1530818458838832),
+      sample(3, 1.1524999958),
+      sample(4, 1.4116999958),
+      sample(5, 1.6468999958),
+    ];
+    const transition = bounceStageTransition(samples, entity, asset);
+    expect(transition?.contactIndex).toBe(3);
+    expect(transition?.contact.descending).toBe(true);
+    expect(transition?.contact.descentObservedFrom).toBe("earlier-frame");
+    expect(transition?.velocityDirectionReversal).toBe(true);
+    // Without the earlier frame, the contact frame alone is no descent.
+    expect(
+      sourceLandingEvidence(samples[2], samples[3], entity, asset).descending,
+    ).toBe(false);
+    // A player hovering just above the surface was not falling into it.
+    const hover = [
+      sample(0, contactY + 0.003),
+      sample(1, contactY + 0.003),
+      sample(2, contactY),
+      sample(3, contactY + 0.26),
+      sample(4, contactY + 0.49),
+    ];
+    expect(bounceStageTransition(hover, entity, asset)).toBeNull();
+  });
+
+  it("times frames in the gameplay time the runtime simulates", () => {
+    // The runtime steps at most 40 ms per rendered frame.
+    const frames = [0, 16, 150, 170, 400].map((at) => ({
+      atPerformanceMs: 1000 + at,
+    }));
+    expect(withGameTime(frames).map((frame) => frame.gameMs)).toEqual([
+      0, 16, 56, 76, 116,
+    ]);
+    // A later drain continues from the last timed frame.
+    const [first, second] = withGameTime(frames.slice(0, 2));
+    expect(
+      withGameTime(frames.slice(2), second).map((frame) => frame.gameMs),
+    ).toEqual([56, 76, 116]);
+    expect(first.gameMs).toBe(0);
+    expect(RUNTIME_MAX_FRAME_MS).toBe(40);
+  });
 
   it("times a fall back through a platform top", () => {
     // Launch from a 2.1525 contact at the bounce speed: back down after

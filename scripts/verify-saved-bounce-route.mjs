@@ -33,19 +33,26 @@ import {
   bounceStageTransition,
   observedLoopMode,
   predictTwoPointLoopCenter,
+  RUNTIME_MAX_FRAME_MS,
   secondsUntilDescendingTo,
   groundSamplesAfter,
   jumpDownEventsAfter,
   platformFootprintSteeringNeeded,
   sequentialRouteAnalysis,
   runtimePlayerCenter,
+  withGameTime,
 } from "./lib/saved-bounce-route.mjs";
 import { validateProjectGame } from "./lib/winning-traversal-contract.mjs";
 
 // Bouncing in place on a looping platform until the next one comes within
 // reach can take several path periods.
 const HANDOFF_WAIT_SAMPLES = 700;
-const HANDOFF_FLIGHT_LIMIT_MS = 2500;
+// Flight and first-bounce budgets are in gameplay time (frame `gameMs`): on a
+// loaded host the runtime renders below 25 fps and simulates at most 40 ms
+// per frame, so wall-clock budgets would end a flight before it lands.
+const HANDOFF_FLIGHT_LIMIT_GAME_MS = 2500;
+const FIRST_BOUNCE_LIMIT_GAME_MS = 4000;
+const FIRST_BOUNCE_MAX_POLLS = 1000;
 const HANDOFF_INPUT_LATENCY_SECONDS = 0.03;
 // Faster rendered motion than this is a looping path jumping back to start.
 const HANDOFF_MAX_PLATFORM_SPEED = 2.5;
@@ -823,11 +830,13 @@ try {
         `Frame telemetry overflowed by ${drain.droppedSinceLastDrain} frames.`,
       );
     const currentScore = await score();
-    const frames = drain.samples.map((frame) => ({
-      ...frame,
-      phase,
-      score: currentScore,
-    }));
+    const frames = withGameTime(drain.samples, allSamples.at(-1)).map(
+      (frame) => ({
+        ...frame,
+        phase,
+        score: currentScore,
+      }),
+    );
     report.frameTelemetry.drains += 1;
     report.frameTelemetry.frames += frames.length;
     lastDrainAt = drain.drainedAtPerformanceMs;
@@ -994,15 +1003,16 @@ try {
       startAt: stage.startAt,
     });
   };
-  // Mean rendered platform velocity over the last ~0.2 s, or null when the
-  // window is too short or contains a looping path's jump back to its start.
+  // Mean rendered platform velocity per gameplay second over the last ~0.2 s,
+  // or null when the window is too short or contains a looping path's jump
+  // back to its start.
   const platformVelocity = (id) => {
     const latest = allSamples.at(-1);
     const end = latest?.platforms?.[id]?.center;
     if (!end) return null;
     for (let index = allSamples.length - 2; index >= 0; index--) {
       const earlier = allSamples[index];
-      const seconds = (latest.atPerformanceMs - earlier.atPerformanceMs) / 1000;
+      const seconds = (latest.gameMs - earlier.gameMs) / 1000;
       if (seconds < 0.2) continue;
       const start = earlier.platforms?.[id]?.center;
       if (!start) return null;
@@ -1021,7 +1031,7 @@ try {
     const latestY = runtimePlayerCenter(latest)?.[1];
     for (let index = allSamples.length - 2; index >= 0; index--) {
       const earlier = allSamples[index];
-      const seconds = (latest.atPerformanceMs - earlier.atPerformanceMs) / 1000;
+      const seconds = (latest.gameMs - earlier.gameMs) / 1000;
       if (seconds < PLAYER_VELOCITY_WINDOW_SECONDS) continue;
       const earlierY = runtimePlayerCenter(earlier)?.[1];
       if (!Number.isFinite(earlierY) || !Number.isFinite(latestY)) return null;
@@ -1187,7 +1197,8 @@ try {
   routeRun.firstTakeoffAt = firstTakeoffAt;
 
   const runFirstStage = async () => {
-    for (let index = 0; index < 80; index++) {
+    const startGameMs = platform1Stage.samples.at(-1).gameMs;
+    for (let index = 0; index < FIRST_BOUNCE_MAX_POLLS; index++) {
       await page.waitForTimeout(38);
       for (const frame of await sampleFrames(`jump-to-${firstPlatform.id}`))
         recordStage(platform1Stage, frame);
@@ -1204,6 +1215,7 @@ try {
         );
         return;
       }
+      if (current.gameMs - startGameMs > FIRST_BOUNCE_LIMIT_GAME_MS) break;
     }
     throw Error(
       `${firstPlatform.id}: no descending contact followed by bounce ascent.`,
@@ -1239,6 +1251,7 @@ try {
     for (let index = 0; index < HANDOFF_WAIT_SAMPLES; index++) {
       await page.waitForTimeout(38);
       for (const frame of await sampleFrames(`bounce-to-${entity.id}`)) {
+        const earlier = stage.samples.at(-2);
         const before = stage.samples.at(-1);
         recordStage(stage, frame);
         const evidence = sourceLandingEvidence(
@@ -1246,6 +1259,7 @@ try {
           frame,
           previousEntity,
           previousAsset,
+          earlier,
         );
         if (evidence.accepted) {
           launch = { frame, contactY: evidence.source.contactY };
@@ -1274,8 +1288,16 @@ try {
           playerCenter: player,
           launchContactY: launch.contactY,
           targetContactY: target?.contactY,
+          // Gameplay time since the launch, plus what the next frame can
+          // still simulate of the wait since the latest one.
           secondsSinceLaunch:
-            (lastDrainAt - launch.frame.atPerformanceMs) / 1000 +
+            (current.gameMs -
+              launch.frame.gameMs +
+              Math.min(
+                Math.max(lastDrainAt - current.atPerformanceMs, 0),
+                RUNTIME_MAX_FRAME_MS,
+              )) /
+              1000 +
             HANDOFF_INPUT_LATENCY_SECONDS,
           predictTargetCenter: (seconds) =>
             predictPlatformCenter(current, entity.id, seconds),
@@ -1288,14 +1310,15 @@ try {
             launchFrameId: launch.frame.frameId,
             decidedAtFrameId: current.frameId,
             decidedAtPerformanceMs: current.atPerformanceMs,
+            decidedAtGameMs: current.gameMs,
             launchesFromHoldPlatform: stage.launchesFromHoldPlatform,
           };
       }
       if (stage.handoff) {
         await steerOnto(current, entity, `steer-${entity.id}`);
         if (
-          current.atPerformanceMs - stage.handoff.decidedAtPerformanceMs >
-          HANDOFF_FLIGHT_LIMIT_MS
+          current.gameMs - stage.handoff.decidedAtGameMs >
+          HANDOFF_FLIGHT_LIMIT_GAME_MS
         )
           break;
       } else
