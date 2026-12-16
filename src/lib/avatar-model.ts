@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
 /**
  * The Play avatar's mesh: a small stylized explorer built from primitives
@@ -52,10 +53,11 @@ export const AVATAR_COLORS = Object.freeze({
   body: "#fff8db",
   /** The old capsule's teal eye: hair cap, mitts, and the default accent. */
   accent: "#3a665c",
-  /** Belt, hem, trousers, brows and the antenna stalk. */
+  /** Belt, hem, trousers and the antenna stalk. */
   trim: "#294a42",
   boot: "#1f302c",
   sclera: "#ffffff",
+  /** Pupils, brows and the smile. */
   ink: "#16201d",
   catchlight: "#ffffff",
   cheek: "#f2a196",
@@ -276,9 +278,9 @@ function avatarParts(): Part[] {
     const brow = onHead(0.06 * side, 0.19, 0.002);
     parts.push(
       part(
-        new THREE.BoxGeometry(0.042, 0.009, 0.01),
+        new THREE.BoxGeometry(0.042, 0.014, 0.01),
         L.head,
-        trim,
+        ink,
         brow.at,
         [1, 1, 1],
         [-0.3, brow.yaw, 0.14 * side],
@@ -389,60 +391,38 @@ export type AvatarGeometryRanges = {
   accent: readonly (readonly [number, number])[];
 };
 
+/**
+ * Merge the parts into one indexed geometry in order, each painted its
+ * colour and tagged with its limb, keeping position and normal (the parts'
+ * uv is unused). Records the vertex ranges that take the accent.
+ */
 function mergeParts(parts: Part[]): {
   geometry: THREE.BufferGeometry;
   ranges: AvatarGeometryRanges;
 } {
-  let vertices = 0;
-  let indices = 0;
-  for (const { geometry } of parts) {
-    const count = geometry.getAttribute("position").count;
-    vertices += count;
-    indices += geometry.index ? geometry.index.count : count;
-  }
-  const position = new Float32Array(vertices * 3);
-  const normal = new Float32Array(vertices * 3);
-  const color = new Float32Array(vertices * 3);
-  const limb = new Uint8Array(vertices);
-  const index =
-    vertices > 65535 ? new Uint32Array(indices) : new Uint16Array(indices);
   const accent: [number, number][] = [];
-  const paint = new THREE.Color();
   let vertex = 0;
-  let cursor = 0;
-  for (const part of parts) {
-    const source = part.geometry;
-    const sourcePosition = source.getAttribute("position");
-    const sourceNormal = source.getAttribute("normal");
-    const count = sourcePosition.count;
-    paint.set(part.color);
-    for (let item = 0; item < count; item++) {
-      const at = (vertex + item) * 3;
-      position[at] = sourcePosition.getX(item);
-      position[at + 1] = sourcePosition.getY(item);
-      position[at + 2] = sourcePosition.getZ(item);
-      normal[at] = sourceNormal.getX(item);
-      normal[at + 1] = sourceNormal.getY(item);
-      normal[at + 2] = sourceNormal.getZ(item);
-      color[at] = paint.r;
-      color[at + 1] = paint.g;
-      color[at + 2] = paint.b;
-      limb[vertex + item] = part.limb;
-    }
-    if (source.index)
-      for (let item = 0; item < source.index.count; item++)
-        index[cursor++] = vertex + source.index.getX(item);
-    else for (let item = 0; item < count; item++) index[cursor++] = vertex + item;
-    if (part.accent) accent.push([vertex, vertex + count]);
+  for (const { geometry: source, limb, color, accent: accented } of parts) {
+    const count = source.getAttribute("position").count;
+    const rgb = new THREE.Color(color).toArray();
+    source.deleteAttribute("uv");
+    source.setAttribute(
+      "color",
+      new THREE.BufferAttribute(
+        new Float32Array(count * 3).map((_, item) => rgb[item % 3]),
+        3,
+      ),
+    );
+    source.setAttribute(
+      "aLimb",
+      new THREE.BufferAttribute(new Uint8Array(count).fill(limb), 1),
+    );
+    if (accented) accent.push([vertex, vertex + count]);
     vertex += count;
-    source.dispose();
   }
-  const geometry = new THREE.BufferGeometry();
-  geometry.setAttribute("position", new THREE.BufferAttribute(position, 3));
-  geometry.setAttribute("normal", new THREE.BufferAttribute(normal, 3));
-  geometry.setAttribute("color", new THREE.BufferAttribute(color, 3));
-  geometry.setAttribute("aLimb", new THREE.BufferAttribute(limb, 1));
-  geometry.setIndex(new THREE.BufferAttribute(index, 1));
+  const geometry = mergeGeometries(parts.map((part) => part.geometry));
+  for (const part of parts) part.geometry.dispose();
+  if (!geometry) throw new Error("The avatar parts could not be merged.");
   geometry.computeBoundingBox();
   // The walk swings the limbs and raises the arms past the rest pose:
   // bound the motion, not the rest pose, so the avatar is never culled.

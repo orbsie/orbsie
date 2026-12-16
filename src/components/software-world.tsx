@@ -124,6 +124,7 @@ import {
   type FormationTextureSample,
 } from "@/lib/formation-particles";
 import type { Entity, Project } from "@/lib/protocol";
+import { AVATAR_COLORS } from "@/lib/avatar-model";
 import {
   worldNavigationBoundsByEntity,
   type WorldNavigationEntityBounds,
@@ -1446,7 +1447,11 @@ function softwareFaceHasVisibleArea(
   return Number.isFinite(twiceArea) && Math.abs(twiceArea) > 0.5;
 }
 
-function drawPlayer(
+/**
+ * Draw the player as the avatar's flat silhouette, standing on the ground or
+ * on a planet, at least SOFTWARE_AVATAR_MIN_PIXELS tall.
+ */
+export function drawPlayer(
   ctx: CanvasRenderingContext2D,
   state: PlayerState,
   camera: THREE.PerspectiveCamera,
@@ -1479,15 +1484,6 @@ function drawPlayer(
   drawAvatarSilhouette(ctx, foot, top);
 }
 
-const SOFTWARE_AVATAR = {
-  body: "#fff8db",
-  accent: "#3a665c",
-  trim: "#294a42",
-  boot: "#1f302c",
-  ink: "#16201d",
-  cheek: "#f2a196",
-  glow: "#f1c071",
-} as const;
 /** The silhouette never draws smaller than this, so it stays findable. */
 const SOFTWARE_AVATAR_MIN_PIXELS = 24;
 
@@ -1509,7 +1505,7 @@ function drawAvatarSilhouette(
   // Behind the camera (or past the far plane) the projection mirrors.
   if (!Number.isFinite(span) || foot.z > 1 || top.z > 1) return;
   const scale = Math.max(span, SOFTWARE_AVATAR_MIN_PIXELS) / 0.8;
-  const c = SOFTWARE_AVATAR;
+  const c = AVATAR_COLORS;
   const ellipse = (
     x: number,
     y: number,
@@ -1577,7 +1573,7 @@ function drawAvatarSilhouette(
   ctx.fill();
   for (const side of [-1, 1]) {
     ellipse(side * 0.058, 0.527, 0.026, 0.034, c.ink);
-    ellipse(side * 0.058 + 0.009, 0.539, 0.009, 0.009, "#ffffff");
+    ellipse(side * 0.058 + 0.009, 0.539, 0.009, 0.009, c.catchlight);
     ellipse(side * 0.097, 0.488, 0.024, 0.014, c.cheek);
   }
   ctx.beginPath();

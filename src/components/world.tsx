@@ -3883,16 +3883,23 @@ const MemoizedFormationProxy = memo(FormationProxy);
 /** The avatar is 0.8 m tall and centred on the player position. */
 const AVATAR_CAPSULE_HALF_HEIGHT = 0.4;
 const AVATAR_BODY_POSITION: Vec3 = [0, 0, 0];
-let avatarAnchorGeometry: THREE.CapsuleGeometry | undefined;
+let avatarAnchorParts:
+  | { geometry: THREE.CapsuleGeometry; material: THREE.MeshBasicMaterial }
+  | undefined;
 /**
  * The old avatar's capsule, kept as a never-drawn anchor: browser verifiers
  * find the player as the parent of the scene's one CapsuleGeometry mesh and
- * read its bounds and visibility. It squashes like the avatar, stays visible
- * as an object, draws on no camera layer and ignores raycasts.
+ * read its bounds and visibility. It squashes like the avatar and stays
+ * visible as an object, but never draws: its shared material is invisible
+ * (so it never links a program), it is on no camera layer and it ignores
+ * raycasts.
  */
 function avatarAnchor() {
-  avatarAnchorGeometry ??= new THREE.CapsuleGeometry(0.22, 0.36, 5, 10);
-  return avatarAnchorGeometry;
+  avatarAnchorParts ??= {
+    geometry: new THREE.CapsuleGeometry(0.22, 0.36, 5, 10),
+    material: new THREE.MeshBasicMaterial({ visible: false }),
+  };
+  return avatarAnchorParts;
 }
 
 /** Off the ground: falling, rising or bouncing, on a plane or a planet. */
@@ -4424,8 +4431,8 @@ function Player({
       <mesh
         ref={anchorRef}
         name="player-anchor"
-        geometry={avatarAnchor()}
-        material={avatarRig.material}
+        geometry={avatarAnchor().geometry}
+        material={avatarAnchor().material}
         raycast={ignoreRaycast}
       />
       <PlayerAvatar rig={avatarRig} accent={avatarAccent} meshRef={avatarRef} />

@@ -202,6 +202,18 @@ describe("avatar blink", () => {
 });
 
 describe("avatar pose shaders", () => {
+  /** GLSL without whitespace, so compact and spaced sources compare. */
+  const tight = (source: string) => source.replace(/\s+/g, "");
+  /** Statements, blocks and calls are balanced. */
+  const balanced = (source: string) => {
+    const pairs: Record<string, string> = { ")": "(", "}": "{", "]": "[" };
+    const open: string[] = [];
+    for (const char of source.replace(/#include <[^>]+>/g, "")) {
+      if ("({[".includes(char)) open.push(char);
+      else if (char in pairs && open.pop() !== pairs[char]) return false;
+    }
+    return open.length === 0;
+  };
   const chunks = (source: string) => ({
     common: source.includes("#include <common>"),
     beginNormal: source.includes("#include <beginnormal_vertex>"),
@@ -225,33 +237,44 @@ describe("avatar pose shaders", () => {
     });
     const shader = compile(createAvatarMaterial(), "physical");
     expect(shader.vertexShader).toContain("attribute float aLimb;");
-    expect(shader.vertexShader).toContain(
-      "vec3 avatarPosed = avatarPose(position, avatarTurn);",
+    expect(tight(shader.vertexShader)).toContain(
+      tight("vec3 avatarPosed = avatarPose(position, avatarTurn);"),
     );
-    expect(shader.vertexShader).toContain(
-      "objectNormal = avatarTurn * objectNormal;",
+    expect(tight(shader.vertexShader)).toContain(
+      tight("objectNormal = avatarTurn * objectNormal;"),
     );
-    expect(shader.vertexShader).toContain("transformed = avatarPosed;");
-    expect(shader.fragmentShader).toContain(
-      "totalEmissiveRadiance += vAvatarGlow",
+    expect(tight(shader.vertexShader)).toContain(
+      tight("transformed = avatarPosed;"),
     );
+    expect(tight(shader.fragmentShader)).toContain(
+      tight("totalEmissiveRadiance += vAvatarGlow"),
+    );
+    expect(balanced(shader.vertexShader)).toBe(true);
+    expect(balanced(shader.fragmentShader)).toBe(true);
+    // Every pose uniform is declared, and the pose function defined once.
+    for (const uniform of Object.keys(createAvatarRig().uniforms))
+      expect(shader.vertexShader).toMatch(
+        new RegExp(`uniform \\w+ [\\w,]*\\b${uniform}\\b`),
+      );
+    expect(shader.vertexShader.match(/vec3 avatarPose\(/g)).toHaveLength(1);
     expect(Object.keys(shader.uniforms).sort()).toEqual([
-      "uAvatarAir",
-      "uAvatarBlink",
-      "uAvatarBreath",
-      "uAvatarLean",
-      "uAvatarPhase",
-      "uAvatarPivot",
-      "uAvatarSwing",
+      "uAvAir",
+      "uAvBlink",
+      "uAvBreath",
+      "uAvLean",
+      "uAvPhase",
+      "uAvPivot",
+      "uAvSwing",
     ]);
   });
 
   it("poses the shadow pass with the same function", () => {
     expect(chunks(THREE.ShaderLib.depth.vertexShader).begin).toBe(true);
     const shader = compile(createAvatarDepthMaterial(), "depth");
-    expect(shader.vertexShader).toContain(
-      "transformed = avatarPose(position, avatarTurn);",
+    expect(tight(shader.vertexShader)).toContain(
+      tight("transformed = avatarPose(position, avatarTurn);"),
     );
+    expect(balanced(shader.vertexShader)).toBe(true);
     expect(createAvatarDepthMaterial().customProgramCacheKey()).toBe(
       "orbsie-avatar-depth-v1",
     );
@@ -273,30 +296,30 @@ describe("avatar rig", () => {
     const { uniforms } = rig;
     for (let frame = 0; frame < 30; frame++)
       advanceAvatarRig(rig, frame / 60, 1 / 60, 0, false, 0);
-    expect(uniforms.uAvatarSwing.value).toBe(0);
-    expect(uniforms.uAvatarPhase.value).toBe(0);
+    expect(uniforms.uAvSwing.value).toBe(0);
+    expect(uniforms.uAvPhase.value).toBe(0);
     for (let frame = 0; frame < 60; frame++)
       advanceAvatarRig(rig, 1 + frame / 60, 1 / 60, 4 / 60, false, 0);
-    expect(uniforms.uAvatarSwing.value).toBeGreaterThan(0.99);
+    expect(uniforms.uAvSwing.value).toBeGreaterThan(0.99);
     // 4 m walked: 4 / 1.3 cycles.
     const cycles = 4 / 1.3;
-    expect(uniforms.uAvatarPhase.value).toBeCloseTo(
+    expect(uniforms.uAvPhase.value).toBeCloseTo(
       (cycles % 1) * Math.PI * 2,
       5,
     );
-    expect(uniforms.uAvatarBreath.value).toBeCloseTo(0, 2);
+    expect(uniforms.uAvBreath.value).toBeCloseTo(0, 2);
   });
 
   it("raises the arms only after a moment off the ground", () => {
     const rig = createAvatarRig();
     advanceAvatarRig(rig, 0, 1 / 60, 0, true, 0);
-    expect(rig.uniforms.uAvatarAir.value).toBe(0);
+    expect(rig.uniforms.uAvAir.value).toBe(0);
     for (let frame = 0; frame < 40; frame++)
       advanceAvatarRig(rig, frame / 60, 1 / 60, 0, true, 0);
-    expect(rig.uniforms.uAvatarAir.value).toBeGreaterThan(0.95);
+    expect(rig.uniforms.uAvAir.value).toBeGreaterThan(0.95);
     for (let frame = 0; frame < 60; frame++)
       advanceAvatarRig(rig, 1 + frame / 60, 1 / 60, 0, false, 0);
-    expect(rig.uniforms.uAvatarAir.value).toBe(0);
+    expect(rig.uniforms.uAvAir.value).toBe(0);
   });
 
   it("leans into turns by 8 degrees at most, and not on planets", () => {
@@ -304,36 +327,45 @@ describe("avatar rig", () => {
     let largest = 0;
     for (let frame = 0; frame < 120; frame++) {
       advanceAvatarRig(rig, frame / 60, 1 / 60, 4 / 60, false, frame * 0.2);
-      largest = Math.max(largest, Math.abs(rig.uniforms.uAvatarLean.value));
+      largest = Math.max(largest, Math.abs(rig.uniforms.uAvLean.value));
     }
     expect(largest).toBeGreaterThan(0.1);
     expect(largest).toBeLessThanOrEqual((8 * Math.PI) / 180 + 1e-9);
     for (let frame = 0; frame < 120; frame++)
       advanceAvatarRig(rig, 2 + frame / 60, 1 / 60, 4 / 60, false, undefined);
-    expect(rig.uniforms.uAvatarLean.value).toBe(0);
+    expect(rig.uniforms.uAvLean.value).toBe(0);
     resetAvatarRig(rig);
-    expect(rig.uniforms.uAvatarSwing.value).toBe(0);
-    expect(rig.uniforms.uAvatarPhase.value).toBe(0);
+    expect(rig.uniforms.uAvSwing.value).toBe(0);
+    expect(rig.uniforms.uAvPhase.value).toBe(0);
   });
 
-  it("holds still under reduced motion: no swing, blink, breath or lean", () => {
+  it("holds still under reduced motion: no swing, raised arms, blink, breath or lean", () => {
     motion.matches = true;
     const rig = createAvatarRig();
     const { uniforms } = rig;
     const seen = new Set<string>();
     for (let frame = 0; frame < 600; frame++) {
-      advanceAvatarRig(rig, frame / 60, 1 / 60, 4 / 60, false, frame * 0.1);
+      // Walking, turning, and off the ground for whole seconds at a time.
+      advanceAvatarRig(
+        rig,
+        frame / 60,
+        1 / 60,
+        4 / 60,
+        frame % 120 < 60,
+        frame * 0.1,
+      );
       seen.add(
         [
-          uniforms.uAvatarPhase.value,
-          uniforms.uAvatarSwing.value,
-          uniforms.uAvatarLean.value,
-          uniforms.uAvatarBlink.value,
-          uniforms.uAvatarBreath.value,
+          uniforms.uAvPhase.value,
+          uniforms.uAvSwing.value,
+          uniforms.uAvAir.value,
+          uniforms.uAvLean.value,
+          uniforms.uAvBlink.value,
+          uniforms.uAvBreath.value,
         ].join(","),
       );
     }
-    expect([...seen]).toEqual(["0,0,0,0,0"]);
+    expect([...seen]).toEqual(["0,0,0,0,0,0"]);
   });
 
   it("is driven by the clock it is given, so a frozen clock freezes it", () => {
@@ -343,12 +375,12 @@ describe("avatar rig", () => {
       advanceAvatarRig(a, 7.3, 0, 0, false, 0);
       advanceAvatarRig(b, 7.3, 0, 0, false, 0);
     }
-    expect(a.uniforms.uAvatarBlink.value).toBe(b.uniforms.uAvatarBlink.value);
-    expect(a.uniforms.uAvatarBreath.value).toBe(
-      b.uniforms.uAvatarBreath.value,
+    expect(a.uniforms.uAvBlink.value).toBe(b.uniforms.uAvBlink.value);
+    expect(a.uniforms.uAvBreath.value).toBe(
+      b.uniforms.uAvBreath.value,
     );
-    const breath = a.uniforms.uAvatarBreath.value;
+    const breath = a.uniforms.uAvBreath.value;
     advanceAvatarRig(a, 7.3, 0, 0, false, 0);
-    expect(a.uniforms.uAvatarBreath.value).toBe(breath);
+    expect(a.uniforms.uAvBreath.value).toBe(breath);
   });
 });
