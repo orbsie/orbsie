@@ -341,22 +341,145 @@ async function smallText(page, selectors, minimum) {
   );
 }
 
-/** Hides or restores an element's text and icons through the CSSOM. */
-function setTextHidden(node, hidden) {
-  const properties = {
-    color: "transparent",
-    "-webkit-text-fill-color": "transparent",
-    "text-shadow": "none",
-    "text-decoration-color": "transparent",
-  };
-  for (const element of [node, ...node.querySelectorAll("*")]) {
-    const icon = element.matches("svg, img");
-    for (const [property, value] of icon
-      ? [["visibility", "hidden"]]
-      : Object.entries(properties))
-      if (hidden) element.style.setProperty(property, value, "important");
-      else element.style.removeProperty(property);
+// A measured element carries PROBE (its token) from the moment its box is
+// read, so a live update that adds, drops or reorders matches cannot pair one
+// element's box with another element. HIDDEN hides its text through an
+// adopted stylesheet (the CSSOM, so a strict content policy cannot block it)
+// that also covers its descendants, its pseudo-elements and its icons.
+const PROBE = "data-contrast-probe";
+const HIDDEN = "data-contrast-hidden";
+const PROBE_ATTEMPTS = 8;
+
+/**
+ * Marks the last `limit` visible matches of a selector and returns their text
+ * boxes, in one task.
+ */
+function markVisibleText({ selector, limit, probe }, textBox) {
+  for (const node of document.querySelectorAll(`[${probe}]`))
+    node.removeAttribute(probe);
+  return [...document.querySelectorAll(selector)]
+    .map((node, index) => ({ node, index, box: textBox(node) }))
+    .filter(({ box }) => box)
+    .slice(-limit)
+    .map(({ node, index, box }) => {
+      const token = `${index}-${Math.random().toString(36).slice(2)}`;
+      node.setAttribute(probe, token);
+      return { token, index, box };
+    });
+}
+
+/**
+ * Hides a marked element's text, waits two frames for the style to paint and
+ * starts watching for anything that could move or redraw it. Returns its
+ * text box and color as shown, its box while hidden, and whether any of its
+ * text is still drawn.
+ */
+async function hideProbe({ token, probe, hidden }, textBox) {
+  const node = document.querySelector(`[${probe}="${token}"]`);
+  const shown = node && textBox(node);
+  if (!shown) return { gone: true };
+  if (!window.__contrastSheet) {
+    const scope = `[${hidden}]`;
+    const text = [
+      scope,
+      `${scope} *`,
+      ...[
+        "::before",
+        "::after",
+        "::marker",
+        "::first-line",
+        "::first-letter",
+      ].flatMap((pseudo) => [`${scope}${pseudo}`, `${scope} *${pseudo}`]),
+    ].join(", ");
+    const sheet = new CSSStyleSheet();
+    sheet.replaceSync(
+      `${text} { color: transparent !important; -webkit-text-fill-color: transparent !important; text-shadow: none !important; text-decoration-color: transparent !important; caret-color: transparent !important; transition: none !important; }
+      ${scope} svg, ${scope} img, ${scope}:is(svg, img) { visibility: hidden !important; }`,
+    );
+    document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
+    window.__contrastSheet = sheet;
   }
+  const watch = { changed: 0 };
+  const touches = (target) =>
+    node.contains(target) || target.contains(node) || !node.isConnected;
+  watch.count = (records) => {
+    for (const record of records)
+      if (
+        record.attributeName !== probe &&
+        record.attributeName !== hidden &&
+        (record.type === "attributes"
+          ? node.contains(record.target)
+          : touches(record.target))
+      )
+        watch.changed += 1;
+  };
+  watch.observer = new MutationObserver(watch.count);
+  watch.observer.observe(document, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+  });
+  watch.scrolled = () => (watch.changed += 1);
+  addEventListener("scroll", watch.scrolled, { capture: true, passive: true });
+  window.__contrastWatch = watch;
+  node.setAttribute(hidden, "");
+  for (let frame = 0; frame < 2; frame += 1)
+    await new Promise((done) => requestAnimationFrame(done));
+  const drawn = (style) =>
+    style.visibility !== "hidden" &&
+    (style.color !== "rgba(0, 0, 0, 0)" ||
+      style.webkitTextFillColor !== "rgba(0, 0, 0, 0)");
+  const opaque = [node, ...node.querySelectorAll("*")].some(
+    (element) =>
+      !element.closest("svg") &&
+      ((drawn(getComputedStyle(element)) &&
+        [...element.childNodes].some(
+          (child) => child.nodeType === Node.TEXT_NODE && child.data.trim(),
+        )) ||
+        ["::before", "::after"].some((pseudo) => {
+          const style = getComputedStyle(element, pseudo);
+          return (
+            style.content !== "none" &&
+            style.content !== "normal" &&
+            drawn(style)
+          );
+        })),
+  );
+  return { shown, box: node.isConnected && textBox(node), opaque };
+}
+
+/**
+ * Shows a marked element's text again after its capture. Returns its box as
+ * it was at the capture and whether anything moved or redrew it meanwhile.
+ */
+async function restoreProbe({ token, probe, hidden }, textBox) {
+  const node = document.querySelector(`[${probe}="${token}"]`);
+  const watch = window.__contrastWatch;
+  watch?.count(watch.observer.takeRecords());
+  watch?.observer.disconnect();
+  if (watch) removeEventListener("scroll", watch.scrolled, { capture: true });
+  window.__contrastWatch = undefined;
+  const box = node?.isConnected ? textBox(node) : undefined;
+  node?.removeAttribute(hidden);
+  for (let frame = 0; frame < 2; frame += 1)
+    await new Promise((done) => requestAnimationFrame(done));
+  return { box, changed: !watch || watch.changed > 0 };
+}
+
+function sameBox(a, b) {
+  return (
+    !!a &&
+    !!b &&
+    ["x", "y", "width", "height"].every(
+      (side) => Math.abs(a[side] - b[side]) < 0.5,
+    )
+  );
+}
+
+/** Calls a page function by its source, with the text box function. */
+function probeCall(fn, args) {
+  return `(${fn})(${JSON.stringify(args)}, ${visibleTextBox})`;
 }
 
 /**
@@ -410,49 +533,119 @@ function visibleTextBox(node) {
   };
 }
 
-/** The worst text contrast over the visible matches of a selector. */
+/**
+ * The worst text contrast over the last `limit` visible matches of a
+ * selector, measured as one consistent set: when a match leaves while the set
+ * is measured, the set is marked and measured again. Nothing visible gives
+ * null; a set that never holds still long enough gives no ratio and fails.
+ */
 async function worstVisibleContrast(page, selector, name, limit = 4) {
-  // Evaluated as an expression, so a strict content policy cannot block it.
-  const boxes = await page.evaluate(
-    `[...document.querySelectorAll(${JSON.stringify(selector)})].map(${visibleTextBox})`,
-  );
-  const visible = boxes
-    .map((box, index) => (box ? index : -1))
-    .filter((index) => index >= 0);
-  const results = [];
-  for (const index of visible.slice(-limit))
-    results.push(
-      await worstPixelContrast(
-        page,
-        page.locator(selector).nth(index),
-        boxes[index],
-        `${name}-${index}`,
-      ),
-    );
-  const measured = results.filter(Boolean);
-  if (!measured.length) return null;
-  return measured.reduce((worst, result) =>
-    result.worst < worst.worst ? result : worst,
-  );
+  try {
+    for (let attempt = 0; attempt < PROBE_ATTEMPTS; attempt += 1) {
+      const probes = await page.evaluate(
+        probeCall(markVisibleText, { selector, limit, probe: PROBE }),
+      );
+      if (!probes.length) return null;
+      const results = [];
+      for (const { token, index } of probes) {
+        const result = await worstPixelContrast(
+          page,
+          token,
+          `${name}-${index}`,
+        );
+        if (!result) break;
+        results.push(result);
+      }
+      if (results.length < probes.length) continue;
+      const worst = results.reduce((worst, result) =>
+        !(result.worst >= worst.worst) ? result : worst,
+      );
+      return {
+        ...worst,
+        measured: results.map(({ sample, worst, attempts }) => ({
+          sample,
+          worst,
+          attempts,
+        })),
+      };
+    }
+    return {
+      worst: null,
+      sample: name,
+      error: "the matches kept changing while they were measured",
+    };
+  } finally {
+    await page.evaluate((probe) => {
+      for (const node of document.querySelectorAll(`[${probe}]`))
+        node.removeAttribute(probe);
+    }, PROBE);
+  }
 }
 
 /**
- * The lowest contrast between a text color and any background pixel behind
- * the text's box: the page is captured with that text hidden.
+ * The lowest contrast between a marked element's text color and any
+ * background pixel behind its text box. The box is captured with that text
+ * hidden; a capture is kept only when the text was hidden throughout it, the
+ * element neither moved nor changed meanwhile, and it differs from the same
+ * box with the text shown. Returns null when the element is gone.
  */
-async function worstPixelContrast(page, element, box, name) {
-  if (!box) return null;
-  await element.evaluate(setTextHidden, true);
-  const image = await page.screenshot({
-    ...(name && { path: `${evidence}/sample-${name}.png` }),
-    clip: {
-      x: box.x,
-      y: box.y,
-      width: box.width,
-      height: box.height,
-    },
-  });
-  await element.evaluate(setTextHidden, false);
+async function worstPixelContrast(page, token, name) {
+  const args = { token, probe: PROBE, hidden: HIDDEN };
+  let failure = "the text could not be hidden";
+  for (let attempt = 0; attempt < PROBE_ATTEMPTS; attempt += 1) {
+    const hidden = await page.evaluate(probeCall(hideProbe, args));
+    if (hidden.gone) return null;
+    let image;
+    if (!hidden.opaque && sameBox(hidden.shown, hidden.box))
+      image = await page.screenshot({
+        clip: {
+          x: hidden.box.x,
+          y: hidden.box.y,
+          width: hidden.box.width,
+          height: hidden.box.height,
+        },
+      });
+    const restored = await page.evaluate(probeCall(restoreProbe, args));
+    if (!restored.box) return null;
+    if (!image) {
+      failure = hidden.opaque
+        ? "some of the text was still drawn while hidden"
+        : "the text moved while it was hidden";
+      continue;
+    }
+    if (restored.changed || !sameBox(hidden.box, restored.box)) {
+      failure = "the text changed or moved during its capture";
+      continue;
+    }
+    const shown = await page.screenshot({
+      clip: {
+        x: hidden.box.x,
+        y: hidden.box.y,
+        width: hidden.box.width,
+        height: hidden.box.height,
+      },
+    });
+    if (shown.equals(image)) {
+      failure = "the capture with the text hidden still drew the text";
+      continue;
+    }
+    if (name) await writeFile(`${evidence}/sample-${name}.png`, image);
+    return {
+      ...(await imageContrast(page, image, hidden.shown.color, name)),
+      attempts: attempt + 1,
+    };
+  }
+  return {
+    worst: null,
+    color: null,
+    sample: name,
+    error: failure,
+    attempts: PROBE_ATTEMPTS,
+  };
+}
+
+/** The lowest contrast between a text color and any pixel of an image. */
+function imageContrast(page, image, color, name) {
   return page
     .evaluate(
       async ({ png, color }) => {
@@ -491,7 +684,7 @@ async function worstPixelContrast(page, element, box, name) {
         }
         return { worst: Number(worst.toFixed(2)), color };
       },
-      { png: image.toString("base64"), color: box.color },
+      { png: image.toString("base64"), color },
     )
     .then((result) => ({ ...result, sample: name }));
 }
