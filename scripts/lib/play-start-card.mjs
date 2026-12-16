@@ -18,8 +18,19 @@ const STANDALONE_READY = 'main[data-ready="true"]';
 const STANDALONE_PLAYING = ".gameplay-region[data-playing]";
 const STANDALONE_TOUCH_LAYOUT = "main.touch-layout";
 const STANDALONE_TOUCH_CONTROLS = "main [data-touch-controller]";
-const INPUTS = new Set(["click", "tap", "enter"]);
-const CARD_EXPECTATIONS = new Set(["required", "absent", "auto"]);
+// The page has decided whether it shows the card: the card itself, an editor
+// play link that has opened (.app.is-public is set in the same render as the
+// card), or a standalone player that is ready.
+const PLAY_DECIDED = `${PLAY_START_CARD}, .app.is-public, ${STANDALONE_READY}`;
+export const PLAY_START_INPUTS = Object.freeze(["click", "tap", "enter"]);
+export const PLAY_START_CARD_EXPECTATIONS = Object.freeze([
+  "required",
+  "absent",
+  "auto",
+]);
+const INPUTS = new Set(PLAY_START_INPUTS);
+const CARD_EXPECTATIONS = new Set(PLAY_START_CARD_EXPECTATIONS);
+const PRESS_CARD_EXPECTATIONS = new Set(["required", "auto"]);
 
 /**
  * Whether a standalone runtime.js opens on the start card. Pinned saved
@@ -39,14 +50,31 @@ export function runtimeHasPlayStartCard(runtimeJs) {
  *
  * input: "click" (fine pointer), "tap" (a hasTouch context) or "enter"
  * (keyboard; Play must already have focus, as it does when the card opens).
+ *
+ * card: "required" (default) waits for the card and fails without it. "auto"
+ * is for projects the verifier does not choose, such as saved live evidence:
+ * a play link to an object-inspection project (no game) opens without the
+ * card, so once the page has decided, a missing card returns
+ * { card: "absent" } instead of failing.
  */
 export async function pressPlayStartCard(
   page,
-  { input = "click", timeout = 60_000 } = {},
+  { input = "click", card: expectation = "required", timeout = 60_000 } = {},
 ) {
   if (!INPUTS.has(input))
     throw Error(`Unknown start card input ${JSON.stringify(input)}.`);
+  if (!PRESS_CARD_EXPECTATIONS.has(expectation))
+    throw Error(
+      `Unknown start card expectation ${JSON.stringify(expectation)} for a press.`,
+    );
   const card = page.locator(PLAY_START_CARD);
+  if (expectation === "auto") {
+    await page
+      .locator(PLAY_DECIDED)
+      .first()
+      .waitFor({ state: "attached", timeout });
+    if ((await card.count()) === 0) return { card: "absent", input: null };
+  }
   await card.waitFor({ state: "visible", timeout });
   const play = card.locator(PLAY_START_ACTION);
   if (input === "enter") {
@@ -57,7 +85,7 @@ export async function pressPlayStartCard(
   } else if (input === "tap") await play.tap({ timeout });
   else await play.click({ timeout });
   await card.waitFor({ state: "detached", timeout });
-  return { input };
+  return { card: "dismissed", input };
 }
 
 /**
@@ -76,6 +104,8 @@ export async function startStandalonePlay(
   page,
   { input = "click", card = "required", timeout = 60_000 } = {},
 ) {
+  if (!INPUTS.has(input))
+    throw Error(`Unknown start card input ${JSON.stringify(input)}.`);
   if (!CARD_EXPECTATIONS.has(card))
     throw Error(`Unknown start card expectation ${JSON.stringify(card)}.`);
   await page.locator(STANDALONE_READY).waitFor({ state: "visible", timeout });

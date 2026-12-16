@@ -82,12 +82,14 @@ for (const entry of evidence) {
   p.on("pageerror", (e) => errors.push(e.message));
   await p.goto(`${base}/#orb=${encodeWorld(entry.project)}`);
   await expect(p.locator("canvas")).toBeVisible();
-  // A play link opens on its start card; Play starts the game.
-  await pressPlayStartCard(p);
+  // A play link to a game opens on its start card; Play starts the game. An
+  // object-inspection entry (no game) opens without the card.
+  const start = await pressPlayStartCard(p, { card: "auto" });
   await p.waitForTimeout(8000);
   await p.screenshot({ path: `docs/evidence/live-astra-${entry.kind}.png` });
   snapshots.push({
     kind: entry.kind,
+    startCard: start.card,
     canvas: await p.locator("canvas").count(),
     text: await p.locator("body").innerText(),
   });
