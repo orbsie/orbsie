@@ -59,6 +59,7 @@ import {
   PromptHasText,
   PromptText,
 } from "./shell/prompt-store";
+import { adoptPrehydrationDraft } from "@/lib/prehydration-draft";
 import {
   authoringActivityOf,
   catalogScopeKeyOf,
@@ -2981,6 +2982,11 @@ export default function Orbsie() {
   const chatAutoScroll = useRef(false);
   const chatUserScrollIntent = useRef(false);
   const textarea = useRef<HTMLTextAreaElement>(null);
+  // Keep a prompt typed into the server-rendered composer before hydration;
+  // the controlled field would otherwise clear it on its next render.
+  useLayoutEffect(() => {
+    adoptPrehydrationDraft(textarea.current, promptStore);
+  }, [promptStore]);
   const composer = useRef<HTMLElement>(null);
   const gameplayRegion = useRef<HTMLDivElement>(null);
   const dialog = useRef<HTMLDialogElement>(null);
