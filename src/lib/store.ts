@@ -133,6 +133,17 @@ import {
 import { create } from "zustand";
 import { clear, del, get, set as idbSet, update } from "idb-keyval";
 import {
+  clearInFlightBuild,
+  hasInFlightBuild,
+  pendingInFlightWorlds,
+  pruneInFlightBuilds,
+  readInFlightBuild,
+  trackInFlightBuild,
+  writeInFlightBuild,
+  type InFlightBuild,
+  type InFlightKeep,
+} from "./in-flight-build";
+import {
   blankProject,
   commandSchema,
   committed,
@@ -1449,6 +1460,18 @@ interface State {
     projectId: string,
     isCurrent: () => boolean,
   ) => Promise<boolean>;
+  /**
+   * Bring back a build a reload or closed tab interrupted: its finished
+   * objects with Continue building, or its request alone.
+   */
+  restoreInFlightBuild: (
+    projectId: string,
+    isCurrent: () => boolean,
+  ) => Promise<InFlightRestore | undefined>;
+  /** On the planet, offer the newest interrupted build on this device. */
+  offerPendingInFlightBuild: (
+    isCurrent: () => boolean,
+  ) => Promise<InFlightRestore | undefined>;
   load: (
     p: Project,
     play?: boolean,
@@ -1797,6 +1820,177 @@ function noteRecordCost(record: unknown, startedAt: number) {
 const undoLabels = new WeakMap<Project, string>();
 const redoLabels = new WeakMap<Project, string>();
 /**
+ * The Continue building offer of a world that an Undo moved to the redo
+ * stack, so a Redo brings the kept objects back with their offer. Cached per
+ * snapshot object for this tab and never saved, like the labels.
+ */
+const undoneRecoveries = new WeakMap<Project, GenerationRecovery>();
+function continuesBuild(recovery: GenerationRecovery | undefined) {
+  // A build checkpoint's offer is tied to its exact saved world, which a
+  // Redo renumbers, so only kept objects come back with theirs.
+  return recovery?.keptFinished !== undefined;
+}
+/** Whether Undo would leave the world without objects: it undoes the first build. */
+export function undoEmptiesWorld(
+  state: Pick<State, "history" | "project">,
+): boolean {
+  const snapshot = state.history.at(-1);
+  return (
+    snapshot !== undefined &&
+    snapshot.entities.length === 0 &&
+    state.project.entities.length > 0
+  );
+}
+/**
+ * Whether a turn changed only the conversation (or its own plan notes): it
+ * adds no Undo step, since undoing it would change nothing in the world.
+ */
+function changesOnlyConversation(before: Project, after: Project) {
+  if (before.id !== after.id) return false;
+  const {
+    messages: _beforeMessages,
+    revision: _beforeRevision,
+    authoring: _beforeAuthoring,
+    ...beforeWorld
+  } = before;
+  const {
+    messages: _afterMessages,
+    revision: _afterRevision,
+    authoring: _afterAuthoring,
+    ...afterWorld
+  } = after;
+  return samePlainData(beforeWorld, afterWorld);
+}
+/** What restoreInFlightBuild brought back, for the composer. */
+export type InFlightRestore = {
+  /** "world": finished objects with Continue building; "prompt": the request
+   * alone; "interrupted": a build started here left nothing to restore. */
+  kind: "world" | "prompt" | "interrupted";
+  request?: string;
+};
+/**
+ * The world revision a restored in-flight record describes. Saving that
+ * revision keeps the record, so another reload still offers Continue
+ * building; any other save of the world means the build moved on.
+ */
+const inFlightPins = new Map<string, number>();
+/** Number of ready objects: changes when the build finishes one. */
+function readyObjectCount(project: Project) {
+  let ready = 0;
+  for (const entity of project.entities) if (entity.stage === "ready") ready++;
+  return ready;
+}
+const TAB_SESSION_KEY = "orbsie-tab-session";
+/** This browser tab, across its reloads (sessionStorage outlives the page). */
+function tabSessionId() {
+  try {
+    if (typeof sessionStorage === "undefined") return undefined;
+    let id = sessionStorage.getItem(TAB_SESSION_KEY);
+    if (!id) {
+      id = crypto.randomUUID();
+      sessionStorage.setItem(TAB_SESSION_KEY, id);
+    }
+    return id;
+  } catch {
+    return undefined;
+  }
+}
+/**
+ * A page that crashed or was discarded mid-build never released its writer
+ * lease. When this same browser tab reopens the build, that page is gone, so
+ * the lease is taken back at once instead of after it expires.
+ */
+function reclaimInterruptedLease(record: InFlightBuild) {
+  if (typeof window === "undefined" || !record.tab || record.tab === tabId)
+    return false;
+  if (!record.tabSession || record.tabSession !== tabSessionId()) return false;
+  try {
+    const lease = JSON.parse(
+      localStorage.getItem(`orbsie-writer:${record.projectId}`) ?? "null",
+    ) as DraftLease | null;
+    if (lease?.owner !== record.tab || lease.expiresAt <= Date.now())
+      return false;
+    return forceClaimDraftLease(
+      localStorage,
+      record.projectId,
+      tabId,
+      Date.now(),
+    );
+  } catch {
+    return false;
+  }
+}
+/** Settle the world's in-flight record once a save holds the build. */
+function settleInFlightRecord(project: Project) {
+  if (inFlightPins.get(project.id) === project.revision) return;
+  inFlightPins.delete(project.id);
+  if (hasInFlightBuild(project.id)) void clearInFlightBuild(project.id);
+}
+/**
+ * Write the in-flight record at submit and keep it current while the run
+ * builds. Returns the function that stops tracking.
+ */
+function beginInFlightBuild(options: {
+  runId: string;
+  project: Project;
+  before: Project;
+  prompt: string;
+  keep: () => InFlightKeep | undefined;
+  active: () => boolean;
+}) {
+  if (typeof window === "undefined") return undefined;
+  pruneInFlightBuilds();
+  const prompt = options.prompt.trim().slice(0, 4000);
+  if (!prompt) return undefined;
+  const split = splitKeptDraftContinuation(prompt);
+  const now = Date.now();
+  const record: InFlightBuild = {
+    version: 1,
+    projectId: options.project.id,
+    runId: options.runId,
+    request: (split.request || prompt).slice(0, 4000),
+    continuation: split.continuation ? prompt : keptDraftContinuation(prompt),
+    ...(split.continuation && { continuing: true as const }),
+    startedAt: now,
+    updatedAt: now,
+    baseRevision: options.before.revision,
+    ...(options.before.entities.length === 0 && { before: options.before }),
+    finished: 0,
+    tab: tabId,
+    ...(tabSessionId() && { tabSession: tabSessionId() }),
+  };
+  inFlightPins.delete(record.projectId);
+  void writeInFlightBuild(record);
+  let tracker: ReturnType<typeof trackInFlightBuild>;
+  try {
+    tracker = trackInFlightBuild({
+      record,
+      signature: () => String(readyObjectCount(useOrb.getState().project)),
+      keep: options.keep,
+      active: options.active,
+      probe: (
+        globalThis as typeof globalThis & {
+          __orbsieInFlightProbe?: {
+            at: number;
+            ms: number;
+            finished: number;
+          }[];
+        }
+      ).__orbsieInFlightProbe,
+    });
+  } catch {
+    // The record at submit still keeps the request.
+    return undefined;
+  }
+  const unsubscribe = useOrb.subscribe((state, previous) => {
+    if (state.project !== previous.project) tracker.changed();
+  });
+  return () => {
+    unsubscribe();
+    tracker.dispose();
+  };
+}
+/**
  * The request that turned `snapshot` into `next`, when `next` still says: the
  * user's own words, never the instruction that continued a kept build.
  */
@@ -2096,6 +2290,9 @@ export const useOrb = create<State>((setState, getState) => ({
           });
         return;
       }
+      // The world is saved, so a build it holds no longer needs its
+      // in-flight record (the end-of-build save clears it here).
+      settleInFlightRecord(snapshot);
       if (!isCurrent()) return;
       setState({
         draftHistory: { ...getState().draftHistory, [snapshot.id]: history },
@@ -2415,6 +2612,192 @@ export const useOrb = create<State>((setState, getState) => ({
         : recentProject;
     return latest ? openSaved(latest) : false;
   },
+  async restoreInFlightBuild(projectId, isCurrent) {
+    const record = await readInFlightBuild(projectId);
+    if (!isCurrent()) return;
+    if (!record) {
+      // The page closed before the record was written: the build was
+      // started on this device, but nothing of it can be restored.
+      if (!hasInFlightBuild(projectId)) return;
+      void clearInFlightBuild(projectId);
+      return { kind: "interrupted" };
+    }
+    const parse = async (value: unknown) => {
+      if (value === undefined) return;
+      try {
+        await resolveEditorCatalogForProjects([value]);
+      } catch {
+        return;
+      }
+      const parsed = projectSchema.safeParse(value);
+      return parsed.success && parsed.data.id === projectId
+        ? parsed.data
+        : undefined;
+    };
+    const kept = record.finished > 0 ? await parse(record.project) : undefined;
+    if (!isCurrent()) return;
+    // The page that ran the build crashed or was discarded in this tab.
+    if (
+      reclaimInterruptedLease(record) &&
+      getState().readOnly &&
+      getState().project.id === projectId &&
+      getState().phase !== "landing"
+    ) {
+      await getState().takeOverWorld(false);
+      if (!isCurrent()) return;
+    }
+    const state = getState();
+    const loaded =
+      state.phase !== "landing" && state.project.id === projectId
+        ? state.project
+        : undefined;
+    const forget = () => {
+      inFlightPins.delete(projectId);
+      void clearInFlightBuild(projectId);
+    };
+    // A saved build checkpoint already offers to continue from itself.
+    if (state.building || state.readOnly) return;
+    if (state.generationRecovery?.projectId === projectId) {
+      forget();
+      return;
+    }
+    const offer = (checkpoint: Project, finished: number) => {
+      inFlightPins.set(projectId, checkpoint.revision);
+      setState({
+        generationRecovery: {
+          projectId,
+          prompt: record.continuation,
+          checkpoint,
+          keptFinished: finished,
+        },
+        error: "",
+        generationErrorCode: undefined,
+        notice: `Your build was interrupted. ${keptObjectsCopy(finished)} Continue building to finish it.`,
+      });
+    };
+    const sameObjects = (left: Project, right: Project) =>
+      left.entities.length === right.entities.length &&
+      left.entities.every(({ id }, index) => right.entities[index]?.id === id);
+    // Opened again after a restore: the saved world is the kept build.
+    if (
+      kept &&
+      loaded?.revision === kept.revision &&
+      sameObjects(loaded, kept)
+    ) {
+      offer(loaded, record.finished);
+      if (!state.saved) await getState().save();
+      return { kind: "world", request: record.request };
+    }
+    // The world was saved after this build started: the record is stale.
+    if (loaded && loaded.revision !== record.baseRevision) {
+      forget();
+      return;
+    }
+    if (kept) {
+      const before = await parse(record.before);
+      if (!isCurrent()) return;
+      const history = loaded
+        ? [...state.history, loaded].slice(-HISTORY_LIMIT)
+        : before
+          ? [before]
+          : [];
+      if (!(await getState().load(kept, false, isCurrent))) return;
+      if (getState().project.id !== projectId || getState().readOnly) return;
+      const restored = getState().project;
+      setState({
+        history,
+        future: [],
+        ...(record.cloudBase && {
+          draftHistory: {
+            ...getState().draftHistory,
+            [projectId]: {
+              project: restored,
+              history,
+              future: [],
+              keptCloudBase: record.cloudBase,
+            },
+          },
+        }),
+      });
+      offer(restored, record.finished);
+      await getState().save();
+      return { kind: "world", request: record.request };
+    }
+    // Nothing finished. A continuation of kept objects still continues them.
+    const continuing =
+      loaded && record.continuing && readyObjectCount(loaded) > 0;
+    if (loaded && continuing) {
+      offer(loaded, readyObjectCount(loaded));
+      return { kind: "world", request: record.request };
+    }
+    // Otherwise the request goes back to the composer.
+    forget();
+    setState({
+      notice: loaded
+        ? "Your last request was interrupted before anything finished. It’s back in the box below."
+        : "Your build was interrupted before anything finished. Your request is back in the box below.",
+    });
+    return { kind: "prompt", request: record.request };
+  },
+  async offerPendingInFlightBuild(isCurrent) {
+    for (const projectId of pendingInFlightWorlds()) {
+      const record = await readInFlightBuild(projectId);
+      if (!isCurrent()) return;
+      if (!record) {
+        void clearInFlightBuild(projectId);
+        continue;
+      }
+      const state = getState();
+      if (state.phase !== "landing" || state.building) return;
+      if (record.finished > 0 && record.project !== undefined) {
+        try {
+          await resolveEditorCatalogForProjects([record.project]);
+        } catch {
+          return;
+        }
+        if (!isCurrent()) return;
+        const parsed = projectSchema.safeParse(record.project);
+        if (!parsed.success || parsed.data.id !== projectId) {
+          void clearInFlightBuild(projectId);
+          continue;
+        }
+        // The kept build joins this device's worlds, and Resume opens it
+        // with Continue building. Once saved it is offered no longer here.
+        const kept = parsed.data;
+        let added = false;
+        try {
+          await withDraftWriteLock(projectId, async () => {
+            await update<Record<string, Project>>(
+              "orbsie-library",
+              (library) => {
+                const existing = library?.[projectId];
+                if (existing && existing.revision >= kept.revision)
+                  return library ?? {};
+                added = true;
+                return { ...library, [projectId]: kept };
+              },
+            );
+            return true;
+          });
+        } catch {
+          return;
+        }
+        if (!added) continue;
+        if (!isCurrent() || getState().phase !== "landing") return;
+        setState((current) => ({
+          recovered: kept,
+          drafts: [kept, ...current.drafts.filter(({ id }) => id !== kept.id)],
+        }));
+        return { kind: "world", request: record.request };
+      }
+      void clearInFlightBuild(projectId);
+      setState({
+        notice:
+          "Your last build was interrupted before anything finished. Your request is back in the box below.",
+      });
+      return { kind: "prompt", request: record.request };
+    }
+  },
   async resetLocalData() {
     invalidatePendingLoad();
     finishActiveExperience("cancelled");
@@ -2610,6 +2993,12 @@ export const useOrb = create<State>((setState, getState) => ({
     finishActiveExperience("cancelled");
     clearActiveAuthoringRun();
     abortActiveRun();
+    // A stopped build is settled here: what it finished is saved below, and
+    // its request stays in this tab, so a reload offers nothing more.
+    if (ownsRun && !current.readOnly) {
+      inFlightPins.delete(run.projectId);
+      void clearInFlightBuild(run.projectId);
+    }
     const s = getState();
     if (kept) baseline = kept.project;
     const savedWorld = kept?.project ?? baseline ?? committed(s.project);
@@ -2788,6 +3177,11 @@ export const useOrb = create<State>((setState, getState) => ({
     void removePersistedInterruptedReviewContinuation(s.project.id);
     const snapshot = s.history.at(-1)!;
     const label = undoStepLabel(s);
+    const firstBuild = undoEmptiesWorld(s);
+    // Undo leaves the kept objects and their offer; Redo brings both back.
+    const recovery = s.generationRecovery;
+    if (recovery?.checkpoint === s.project && continuesBuild(recovery))
+      undoneRecoveries.set(s.project, recovery);
     const previous = s.history.at(-2);
     if (previous && !undoLabels.has(previous)) {
       const request = requestAfter(previous, snapshot);
@@ -2812,9 +3206,13 @@ export const useOrb = create<State>((setState, getState) => ({
       authoringActivity: [],
       selected: selectionAfterHistoryStep(s, project),
       generationRecovery: undefined,
+      // The failure the recovery answered no longer describes this world.
+      ...(recovery && { error: "", generationErrorCode: undefined }),
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
-      notice: "Previous change restored.",
+      notice: firstBuild
+        ? "First build undone. Redo brings it back."
+        : "Previous change restored.",
     });
     saveAfterHistoryStep(getState);
   },
@@ -2824,6 +3222,7 @@ export const useOrb = create<State>((setState, getState) => ({
     void removePersistedInterruptedReviewContinuation(s.project.id);
     const label = redoStepLabel(s);
     if (label) undoLabels.set(s.project, label);
+    const restored = undoneRecoveries.get(s.future[0]);
     const project = withoutStaleAuthoringProgress(
       withUnchangedEntities(
         {
@@ -2841,7 +3240,15 @@ export const useOrb = create<State>((setState, getState) => ({
       future: s.future.slice(1),
       authoringActivity: [],
       selected: selectionAfterHistoryStep(s, project),
-      generationRecovery: undefined,
+      // Redoing kept objects brings back their Continue building offer.
+      generationRecovery: restored && { ...restored, checkpoint: project },
+      ...((restored || s.generationRecovery) && {
+        error: "",
+        generationErrorCode: undefined,
+      }),
+      ...(restored?.keptFinished !== undefined && {
+        notice: `${keptObjectsCopy(restored.keptFinished)} Continue building to finish the rest.`,
+      }),
       reviewContinuation: undefined,
       interruptedReviewContinuation: undefined,
     });
@@ -4960,8 +5367,11 @@ export const useOrb = create<State>((setState, getState) => ({
         ...(previewOnly ? { saved: false } : {}),
         ...(!previewOnly && command.type === "commit_revision"
           ? {
-              history: undoBaseline,
-              future: [],
+              // A turn that changed only the conversation adds no Undo step.
+              ...(resumedBuild ||
+              !changesOnlyConversation(before, result.project)
+                ? { history: undoBaseline, future: [] }
+                : {}),
               ...(extendedReviewSignal &&
               authoringRunId &&
               authoringRunExpiresAt
@@ -5726,6 +6136,32 @@ export const useOrb = create<State>((setState, getState) => ({
       reviewContinuationRevision = outcome.revision;
       return !reviewIncomplete && !reviewPartial;
     };
+    // The request and, as they finish, the kept objects survive a reload or
+    // a closed tab until the build is saved (see in-flight-build.ts).
+    const stopInFlight = beginInFlightBuild({
+      runId,
+      project,
+      before,
+      prompt,
+      keep: () => {
+        const kept = keepFinished(
+          (finished) =>
+            `The build was interrupted. ${keptObjectsCopy(finished)}`,
+        );
+        return (
+          kept && {
+            project: kept.project,
+            finished: kept.finished,
+            continuation: kept.continuation,
+            ...(kept.cloudBase && { cloudBase: kept.cloudBase }),
+          }
+        );
+      },
+      active: () =>
+        active === controller &&
+        getState().building &&
+        getState().project.id === project.id,
+    });
     try {
       if (journal) {
         if (!journalCurrent()) return;
@@ -7161,6 +7597,7 @@ export const useOrb = create<State>((setState, getState) => ({
       }
       return manuallyAccepted;
     } finally {
+      stopInFlight?.();
       signal.removeEventListener("abort", cancelDurable);
       signal.removeEventListener("abort", recordClientAbort);
       if (durableRun?.state === "running") cancelDurable();
