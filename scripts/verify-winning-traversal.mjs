@@ -589,19 +589,44 @@ try {
               e.behavior?.type === "collect" || e.behavior?.type === "portal",
           ).length,
     );
+    // A won round's card replaces the touch controls, so the portal
+    // approach ends as soon as the round is won. The controls go at once;
+    // the card follows when the win burst has played.
+    const winText =
+      gameZip || published
+        ? "Adventure complete"
+        : "You found every crystal and made it home.";
+    const touchControlsShown = () =>
+      page
+        .getByRole("button", {
+          name: gameZip || published ? TRAVERSAL_TOUCH_LABELS.a : "Move a",
+          exact: true,
+        })
+        .isVisible()
+        .catch(() => false);
+    const awaitWinCard = (cause) =>
+      expect(
+        page.getByText(winText, { exact: true }),
+        `${cause}: the touch controls went without a win`,
+      ).toBeVisible({ timeout: 15000 });
     const approach = async (target, { stopOnWin = true } = {}) => {
       let arrived = false;
       for (let i = 0; i < 180; i++) {
         const position = await read();
         if (
-          program &&
-          target.id === traversalContract.portalId &&
+          target === portalTarget &&
           stopOnWin &&
           (await page
-            .getByText("Adventure complete", { exact: true })
+            .getByText(winText, { exact: true })
             .isVisible()
             .catch(() => false))
         ) {
+          arrived = true;
+          break;
+        }
+        const endsRound = mobile && target === portalTarget && stopOnWin;
+        if (endsRound && !(await touchControlsShown())) {
+          await awaitWinCard(`${label} portal approach`);
           arrived = true;
           break;
         }
@@ -643,7 +668,15 @@ try {
         const best = choices.reduce((a, b) =>
           a.x * inputX + a.z * inputZ > b.x * inputX + b.z * inputZ ? a : b,
         );
-        await setKeys(best.keys);
+        try {
+          await setKeys(best.keys);
+        } catch (error) {
+          // The round can end between the check above and this press.
+          if (!endsRound || (await touchControlsShown())) throw error;
+          await awaitWinCard(`${label} portal approach`);
+          arrived = true;
+          break;
+        }
         run.inputSteps++;
         const distance = Math.hypot(dx, dz);
         await page.waitForTimeout(
@@ -844,16 +877,7 @@ try {
       run.platformSupport.disposition =
         "direct-support-not-observed; proximity samples are non-proof";
     }
-    await expect(
-      page.getByText(
-        gameZip || published
-          ? "Adventure complete"
-          : "You found every crystal and made it home.",
-        {
-          exact: true,
-        },
-      ),
-    ).toBeVisible();
+    await expect(page.getByText(winText, { exact: true })).toBeVisible();
     expect(await score()).toBe(
       program
         ? traversalContract.expectedScore
