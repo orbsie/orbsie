@@ -201,6 +201,7 @@ describe("shared world navigation", () => {
       savedNavigation,
       farPlayer,
       undefined,
+      undefined,
       1,
     );
 
@@ -225,6 +226,7 @@ describe("shared world navigation", () => {
       savedNavigation,
       [0, 0.5, 5],
       undefined,
+      undefined,
       1,
     );
     expect(resetView.target).toEqual([0, 0.5, 5]);
@@ -247,6 +249,7 @@ describe("shared world navigation", () => {
     const playView = worldNavigationFollowState(
       savedNavigation,
       farPlayer,
+      undefined,
       undefined,
       1,
     );
@@ -281,6 +284,7 @@ describe("shared world navigation", () => {
         savedNavigation,
         [0, 0.5, 5],
         portraitViewport,
+        undefined,
         1,
       ).distance,
     ).toBeCloseTo(portraitMinimum);
@@ -295,6 +299,7 @@ describe("shared world navigation", () => {
           width: 844,
           height: 390,
         },
+        undefined,
         1,
       ).distance,
     ).toBe(WORLD_NAVIGATION_PLAY_MIN_DISTANCE);
@@ -322,6 +327,7 @@ describe("shared world navigation", () => {
       worldNavigationFollowState(
         savedNavigation,
         [Number.NaN, 0, 0],
+        undefined,
         undefined,
         1,
       ),

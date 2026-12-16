@@ -1,5 +1,5 @@
 {
-  "note": "Gameplay entities and spawns of the worlds the play-framing acceptance names, extracted from docs/evidence/solid-wall-browser/world.zip, docs/evidence/moving-bounce-browser-ready/world.zip and the gateway-flagship-20260929-r5 provider evidence project.json. spawn is game.spawn, or gameplay.ts DEFAULT_PLAYER_START when the game sets none.",
+  "note": "Gameplay entities and spawns of the worlds the play-framing acceptance names, extracted from docs/evidence/solid-wall-browser/world.zip, docs/evidence/moving-bounce-browser-ready/world.zip and the gateway-flagship-20260929-r5 provider evidence project.json, plus the exported Clockwork Courier grid puzzle (docs/evidence/oneshot-integration-20261213/astra-public-replay/world.zip: its grid controller, overview camera composition and ungrouped goals). spawn is game.spawn, or gameplay.ts DEFAULT_PLAYER_START when the game sets none.",
   "worlds": [
     {
       "name": "solid-wall-browser",
@@ -181,6 +181,46 @@
             2,
             2,
             0.5
+          ]
+        }
+      ]
+    },
+    {
+      "name": "astra-courier-grid",
+      "spawn": [
+        0,
+        0.42,
+        0
+      ],
+      "controller": "grid",
+      "camera": "overview",
+      "entities": [
+        {
+          "id": "key",
+          "behavior": "collect",
+          "position": [
+            0,
+            0,
+            -1.6
+          ],
+          "scale": [
+            1,
+            1,
+            1
+          ]
+        },
+        {
+          "id": "dock",
+          "behavior": "portal",
+          "position": [
+            3.2,
+            0,
+            0
+          ],
+          "scale": [
+            1,
+            1,
+            1
           ]
         }
       ]

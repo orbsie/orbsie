@@ -164,7 +164,9 @@ import {
   worldNavigationCameraPose,
   worldNavigationFarPlane,
   worldNavigationFollowState,
+  worldNavigationPlayFraming,
   usesObjectInspection,
+  type WorldNavigationPlayFraming,
   type WorldNavigationState,
 } from "@/lib/world-navigation";
 import type {
@@ -3395,6 +3397,10 @@ export default function SoftwareWorld({
     camera.updateMatrixWorld();
     let frame = 0;
     let last = performance.now();
+    // The play camera's framing for this Play session, as in world.tsx.
+    let playFraming:
+      | { project: Project; framing: WorldNavigationPlayFraming }
+      | undefined;
     // The beacon hands the parcel over to the first seed once one arrives.
     let beaconHandoff = 0;
     // The world radius the parcel is fitted to, and the project it is for.
@@ -3745,6 +3751,23 @@ export default function SoftwareWorld({
         const settledAttribute = motion?.settled === false ? "false" : "true";
         if (canvas.dataset.navigationSettled !== settledAttribute)
           canvas.dataset.navigationSettled = settledAttribute;
+        if (!current.playing) playFraming = undefined;
+        else if (playFraming?.project !== projectNow) {
+          let scene;
+          try {
+            scene = resolveRuntimeScene(projectNow);
+          } catch {
+            scene = undefined;
+          }
+          playFraming = {
+            project: projectNow,
+            framing: worldNavigationPlayFraming(
+              projectNow,
+              playerSpawnForProject(projectNow),
+              scene,
+            ),
+          };
+        }
         const activeNavigation = current.playing
           ? worldNavigationFollowState(
               savedNavigation,
@@ -3753,6 +3776,7 @@ export default function SoftwareWorld({
                 width: canvas.clientWidth,
                 height: canvas.clientHeight,
               },
+              playFraming?.framing,
             )
           : displayedNavigation;
         const transition = parcelTransitionController.step(

@@ -147,6 +147,7 @@ import {
   worldNavigationFollowState,
   worldNavigationHeadingDelta,
   worldNavigationMinimumFramedSize,
+  worldNavigationPlayFraming,
   WorldNavigationMotion,
   type WorldNavigationMotionMode,
   type WorldNavigationProjectState,
@@ -5500,6 +5501,19 @@ const Scene = memo(function Scene({
       return undefined;
     }
   }, [project]);
+  // The play camera's framing for this Play session: the spawn and the
+  // goals near it, which framing model 2 keeps in the first frame.
+  const playFraming = useMemo(
+    () =>
+      playing
+        ? worldNavigationPlayFraming(
+            project,
+            playerSpawnForProject(project),
+            resolvedScene,
+          )
+        : undefined,
+    [playing, project, resolvedScene],
+  );
   const hierarchicalScene = useMemo(
     () => usesRuntimeSceneMatrices(project),
     [project],
@@ -5570,10 +5584,15 @@ const Scene = memo(function Scene({
   // What play residency sees from the follow camera at a focus.
   const playbackResidencyView = useCallback(
     (focus: WorldNavigationVec3): FormationResidencyView => {
-      const follow = worldNavigationFollowState(navigation, focus, {
-        width: size.width,
-        height: size.height,
-      });
+      const follow = worldNavigationFollowState(
+        navigation,
+        focus,
+        {
+          width: size.width,
+          height: size.height,
+        },
+        playFraming,
+      );
       const visibleIds = visibleWebGLNavigationEntityIds(
         project,
         boundsByEntity,
@@ -5594,6 +5613,7 @@ const Scene = memo(function Scene({
     [
       boundsByEntity,
       navigation,
+      playFraming,
       project,
       proxyBoundsByEntity,
       size.height,
@@ -6628,6 +6648,7 @@ const Scene = memo(function Scene({
             width: size.width,
             height: size.height,
           },
+          playFraming,
         )
       : displayedNavigation;
     const planetPose =
