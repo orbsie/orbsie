@@ -271,7 +271,9 @@ function canonicalEntity(
               recipe: { ...withoutAuthoring.recipe, revision: 0 },
             }
           : withoutAuthoring,
-        ...(authoring
+        // Detail generator provenance is derived metadata, like the model
+        // cache: the recipe alone binds the scene.
+        ...(authoring && "source" in authoring
           ? {
               proceduralSource: canonicalBrowserProceduralSource(
                 authoring.source,
@@ -419,7 +421,8 @@ export function initialSceneProvenance(project: Project): SceneProvenanceMap {
       !("backend" in job) ||
       job.backend !== "browser-manifold" ||
       !("authoring" in job) ||
-      !job.authoring
+      !job.authoring ||
+      !("source" in job.authoring)
     )
       continue;
     const source = canonicalBrowserProceduralSource(job.authoring.source);
@@ -523,7 +526,8 @@ export async function createSceneBinding(
       !("backend" in job) ||
       job.backend !== "browser-manifold" ||
       !("authoring" in job) ||
-      !job.authoring
+      !job.authoring ||
+      !("source" in job.authoring)
     )
       throw Error("Scene binding provenance does not match entity geometry.");
     const expectedSource = canonicalBrowserProceduralSource(
@@ -549,6 +553,7 @@ export async function createSceneBinding(
       job.backend === "browser-manifold" &&
       "authoring" in job &&
       job.authoring &&
+      "source" in job.authoring &&
       !provenance.has(entity.id)
     )
       throw Error("Scene binding is missing procedural provenance.");

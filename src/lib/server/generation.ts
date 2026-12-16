@@ -132,7 +132,12 @@ import {
   shortlistSurfaceMaterials,
   surfaceWords,
 } from "../surface-materials";
-import { completeGenerationSurfaces } from "./complete-generation-surfaces";
+import { runDeterministicCompletions } from "./deterministic-completion";
+import { DETAIL_GENERATORS_MODEL_FACING } from "../detail-generators/flags";
+import {
+  DetailSpecError,
+  expandDetailCommand,
+} from "../detail-generators/expand";
 import { isRecommendedModel, openrouterProviderRouting } from "../model-modes";
 import { isOpenAIModel, OPENAI_DEFAULT_MODEL } from "../openai-model-catalog";
 import {
@@ -524,6 +529,9 @@ const repairableAddOnTypes = new Set<string>([
   "build_level_layout",
   "revise_level_zone",
   "bind_interaction_prefab",
+  // Only a detail spec its generator rejected skips set_geometry on its own
+  // (dependency skips use their owner's type); the object has no shape yet.
+  "set_geometry",
 ]);
 /** Application failures that mean a referenced scene node does not exist. */
 const missingReferenceReasons = new Set<string>([
@@ -1641,6 +1649,8 @@ export async function generateCommands({
         dependsOn?: IsolatedSceneCommandType;
         validationFailure?: ReturnType<typeof safeSceneFailureDetails>;
         rejectedCommand?: unknown;
+        /** The detail generator's own rejection message, for the model. */
+        modelBuildError?: string;
       };
       type SkippedAddOn = {
         context: SkippedCommand;
@@ -1661,6 +1671,8 @@ export async function generateCommands({
       const unresolvedAddOns = () =>
         skippedAddOns.filter(({ resolved }) => !resolved);
       const sceneSchemaRejections = new WeakSet<z.ZodError>();
+      // Detail specs a generator rejected before any expanded command applied.
+      const detailSpecRejections = new WeakSet<SceneProtocolError>();
       let topLevelCommandType: string | undefined;
       let topLevelInput: unknown;
       // Cursor sequence when a top-level expansion started relaying, so a
@@ -1893,7 +1905,15 @@ export async function generateCommands({
         )
           return false;
         const owner = skippedDependencyOwner(error);
-        if (!owner && !isolatedCommandTypes.has(commandType)) return false;
+        const detailRejected =
+          error instanceof SceneProtocolError &&
+          detailSpecRejections.has(error);
+        if (
+          !owner &&
+          !isolatedCommandTypes.has(commandType) &&
+          !detailRejected
+        )
+          return false;
         const dependsOn = owner
           ? (owner.context.dependsOn ??
             (owner.context.commandType as IsolatedSceneCommandType))
@@ -1919,6 +1939,7 @@ export async function generateCommands({
               MAX_REJECTED_COMMAND_CONTEXT_BYTES / 4
               ? { rejectedCommand }
               : {}),
+            ...(detailRejected && modelBuildError ? { modelBuildError } : {}),
           },
           key: addOnResolutionKey(commandType, rejectedCommand),
           ...(owner ? { owner } : {}),
@@ -2322,6 +2343,48 @@ export async function generateCommands({
         if (strictStructuredOutput && !compiledAssembly) {
           input = decodeProviderStrictCommand(input);
           activeCommandInput = input;
+        }
+        const detailRecord = objectRecord(input);
+        if (
+          DETAIL_GENERATORS_MODEL_FACING &&
+          !compiledAssembly &&
+          browserModeling &&
+          detailRecord?.type === "set_geometry" &&
+          objectRecord(detailRecord.geometry)?.kind === "detail"
+        ) {
+          // A detail generator spec expands on the server into a generated
+          // recipe (plus up to two named surfaces), streamed as compiled
+          // commands through the same validation as everything else.
+          let detailCommands: ModelCommand[];
+          try {
+            detailCommands = expandDetailCommand(detailRecord, {
+              surfaceSlotEditing,
+            });
+          } catch (error) {
+            capturePrivateGenerationRejection({
+              subreason: "detail-generator",
+              text: line,
+              error,
+            });
+            // The generator's message names the field to fix; the repair
+            // round sends it to the model as modelBuildError.
+            modelBuildError =
+              error instanceof DetailSpecError
+                ? error.message
+                : "The detail object could not be built.";
+            const rejection = new SceneProtocolError(finishReason, {
+              message: modelBuildError,
+              protocolSubreason: "command-apply-rejected",
+            });
+            // Nothing was applied, so it can be skipped as a rejected record.
+            detailSpecRejections.add(rejection);
+            throw rejection;
+          }
+          count -= 1;
+          expansionStartSequence = cursor.sequence;
+          for (const command of detailCommands)
+            await emit(JSON.stringify(command), true);
+          return;
         }
         let parsed: ModelCommand;
         try {
@@ -3583,28 +3646,27 @@ export async function generateCommands({
             message: "Here’s the world so far.",
           };
         }
-        if (deepSeekCorePass) {
-          const surfaces = completeGenerationSurfaces({
-            baseline: project,
-            draft: working,
-            prompt,
-            selected,
-            scopedToSelected: editScope.kind === "selected",
-            surfaceSlotEditing,
-            uniformProcedural,
-            explicitSurfaces,
-            gridLayouts,
-            availableCommands: MAX_SCENE_RECORDS - count,
-          });
-          for (const command of surfaces) {
+        runDeterministicCompletions({
+          deepSeekCorePass,
+          browserModeling,
+          baseline: project,
+          draft: () => working,
+          prompt,
+          selected,
+          scopedToSelected: editScope.kind === "selected",
+          surfaceSlotEditing,
+          uniformProcedural,
+          explicitSurfaces,
+          gridLayouts,
+          availableCommands: () => MAX_SCENE_RECORDS - count,
+          apply(command) {
             countSceneRecord(false);
             commandTypeUnderValidation = command.type;
             activeCommandInput = command;
             applyAndEnqueue(command);
-          }
-          if (surfaces.length)
-            observation?.phase("automatic-surface-completion");
-        }
+          },
+          phase: (name) => observation?.phase(name),
+        });
         commandTypeUnderValidation = commit.type;
         activeCommandInput = commit;
         applyAndEnqueue(commit, true);

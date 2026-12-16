@@ -571,7 +571,8 @@ it("rejects persisted procedural hashes that no longer match their source", asyn
     !("backend" in geometry.job) ||
     geometry.job.backend !== "browser-manifold" ||
     !("authoring" in geometry.job) ||
-    !geometry.job.authoring
+    !geometry.job.authoring ||
+    !("source" in geometry.job.authoring)
   )
     throw Error("Test fixture geometry is not authored.");
   geometry.job.authoring.sourceHash = "c".repeat(64);
@@ -591,7 +592,8 @@ it("rejects a corrupted persisted authoring hash even with a valid explicit side
     !("backend" in geometry.job) ||
     geometry.job.backend !== "browser-manifold" ||
     !("authoring" in geometry.job) ||
-    !geometry.job.authoring
+    !geometry.job.authoring ||
+    !("source" in geometry.job.authoring)
   )
     throw Error("Test fixture geometry is not authored.");
   geometry.job.authoring.sourceHash = "c".repeat(64);
@@ -620,7 +622,8 @@ it("rejects provenance when authored collision or source bytes diverge", async (
     "backend" in sourceGeometry.job &&
     sourceGeometry.job.backend === "browser-manifold" &&
     "authoring" in sourceGeometry.job &&
-    sourceGeometry.job.authoring
+    sourceGeometry.job.authoring &&
+    "source" in sourceGeometry.job.authoring
   ))
     throw Error("Test fixture geometry is not authored.");
   sourceGeometry.job.authoring.source = { ...source, code: `${source.code} ` };

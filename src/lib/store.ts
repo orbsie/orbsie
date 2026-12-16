@@ -64,6 +64,7 @@ import {
   canonicalBrowserProceduralSource,
   hashBrowserProceduralSource,
 } from "./browser-procedural";
+import type { DetailGeneratorProvenance } from "./detail-generators/schema";
 import { evaluateBrowserProceduralInWorker } from "./browser-procedural-queue";
 import type { BrowserModelRecipe } from "./browser-modeling";
 import {
@@ -603,6 +604,7 @@ async function bakeAuthoringGeometry(
         source: ReturnType<typeof canonicalBrowserProceduralSource>;
         sourceHash: string;
       }
+    | DetailGeneratorProvenance
     | undefined;
   if (job.backend === "browser-procedural") {
     const source = canonicalBrowserProceduralSource(job.source);
@@ -616,7 +618,12 @@ async function bakeAuthoringGeometry(
     );
     recipe = await evaluateBrowserProceduralInWorker(source, { signal });
     authoring = { source, sourceHash };
-  } else recipe = job.recipe;
+  } else {
+    recipe = job.recipe;
+    // Keep server-expanded detail generator provenance with its recipe.
+    if (job.authoring && "generator" in job.authoring)
+      authoring = job.authoring;
+  }
   signal.throwIfAborted();
   const model = await buildBrowserModel(recipe, {
     signal,
@@ -678,6 +685,7 @@ function parallelGeometryTarget(
   record: unknown,
   project: Project,
   assetPolicy: AssetPolicyContext,
+  compiledAssembly: boolean,
   reservation?: Entity,
 ) {
   if (
@@ -688,11 +696,15 @@ function parallelGeometryTarget(
   )
     return;
   try {
+    // A prefetch only: the ordered path decides acceptance. It parses like
+    // that path, so server-compiled records (detail generator expansions)
+    // keep their stored recipe shape and provenance.
     const command = parseModelCommandForProcessing(
       record,
       false,
       true,
       project,
+      compiledAssembly,
     );
     if (
       command.type !== "set_geometry" ||
@@ -6255,6 +6267,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 record,
                 scene,
                 assetPolicy,
+                connection.provider !== "chatgpt-hosted",
                 staged?.reservation,
               )
             : undefined;

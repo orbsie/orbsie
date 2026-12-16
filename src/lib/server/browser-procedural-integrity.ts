@@ -26,7 +26,8 @@ export function assertBrowserProceduralIntegrity(project: Project): void {
       geometry.kind !== "generated" ||
       !("backend" in geometry.job) ||
       geometry.job.backend !== "browser-manifold" ||
-      !geometry.job.authoring
+      !geometry.job.authoring ||
+      !("source" in geometry.job.authoring)
     )
       continue;
     let source: BrowserProceduralSource;

@@ -90,7 +90,12 @@ async function evaluateRequest(
   }
   if (request.type === "validate") return { status: "valid" };
   try {
-    const glb = bakeBrowserModelGLB(evaluation, { color: request.color });
+    const glb = bakeBrowserModelGLB(evaluation, {
+      color: request.color,
+      ...(recipe.shading
+        ? { creaseDegrees: recipe.shading.creaseDegrees }
+        : {}),
+    });
     const metadata = await describeGeneratedModel(glb, {
       source: "browser-manifold",
       kernelVersion: BROWSER_MANIFOLD_KERNEL_VERSION,

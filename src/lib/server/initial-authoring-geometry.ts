@@ -14,6 +14,7 @@ import {
   type SceneBinding,
   type SceneProvenance,
 } from "../scene-binding";
+import type { DetailGeneratorProvenance } from "../detail-generators/schema";
 import {
   createManifoldPreflight,
   type ManifoldWorkerRequest,
@@ -28,6 +29,7 @@ type BakeTarget = Pick<
   "kind" | "collision" | "detail" | "tint"
 > & {
   id: string;
+  generator?: DetailGeneratorProvenance;
 };
 
 /** Resolve derived geometry from the committed shadow without changing its scene binding. */
@@ -80,12 +82,22 @@ export async function materializeInitialAuthoringGeometry(
       // changes the tint and entity color without rebuilding the model.
       const bakeColor = color.parse(bakeColors?.get(id) ?? entity.color);
       const key = JSON.stringify({ job, color: bakeColor });
+      // Detail generator provenance stays with its own recipe.
+      const generator =
+        !authored &&
+        geometry?.kind === "generated" &&
+        "backend" in geometry.job &&
+        geometry.job.authoring &&
+        "generator" in geometry.job.authoring
+          ? geometry.job.authoring
+          : undefined;
       const target: BakeTarget = {
         id,
         kind: "generated",
         collision,
         detail,
         ...(tint === undefined ? {} : { tint }),
+        ...(generator ? { generator } : {}),
       };
       const existing = jobs.get(key);
       if (existing) existing.targets.push(target);
@@ -106,13 +118,14 @@ export async function materializeInitialAuthoringGeometry(
               sourceHash: await hashBrowserProceduralSource(job.source),
             }
           : undefined;
-      for (const { id, ...geometry } of targets) {
+      for (const { id, generator, ...geometry } of targets) {
+        const provenance = authoring ?? generator;
         bakedGeometry.set(id, {
           ...geometry,
           job: {
             backend: "browser-manifold",
             recipe: result.recipe,
-            ...(authoring === undefined ? {} : { authoring }),
+            ...(provenance === undefined ? {} : { authoring: provenance }),
           },
           model: result.metadata,
         });
