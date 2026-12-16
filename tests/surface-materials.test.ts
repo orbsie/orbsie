@@ -197,6 +197,62 @@ describe("original texture materials", () => {
     ).toBe(false);
   });
 
+  it("lets the newest of a recolour and a whole finish decide the colour", () => {
+    let project = blankProject();
+    let sequence = 0;
+    const apply = (command: Command) => {
+      sequence++;
+      project = applyOperation(
+        project,
+        {
+          version: 1,
+          projectId: project.id,
+          runId: "tint-run",
+          operationId: `op-${sequence}`,
+          sequence,
+          baseRevision: project.revision,
+          command,
+        },
+        { runId: "tint-run", sequence: sequence - 1, seen: new Set() },
+      ).project;
+    };
+    const gate = () => project.entities.find(({ id }) => id === "gate")!;
+    apply({
+      type: "reserve_entity",
+      entity: {
+        id: "gate",
+        label: "Gate",
+        position: [0, 0, 0],
+        scale: [1, 1, 1],
+        stage: "seed",
+        color: "#b98d54",
+      },
+    });
+    apply({
+      type: "set_geometry",
+      id: "gate",
+      geometry: { kind: "platform", detail: "refined" },
+    });
+    const brass = { id: "satin-brass", repeatMeters: 0.35 };
+    apply({ type: "set_surface", id: "gate", surface: brass });
+    // A recolour after the finish tints it (the renderers keep its sheen).
+    apply({ type: "set_material", id: "gate", color: "#3b7bd8" });
+    expect(gate()).toMatchObject({ surface: brass, color: "#3b7bd8" });
+    expect(gate().geometry?.tint).toBe("#3b7bd8");
+    // A finish after the recolour shows its own colours.
+    const oak = { id: "white-oak-grain", repeatMeters: 0.6 };
+    apply({ type: "set_surface", id: "gate", surface: oak });
+    expect(gate().surface).toEqual(oak);
+    expect(gate().geometry).toEqual({ kind: "platform", detail: "refined" });
+    expect(() =>
+      projectSchema.parse(JSON.parse(JSON.stringify(project))),
+    ).not.toThrow();
+    // Removing a finish leaves a recolour alone.
+    apply({ type: "set_material", id: "gate", color: "#d8453b" });
+    apply({ type: "set_surface", id: "gate", surface: null });
+    expect(gate().geometry?.tint).toBe("#d8453b");
+  });
+
   it("projects one UV per triangle vertex and retains authored bounds", () => {
     const box = new BoxGeometry(1, 2, 3);
     box.setAttribute(GENERATED_SURFACE_ATTRIBUTE, box.getAttribute("uv"));
