@@ -46,10 +46,11 @@ export const PLAY_OBJECTIVE_RADIUS = 25;
 export const PLAY_OCCLUSION_CHECKS_PER_SECOND = 10;
 /**
  * Heights above the player position (the capsule centre) that must show:
- * with the centre in sight behind a level edge, the top 58% of the drawn
- * avatar (feet 0.4 m below the centre, head 0.56 m above) shows.
+ * with the lower one in sight behind a level edge, the top two thirds of
+ * the drawn avatar (feet 0.4 m below the centre, head 0.56 m above) show,
+ * and its wider body keeps well over half its pixels in view.
  */
-export const PLAY_OCCLUSION_SIGHT_HEIGHTS = [0, 0.42] as const;
+export const PLAY_OCCLUSION_SIGHT_HEIGHTS = [-0.1, 0.42] as const;
 /** The steepest elevation the camera rises to. */
 const PLAY_MAX_ELEVATION = WORLD_NAVIGATION_PLAY_MAX_ELEVATION_RADIANS;
 /**
@@ -249,10 +250,14 @@ function anchorRange(
  * the objective at `objective` reads inside the frame: the smallest change
  * from the play anchor and distance that does it, within the lower part of
  * the frame and the avatar's minimum size. When nothing fits, the play
- * anchor and distance stay as they are.
+ * anchor and distance stay as they are. `elevation` and `pull` are the
+ * camera's current rise and pull-in for line of sight, which the view the
+ * objective has to fit in is drawn with.
  */
 function portraitLookAhead(
   saved: WorldNavigationState,
+  elevation: number,
+  pull: number,
   player: WorldNavigationVec3,
   objective: WorldNavigationVec3,
   viewport: WorldNavigationViewportSize | undefined,
@@ -264,8 +269,6 @@ function portraitLookAhead(
   out.anchorX = anchorX;
   out.anchorY = anchorY;
   out.distance = distance;
-  const elevation =
-    saved.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS;
   const sinHeading = Math.sin(saved.heading);
   const cosHeading = Math.cos(saved.heading);
   const sinElevation = Math.sin(elevation);
@@ -308,12 +311,16 @@ function portraitLookAhead(
   );
   for (let step = 0; step <= 4; step++) {
     const candidate = distance + ((reach - distance) * step) / 4;
-    const depth = candidate + ahead;
+    const drawn = Math.max(
+      WORLD_NAVIGATION_LIMITS.minDistance,
+      candidate * pull,
+    );
+    const depth = drawn + ahead;
     if (depth < 1) continue;
     const [lowX, highX] = anchorRange(
       across,
       depth,
-      candidate,
+      drawn,
       horizontal,
       edgeLeft,
       edgeRight,
@@ -321,7 +328,7 @@ function portraitLookAhead(
     const [lowY, highY] = anchorRange(
       up,
       depth,
-      candidate,
+      drawn,
       vertical,
       edgeBottom,
       edgeTop,
@@ -340,6 +347,14 @@ function portraitLookAhead(
   }
   // Out of reach even at the farthest distance: keep the play view rather
   // than push the avatar aside for an objective that still would not show.
+}
+
+/** The elevation `lift` of the way from `elevation` up to the play maximum. */
+function liftedElevation(elevation: number, lift: number) {
+  return Math.min(
+    PLAY_MAX_ELEVATION,
+    elevation + Math.max(0, PLAY_MAX_ELEVATION - elevation) * lift,
+  );
 }
 
 function ease(current: number, goal: number, rate: number, delta: number) {
@@ -428,11 +443,27 @@ export class PlayCamera {
       viewport !== undefined &&
       (playFrame.right - playFrame.left) * aspect <
         playFrame.top - playFrame.bottom;
+    const sightOccluders =
+      occluders && occluders.count > 0 ? occluders : undefined;
+    if (!this.started) {
+      // The first view settles its line of sight before it looks ahead.
+      this.anchorX = anchor[0];
+      this.anchorY = anchor[1];
+      this.distance = base;
+      this.pullGoal = 1;
+      this.liftGoal = 0;
+      if (sightOccluders)
+        this.chooseSight(sightOccluders, player, heading, elevation, aspect);
+      this.pull = this.pullGoal;
+      this.lift = this.liftGoal;
+    }
     if (portrait) {
       const objective = playCameraObjective(framing, player, frame.collected);
       if (objective)
         portraitLookAhead(
           saved,
+          liftedElevation(elevation, this.lift),
+          this.pull,
           player,
           objective,
           viewport,
@@ -465,14 +496,14 @@ export class PlayCamera {
         delta,
       );
     }
-    if (occluders && occluders.count > 0) {
+    if (sightOccluders) {
       this.sinceCheck += delta;
       if (
         !this.started ||
         this.sinceCheck >= 1 / PLAY_OCCLUSION_CHECKS_PER_SECOND
       ) {
         this.sinceCheck = 0;
-        this.chooseSight(occluders, player, heading, elevation, aspect);
+        this.chooseSight(sightOccluders, player, heading, elevation, aspect);
       }
     } else {
       this.pullGoal = 1;
@@ -500,10 +531,7 @@ export class PlayCamera {
       WORLD_NAVIGATION_LIMITS.minDistance,
       this.distance * this.pull,
     );
-    const raised = Math.min(
-      PLAY_MAX_ELEVATION,
-      elevation + Math.max(0, PLAY_MAX_ELEVATION - elevation) * this.lift,
-    );
+    const raised = liftedElevation(elevation, this.lift);
     const target = worldNavigationAnchoredTarget(
       player,
       [this.anchorX, this.anchorY],

@@ -397,6 +397,31 @@ describe("line of sight to the avatar", () => {
     expect(point.y).toBeCloseTo(worldNavigationPlayAnchor(phonePlay)[1], 6);
   });
 
+  it("rises over a low wall the avatar stands against", () => {
+    // kind-gallery's slate barrier: 0.65 m tall, its face 0.22 m (the
+    // collider's radius) in front of the avatar's centre.
+    const occluders = playCameraOccluders([
+      { min: [-1.6, 0, 5.2], max: [1.6, 0.65, 6.8] },
+    ]);
+    const player: WorldNavigationVec3 = [0, 0.42, 4.98];
+    const north = createWorldNavigationState({ distance: 24 });
+    for (const viewport of [desktopPlay, phonePlay]) {
+      const blocked = worldNavigationFollowState(north, player, viewport);
+      expect(sightClear(occluders, blocked, player)).toBe(false);
+      const view = new PlayCamera().update({
+        saved: north,
+        player,
+        viewport,
+        occluders,
+        delta: 1 / 60,
+      });
+      expect(sightClear(occluders, view, player)).toBe(true);
+      expect(view.elevation).toBeGreaterThan(
+        blocked.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
+      );
+    }
+  });
+
   it("draws the follow view when nothing is in the way", () => {
     const camera = new PlayCamera();
     for (const viewport of [desktop, desktopPlay, phonePlay]) {
@@ -504,6 +529,57 @@ describe("portrait look-ahead", () => {
     expect(avatarPixels(spawn, view, phone)).toBeGreaterThanOrEqual(
       PLAY_AVATAR_MIN_PIXELS_PHONE * 0.98,
     );
+  });
+
+  it("fits the objective in the view as drawn, risen over what is in the way", () => {
+    // A crystal behind the avatar, toward the camera, and a wall between:
+    // the camera rises over the wall, which drops the crystal down the
+    // screen, so the look-ahead has to place the avatar for the risen view.
+    const near = {
+      entities: [
+        {
+          id: "near",
+          position: [1, 0.5, 9] as WorldNavigationVec3,
+          scale: [1, 1, 1] as WorldNavigationVec3,
+          behavior: { type: "collect" },
+        },
+      ],
+      environment: {},
+    };
+    const nearFraming = worldNavigationPlayFraming(near, spawn);
+    const occluders = playCameraOccluders([
+      { min: [-4, 0, 6], max: [4, 2.2, 6.6] },
+    ]);
+    const camera = new PlayCamera();
+    let view = camera.update({
+      saved: north,
+      player: spawn,
+      viewport: phonePlay,
+      framing: nearFraming,
+      occluders,
+      delta: 1 / 60,
+    });
+    expect(view.elevation).toBeGreaterThan(
+      north.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
+    );
+    for (let frame = 0; frame < 120; frame++)
+      view = camera.update({
+        saved: north,
+        player: spawn,
+        viewport: phonePlay,
+        framing: nearFraming,
+        occluders,
+        delta: 1 / 60,
+      });
+    expect(sightClear(occluders, view, spawn)).toBe(true);
+    const crystal = ndc([1, 0.5, 9], view, phone);
+    const centreY = (phoneFrame.bottom + phoneFrame.top) / 2;
+    expect(crystal.y).toBeGreaterThanOrEqual(
+      centreY + PLAY_FRAMING_GOAL_EDGE * (phoneFrame.bottom - centreY) - 1e-6,
+    );
+    expect(Math.abs(crystal.x)).toBeLessThanOrEqual(1);
+    const fromTop = ((1 - ndc(spawn, view, phone).y) / 2) * 844;
+    expect(fromTop).toBeGreaterThan(0.55 * 844);
   });
 
   it("leaves a landscape view centred", () => {
