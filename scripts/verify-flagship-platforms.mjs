@@ -146,6 +146,18 @@ assert.equal(
   3,
   "Moving platform IDs must be unique.",
 );
+// How the per-platform driver times its jump. "sweep-end" (default) jumps so
+// the landing falls near a turnaround of the platform's sweep, as a player
+// would. "immediate" jumps as soon as the avatar stands under the platform,
+// at whatever point of the sweep that is, as this verifier's earlier driver
+// did. Mid-sweep landings are sensitive to slow frames: the avatar's physics
+// step is capped at 40 ms (world.tsx) while platforms follow the wall clock,
+// so that case is kept as an explicit run.
+const jumpTimingMode = process.env.FLAGSHIP_JUMP_TIMING?.trim() || "sweep-end";
+if (!["sweep-end", "immediate"].includes(jumpTimingMode))
+  throw Error("FLAGSHIP_JUMP_TIMING must be sweep-end or immediate.");
+if (sequential && process.env.FLAGSHIP_JUMP_TIMING)
+  throw Error("FLAGSHIP_JUMP_TIMING applies to per-platform runs only.");
 const selectedPlatformId = process.env.FLAGSHIP_PLATFORM_ID;
 if (
   selectedPlatformId &&
@@ -271,6 +283,7 @@ const report = {
       : `saved-${provider}-flagship-desktop-platform-landing-carry`,
   provider,
   liveProvider: false,
+  jumpTiming: sequential ? null : jumpTimingMode,
   startedAt,
   finishedAt: null,
   repoHead: rootHead,
@@ -990,6 +1003,7 @@ async function runPlatform(page, entity, mapping, run, asset) {
   const halfPeriodMs = (Math.PI / (entity.behavior?.speed ?? 1)) * 1000;
   const landingLeadMs = (JUMP_SPEED / GRAVITY) * 1000 + 150;
   const jumpTiming = {
+    mode: jumpTimingMode,
     halfPeriodMs,
     landingLeadMs,
     turnaroundsAtPerformanceMs: [],
@@ -997,7 +1011,7 @@ async function runPlatform(page, entity, mapping, run, asset) {
   };
   run.jumpTiming = jumpTiming;
   run.timingSamples = [];
-  if (axisIndex !== 1) {
+  if (axisIndex !== 1 && jumpTimingMode === "sweep-end") {
     let previous;
     let direction = 0;
     let lastTurnAt;
