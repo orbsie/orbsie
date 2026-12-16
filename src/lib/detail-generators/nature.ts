@@ -132,6 +132,139 @@ function flattenBelow(
   ]);
 }
 
+/** The inverse of applyTransform: model space back into a part's space. */
+function inverseTransform(
+  point: DetailVec3,
+  { position, rotation, scale }: DetailTransform,
+): DetailVec3 {
+  let [x, y, z] = point;
+  if (position) {
+    x -= position[0];
+    y -= position[1];
+    z -= position[2];
+  }
+  if (rotation) {
+    const [ax, ay, az] = rotation;
+    let c = Math.cos(ax);
+    let s = Math.sin(ax);
+    [y, z] = [c * y + s * z, -s * y + c * z];
+    c = Math.cos(ay);
+    s = Math.sin(ay);
+    [x, z] = [c * x - s * z, s * x + c * z];
+    c = Math.cos(az);
+    s = Math.sin(az);
+    [x, y] = [c * x + s * y, -s * x + c * y];
+  }
+  if (scale) {
+    x /= scale[0];
+    y /= scale[1];
+    z /= scale[2];
+  }
+  return [x, y, z];
+}
+
+function unit([x, y, z]: DetailVec3): DetailVec3 {
+  const length = Math.hypot(x, y, z) || 1;
+  return [x / length, y / length, z / length];
+}
+
+/**
+ * Accent positions (fruit, berries, blossoms) on the outside of overlapping
+ * blob instances such as canopy clumps. Each sits on a blob vertex, pushed
+ * out by `lift` meters, faces away from `centre` and is kept only when no
+ * other blob covers it, so the union never swallows it. Picks are spread at
+ * least `spacing` apart; fewer than `count` come back when the hull is small.
+ */
+function hullAccents(
+  rng: DetailRng,
+  blob: DetailMesh,
+  clumps: readonly DetailTransform[],
+  centre: DetailVec3,
+  count: number,
+  options: { lift: number; spacing: number; minUp: number },
+): DetailVec3[] {
+  const radii = blob.vertices.map((vertex) => Math.hypot(...vertex));
+  const directions = blob.vertices.map(unit);
+  // A point is covered when it lies inside a blob: compare its distance with
+  // the blob radius along the nearest vertex direction.
+  const covered = (point: DetailVec3, clump: DetailTransform) => {
+    const local = inverseTransform(point, clump);
+    const distance = Math.hypot(...local);
+    if (distance === 0) return true;
+    const direction = unit(local);
+    let best = -2;
+    let radius = 1;
+    directions.forEach((candidate, index) => {
+      const alignment =
+        candidate[0] * direction[0] +
+        candidate[1] * direction[1] +
+        candidate[2] * direction[2];
+      if (alignment > best) {
+        best = alignment;
+        radius = radii[index];
+      }
+    });
+    return distance < radius * 1.04;
+  };
+  const candidates: DetailVec3[] = [];
+  clumps.forEach((clump, index) => {
+    const origin = clump.position ?? [0, 0, 0];
+    for (const vertex of blob.vertices) {
+      const surface = applyTransform(vertex, clump);
+      const out = unit([
+        surface[0] - origin[0],
+        surface[1] - origin[1],
+        surface[2] - origin[2],
+      ]);
+      const away = unit([
+        surface[0] - centre[0],
+        surface[1] - centre[1],
+        surface[2] - centre[2],
+      ]);
+      if (
+        out[1] < options.minUp ||
+        out[0] * away[0] + out[1] * away[1] + out[2] * away[2] < 0.35
+      )
+        continue;
+      const point: DetailVec3 = [
+        surface[0] + out[0] * options.lift,
+        surface[1] + out[1] * options.lift,
+        surface[2] + out[2] * options.lift,
+      ];
+      if (clumps.some((other, j) => j !== index && covered(point, other)))
+        continue;
+      candidates.push(point);
+    }
+  });
+  // Seeded shuffle, then greedy picks that keep accents apart.
+  for (let index = candidates.length - 1; index > 0; index -= 1) {
+    const swap = rng.int(0, index);
+    [candidates[index], candidates[swap]] = [
+      candidates[swap],
+      candidates[index],
+    ];
+  }
+  const picks: DetailVec3[] = [];
+  for (const candidate of candidates) {
+    if (picks.length >= count) break;
+    if (
+      picks.every(
+        (pick) =>
+          Math.hypot(
+            pick[0] - candidate[0],
+            pick[1] - candidate[1],
+            pick[2] - candidate[2],
+          ) >= options.spacing,
+      )
+    )
+      picks.push(candidate);
+  }
+  return picks;
+}
+
+/** Below this many visible accents, a model drops its accent slot. */
+const MIN_VISIBLE_ACCENTS = 3;
+
 type Point2 = [number, number];
 
 /** Convex hull, counter-clockwise, of a solid's xz footprint. */
@@ -1047,26 +1180,35 @@ const broadleaf = defineGenerator({
     b.part(foliageLight, b.instances(tuft, tufts, "tufts"));
 
     if (accent && style === "fruit") {
-      const fruitMesh = icosphere(0);
-      const fruit = b.mesh("fruit", fruitMesh.vertices, fruitMesh.triangles);
-      const fruitRadius = clumpRadius * 0.12;
-      const placements: DetailTransform[] = [];
-      for (let index = 0; index < 10; index += 1) {
-        const center = centers[1 + (index % (clumps - 1))];
-        const angle = rng.range(0, TAU);
-        const up = rng.range(-0.5, 0.3);
-        const out = Math.sqrt(1 - up * up);
-        const distance = clumpRadius * 0.86;
-        placements.push({
-          position: [
-            center[0] + Math.cos(angle) * out * distance,
-            center[1] + up * distance * 0.85,
-            center[2] + Math.sin(angle) * out * distance,
-          ],
-          scale: [fruitRadius, fruitRadius * 1.05, fruitRadius],
-        });
+      // Fruit hangs on the outer hull of the canopy, never inside a clump.
+      const fruitRadius = clumpRadius * 0.16;
+      const placements = hullAccents(
+        rng,
+        clumpMesh,
+        [...dark, ...light],
+        [lx, canopyY, 0],
+        8,
+        {
+          lift: fruitRadius * 0.45,
+          spacing: fruitRadius * 3,
+          minUp: -0.75,
+        },
+      );
+      if (placements.length >= MIN_VISIBLE_ACCENTS) {
+        const fruitMesh = icosphere(0);
+        const fruit = b.mesh("fruit", fruitMesh.vertices, fruitMesh.triangles);
+        b.part(
+          accent,
+          b.instances(
+            fruit,
+            placements.map((position) => ({
+              position,
+              scale: [fruitRadius, fruitRadius * 1.05, fruitRadius],
+            })),
+            "fruits",
+          ),
+        );
       }
-      b.part(accent, b.instances(fruit, placements, "fruits"));
     }
     if (accent && style === "birch") {
       const mark = b.box("mark", [girth * 1.1, girth * 0.22, girth * 0.5]);
@@ -1252,37 +1394,44 @@ const bush = defineGenerator({
     if (accent) {
       const dot =
         style === "berry" ? icosphere(0) : lumpyBlob(rng, 0, { jitter: 0.05 });
-      const dotNode = b.mesh(
-        style === "berry" ? "berry" : "blossom",
-        dot.vertices,
-        dot.triangles,
+      // Clumps cost about 112 triangles with their seams, and a visible
+      // accent about 31; keep the bush within 1,200 even in a flat box.
+      const total = clamp(Math.floor((1000 - clumps * 112) / 31), 3, 8);
+      const mean =
+        centers.reduce((sum, { radius }) => sum + radius, 0) / centers.length;
+      const dotSize = mean * (style === "berry" ? 0.12 : 0.17);
+      // Berries and blossoms sit on the outer hull, never inside a clump.
+      const positions = hullAccents(
+        rng,
+        clumpMesh,
+        [...dark, ...light],
+        [0, height * 0.45, 0],
+        total,
+        { lift: dotSize * 0.4, spacing: dotSize * 2.6, minUp: -0.15 },
       );
-      const placements: DetailTransform[] = [];
-      const total = clamp(Math.floor((800 - clumps * 80) / 20), 6, 12);
-      for (let index = 0; index < total; index += 1) {
-        const { at, radius } = centers[index % centers.length];
-        const angle = rng.range(0, TAU);
-        const up = rng.range(-0.1, 0.8);
-        const out = Math.sqrt(1 - up * up);
-        const size = radius * (style === "berry" ? 0.11 : 0.16);
-        placements.push({
-          position: [
-            at[0] + Math.cos(angle) * out * radius * 0.9,
-            at[1] + up * radius * 0.82,
-            at[2] + Math.sin(angle) * out * radius * 0.9,
-          ],
-          rotation: [rng.range(0, 1), rng.range(0, TAU), 0],
-          scale: [size, style === "berry" ? size : size * 0.55, size],
-        });
+      if (positions.length >= MIN_VISIBLE_ACCENTS) {
+        const dotNode = b.mesh(
+          style === "berry" ? "berry" : "blossom",
+          dot.vertices,
+          dot.triangles,
+        );
+        b.part(
+          accent,
+          b.instances(
+            dotNode,
+            positions.map((position) => ({
+              position,
+              rotation: [rng.range(0, 1), rng.range(0, TAU), 0],
+              scale: [
+                dotSize,
+                style === "berry" ? dotSize : dotSize * 0.55,
+                dotSize,
+              ],
+            })),
+            style === "berry" ? "berries" : "blossoms",
+          ),
+        );
       }
-      b.part(
-        accent,
-        b.instances(
-          dotNode,
-          placements,
-          style === "berry" ? "berries" : "blossoms",
-        ),
-      );
     }
     return b.finish(size, { creaseDegrees: 18 });
   },
@@ -1564,16 +1713,20 @@ const mushroomPresets = {
   },
 } satisfies Record<(typeof MUSHROOM_STYLES)[number], unknown>;
 
-/** Revolve profiles for one mushroom whose cap spans radius 1 and top at y = 1. */
+/**
+ * Revolve profiles for one mushroom whose cap spans radius 1 and top at
+ * y = 1. `domeSteps` profile points shape the dome between top and rim.
+ */
 function mushroomProfiles(
   preset: (typeof mushroomPresets)[keyof typeof mushroomPresets],
   porcini: boolean,
+  domeSteps: number,
 ) {
   const capBottom = 1 - preset.capHeight;
   const rim = capBottom + preset.capHeight * 0.12;
   const cap: [number, number][] = [[0, 1]];
-  for (let step = 1; step <= 4; step += 1) {
-    const theta = (step / 4) * (Math.PI / 2);
+  for (let step = 1; step <= domeSteps; step += 1) {
+    const theta = (step / domeSteps) * (Math.PI / 2);
     cap.push([
       Math.sin(theta) * preset.capWidth,
       rim + (1 - rim) * Math.pow(Math.cos(theta), preset.flat),
@@ -1601,10 +1754,10 @@ function mushroomProfiles(
         [stem * 0.95, stemTop],
         [0, stemTop],
       ];
+  // A thin wedge under the cap: cheap, so the cap can be finely revolved.
   const gills: [number, number][] = [
     [stem * 0.7, capBottom - preset.capHeight * 0.02],
-    [preset.capWidth * 0.9, capBottom + preset.capHeight * 0.015],
-    [preset.capWidth * 0.86, capBottom + preset.capHeight * 0.05],
+    [preset.capWidth * 0.9, capBottom + preset.capHeight * 0.03],
     [stem * 0.7, capBottom + preset.capHeight * 0.09],
   ];
   return { cap, stem: stemProfile, gills, capBottom, rim };
@@ -1639,16 +1792,23 @@ const mushroom = defineGenerator({
       roughness: 0.8,
     });
     const gillSlot = b.slot("gills", preset.gills, { roughness: 0.85 });
-    const profiles = mushroomProfiles(preset, style === "porcini");
     const cluster = style === "cluster";
+    // A single cap is the whole silhouette: a finely revolved dome (14
+    // triangles per segment) reads smooth instead of banded. A cluster
+    // shares the budget between its caps.
+    const profiles = mushroomProfiles(
+      preset,
+      style === "porcini",
+      cluster ? 4 : 5,
+    );
     const count = cluster ? (params.count ?? 3) : 1;
-    // About 18 triangles per segment for a cap and stem pair.
-    const segments = cluster ? clamp(Math.floor(600 / count / 18), 8, 16) : 14;
+    // About 18 triangles per segment for a cluster cap and stem pair.
+    const segments = cluster ? clamp(Math.floor(600 / count / 18), 8, 16) : 20;
     const capNode = b.revolve("cap", profiles.cap, segments);
     const stemNode = b.revolve("stem", profiles.stem, cluster ? segments : 12);
     const gillNode = cluster
       ? undefined
-      : b.revolve("gills", profiles.gills, segments);
+      : b.revolve("gills", profiles.gills, 12);
     // Unit mushroom: cap radius 1, height 1. Place copies at the request.
     const units: DetailTransform[] = [];
     if (cluster) {
@@ -1692,7 +1852,7 @@ const mushroom = defineGenerator({
         const spotMesh = lumpyBlob(rng, 0, { lumps: 1, jitter: 0.06 });
         const spotNode = b.mesh("spot", spotMesh.vertices, spotMesh.triangles);
         const placements: DetailTransform[] = [];
-        const total = 9;
+        const total = 6;
         const turn = rng.range(0, TAU);
         for (let index = 0; index < total; index += 1) {
           const theta = lerp(0.12, 1.15, Math.sqrt((index + 0.5) / total));
@@ -1870,7 +2030,14 @@ const plant = defineGenerator({
         role: "accent",
         roughness: 0.9,
       });
-      const count = clamp(params.count ?? 14, 4, 18);
+      // Blades crowd a narrow footprint and their union seams multiply;
+      // a footprint narrower than half the height holds fewer reeds.
+      const crowding = Math.min(1, radius / (height * 0.5));
+      const count = clamp(
+        params.count ?? 14,
+        4,
+        Math.max(4, Math.round(18 * crowding)),
+      );
       const blade = b.sweep(
         "blade",
         [
@@ -1879,11 +2046,13 @@ const plant = defineGenerator({
           [height * 0.07, height * 0.68, 0],
           [height * 0.16, height * 0.95, 0],
         ],
+        // Wide enough to stay a few pixels across at play distance, which
+        // keeps thin blades from shimmering while the camera moves.
         [
-          [height * 0.045, height * 0.012],
-          [height * 0.04, height * 0.01],
-          [height * 0.028, height * 0.008],
-          [height * 0.004, height * 0.003],
+          [height * 0.05, height * 0.013],
+          [height * 0.045, height * 0.011],
+          [height * 0.032, height * 0.009],
+          [height * 0.006, height * 0.004],
         ],
         {
           polygon: DIAMOND,
@@ -1907,7 +2076,7 @@ const plant = defineGenerator({
       if (brown.length)
         b.part(dry, b.instances(blade, brown, "blades-dry-set"));
       const stalks = clamp(Math.round(count / 5), 1, 4);
-      const stalk = b.cylinder("stalk", height * 0.008, height * 0.98, 6);
+      const stalk = b.cylinder("stalk", height * 0.012, height * 0.98, 6);
       const head = b.revolve(
         "cattail",
         [
@@ -2131,7 +2300,8 @@ const plant = defineGenerator({
       ];
       const stemHeight =
         (height - bloom * 0.3) * (index === 0 ? 1 : rng.range(0.6, 0.85));
-      const thickness = Math.max(0.15, bloom * 0.35);
+      // The stem radius is 0.04 * thickness: at least 1.4% of the height.
+      const thickness = Math.max(0.15, bloom * 0.35, height * 0.35);
       const tilt = index === 0 ? 0 : rng.range(0.05, 0.2);
       const stemTransform: DetailTransform = {
         position: base,
