@@ -4,15 +4,18 @@
  * For each pinned bench world on desktop (1440x900) and phone (390x844):
  * press Play, step the frozen scene clock like the bench does, and measure
  * at play start
- * - the avatar's projected height in CSS px (the bench's avatarCssHeight:
- *   the player group's visible mesh boxes through the camera);
+ * - the avatar's height in CSS px as drawn (its rendered mask, which the
+ *   size check uses), and the bench's avatarCssHeight (the player group's
+ *   visible mesh boxes through the camera), which reads taller than the
+ *   drawn avatar as the camera looks down more steeply;
  * - where it reads: on desktop its offset from the centre of the visible
  *   scene (the canvas's data-play-frame, chat panel and HUD excluded) as a
  *   share of that width; on a phone how far down the screen it stands;
  * - how much of it is in sight: the posed avatar drawn alone versus drawn
  *   behind the world's depth (the see-through silhouette left out);
  * - on a phone, whether the current objective (the nearest collectible or
- *   portal within 25 m) projects on screen and clear of the chrome.
+ *   portal within 25 m) projects on screen and clear of the chrome, and
+ *   whether the avatar stays out from under the stick pad and Jump button.
  * Then on flagship-openrouter it walks the avatar behind "Friendly Tree 1"
  * in 1/60 s steps and records the longest run of frames with less than
  * half of it in sight, with and without the silhouette counted.
@@ -65,6 +68,8 @@ function avatarSightInPage() {
     restore.push([o, "visible", o.visible]);
     o.visible = false;
   };
+  // Rows the last count drew in, for the drawn avatar's height.
+  let rows = [h, -1];
   const count = () => {
     gl.setRenderTarget(target);
     gl.setClearColor(0x000000, 0);
@@ -73,7 +78,14 @@ function avatarSightInPage() {
     const pixels = new Uint8Array(w * h * 4);
     gl.readRenderTargetPixels(target, 0, 0, w, h, pixels);
     let n = 0;
-    for (let i = 3; i < pixels.length; i += 4) if (pixels[i]) n++;
+    rows = [h, -1];
+    for (let i = 3; i < pixels.length; i += 4)
+      if (pixels[i]) {
+        n++;
+        const row = Math.floor((i - 3) / 4 / w);
+        if (row < rows[0]) rows[0] = row;
+        if (row > rows[1]) rows[1] = row;
+      }
     return n;
   };
   const previousTarget = gl.getRenderTarget();
@@ -122,8 +134,15 @@ function avatarSightInPage() {
       o.visible = false;
     }
     const alone = count();
+    // The avatar alone, as drawn: its mask's height in CSS px (the target
+    // is half the drawing buffer).
+    const drawnCssHeight =
+      rows[1] >= rows[0]
+        ? ((rows[1] - rows[0] + 1) * gl.domElement.clientHeight) / h
+        : 0;
     return {
       alone,
+      drawnCssHeight,
       behind,
       withSilhouette,
       visible: alone ? behind / alone : null,
@@ -191,6 +210,10 @@ function playStateInPage() {
   }
   const position = group.getWorldPosition(new T.Vector3()).toArray();
   const centre = project(box.getCenter(new T.Vector3()).toArray());
+  // The 0.96 m feet-to-head segment the play framing sizes the avatar by.
+  const feet = project([position[0], position[1] - 0.4, position[2]]);
+  const head = project([position[0], position[1] + 0.56, position[2]]);
+  const avatar = group.getObjectByName("player-avatar");
   const frame = canvas.dataset.playFrame?.split(" ").map(Number);
   const overlays = [
     ...document.querySelectorAll(
@@ -270,12 +293,27 @@ function playStateInPage() {
     },
     position,
     avatarCssHeight: Math.max(...ys) - Math.min(...ys),
+    segmentCssHeight: feet.y - head.y,
+    avatarScale: avatar?.scale.toArray(),
     avatarCentre: [centre.x, centre.y],
     avatarSpan: [Math.min(...xs), Math.max(...xs)],
+    avatarRows: [Math.min(...ys), Math.max(...ys)],
+    // The stick pad and Jump button (laid out, hidden or not).
+    controls: [...document.querySelectorAll("[data-touch-controller] > *")]
+      .map((e) => e.getBoundingClientRect())
+      .filter((r) => r.right > r.left && r.bottom > r.top)
+      .map((r) => ({
+        left: r.left,
+        top: r.top,
+        right: r.right,
+        bottom: r.bottom,
+      })),
     playFrame: frame,
     overlays,
     objective,
     cameraPosition: camera.position.toArray(),
+    pitchDeg:
+      (Math.asin(-camera.getWorldDirection(new T.Vector3()).y) * 180) / Math.PI,
   };
 }
 
@@ -339,12 +377,12 @@ async function measureWorld(
     });
     const result = {
       world: world.name,
-      viewport: viewportName,
       ...state,
+      viewport: viewportName,
+      viewportSize: state.viewport,
       sight,
       errors: errors.slice(0, 5),
     };
-    const vw = state.viewport.width;
     const vh = state.viewport.height;
     if (state.playFrame?.length === 4) {
       const [l, r] = state.playFrame;
@@ -356,19 +394,28 @@ async function measureWorld(
         (right - left);
     }
     result.downScreen = state.avatarCentre[1] / vh;
+    result.drawnCssHeight = sight.drawnCssHeight;
     result.checks = {
-      size: state.avatarCssHeight >= MIN_PX[viewportName],
+      size: (sight.drawnCssHeight ?? 0) >= MIN_PX[viewportName],
       visible: (sight.visible ?? 0) >= 0.5,
       placement:
         viewportName === "desktop"
           ? (result.centreOffsetShare ?? 1) <= 0.08
           : result.downScreen >= 0.55,
+      controlsClear: state.controls.length
+        ? !state.controls.some(
+            (c) =>
+              state.avatarSpan[0] < c.right &&
+              state.avatarSpan[1] > c.left &&
+              state.avatarRows[0] < c.bottom &&
+              state.avatarRows[1] > c.top,
+          )
+        : null,
       objective:
         viewportName === "phone" && state.objective
           ? state.objective.onScreen && state.objective.underChrome.length === 0
           : null,
     };
-    void vw;
     return result;
   } catch (error) {
     return {
@@ -530,7 +577,11 @@ try {
         [
           world.name.padEnd(20),
           viewportName.padEnd(8),
-          `px=${round(result.avatarCssHeight, 1)}`,
+          `drawn=${round(result.drawnCssHeight, 1)}`,
+          `box=${round(result.avatarCssHeight, 1)}`,
+          `segment=${round(result.segmentCssHeight, 1)}`,
+          `scale=${result.avatarScale?.map((v) => round(v, 2)).join("/")}`,
+          `pitch=${round(result.pitchDeg, 1)}`,
           `visible=${round(result.sight?.visible, 2)}`,
           viewportName === "desktop"
             ? `centreOff=${round(result.centreOffsetShare, 3)}`
