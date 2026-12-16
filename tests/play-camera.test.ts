@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import * as THREE from "three";
 import { describe, expect, it } from "vitest";
 import {
@@ -8,6 +9,7 @@ import {
 } from "../src/lib/avatar-model";
 import { avatarSquashBaseOffset } from "../src/lib/avatar-squash";
 import { editorFrameViewport } from "../src/lib/editor-frame-viewport";
+import { playerSpawnForProject } from "../src/lib/gameplay";
 import { DEFAULT_MOVEMENT_HEADING } from "../src/lib/player-input";
 import {
   PlayCamera,
@@ -18,6 +20,8 @@ import {
   playCameraSightClear,
   type PlayCameraOccluders,
 } from "../src/lib/play-camera";
+import type { Entity } from "../src/lib/protocol";
+import { entityMovesContinuously } from "../src/lib/render-budget";
 import {
   PLAY_AVATAR_HEIGHT,
   PLAY_AVATAR_MIN_PIXELS,
@@ -37,6 +41,7 @@ import {
   type WorldNavigationVec3,
   type WorldNavigationViewportSize,
 } from "../src/lib/world-navigation";
+import { worldNavigationBoundsByEntity } from "../src/lib/world-navigation-bounds";
 
 const desktop = { width: 1440, height: 900 };
 const phone = { width: 390, height: 844 };
@@ -580,6 +585,58 @@ describe("portrait look-ahead", () => {
     expect(Math.abs(crystal.x)).toBeLessThanOrEqual(1);
     const fromTop = ((1 - ndc(spawn, view, phone).y) / 2) * 844;
     expect(fromTop).toBeGreaterThan(0.55 * 844);
+  });
+
+  it("holds still while the avatar does, among many boxes", () => {
+    // The stress bench world: a field of boxes around the spawn and a
+    // crystal to the side. Choosing the look-ahead and the rise apart let
+    // each undo the other, and the camera bobbed up and down every 1.6 s.
+    const project = JSON.parse(
+      readFileSync(
+        "tests/fixtures/detail-bench/worlds/stress-96/project.json",
+        "utf8",
+      ),
+    );
+    const player = playerSpawnForProject(project);
+    const stressFraming = worldNavigationPlayFraming(project, player);
+    const bounds = worldNavigationBoundsByEntity(project, {
+      includeMotion: false,
+    });
+    const occluders = playCameraOccluders(
+      project.entities.flatMap((entity: Entity) =>
+        entity.behavior?.type === "collect" || entityMovesContinuously(entity)
+          ? []
+          : [bounds.get(entity.id)],
+      ),
+    );
+    for (const distance of [16, 24, 40])
+      for (const elevation of [Math.PI / 6, 0.7, Math.PI / 4]) {
+        const savedView = createWorldNavigationState({
+          distance,
+          heading: 0.5,
+          elevation,
+        });
+        const camera = new PlayCamera();
+        const views: WorldNavigationState[] = [];
+        for (let frame = 0; frame < 600; frame++)
+          views.push(
+            camera.update({
+              saved: savedView,
+              player,
+              viewport: phonePlay,
+              framing: stressFraming,
+              occluders,
+              delta: 1 / 60,
+            }),
+          );
+        const settled = views.slice(300);
+        const spread = (pick: (view: WorldNavigationState) => number) =>
+          Math.max(...settled.map(pick)) - Math.min(...settled.map(pick));
+        expect(spread((view) => view.elevation ?? 0)).toBeLessThan(1e-3);
+        expect(spread((view) => view.distance)).toBeLessThan(1e-3);
+        expect(spread((view) => view.target[0])).toBeLessThan(1e-3);
+        expect(sightClear(occluders, settled[0], player)).toBe(true);
+      }
   });
 
   it("leaves a landscape view centred", () => {
