@@ -215,6 +215,7 @@ function playStateInPage() {
   const head = project([position[0], position[1] + 0.56, position[2]]);
   const avatar = group.getObjectByName("player-avatar");
   const frame = canvas.dataset.playFrame?.split(" ").map(Number);
+  const measuredControls = canvas.dataset.playControls || "";
   const overlays = [
     ...document.querySelectorAll(
       ".chat-panel, .workspace-heading, .play-toolbar, .topbar > *, .game-hud-stack, .editor-camera-slot",
@@ -294,6 +295,8 @@ function playStateInPage() {
     position,
     avatarCssHeight: Math.max(...ys) - Math.min(...ys),
     segmentCssHeight: feet.y - head.y,
+    // What the play camera was given (NDC left right bottom top each).
+    measuredControls,
     avatarScale: avatar?.scale.toArray(),
     avatarCentre: [centre.x, centre.y],
     avatarSpan: [Math.min(...xs), Math.max(...xs)],

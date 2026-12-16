@@ -8145,7 +8145,8 @@ function World({
   // The unobscured canvas in Play, kept current as the shell lays out: the
   // play camera places the avatar in it and keeps the goals out from under
   // the panel, the toolbar and the game HUD. Browser checks read it from
-  // the canvas's data-play-frame (left right bottom top, in NDC).
+  // the canvas's data-play-frame (left right bottom top, in NDC), and the
+  // touch controls in it from data-play-controls.
   const playFrameViewportRef = useRef<
     WorldNavigationFrameViewport | undefined
   >(undefined);
@@ -8160,19 +8161,25 @@ function World({
       const frame = measurePlayFrameViewport(host, seen)?.frameViewport;
       playFrameViewportRef.current = frame;
       const canvas = host.querySelector("canvas");
-      if (canvas)
-        canvas.dataset.playFrame = frame
-          ? [frame.left, frame.right, frame.bottom, frame.top]
-              .map((edge) => edge.toFixed(4))
-              .join(" ")
-          : "";
+      if (!canvas) return;
+      const edges = (rect: WorldNavigationFrameViewport) =>
+        [rect.left, rect.right, rect.bottom, rect.top]
+          .map((edge) => edge.toFixed(4))
+          .join(" ");
+      canvas.dataset.playFrame = frame ? edges(frame) : "";
+      // The touch controls the avatar keeps out from under, comma-separated.
+      canvas.dataset.playControls = (frame?.controls ?? [])
+        .map(edges)
+        .join(",");
     };
     measure();
     const stop = observeEditorFrameViewport(host, measure, { play: true });
     return () => {
       stop();
       playFrameViewportRef.current = undefined;
-      delete host.querySelector("canvas")?.dataset.playFrame;
+      const canvas = host.querySelector("canvas");
+      delete canvas?.dataset.playFrame;
+      delete canvas?.dataset.playControls;
     };
   }, [phase, playing]);
   useEffect(() => {
