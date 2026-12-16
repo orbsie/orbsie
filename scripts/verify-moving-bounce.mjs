@@ -873,8 +873,11 @@ try {
     .getByPlaceholder("What experience to build?")
     .fill("Build a moving bounce platform game with one reachable jump.");
   await editorPage.getByRole("button", { name: "Create", exact: true }).click();
+  // The editor's status region (#shell-status) also announces the build
+  // reply and keeps it, so look for the reply in the conversation log.
+  const conversation = editorPage.getByRole("log", { name: "Conversation" });
   await expect(
-    editorPage.getByText("A moving bounce platform is ready.", {
+    conversation.getByText("A moving bounce platform is ready.", {
       exact: false,
     }),
   ).toBeVisible({ timeout: 30000 });
@@ -895,7 +898,7 @@ try {
   // The workspace reopens the saved world directly on reload; the landing's
   // "Continue your saved world" prompt is no longer part of this flow.
   await expect(
-    editorPage.getByText("A moving bounce platform is ready.", {
+    conversation.getByText("A moving bounce platform is ready.", {
       exact: false,
     }),
   ).toBeVisible({ timeout: 15000 });
@@ -904,7 +907,7 @@ try {
   ).toHaveCount(0);
   report.checks.reloadResume = "direct";
   await expect(
-    editorPage.getByText("A moving bounce platform is ready.", {
+    conversation.getByText("A moving bounce platform is ready.", {
       exact: false,
     }),
   ).toBeVisible({ timeout: 15000 });
