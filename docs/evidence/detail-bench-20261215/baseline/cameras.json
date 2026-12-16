@@ -1,0 +1,2282 @@
+{
+ "astra/desktop": {
+  "overview": {
+   "position": [
+    3.1986,
+    9.8101,
+    11.7105
+   ],
+   "target": [
+    0.9927,
+    0.915,
+    -0.8
+   ],
+   "distance": 15.5081,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    1.728,
+    3.88,
+    3.3702
+   ],
+   "target": [
+    0.9927,
+    0.915,
+    -0.8
+   ],
+   "distance": 5.1694,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    3.7914,
+    2.8811,
+    3.3537
+   ],
+   "target": [
+    3.2,
+    0.915,
+    0
+   ],
+   "distance": 3.9323,
+   "fov": 43,
+   "entity": "dock"
+  },
+  "focus-2": {
+   "position": [
+    2.1332,
+    2.2478,
+    1.424
+   ],
+   "target": [
+    1.6,
+    0.475,
+    -1.6
+   ],
+   "distance": 3.5457,
+   "fov": 43,
+   "entity": "gate"
+  },
+  "focus-3": {
+   "position": [
+    3.7555,
+    2.1718,
+    -0.0499
+   ],
+   "target": [
+    3.2,
+    0.325,
+    -3.2
+   ],
+   "distance": 3.6936,
+   "fov": 43,
+   "entity": "courier-r0-c3"
+  }
+ },
+ "astra/phone": {
+  "overview": {
+   "position": [
+    5.5073,
+    19.1197,
+    24.804
+   ],
+   "target": [
+    0.9927,
+    0.915,
+    -0.8
+   ],
+   "distance": 31.7389,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    2.4975,
+    6.9832,
+    7.7347
+   ],
+   "target": [
+    0.9927,
+    0.915,
+    -0.8
+   ],
+   "distance": 10.5796,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    4.4103,
+    4.9389,
+    6.8637
+   ],
+   "target": [
+    3.2,
+    0.915,
+    0
+   ],
+   "distance": 8.0478,
+   "fov": 43,
+   "entity": "dock"
+  },
+  "focus-2": {
+   "position": [
+    2.6913,
+    4.1033,
+    4.5889
+   ],
+   "target": [
+    1.6,
+    0.475,
+    -1.6
+   ],
+   "distance": 7.2565,
+   "fov": 43,
+   "entity": "gate"
+  },
+  "focus-3": {
+   "position": [
+    4.3368,
+    4.1046,
+    3.247
+   ],
+   "target": [
+    3.2,
+    0.325,
+    -3.2
+   ],
+   "distance": 7.5593,
+   "fov": 43,
+   "entity": "courier-r0-c3"
+  }
+ },
+ "courier/desktop": {
+  "overview": {
+   "position": [
+    1.826,
+    2.8375,
+    2.8117
+   ],
+   "target": [
+    0,
+    0.49,
+    0
+   ],
+   "distance": 4.0928,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    0.6087,
+    1.2725,
+    0.9372
+   ],
+   "target": [
+    0,
+    0.49,
+    0
+   ],
+   "distance": 1.3643,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    1.0544,
+    1.606,
+    1.5917
+   ],
+   "target": [
+    0.0485,
+    0.5397,
+    0.0428
+   ],
+   "distance": 2.1326,
+   "fov": 43,
+   "entity": "courier"
+  },
+  "focus-2": {
+   "position": [
+    1.4252,
+    1.5608,
+    2.1946
+   ],
+   "target": [
+    0,
+    0.05,
+    0
+   ],
+   "distance": 3.0216,
+   "fov": 43,
+   "entity": "maze-plinth"
+  },
+  "focus-3": {
+   "position": [
+    0.4917,
+    1.1622,
+    1.0692
+   ],
+   "target": [
+    -0.0943,
+    0.541,
+    0.1669
+   ],
+   "distance": 1.2424,
+   "fov": 43,
+   "entity": "courier-details"
+  }
+ },
+ "courier/phone": {
+  "overview": {
+   "position": [
+    3.737,
+    5.2944,
+    5.7545
+   ],
+   "target": [
+    0,
+    0.49,
+    0
+   ],
+   "distance": 8.3762,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    1.2457,
+    2.0915,
+    1.9182
+   ],
+   "target": [
+    0,
+    0.49,
+    0
+   ],
+   "distance": 2.7921,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    2.1071,
+    2.722,
+    3.2128
+   ],
+   "target": [
+    0.0485,
+    0.5397,
+    0.0428
+   ],
+   "distance": 4.3645,
+   "fov": 43,
+   "entity": "courier"
+  },
+  "focus-2": {
+   "position": [
+    2.9168,
+    3.142,
+    4.4915
+   ],
+   "target": [
+    0,
+    0.05,
+    0
+   ],
+   "distance": 6.184,
+   "fov": 43,
+   "entity": "maze-plinth"
+  },
+  "focus-3": {
+   "position": [
+    1.105,
+    1.8123,
+    2.0136
+   ],
+   "target": [
+    -0.0943,
+    0.541,
+    0.1669
+   ],
+   "distance": 2.5426,
+   "fov": 43,
+   "entity": "courier-details"
+  }
+ },
+ "clockwork-theatre/desktop": {
+  "overview": {
+   "position": [
+    5.5516,
+    9.3349,
+    8.5487
+   ],
+   "target": [
+    0,
+    2.1975,
+    0
+   ],
+   "distance": 12.4436,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    1.8505,
+    4.5766,
+    2.8496
+   ],
+   "target": [
+    0,
+    2.1975,
+    0
+   ],
+   "distance": 4.1479,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    6.502,
+    8.7175,
+    10.0122
+   ],
+   "target": [
+    0,
+    1.825,
+    0
+   ],
+   "distance": 13.785,
+   "fov": 43,
+   "entity": "stage"
+  },
+  "focus-2": {
+   "position": [
+    4.6533,
+    6.5828,
+    5.8305
+   ],
+   "target": [
+    0,
+    1.65,
+    -1.335
+   ],
+   "distance": 9.8656,
+   "fov": 43,
+   "entity": "curtain"
+  },
+  "focus-3": {
+   "position": [
+    -0.3114,
+    2.8401,
+    3.1653
+   ],
+   "target": [
+    -2,
+    1.05,
+    0.565
+   ],
+   "distance": 3.5801,
+   "fov": 43,
+   "entity": "drummer"
+  }
+ },
+ "clockwork-theatre/phone": {
+  "overview": {
+   "position": [
+    11.3619,
+    16.8048,
+    17.4959
+   ],
+   "target": [
+    0,
+    2.1975,
+    0
+   ],
+   "distance": 25.4671,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    3.7873,
+    7.0666,
+    5.832
+   ],
+   "target": [
+    0,
+    2.1975,
+    0
+   ],
+   "distance": 8.489,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    13.307,
+    15.9313,
+    20.491
+   ],
+   "target": [
+    0,
+    1.825,
+    0
+   ],
+   "distance": 28.2125,
+   "fov": 43,
+   "entity": "stage"
+  },
+  "focus-2": {
+   "position": [
+    9.5235,
+    11.7455,
+    13.3299
+   ],
+   "target": [
+    0,
+    1.65,
+    -1.335
+   ],
+   "distance": 20.1909,
+   "fov": 43,
+   "entity": "curtain"
+  },
+  "focus-3": {
+   "position": [
+    1.456,
+    4.7136,
+    5.8868
+   ],
+   "target": [
+    -2,
+    1.05,
+    0.565
+   ],
+   "distance": 7.3271,
+   "fov": 43,
+   "entity": "drummer"
+  }
+ },
+ "lantern/desktop": {
+  "overview": {
+   "position": [
+    1.826,
+    2.8375,
+    2.8117
+   ],
+   "target": [
+    0,
+    0.49,
+    0
+   ],
+   "distance": 4.0928,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    0.6087,
+    1.2725,
+    0.9372
+   ],
+   "target": [
+    0,
+    0.49,
+    0
+   ],
+   "distance": 1.3643,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    1.0544,
+    1.606,
+    1.5917
+   ],
+   "target": [
+    0.0485,
+    0.5397,
+    0.0428
+   ],
+   "distance": 2.1326,
+   "fov": 43,
+   "entity": "courier"
+  },
+  "focus-2": {
+   "position": [
+    1.4252,
+    1.5608,
+    2.1946
+   ],
+   "target": [
+    0,
+    0.05,
+    0
+   ],
+   "distance": 3.0216,
+   "fov": 43,
+   "entity": "maze-plinth"
+  },
+  "focus-3": {
+   "position": [
+    0.4917,
+    1.1622,
+    1.0692
+   ],
+   "target": [
+    -0.0943,
+    0.541,
+    0.1669
+   ],
+   "distance": 1.2424,
+   "fov": 43,
+   "entity": "courier-details"
+  }
+ },
+ "lantern/phone": {
+  "overview": {
+   "position": [
+    3.737,
+    5.2944,
+    5.7545
+   ],
+   "target": [
+    0,
+    0.49,
+    0
+   ],
+   "distance": 8.3762,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    1.2457,
+    2.0915,
+    1.9182
+   ],
+   "target": [
+    0,
+    0.49,
+    0
+   ],
+   "distance": 2.7921,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    2.1071,
+    2.722,
+    3.2128
+   ],
+   "target": [
+    0.0485,
+    0.5397,
+    0.0428
+   ],
+   "distance": 4.3645,
+   "fov": 43,
+   "entity": "courier"
+  },
+  "focus-2": {
+   "position": [
+    2.9168,
+    3.142,
+    4.4915
+   ],
+   "target": [
+    0,
+    0.05,
+    0
+   ],
+   "distance": 6.184,
+   "fov": 43,
+   "entity": "maze-plinth"
+  },
+  "focus-3": {
+   "position": [
+    1.105,
+    1.8123,
+    2.0136
+   ],
+   "target": [
+    -0.0943,
+    0.541,
+    0.1669
+   ],
+   "distance": 2.5426,
+   "fov": 43,
+   "entity": "courier-details"
+  }
+ },
+ "tidepool/desktop": {
+  "overview": {
+   "position": [
+    3.5621,
+    5.813,
+    5.6571
+   ],
+   "target": [
+    -0.4039,
+    0.7142,
+    -0.45
+   ],
+   "distance": 8.8895,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    0.9181,
+    2.4138,
+    1.5857
+   ],
+   "target": [
+    -0.4039,
+    0.7142,
+    -0.45
+   ],
+   "distance": 2.9632,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    1.3443,
+    1.749,
+    1.27
+   ],
+   "target": [
+    0,
+    0.324,
+    -0.8
+   ],
+   "distance": 2.85,
+   "fov": 43,
+   "entity": "table"
+  },
+  "focus-2": {
+   "position": [
+    2.8621,
+    1.5861,
+    0.5046
+   ],
+   "target": [
+    1.7,
+    0.3542,
+    -1.285
+   ],
+   "distance": 2.4639,
+   "fov": 43,
+   "entity": "crab"
+  },
+  "focus-3": {
+   "position": [
+    2.6955,
+    1.6033,
+    2.255
+   ],
+   "target": [
+    1.65,
+    0.495,
+    0.645
+   ],
+   "distance": 2.2166,
+   "fov": 43,
+   "entity": "gull"
+  }
+ },
+ "tidepool/phone": {
+  "overview": {
+   "position": [
+    7.7129,
+    11.1495,
+    12.0488
+   ],
+   "target": [
+    -0.4039,
+    0.7142,
+    -0.45
+   ],
+   "distance": 18.1933,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    2.3017,
+    4.1926,
+    3.7163
+   ],
+   "target": [
+    -0.4039,
+    0.7142,
+    -0.45
+   ],
+   "distance": 6.0644,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    2.7512,
+    3.2404,
+    3.4364
+   ],
+   "target": [
+    0,
+    0.324,
+    -0.8
+   ],
+   "distance": 5.8328,
+   "fov": 43,
+   "entity": "table"
+  },
+  "focus-2": {
+   "position": [
+    4.0785,
+    2.8755,
+    2.3775
+   ],
+   "target": [
+    1.7,
+    0.3542,
+    -1.285
+   ],
+   "distance": 5.0426,
+   "fov": 43,
+   "entity": "crab"
+  },
+  "focus-3": {
+   "position": [
+    3.7898,
+    2.7633,
+    3.94
+   ],
+   "target": [
+    1.65,
+    0.495,
+    0.645
+   ],
+   "distance": 4.5366,
+   "fov": 43,
+   "entity": "gull"
+  }
+ },
+ "gateway-r5/desktop": {
+  "overview": {
+   "position": [
+    -1.4136,
+    19.7462,
+    22.4136
+   ],
+   "target": [
+    -1.4136,
+    3.365,
+    -0.9812
+   ],
+   "distance": 28.5598,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -1.4136,
+    8.8254,
+    6.817
+   ],
+   "target": [
+    -1.4136,
+    3.365,
+    -0.9812
+   ],
+   "distance": 9.5199,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    -5,
+    9.8816,
+    16.5258
+   ],
+   "target": [
+    -5,
+    2.0725,
+    3
+   ],
+   "distance": 15.6182,
+   "fov": 43,
+   "entity": "tree-a"
+  },
+  "focus-2": {
+   "position": [
+    0,
+    9.6866,
+    2.0054
+   ],
+   "target": [
+    0,
+    3.91,
+    -8
+   ],
+   "distance": 11.5533,
+   "fov": 43,
+   "entity": "portal"
+  },
+  "focus-3": {
+   "position": [
+    5.0251,
+    3.582,
+    -0.0207
+   ],
+   "target": [
+    5.0251,
+    1.2866,
+    -3.9963
+   ],
+   "distance": 4.5907,
+   "fov": 43,
+   "entity": "tree-b"
+  }
+ },
+ "gateway-r5/phone": {
+  "overview": {
+   "position": [
+    -1.4136,
+    36.8909,
+    46.8987
+   ],
+   "target": [
+    -1.4136,
+    3.365,
+    -0.9812
+   ],
+   "distance": 58.4506,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -1.4136,
+    14.5403,
+    14.9787
+   ],
+   "target": [
+    -1.4136,
+    3.365,
+    -0.9812
+   ],
+   "distance": 19.4835,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    -5,
+    18.0546,
+    30.6819
+   ],
+   "target": [
+    -5,
+    2.0725,
+    3
+   ],
+   "distance": 31.9643,
+   "fov": 43,
+   "entity": "tree-a"
+  },
+  "focus-2": {
+   "position": [
+    0,
+    15.7325,
+    12.4771
+   ],
+   "target": [
+    0,
+    3.91,
+    -8
+   ],
+   "distance": 23.6449,
+   "fov": 43,
+   "entity": "portal"
+  },
+  "focus-3": {
+   "position": [
+    5.0251,
+    5.9843,
+    4.1402
+   ],
+   "target": [
+    5.0251,
+    1.2866,
+    -3.9963
+   ],
+   "distance": 9.3952,
+   "fov": 43,
+   "entity": "tree-b"
+  }
+ },
+ "flagship-openrouter/desktop": {
+  "overview": {
+   "position": [
+    0.6312,
+    14.3521,
+    19.6102
+   ],
+   "target": [
+    0.6312,
+    1.276,
+    0.9356
+   ],
+   "distance": 22.7975,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    0.6312,
+    5.6347,
+    7.1604
+   ],
+   "target": [
+    0.6312,
+    1.276,
+    0.9356
+   ],
+   "distance": 7.5992,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    5.5,
+    5.5192,
+    12.5494
+   ],
+   "target": [
+    5.5,
+    1.276,
+    5.2
+   ],
+   "distance": 8.4863,
+   "fov": 43,
+   "entity": "portal"
+  },
+  "focus-2": {
+   "position": [
+    -5,
+    2.356,
+    2.6882
+   ],
+   "target": [
+    -5,
+    0.8039,
+    0
+   ],
+   "distance": 3.104,
+   "fov": 43,
+   "entity": "tree-1"
+  },
+  "focus-3": {
+   "position": [
+    2.5,
+    2.356,
+    -1.3118
+   ],
+   "target": [
+    2.5,
+    0.8039,
+    -4
+   ],
+   "distance": 3.104,
+   "fov": 43,
+   "entity": "tree-3"
+  }
+ },
+ "flagship-openrouter/phone": {
+  "overview": {
+   "position": [
+    0.6312,
+    28.0376,
+    39.155
+   ],
+   "target": [
+    0.6312,
+    1.276,
+    0.9356
+   ],
+   "distance": 46.6574,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    0.6312,
+    10.1965,
+    13.6754
+   ],
+   "target": [
+    0.6312,
+    1.276,
+    0.9356
+   ],
+   "distance": 15.5525,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    5.5,
+    9.9601,
+    20.2412
+   ],
+   "target": [
+    5.5,
+    1.276,
+    5.2
+   ],
+   "distance": 17.3681,
+   "fov": 43,
+   "entity": "portal"
+  },
+  "focus-2": {
+   "position": [
+    -5,
+    3.9803,
+    5.5016
+   ],
+   "target": [
+    -5,
+    0.8039,
+    0
+   ],
+   "distance": 6.3527,
+   "fov": 43,
+   "entity": "tree-1"
+  },
+  "focus-3": {
+   "position": [
+    2.5,
+    3.9803,
+    1.5016
+   ],
+   "target": [
+    2.5,
+    0.8039,
+    -4
+   ],
+   "distance": 6.3527,
+   "fov": 43,
+   "entity": "tree-3"
+  }
+ },
+ "garden/desktop": {
+  "overview": {
+   "position": [
+    -0.1608,
+    11.4946,
+    15.3556
+   ],
+   "target": [
+    -0.1608,
+    1.17,
+    0.6105
+   ],
+   "distance": 18.0003,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -0.1608,
+    4.6115,
+    5.5256
+   ],
+   "target": [
+    -0.1608,
+    1.17,
+    0.6105
+   ],
+   "distance": 6.0001,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    3.2,
+    4.0272,
+    7.7143
+   ],
+   "target": [
+    3.2,
+    1.2,
+    2.8175
+   ],
+   "distance": 5.6544,
+   "fov": 43,
+   "entity": "garden-bench"
+  },
+  "focus-2": {
+   "position": [
+    -2.4851,
+    2.1884,
+    4.5079
+   ],
+   "target": [
+    -2.4851,
+    0.625,
+    1.8
+   ],
+   "distance": 3.1268,
+   "fov": 43,
+   "entity": "flower-pink"
+  },
+  "focus-3": {
+   "position": [
+    2.5149,
+    2.1884,
+    3.8079
+   ],
+   "target": [
+    2.5149,
+    0.625,
+    1.1
+   ],
+   "distance": 3.1268,
+   "fov": 43,
+   "entity": "flower-purple"
+  }
+ },
+ "garden/phone": {
+  "overview": {
+   "position": [
+    -0.1608,
+    22.3003,
+    30.7877
+   ],
+   "target": [
+    -0.1608,
+    1.17,
+    0.6105
+   ],
+   "distance": 36.8396,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -0.1608,
+    8.2134,
+    10.6696
+   ],
+   "target": [
+    -0.1608,
+    1.17,
+    0.6105
+   ],
+   "distance": 12.2799,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    3.2,
+    6.9861,
+    12.8394
+   ],
+   "target": [
+    3.2,
+    1.2,
+    2.8175
+   ],
+   "distance": 11.5722,
+   "fov": 43,
+   "entity": "garden-bench"
+  },
+  "focus-2": {
+   "position": [
+    -2.4851,
+    3.8247,
+    7.342
+   ],
+   "target": [
+    -2.4851,
+    0.625,
+    1.8
+   ],
+   "distance": 6.3994,
+   "fov": 43,
+   "entity": "flower-pink"
+  },
+  "focus-3": {
+   "position": [
+    2.5149,
+    3.8247,
+    6.642
+   ],
+   "target": [
+    2.5149,
+    0.625,
+    1.1
+   ],
+   "distance": 6.3994,
+   "fov": 43,
+   "entity": "flower-purple"
+  }
+ },
+ "strawberry/desktop": {
+  "overview": {
+   "position": [
+    -0.0372,
+    3.272,
+    3.2233
+   ],
+   "target": [
+    -0.0372,
+    0.9245,
+    -0.1293
+   ],
+   "distance": 4.0928,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -0.0372,
+    1.707,
+    0.9882
+   ],
+   "target": [
+    -0.0372,
+    0.9245,
+    -0.1293
+   ],
+   "distance": 1.3643,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    0,
+    2.7094,
+    3.0914
+   ],
+   "target": [
+    0,
+    0.9245,
+    0
+   ],
+   "distance": 3.5696,
+   "fov": 43,
+   "entity": "tree-main"
+  },
+  "focus-2": {
+   "position": [
+    -0.55,
+    1.97,
+    1.2192
+   ],
+   "target": [
+    -0.55,
+    1.37,
+    0.18
+   ],
+   "distance": 1.2,
+   "fov": 43,
+   "entity": "blue-strawberry-01"
+  },
+  "focus-3": {
+   "position": [
+    0.48,
+    2.111,
+    1.1592
+   ],
+   "target": [
+    0.48,
+    1.511,
+    0.12
+   ],
+   "distance": 1.2,
+   "fov": 43,
+   "entity": "blue-strawberry-02"
+  }
+ },
+ "strawberry/phone": {
+  "overview": {
+   "position": [
+    -0.0372,
+    5.729,
+    6.7321
+   ],
+   "target": [
+    -0.0372,
+    0.9245,
+    -0.1293
+   ],
+   "distance": 8.3762,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -0.0372,
+    2.526,
+    2.1578
+   ],
+   "target": [
+    -0.0372,
+    0.9245,
+    -0.1293
+   ],
+   "distance": 2.7921,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    0,
+    4.5774,
+    6.3269
+   ],
+   "target": [
+    0,
+    0.9245,
+    0
+   ],
+   "distance": 7.3056,
+   "fov": 43,
+   "entity": "tree-main"
+  },
+  "focus-2": {
+   "position": [
+    -0.55,
+    2.5104,
+    2.1552
+   ],
+   "target": [
+    -0.55,
+    1.37,
+    0.18
+   ],
+   "distance": 2.2807,
+   "fov": 43,
+   "entity": "blue-strawberry-01"
+  },
+  "focus-3": {
+   "position": [
+    0.48,
+    2.6348,
+    2.0665
+   ],
+   "target": [
+    0.48,
+    1.511,
+    0.12
+   ],
+   "distance": 2.2476,
+   "fov": 43,
+   "entity": "blue-strawberry-02"
+  }
+ },
+ "chatgpt-input-game/desktop": {
+  "overview": {
+   "position": [
+    -0.0054,
+    7.1603,
+    8.5908
+   ],
+   "target": [
+    -0.0054,
+    1.145,
+    0
+   ],
+   "distance": 10.4874,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -0.0054,
+    3.1501,
+    2.8636
+   ],
+   "target": [
+    -0.0054,
+    1.145,
+    0
+   ],
+   "distance": 3.4958,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    2,
+    3.9455,
+    5.5607
+   ],
+   "target": [
+    2,
+    0.735,
+    0
+   ],
+   "distance": 6.4209,
+   "fov": 43,
+   "entity": "peach_mushroom"
+  },
+  "focus-2": {
+   "position": [
+    -2.0074,
+    4.3587,
+    5.4624
+   ],
+   "target": [
+    -2.0074,
+    1.205,
+    0
+   ],
+   "distance": 6.3075,
+   "fov": 43,
+   "entity": "ribbon_tree"
+  }
+ },
+ "chatgpt-input-game/phone": {
+  "overview": {
+   "position": [
+    -0.0054,
+    13.456,
+    17.582
+   ],
+   "target": [
+    -0.0054,
+    1.145,
+    0
+   ],
+   "distance": 21.4636,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -0.0054,
+    5.2487,
+    5.8607
+   ],
+   "target": [
+    -0.0054,
+    1.145,
+    0
+   ],
+   "distance": 7.1545,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    2,
+    7.3055,
+    11.3805
+   ],
+   "target": [
+    2,
+    0.735,
+    0
+   ],
+   "distance": 13.141,
+   "fov": 43,
+   "entity": "peach_mushroom"
+  },
+  "focus-2": {
+   "position": [
+    -2.0074,
+    7.6594,
+    11.1794
+   ],
+   "target": [
+    -2.0074,
+    1.205,
+    0
+   ],
+   "distance": 12.9089,
+   "fov": 43,
+   "entity": "ribbon_tree"
+  }
+ },
+ "post-residency/desktop": {
+  "overview": {
+   "position": [
+    0,
+    4.2127,
+    4.9978
+   ],
+   "target": [
+    0,
+    0.7132,
+    0
+   ],
+   "distance": 6.1012,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    0,
+    1.8797,
+    1.6659
+   ],
+   "target": [
+    0,
+    0.7132,
+    0
+   ],
+   "distance": 2.0337,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    0,
+    3.3517,
+    5.5802
+   ],
+   "target": [
+    0,
+    0.13,
+    0
+   ],
+   "distance": 6.4435,
+   "fov": 43,
+   "entity": "tiny-island"
+  },
+  "focus-2": {
+   "position": [
+    0,
+    2.2348,
+    2.1505
+   ],
+   "target": [
+    0,
+    0.9932,
+    0
+   ],
+   "distance": 2.4832,
+   "fov": 43,
+   "entity": "island-tree"
+  },
+  "focus-3": {
+   "position": [
+    0.8,
+    1.6182,
+    1.512
+   ],
+   "target": [
+    0.8,
+    0.8319,
+    0.15
+   ],
+   "distance": 1.5726,
+   "fov": 43,
+   "entity": "island-crystal"
+  }
+ },
+ "post-residency/phone": {
+  "overview": {
+   "position": [
+    0,
+    7.8753,
+    10.2286
+   ],
+   "target": [
+    0,
+    0.7132,
+    0
+   ],
+   "distance": 12.4868,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    0,
+    3.1005,
+    3.4095
+   ],
+   "target": [
+    0,
+    0.7132,
+    0
+   ],
+   "distance": 4.1623,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    0,
+    6.7236,
+    11.4204
+   ],
+   "target": [
+    0,
+    0.13,
+    0
+   ],
+   "distance": 13.1872,
+   "fov": 43,
+   "entity": "tiny-island"
+  },
+  "focus-2": {
+   "position": [
+    0,
+    3.5342,
+    4.4013
+   ],
+   "target": [
+    0,
+    0.9932,
+    0
+   ],
+   "distance": 5.0822,
+   "fov": 43,
+   "entity": "island-tree"
+  },
+  "focus-3": {
+   "position": [
+    0.8,
+    2.4999,
+    3.0096
+   ],
+   "target": [
+    0.8,
+    0.8489,
+    0.15
+   ],
+   "distance": 3.302,
+   "fov": 43,
+   "entity": "island-crystal"
+  }
+ },
+ "seven-export/desktop": {
+  "overview": {
+   "position": [
+    0.6396,
+    13.4061,
+    19.4598
+   ],
+   "target": [
+    0.6396,
+    1.04,
+    1.7993
+   ],
+   "distance": 21.5596,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    0.6396,
+    5.162,
+    7.6861
+   ],
+   "target": [
+    0.6396,
+    1.04,
+    1.7993
+   ],
+   "distance": 7.1865,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    3,
+    4.5254,
+    10.6824
+   ],
+   "target": [
+    3,
+    0.09,
+    3
+   ],
+   "distance": 8.8708,
+   "fov": 43,
+   "entity": "pond"
+  },
+  "focus-2": {
+   "position": [
+    -4.9909,
+    3.1363,
+    3.5922
+   ],
+   "target": [
+    -4.9909,
+    0.514,
+    -0.9497
+   ],
+   "distance": 5.2445,
+   "fov": 43,
+   "entity": "tree-1"
+  },
+  "focus-3": {
+   "position": [
+    6,
+    4.3707,
+    9.9525
+   ],
+   "target": [
+    6,
+    1.8,
+    5.5
+   ],
+   "distance": 5.1413,
+   "fov": 43,
+   "entity": "portal"
+  }
+ },
+ "seven-export/phone": {
+  "overview": {
+   "position": [
+    0.6396,
+    26.3484,
+    37.9435
+   ],
+   "target": [
+    0.6396,
+    1.04,
+    1.7993
+   ],
+   "distance": 44.1239,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    0.6396,
+    9.4761,
+    13.8473
+   ],
+   "target": [
+    0.6396,
+    1.04,
+    1.7993
+   ],
+   "distance": 14.708,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    3,
+    9.1675,
+    18.7227
+   ],
+   "target": [
+    3,
+    0.09,
+    3
+   ],
+   "distance": 18.155,
+   "fov": 43,
+   "entity": "pond"
+  },
+  "focus-2": {
+   "position": [
+    -4.9909,
+    5.8807,
+    8.3458
+   ],
+   "target": [
+    -4.9909,
+    0.514,
+    -0.9497
+   ],
+   "distance": 10.7335,
+   "fov": 43,
+   "entity": "tree-1"
+  },
+  "focus-3": {
+   "position": [
+    6,
+    7.0611,
+    14.6125
+   ],
+   "target": [
+    6,
+    1.8,
+    5.5
+   ],
+   "distance": 10.5222,
+   "fov": 43,
+   "entity": "portal"
+  }
+ },
+ "solid-wall/desktop": {
+  "overview": {
+   "position": [
+    1.1986,
+    8.3598,
+    17.7219
+   ],
+   "target": [
+    1.1986,
+    1.5,
+    7.9251
+   ],
+   "distance": 11.9597,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    1.1986,
+    3.7866,
+    11.1907
+   ],
+   "target": [
+    1.1986,
+    1.5,
+    7.9251
+   ],
+   "distance": 3.9866,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    1.1986,
+    8.2138,
+    18.8225
+   ],
+   "target": [
+    1.1986,
+    1.5,
+    7.194
+   ],
+   "distance": 13.4275,
+   "fov": 43,
+   "entity": "fixture-solid-wall"
+  },
+  "focus-2": {
+   "position": [
+    2,
+    1.8642,
+    10.3721
+   ],
+   "target": [
+    2,
+    0.841,
+    8.6
+   ],
+   "distance": 2.0463,
+   "fov": 43,
+   "entity": "fixture-behind-wall"
+  }
+ },
+ "solid-wall/phone": {
+  "overview": {
+   "position": [
+    1.1986,
+    15.5281,
+    27.9438
+   ],
+   "target": [
+    1.1986,
+    1.5,
+    7.9095
+   ],
+   "distance": 24.4573,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    1.1986,
+    6.176,
+    14.5876
+   ],
+   "target": [
+    1.1986,
+    1.5,
+    7.9095
+   ],
+   "distance": 8.1524,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    1.1986,
+    15.2404,
+    30.993
+   ],
+   "target": [
+    1.1986,
+    1.5,
+    7.194
+   ],
+   "distance": 27.4808,
+   "fov": 43,
+   "entity": "fixture-solid-wall"
+  },
+  "focus-2": {
+   "position": [
+    2,
+    2.9048,
+    12.0687
+   ],
+   "target": [
+    2,
+    0.9022,
+    8.6
+   ],
+   "distance": 4.0053,
+   "fov": 43,
+   "entity": "fixture-behind-wall"
+  }
+ },
+ "moving-bounce/desktop": {
+  "overview": {
+   "position": [
+    -0.8452,
+    3.0297,
+    7.0886
+   ],
+   "target": [
+    -0.8452,
+    0.3237,
+    3.2241
+   ],
+   "distance": 4.7176,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -0.8452,
+    1.2257,
+    4.5123
+   ],
+   "target": [
+    -0.8452,
+    0.3237,
+    3.2241
+   ],
+   "distance": 1.5725,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    -0.8452,
+    3.0364,
+    7.9225
+   ],
+   "target": [
+    -0.8452,
+    0.3237,
+    3.2241
+   ],
+   "distance": 5.4253,
+   "fov": 43,
+   "entity": "moving-bounce-platform"
+  }
+ },
+ "moving-bounce/phone": {
+  "overview": {
+   "position": [
+    -0.8452,
+    5.8617,
+    11.1331
+   ],
+   "target": [
+    -0.8452,
+    0.3237,
+    3.2241
+   ],
+   "distance": 9.6551,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -0.8452,
+    2.1697,
+    5.8604
+   ],
+   "target": [
+    -0.8452,
+    0.3237,
+    3.2241
+   ],
+   "distance": 3.2184,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    -0.8452,
+    5.8754,
+    12.8399
+   ],
+   "target": [
+    -0.8452,
+    0.3237,
+    3.2241
+   ],
+   "distance": 11.1034,
+   "fov": 43,
+   "entity": "moving-bounce-platform"
+  }
+ },
+ "kind-gallery/desktop": {
+  "overview": {
+   "position": [
+    26.4532,
+    32.8093,
+    38.8201
+   ],
+   "target": [
+    1.925,
+    1.275,
+    1.05
+   ],
+   "distance": 54.9784,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    10.1011,
+    11.7864,
+    13.64
+   ],
+   "target": [
+    1.925,
+    1.275,
+    1.05
+   ],
+   "distance": 18.3261,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    -10.9201,
+    4.8164,
+    -3.2188
+   ],
+   "target": [
+    -14.025,
+    1.525,
+    -8
+   ],
+   "distance": 6.5828,
+   "fov": 43,
+   "entity": "kg-tree"
+  },
+  "focus-2": {
+   "position": [
+    -7.1147,
+    4.1336,
+    -3.557
+   ],
+   "target": [
+    -10,
+    1.075,
+    -8
+   ],
+   "distance": 6.1172,
+   "fov": 43,
+   "entity": "kg-mushroom"
+  },
+  "focus-3": {
+   "position": [
+    -5.4366,
+    3.2174,
+    0.9473
+   ],
+   "target": [
+    -8,
+    0.5,
+    -3
+   ],
+   "distance": 5.4348,
+   "fov": 43,
+   "entity": "kg-part-sphere"
+  }
+ },
+ "kind-gallery/phone": {
+  "overview": {
+   "position": [
+    52.1245,
+    65.8132,
+    78.3504
+   ],
+   "target": [
+    1.925,
+    1.275,
+    1.05
+   ],
+   "distance": 112.519,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    18.6582,
+    22.7877,
+    26.8168
+   ],
+   "target": [
+    1.925,
+    1.275,
+    1.05
+   ],
+   "distance": 37.5063,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    -7.6705,
+    8.2612,
+    1.7851
+   ],
+   "target": [
+    -14.025,
+    1.525,
+    -8
+   ],
+   "distance": 13.4724,
+   "fov": 43,
+   "entity": "kg-tree"
+  },
+  "focus-2": {
+   "position": [
+    -4.095,
+    7.3347,
+    1.093
+   ],
+   "target": [
+    -10,
+    1.075,
+    -8
+   ],
+   "distance": 12.5194,
+   "fov": 43,
+   "entity": "kg-mushroom"
+  },
+  "focus-3": {
+   "position": [
+    -2.7537,
+    6.0614,
+    5.0786
+   ],
+   "target": [
+    -8,
+    0.5,
+    -3
+   ],
+   "distance": 11.1229,
+   "fov": 43,
+   "entity": "kg-part-sphere"
+  }
+ },
+ "stress-96/desktop": {
+  "overview": {
+   "position": [
+    -0.2677,
+    34.1225,
+    46.7288
+   ],
+   "target": [
+    -0.2677,
+    1.4026,
+    0
+   ],
+   "distance": 57.0453,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -0.2677,
+    12.3093,
+    15.5763
+   ],
+   "target": [
+    -0.2677,
+    1.4026,
+    0
+   ],
+   "distance": 19.0151,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    -16.525,
+    4.8164,
+    -1.7991
+   ],
+   "target": [
+    -16.525,
+    1.525,
+    -7.5
+   ],
+   "distance": 6.5828,
+   "fov": 43,
+   "entity": "stress-12"
+  },
+  "focus-2": {
+   "position": [
+    1.475,
+    4.8164,
+    -1.7991
+   ],
+   "target": [
+    1.475,
+    1.525,
+    -7.5
+   ],
+   "distance": 6.5828,
+   "fov": 43,
+   "entity": "stress-18"
+  },
+  "focus-3": {
+   "position": [
+    -16.525,
+    4.8164,
+    -4.7991
+   ],
+   "target": [
+    -16.525,
+    1.525,
+    -10.5
+   ],
+   "distance": 6.5828,
+   "fov": 43,
+   "entity": "stress-00"
+  }
+ },
+ "stress-96/phone": {
+  "overview": {
+   "position": [
+    -1.575,
+    64.9411,
+    90.7176
+   ],
+   "target": [
+    -1.575,
+    1.4199,
+    0
+   ],
+   "distance": 110.7458,
+   "fov": 43
+  },
+  "zoom": {
+   "position": [
+    -1.575,
+    22.5936,
+    30.2392
+   ],
+   "target": [
+    -1.575,
+    1.4199,
+    0
+   ],
+   "distance": 36.9153,
+   "fov": 43
+  },
+  "focus-1": {
+   "position": [
+    -16.525,
+    8.2612,
+    4.1674
+   ],
+   "target": [
+    -16.525,
+    1.525,
+    -7.5
+   ],
+   "distance": 13.4724,
+   "fov": 43,
+   "entity": "stress-12"
+  },
+  "focus-2": {
+   "position": [
+    1.475,
+    8.2612,
+    4.1674
+   ],
+   "target": [
+    1.475,
+    1.525,
+    -7.5
+   ],
+   "distance": 13.4724,
+   "fov": 43,
+   "entity": "stress-18"
+  },
+  "focus-3": {
+   "position": [
+    -16.525,
+    8.2612,
+    1.1674
+   ],
+   "target": [
+    -16.525,
+    1.525,
+    -10.5
+   ],
+   "distance": 13.4724,
+   "fov": 43,
+   "entity": "stress-00"
+  }
+ }
+}

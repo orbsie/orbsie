@@ -1,0 +1,5408 @@
+{
+ "rule": "A delta counts only if |relative| > max(3 x noise, 5%) (summary: median-to-median noise; captures: per-capture noise).",
+ "compared": {
+  "captures": 70,
+  "onlyBefore": 146,
+  "onlyAfter": 0
+ },
+ "before": {
+  "createdAt": "2026-12-15T22:59:26.392Z",
+  "commit": "709e50ced0ff05e4ab2c05ffba483bcd1f6f628c"
+ },
+ "after": {
+  "createdAt": "2026-12-15T23:42:55.330Z",
+  "commit": "ca09ee08b0ff73c361ced249f8c754894cd589b7"
+ },
+ "counts": {
+  "better": 0,
+  "worse": 0,
+  "within noise": 44
+ },
+ "summary": {
+  "desktop/all": {
+   "E_half": {
+    "before": 0.0781,
+    "after": 0.0781,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "E_full": {
+    "before": 0.0408,
+    "after": 0.0405,
+    "relative": -0.0074,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "HB": {
+    "before": 0.0287,
+    "after": 0.0287,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "V": {
+    "before": 0.4293,
+    "after": 0.4293,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "S": {
+    "before": 1.7419,
+    "after": 1.7419,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "concavity": {
+    "before": 0.104,
+    "after": 0.104,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "C": {
+    "before": 7,
+    "after": 7,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "F": {
+    "before": 0.0695,
+    "after": 0.0698,
+    "relative": 0.0043,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "blobIndex": {
+    "before": 0.2795,
+    "after": 0.2795,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "band_E_half": {
+    "before": 0.0123,
+    "after": 0.0123,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "avatarCssHeight": {
+    "before": 89.05,
+    "after": 89.05,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   }
+  },
+  "desktop/play+zoom": {
+   "E_half": {
+    "before": 0.0849,
+    "after": 0.0849,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "E_full": {
+    "before": 0.0432,
+    "after": 0.0432,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "HB": {
+    "before": 0.0305,
+    "after": 0.0304,
+    "relative": -0.0033,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "V": {
+    "before": 0.4293,
+    "after": 0.4293,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "S": {
+    "before": 2.7291,
+    "after": 2.7291,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "concavity": {
+    "before": 0.1128,
+    "after": 0.1128,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "C": {
+    "before": 10,
+    "after": 10,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "F": {
+    "before": 0.0894,
+    "after": 0.0894,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "blobIndex": {
+    "before": 0.3905,
+    "after": 0.3905,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "band_E_half": {
+    "before": 0.0149,
+    "after": 0.0149,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "avatarCssHeight": {
+    "before": 89.05,
+    "after": 89.05,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   }
+  },
+  "phone/all": {
+   "E_half": {
+    "before": 0.0752,
+    "after": 0.0752,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "E_full": {
+    "before": 0.0356,
+    "after": 0.0356,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "HB": {
+    "before": 0.0269,
+    "after": 0.0269,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "V": {
+    "before": 0.3927,
+    "after": 0.3927,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "S": {
+    "before": 2.6632,
+    "after": 2.6632,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "concavity": {
+    "before": 0.1112,
+    "after": 0.1112,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "C": {
+    "before": 7,
+    "after": 7,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "F": {
+    "before": 0.0753,
+    "after": 0.0753,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "blobIndex": {
+    "before": 0.2374,
+    "after": 0.2374,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "band_E_half": {
+    "before": 0.0142,
+    "after": 0.0142,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "avatarCssHeight": {
+    "before": 49.6,
+    "after": 49.6,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   }
+  },
+  "phone/play+zoom": {
+   "E_half": {
+    "before": 0.0802,
+    "after": 0.0802,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "E_full": {
+    "before": 0.0416,
+    "after": 0.0416,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "HB": {
+    "before": 0.0234,
+    "after": 0.0234,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "V": {
+    "before": 0.4037,
+    "after": 0.4037,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "S": {
+    "before": 2.9541,
+    "after": 2.9541,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "concavity": {
+    "before": 0.1238,
+    "after": 0.1238,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "C": {
+    "before": 10,
+    "after": 10,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "F": {
+    "before": 0.1121,
+    "after": 0.1121,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "blobIndex": {
+    "before": 0.2374,
+    "after": 0.2374,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "band_E_half": {
+    "before": 0.0172,
+    "after": 0.0172,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   },
+   "avatarCssHeight": {
+    "before": 49.6,
+    "after": 49.6,
+    "relative": 0,
+    "threshold": 0.05,
+    "verdict": "within noise"
+   }
+  }
+ },
+ "captures": {
+  "courier/phone/overview": {
+   "E_half": {
+    "before": 0.1493,
+    "after": 0.1493,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0793,
+    "after": 0.0793,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0567,
+    "after": 0.0567,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.691,
+    "after": 0.691,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5197,
+    "after": 1.5197,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.068,
+    "after": 0.068,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 7,
+    "after": 7,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.2239,
+    "after": 0.2239,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0042,
+    "after": 0.0042,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0063,
+    "after": 0.0063,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/phone/zoom": {
+   "E_half": {
+    "before": 0.0522,
+    "after": 0.0522,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0269,
+    "after": 0.0269,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0298,
+    "after": 0.0298,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6874,
+    "after": 0.6874,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.4899,
+    "after": 1.4899,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0588,
+    "after": 0.0588,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0693,
+    "after": 0.0693,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0115,
+    "after": 0.0115,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0109,
+    "after": 0.0109,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/phone/focus-1": {
+   "E_half": {
+    "before": 0.0859,
+    "after": 0.0859,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0446,
+    "after": 0.0446,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0407,
+    "after": 0.0407,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6952,
+    "after": 0.6952,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.614,
+    "after": 1.614,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0843,
+    "after": 0.0843,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1168,
+    "after": 0.1168,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.009,
+    "after": 0.009,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0094,
+    "after": 0.0094,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/phone/focus-2": {
+   "E_half": {
+    "before": 0.118,
+    "after": 0.118,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0613,
+    "after": 0.0613,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0465,
+    "after": 0.0465,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6958,
+    "after": 0.6958,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.6876,
+    "after": 1.6876,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0994,
+    "after": 0.0994,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1431,
+    "after": 0.1431,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0059,
+    "after": 0.0059,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0072,
+    "after": 0.0072,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/phone/focus-3": {
+   "E_half": {
+    "before": 0.0488,
+    "after": 0.0488,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0257,
+    "after": 0.0257,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0275,
+    "after": 0.0275,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.684,
+    "after": 0.684,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5637,
+    "after": 1.5637,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0507,
+    "after": 0.0507,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 5,
+    "after": 5,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0611,
+    "after": 0.0611,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0149,
+    "after": 0.0149,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0122,
+    "after": 0.0122,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/phone/play-start": {
+   "E_half": {
+    "before": 0.4308,
+    "after": 0.4308,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.2626,
+    "after": 0.2626,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.1041,
+    "after": 0.1041,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6848,
+    "after": 0.6848,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.7427,
+    "after": 1.7427,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1154,
+    "after": 0.1154,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 10,
+    "after": 10,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.5852,
+    "after": 0.5852,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.009,
+    "after": 0.009,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0089,
+    "after": 0.0089,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 49.6,
+    "after": 49.6,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/phone/play-walk": {
+   "E_half": {
+    "before": 0.3813,
+    "after": 0.3813,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.2207,
+    "after": 0.2207,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0982,
+    "after": 0.0982,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6826,
+    "after": 0.6826,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5428,
+    "after": 1.5428,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0888,
+    "after": 0.0888,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 11,
+    "after": 11,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.6095,
+    "after": 0.6095,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0062,
+    "after": 0.0062,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0071,
+    "after": 0.0071,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 53.2,
+    "after": 53.2,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/desktop/overview": {
+   "E_half": {
+    "before": 0.1406,
+    "after": 0.1389,
+    "relative": -0.0121,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0741,
+    "after": 0.0734,
+    "relative": -0.0094,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0614,
+    "after": 0.0613,
+    "relative": -0.0016,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6879,
+    "after": 0.6879,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.3829,
+    "after": 1.3829,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0662,
+    "after": 0.0662,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1523,
+    "after": 0.1537,
+    "relative": 0.0092,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0042,
+    "after": 0.0042,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0071,
+    "after": 0.0071,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/desktop/zoom": {
+   "E_half": {
+    "before": 0.0673,
+    "after": 0.0668,
+    "relative": -0.0074,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0351,
+    "after": 0.035,
+    "relative": -0.0028,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0305,
+    "after": 0.0305,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6731,
+    "after": 0.6731,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.7015,
+    "after": 1.7015,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1027,
+    "after": 0.1027,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0692,
+    "after": 0.0698,
+    "relative": 0.0087,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0115,
+    "after": 0.0114,
+    "relative": -0.0087,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0102,
+    "after": 0.0102,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/desktop/focus-1": {
+   "E_half": {
+    "before": 0.0778,
+    "after": 0.077,
+    "relative": -0.0103,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0408,
+    "after": 0.0405,
+    "relative": -0.0074,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0418,
+    "after": 0.0418,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6719,
+    "after": 0.6719,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.4657,
+    "after": 1.4657,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0821,
+    "after": 0.0821,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0829,
+    "after": 0.0836,
+    "relative": 0.0084,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0079,
+    "after": 0.0079,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0093,
+    "after": 0.0093,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/desktop/focus-2": {
+   "E_half": {
+    "before": 0.1079,
+    "after": 0.1065,
+    "relative": -0.013,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0585,
+    "after": 0.058,
+    "relative": -0.0085,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0485,
+    "after": 0.0485,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6964,
+    "after": 0.6964,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.7419,
+    "after": 1.7419,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.104,
+    "after": 0.104,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1024,
+    "after": 0.1039,
+    "relative": 0.0146,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0063,
+    "after": 0.0063,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0083,
+    "after": 0.0083,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/desktop/focus-3": {
+   "E_half": {
+    "before": 0.0683,
+    "after": 0.0679,
+    "relative": -0.0059,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0356,
+    "after": 0.0355,
+    "relative": -0.0028,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0287,
+    "after": 0.0287,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6701,
+    "after": 0.6701,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.9382,
+    "after": 1.9382,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1079,
+    "after": 0.1079,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0639,
+    "after": 0.0647,
+    "relative": 0.0125,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0117,
+    "after": 0.0117,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0096,
+    "after": 0.0096,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/desktop/play-start": {
+   "E_half": {
+    "before": 0.4945,
+    "after": 0.4945,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.3168,
+    "after": 0.3168,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.1312,
+    "after": 0.1312,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6916,
+    "after": 0.6916,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.6992,
+    "after": 1.6992,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1106,
+    "after": 0.1106,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 12,
+    "after": 12,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.657,
+    "after": 0.657,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0078,
+    "after": 0.0078,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0094,
+    "after": 0.0094,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 86.1,
+    "after": 86.1,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "courier/desktop/play-walk": {
+   "E_half": {
+    "before": 0.4036,
+    "after": 0.4036,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.2347,
+    "after": 0.2347,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.1181,
+    "after": 0.1181,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6874,
+    "after": 0.6874,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.3946,
+    "after": 1.3946,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0784,
+    "after": 0.0784,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 9,
+    "after": 9,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.5409,
+    "after": 0.5409,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0044,
+    "after": 0.0044,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0068,
+    "after": 0.0068,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 92,
+    "after": 92,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/phone/overview": {
+   "E_half": {
+    "before": 0.1551,
+    "after": 0.1551,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.084,
+    "after": 0.084,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0561,
+    "after": 0.0561,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6882,
+    "after": 0.6882,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5197,
+    "after": 1.5197,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.068,
+    "after": 0.068,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.2213,
+    "after": 0.2213,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0042,
+    "after": 0.0042,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0063,
+    "after": 0.0063,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/phone/zoom": {
+   "E_half": {
+    "before": 0.0566,
+    "after": 0.0566,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0289,
+    "after": 0.0289,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0296,
+    "after": 0.0296,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6857,
+    "after": 0.6857,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.4899,
+    "after": 1.4899,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0588,
+    "after": 0.0588,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.069,
+    "after": 0.069,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0115,
+    "after": 0.0115,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0109,
+    "after": 0.0109,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/phone/focus-1": {
+   "E_half": {
+    "before": 0.0897,
+    "after": 0.0897,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0471,
+    "after": 0.0471,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0403,
+    "after": 0.0403,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6919,
+    "after": 0.6919,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.614,
+    "after": 1.614,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0843,
+    "after": 0.0843,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1161,
+    "after": 0.1161,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.009,
+    "after": 0.009,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0094,
+    "after": 0.0094,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/phone/focus-2": {
+   "E_half": {
+    "before": 0.1233,
+    "after": 0.1233,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0648,
+    "after": 0.0648,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0461,
+    "after": 0.0461,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6919,
+    "after": 0.6919,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.6876,
+    "after": 1.6876,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0994,
+    "after": 0.0994,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1428,
+    "after": 0.1428,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0059,
+    "after": 0.0059,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0072,
+    "after": 0.0072,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/phone/focus-3": {
+   "E_half": {
+    "before": 0.0506,
+    "after": 0.0506,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0264,
+    "after": 0.0264,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0274,
+    "after": 0.0274,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6829,
+    "after": 0.6829,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5637,
+    "after": 1.5637,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0507,
+    "after": 0.0507,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 5,
+    "after": 5,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0613,
+    "after": 0.0613,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0149,
+    "after": 0.0149,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0122,
+    "after": 0.0122,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/phone/play-start": {
+   "E_half": {
+    "before": 0.4364,
+    "after": 0.4364,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.2659,
+    "after": 0.2659,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.1023,
+    "after": 0.1023,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6826,
+    "after": 0.6826,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.7427,
+    "after": 1.7427,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1154,
+    "after": 0.1154,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 11,
+    "after": 11,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.5803,
+    "after": 0.5803,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.009,
+    "after": 0.009,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0089,
+    "after": 0.0089,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 49.6,
+    "after": 49.6,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/phone/play-walk": {
+   "E_half": {
+    "before": 0.3758,
+    "after": 0.3758,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.2216,
+    "after": 0.2216,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0957,
+    "after": 0.0957,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6793,
+    "after": 0.6793,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5428,
+    "after": 1.5428,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0888,
+    "after": 0.0888,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 8,
+    "after": 8,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.5942,
+    "after": 0.5942,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0062,
+    "after": 0.0062,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0071,
+    "after": 0.0071,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 53.2,
+    "after": 53.2,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/desktop/overview": {
+   "E_half": {
+    "before": 0.1441,
+    "after": 0.1458,
+    "relative": 0.0118,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.077,
+    "after": 0.0778,
+    "relative": 0.0104,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0611,
+    "after": 0.0612,
+    "relative": 0.0016,
+    "significant": false
+   },
+   "V": {
+    "before": 0.686,
+    "after": 0.686,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.3829,
+    "after": 1.3829,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0662,
+    "after": 0.0662,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1539,
+    "after": 0.1526,
+    "relative": -0.0084,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0042,
+    "after": 0.0042,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0071,
+    "after": 0.0071,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/desktop/zoom": {
+   "E_half": {
+    "before": 0.072,
+    "after": 0.0725,
+    "relative": 0.0069,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0374,
+    "after": 0.0374,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0305,
+    "after": 0.0304,
+    "relative": -0.0033,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6695,
+    "after": 0.6695,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.7015,
+    "after": 1.7015,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1027,
+    "after": 0.1027,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0695,
+    "after": 0.069,
+    "relative": -0.0072,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0114,
+    "after": 0.0115,
+    "relative": 0.0088,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0102,
+    "after": 0.0102,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/desktop/focus-1": {
+   "E_half": {
+    "before": 0.0801,
+    "after": 0.0809,
+    "relative": 0.01,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0426,
+    "after": 0.0429,
+    "relative": 0.007,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0415,
+    "after": 0.0414,
+    "relative": -0.0024,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6683,
+    "after": 0.6683,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.4657,
+    "after": 1.4657,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0821,
+    "after": 0.0821,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0831,
+    "after": 0.0824,
+    "relative": -0.0084,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0079,
+    "after": 0.0079,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0093,
+    "after": 0.0093,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/desktop/focus-2": {
+   "E_half": {
+    "before": 0.1117,
+    "after": 0.113,
+    "relative": 0.0116,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0606,
+    "after": 0.0611,
+    "relative": 0.0083,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0487,
+    "after": 0.0487,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6922,
+    "after": 0.6922,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.7419,
+    "after": 1.7419,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.104,
+    "after": 0.104,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1051,
+    "after": 0.1036,
+    "relative": -0.0143,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0065,
+    "after": 0.0065,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0083,
+    "after": 0.0083,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/desktop/focus-3": {
+   "E_half": {
+    "before": 0.0721,
+    "after": 0.0725,
+    "relative": 0.0055,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0377,
+    "after": 0.0378,
+    "relative": 0.0027,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0287,
+    "after": 0.0286,
+    "relative": -0.0035,
+    "significant": false
+   },
+   "V": {
+    "before": 0.665,
+    "after": 0.665,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.9382,
+    "after": 1.9382,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1079,
+    "after": 0.1079,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0648,
+    "after": 0.064,
+    "relative": -0.0123,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0125,
+    "after": 0.0125,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0098,
+    "after": 0.0098,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/desktop/play-start": {
+   "E_half": {
+    "before": 0.4956,
+    "after": 0.4956,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.3218,
+    "after": 0.3218,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.1288,
+    "after": 0.1288,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6877,
+    "after": 0.6877,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.6992,
+    "after": 1.6992,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1106,
+    "after": 0.1106,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 10,
+    "after": 10,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.6639,
+    "after": 0.6639,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0078,
+    "after": 0.0078,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0094,
+    "after": 0.0094,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 86.1,
+    "after": 86.1,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "lantern/desktop/play-walk": {
+   "E_half": {
+    "before": 0.3987,
+    "after": 0.3987,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.2355,
+    "after": 0.2355,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.1152,
+    "after": 0.1152,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.6863,
+    "after": 0.6863,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.3946,
+    "after": 1.3946,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0784,
+    "after": 0.0784,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 7,
+    "after": 7,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.5319,
+    "after": 0.5319,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0044,
+    "after": 0.0044,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0068,
+    "after": 0.0068,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 92,
+    "after": 92,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/phone/overview": {
+   "E_half": {
+    "before": 0.2056,
+    "after": 0.2056,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.1113,
+    "after": 0.1113,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0349,
+    "after": 0.0349,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.3917,
+    "after": 0.3917,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.3699,
+    "after": 3.3699,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1438,
+    "after": 0.1438,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 16,
+    "after": 16,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.2592,
+    "after": 0.2592,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.0779,
+    "after": 0.0779,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.023,
+    "after": 0.023,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0099,
+    "after": 0.0099,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.2474,
+    "after": 1.2474,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/phone/zoom": {
+   "E_half": {
+    "before": 0.1004,
+    "after": 0.1004,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0508,
+    "after": 0.0508,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0232,
+    "after": 0.0232,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.4462,
+    "after": 0.4462,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 2.6632,
+    "after": 2.6632,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1666,
+    "after": 0.1666,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 14,
+    "after": 14,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1121,
+    "after": 0.1121,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.3409,
+    "after": 0.3409,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0142,
+    "after": 0.0142,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.007,
+    "after": 0.007,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3157,
+    "after": 1.3157,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/phone/focus-1": {
+   "E_half": {
+    "before": 0.0163,
+    "after": 0.0163,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0068,
+    "after": 0.0068,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0059,
+    "after": 0.0059,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.1808,
+    "after": 0.1808,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5922,
+    "after": 1.5922,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0737,
+    "after": 0.0737,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 4,
+    "after": 4,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0249,
+    "after": 0.0249,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.3795,
+    "after": 0.3795,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0026,
+    "after": 0.0026,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0022,
+    "after": 0.0022,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/phone/focus-2": {
+   "E_half": {
+    "before": 0.023,
+    "after": 0.023,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.011,
+    "after": 0.011,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0079,
+    "after": 0.0079,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.2937,
+    "after": 0.2937,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5125,
+    "after": 1.5125,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0487,
+    "after": 0.0487,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 5,
+    "after": 5,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.024,
+    "after": 0.024,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.4984,
+    "after": 0.4984,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0033,
+    "after": 0.0033,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0028,
+    "after": 0.0028,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/phone/focus-3": {
+   "E_half": {
+    "before": 0.0278,
+    "after": 0.0278,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0129,
+    "after": 0.0129,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0085,
+    "after": 0.0085,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.315,
+    "after": 0.315,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5302,
+    "after": 1.5302,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0741,
+    "after": 0.0741,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 7,
+    "after": 7,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.03,
+    "after": 0.03,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.5197,
+    "after": 0.5197,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0046,
+    "after": 0.0046,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.003,
+    "after": 0.003,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/phone/play-start": {
+   "E_half": {
+    "before": 0.0752,
+    "after": 0.0752,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0356,
+    "after": 0.0356,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0201,
+    "after": 0.0201,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.4037,
+    "after": 0.4037,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.6637,
+    "after": 3.6637,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1389,
+    "after": 0.1389,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 12,
+    "after": 12,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0676,
+    "after": 0.0676,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.3312,
+    "after": 0.3312,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0172,
+    "after": 0.0172,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0077,
+    "after": 0.0077,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 49.6,
+    "after": 49.6,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.277,
+    "after": 1.277,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/phone/play-walk": {
+   "E_half": {
+    "before": 0.0557,
+    "after": 0.0557,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0271,
+    "after": 0.0271,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0171,
+    "after": 0.0171,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.3927,
+    "after": 0.3927,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.6106,
+    "after": 3.6106,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1652,
+    "after": 0.1652,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 11,
+    "after": 11,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0551,
+    "after": 0.0551,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.4435,
+    "after": 0.4435,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0228,
+    "after": 0.0228,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0085,
+    "after": 0.0085,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 53.2,
+    "after": 53.2,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.2882,
+    "after": 1.2882,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/desktop/overview": {
+   "E_half": {
+    "before": 0.21,
+    "after": 0.21,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.1127,
+    "after": 0.1127,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0384,
+    "after": 0.0384,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.4316,
+    "after": 0.4316,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.129,
+    "after": 3.129,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1329,
+    "after": 0.1329,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 16,
+    "after": 16,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1946,
+    "after": 0.1946,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.1194,
+    "after": 0.1194,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0264,
+    "after": 0.0264,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0112,
+    "after": 0.0112,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.2653,
+    "after": 1.2653,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/desktop/zoom": {
+   "E_half": {
+    "before": 0.0849,
+    "after": 0.0849,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0432,
+    "after": 0.0432,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0242,
+    "after": 0.0242,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.4293,
+    "after": 0.4293,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 4.0344,
+    "after": 4.0344,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1739,
+    "after": 0.1739,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 15,
+    "after": 15,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0695,
+    "after": 0.0695,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.4047,
+    "after": 0.4047,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0212,
+    "after": 0.0212,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0088,
+    "after": 0.0088,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3458,
+    "after": 1.3458,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/desktop/focus-1": {
+   "E_half": {
+    "before": 0.0175,
+    "after": 0.0175,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0089,
+    "after": 0.0089,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.008,
+    "after": 0.008,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.1935,
+    "after": 0.1935,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5085,
+    "after": 1.5085,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0691,
+    "after": 0.0691,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0229,
+    "after": 0.0229,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.328,
+    "after": 0.328,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0023,
+    "after": 0.0023,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0025,
+    "after": 0.0025,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/desktop/focus-2": {
+   "E_half": {
+    "before": 0.0359,
+    "after": 0.0359,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0187,
+    "after": 0.0187,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0136,
+    "after": 0.0136,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.2621,
+    "after": 0.2621,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5374,
+    "after": 1.5374,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0921,
+    "after": 0.0921,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 7,
+    "after": 7,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0316,
+    "after": 0.0316,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.0277,
+    "after": 0.0277,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0041,
+    "after": 0.0041,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0039,
+    "after": 0.0039,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/desktop/focus-3": {
+   "E_half": {
+    "before": 0.0291,
+    "after": 0.0291,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0134,
+    "after": 0.0134,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.009,
+    "after": 0.009,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.3071,
+    "after": 0.3071,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.3994,
+    "after": 1.3994,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0474,
+    "after": 0.0474,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 8,
+    "after": 8,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.02,
+    "after": 0.02,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.8326,
+    "after": 0.8326,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0053,
+    "after": 0.0053,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0038,
+    "after": 0.0038,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/desktop/play-start": {
+   "E_half": {
+    "before": 0.0781,
+    "after": 0.0781,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.039,
+    "after": 0.039,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0245,
+    "after": 0.0245,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.407,
+    "after": 0.407,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.6487,
+    "after": 3.6487,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1128,
+    "after": 0.1128,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 12,
+    "after": 12,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.057,
+    "after": 0.057,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.2795,
+    "after": 0.2795,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0256,
+    "after": 0.0256,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0102,
+    "after": 0.0102,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 86.1,
+    "after": 86.1,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.2708,
+    "after": 1.2708,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "kind-gallery/desktop/play-walk": {
+   "E_half": {
+    "before": 0.0625,
+    "after": 0.0625,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.032,
+    "after": 0.032,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0197,
+    "after": 0.0197,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.4123,
+    "after": 0.4123,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 2.7291,
+    "after": 2.7291,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1237,
+    "after": 0.1237,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 15,
+    "after": 15,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0535,
+    "after": 0.0535,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.5394,
+    "after": 0.5394,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0192,
+    "after": 0.0192,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0084,
+    "after": 0.0084,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 92,
+    "after": 92,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3009,
+    "after": 1.3009,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/desktop/overview": {
+   "E_half": {
+    "before": 0.0991,
+    "after": 0.0991,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0529,
+    "after": 0.0529,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0307,
+    "after": 0.0307,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.2166,
+    "after": 0.2166,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 4.6277,
+    "after": 4.6277,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1001,
+    "after": 0.1001,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 7,
+    "after": 7,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0675,
+    "after": 0.0675,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.4309,
+    "after": 0.4309,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0138,
+    "after": 0.0138,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0184,
+    "after": 0.0184,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3237,
+    "after": 1.3237,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/desktop/zoom": {
+   "E_half": {
+    "before": 0.0548,
+    "after": 0.0548,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0267,
+    "after": 0.0267,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0214,
+    "after": 0.0214,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.5013,
+    "after": 0.5013,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 5.4308,
+    "after": 5.4308,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.134,
+    "after": 0.134,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 9,
+    "after": 9,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0458,
+    "after": 0.0458,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.5936,
+    "after": 0.5936,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0503,
+    "after": 0.0503,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0261,
+    "after": 0.0261,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3787,
+    "after": 1.3787,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/desktop/focus-1": {
+   "E_half": {
+    "before": 0.0337,
+    "after": 0.0337,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0169,
+    "after": 0.0169,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0179,
+    "after": 0.0179,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.294,
+    "after": 0.294,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.376,
+    "after": 3.376,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0518,
+    "after": 0.0518,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 10,
+    "after": 10,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0316,
+    "after": 0.0316,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.6848,
+    "after": 0.6848,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.058,
+    "after": 0.058,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0489,
+    "after": 0.0489,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.4035,
+    "after": 1.4035,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/desktop/focus-2": {
+   "E_half": {
+    "before": 0.0419,
+    "after": 0.0419,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0207,
+    "after": 0.0207,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.019,
+    "after": 0.019,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.5013,
+    "after": 0.5013,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.8754,
+    "after": 3.8754,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1581,
+    "after": 0.1581,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 9,
+    "after": 9,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0644,
+    "after": 0.0644,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.7371,
+    "after": 0.7371,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0455,
+    "after": 0.0455,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.021,
+    "after": 0.021,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3742,
+    "after": 1.3742,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/desktop/focus-3": {
+   "E_half": {
+    "before": 0.0185,
+    "after": 0.0185,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.009,
+    "after": 0.009,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0139,
+    "after": 0.0139,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.245,
+    "after": 0.245,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 2.1296,
+    "after": 2.1296,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1557,
+    "after": 0.1557,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 4,
+    "after": 4,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0645,
+    "after": 0.0645,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.9053,
+    "after": 0.9053,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.045,
+    "after": 0.045,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.084,
+    "after": 0.084,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3421,
+    "after": 1.3421,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/desktop/play-start": {
+   "E_half": {
+    "before": 0.1441,
+    "after": 0.1441,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.078,
+    "after": 0.078,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0395,
+    "after": 0.0395,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.1759,
+    "after": 0.1759,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 4.8973,
+    "after": 4.8973,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1585,
+    "after": 0.1585,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1104,
+    "after": 0.1104,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.3905,
+    "after": 0.3905,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0149,
+    "after": 0.0149,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0223,
+    "after": 0.0223,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 51.9,
+    "after": 51.9,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3181,
+    "after": 1.3181,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/desktop/play-walk": {
+   "E_half": {
+    "before": 0.1305,
+    "after": 0.1305,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.067,
+    "after": 0.067,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.036,
+    "after": 0.036,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.121,
+    "after": 0.121,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 5.1787,
+    "after": 5.1787,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1906,
+    "after": 0.1906,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 5,
+    "after": 5,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0894,
+    "after": 0.0894,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.403,
+    "after": 0.403,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0123,
+    "after": 0.0123,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0221,
+    "after": 0.0221,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 51.8,
+    "after": 51.8,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3144,
+    "after": 1.3144,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/phone/overview": {
+   "E_half": {
+    "before": 0.1049,
+    "after": 0.1049,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0538,
+    "after": 0.0538,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0269,
+    "after": 0.0269,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.2219,
+    "after": 0.2219,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 4.99,
+    "after": 4.99,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1156,
+    "after": 0.1156,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 8,
+    "after": 8,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0856,
+    "after": 0.0856,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.4734,
+    "after": 0.4734,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0202,
+    "after": 0.0202,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0211,
+    "after": 0.0211,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3157,
+    "after": 1.3157,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/phone/zoom": {
+   "E_half": {
+    "before": 0.0361,
+    "after": 0.0361,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0166,
+    "after": 0.0166,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0151,
+    "after": 0.0151,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.223,
+    "after": 0.223,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 4.3804,
+    "after": 4.3804,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1238,
+    "after": 0.1238,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 7,
+    "after": 7,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0516,
+    "after": 0.0516,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.5504,
+    "after": 0.5504,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0413,
+    "after": 0.0413,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.028,
+    "after": 0.028,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3377,
+    "after": 1.3377,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/phone/focus-1": {
+   "E_half": {
+    "before": 0.0321,
+    "after": 0.0321,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0152,
+    "after": 0.0152,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0147,
+    "after": 0.0147,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.255,
+    "after": 0.255,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 2.8387,
+    "after": 2.8387,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0468,
+    "after": 0.0468,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 8,
+    "after": 8,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0314,
+    "after": 0.0314,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.6968,
+    "after": 0.6968,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0299,
+    "after": 0.0299,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.026,
+    "after": 0.026,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.329,
+    "after": 1.329,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/phone/focus-2": {
+   "E_half": {
+    "before": 0.0283,
+    "after": 0.0283,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0137,
+    "after": 0.0137,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0143,
+    "after": 0.0143,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.2341,
+    "after": 0.2341,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 2.7069,
+    "after": 2.7069,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0659,
+    "after": 0.0659,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 10,
+    "after": 10,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0509,
+    "after": 0.0509,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.6503,
+    "after": 0.6503,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0558,
+    "after": 0.0558,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0369,
+    "after": 0.0369,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3572,
+    "after": 1.3572,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/phone/focus-3": {
+   "E_half": {
+    "before": 0.035,
+    "after": 0.035,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0267,
+    "after": 0.0267,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0248,
+    "after": 0.0248,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.5099,
+    "after": 0.5099,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.4523,
+    "after": 3.4523,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1112,
+    "after": 0.1112,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 9,
+    "after": 9,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0249,
+    "after": 0.0249,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.5951,
+    "after": 0.5951,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0266,
+    "after": 0.0266,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0714,
+    "after": 0.0714,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3323,
+    "after": 1.3323,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/phone/play-start": {
+   "E_half": {
+    "before": 0.0802,
+    "after": 0.0802,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0416,
+    "after": 0.0416,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0232,
+    "after": 0.0232,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.1921,
+    "after": 0.1921,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 5.4848,
+    "after": 5.4848,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1793,
+    "after": 0.1793,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 7,
+    "after": 7,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0753,
+    "after": 0.0753,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.616,
+    "after": 0.616,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0206,
+    "after": 0.0206,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0303,
+    "after": 0.0303,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 46.9,
+    "after": 46.9,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3201,
+    "after": 1.3201,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "astra/phone/play-walk": {
+   "E_half": {
+    "before": 0.0703,
+    "after": 0.0703,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0355,
+    "after": 0.0355,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0221,
+    "after": 0.0221,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.121,
+    "after": 0.121,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 5.7575,
+    "after": 5.7575,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.2127,
+    "after": 0.2127,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 5,
+    "after": 5,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0602,
+    "after": 0.0602,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.714,
+    "after": 0.714,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0198,
+    "after": 0.0198,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0317,
+    "after": 0.0317,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 46.7,
+    "after": 46.7,
+    "relative": 0,
+    "significant": false
+   },
+   "wallTopFront": {
+    "before": 1.3154,
+    "after": 1.3154,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/phone/overview": {
+   "E_half": {
+    "before": 0.2376,
+    "after": 0.2376,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.1256,
+    "after": 0.1256,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0409,
+    "after": 0.0409,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.3215,
+    "after": 0.3215,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 5.688,
+    "after": 5.688,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1972,
+    "after": 0.1972,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 8,
+    "after": 8,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.4016,
+    "after": 0.4016,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.1099,
+    "after": 0.1099,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0286,
+    "after": 0.0286,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/phone/zoom": {
+   "E_half": {
+    "before": 0.0718,
+    "after": 0.0718,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0319,
+    "after": 0.0319,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0203,
+    "after": 0.0203,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.2567,
+    "after": 0.2567,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 4.9987,
+    "after": 4.9987,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1605,
+    "after": 0.1605,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 5,
+    "after": 5,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1374,
+    "after": 0.1374,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.4871,
+    "after": 0.4871,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0392,
+    "after": 0.0392,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0107,
+    "after": 0.0107,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/phone/focus-1": {
+   "E_half": {
+    "before": 0.0153,
+    "after": 0.0153,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0065,
+    "after": 0.0065,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0084,
+    "after": 0.0084,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.2172,
+    "after": 0.2172,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.0615,
+    "after": 3.0615,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1377,
+    "after": 0.1377,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 3,
+    "after": 3,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0432,
+    "after": 0.0432,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.7343,
+    "after": 0.7343,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.016,
+    "after": 0.016,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0071,
+    "after": 0.0071,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/phone/focus-2": {
+   "E_half": {
+    "before": 0.012,
+    "after": 0.012,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0051,
+    "after": 0.0051,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0072,
+    "after": 0.0072,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.2172,
+    "after": 0.2172,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.0615,
+    "after": 3.0615,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1377,
+    "after": 0.1377,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 3,
+    "after": 3,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0406,
+    "after": 0.0406,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.7343,
+    "after": 0.7343,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0124,
+    "after": 0.0124,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0072,
+    "after": 0.0072,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/phone/focus-3": {
+   "E_half": {
+    "before": 0.0143,
+    "after": 0.0143,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0063,
+    "after": 0.0063,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0081,
+    "after": 0.0081,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.2181,
+    "after": 0.2181,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 2.8161,
+    "after": 2.8161,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1402,
+    "after": 0.1402,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 3,
+    "after": 3,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0401,
+    "after": 0.0401,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.8134,
+    "after": 0.8134,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0129,
+    "after": 0.0129,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0065,
+    "after": 0.0065,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/phone/play-start": {
+   "E_half": {
+    "before": 0.108,
+    "after": 0.108,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0535,
+    "after": 0.0535,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0279,
+    "after": 0.0279,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.3342,
+    "after": 0.3342,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 4.2888,
+    "after": 4.2888,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1818,
+    "after": 0.1818,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 12,
+    "after": 12,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.15,
+    "after": 0.15,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.2226,
+    "after": 0.2226,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.063,
+    "after": 0.063,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0152,
+    "after": 0.0152,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 49.5,
+    "after": 49.5,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/phone/play-walk": {
+   "E_half": {
+    "before": 0.0875,
+    "after": 0.0875,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0422,
+    "after": 0.0422,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0234,
+    "after": 0.0234,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.3287,
+    "after": 0.3287,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 2.9541,
+    "after": 2.9541,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1216,
+    "after": 0.1216,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 12,
+    "after": 12,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1216,
+    "after": 0.1216,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.2374,
+    "after": 0.2374,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0812,
+    "after": 0.0812,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0165,
+    "after": 0.0165,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 52.7,
+    "after": 52.7,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/desktop/overview": {
+   "E_half": {
+    "before": 0.2798,
+    "after": 0.2798,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.1534,
+    "after": 0.1534,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0487,
+    "after": 0.0487,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.3468,
+    "after": 0.3468,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.6472,
+    "after": 3.6472,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1442,
+    "after": 0.1442,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 12,
+    "after": 12,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.4138,
+    "after": 0.4138,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0,
+    "after": 0,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.1055,
+    "after": 0.1055,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0276,
+    "after": 0.0276,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/desktop/zoom": {
+   "E_half": {
+    "before": 0.1082,
+    "after": 0.1082,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0539,
+    "after": 0.0539,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0272,
+    "after": 0.0272,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.3528,
+    "after": 0.3528,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 2.8342,
+    "after": 2.8342,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1299,
+    "after": 0.1299,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 13,
+    "after": 13,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.1519,
+    "after": 0.1519,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.4449,
+    "after": 0.4449,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.1002,
+    "after": 0.1002,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0196,
+    "after": 0.0196,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/desktop/focus-1": {
+   "E_half": {
+    "before": 0.0183,
+    "after": 0.0183,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0097,
+    "after": 0.0097,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0106,
+    "after": 0.0106,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.1806,
+    "after": 0.1806,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.6998,
+    "after": 1.6998,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0688,
+    "after": 0.0688,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 7,
+    "after": 7,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0357,
+    "after": 0.0357,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.6795,
+    "after": 0.6795,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0169,
+    "after": 0.0169,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0069,
+    "after": 0.0069,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/desktop/focus-2": {
+   "E_half": {
+    "before": 0.0172,
+    "after": 0.0172,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0092,
+    "after": 0.0092,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0102,
+    "after": 0.0102,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.22,
+    "after": 0.22,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.6864,
+    "after": 1.6864,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0669,
+    "after": 0.0669,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 8,
+    "after": 8,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0356,
+    "after": 0.0356,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.6956,
+    "after": 0.6956,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.028,
+    "after": 0.028,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0095,
+    "after": 0.0095,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/desktop/focus-3": {
+   "E_half": {
+    "before": 0.014,
+    "after": 0.014,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0073,
+    "after": 0.0073,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0089,
+    "after": 0.0089,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.1713,
+    "after": 0.1713,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 1.5993,
+    "after": 1.5993,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.0698,
+    "after": 0.0698,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 6,
+    "after": 6,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0301,
+    "after": 0.0301,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.7261,
+    "after": 0.7261,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0079,
+    "after": 0.0079,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0047,
+    "after": 0.0047,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/desktop/play-start": {
+   "E_half": {
+    "before": 0.0828,
+    "after": 0.0828,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0413,
+    "after": 0.0413,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0265,
+    "after": 0.0265,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.3011,
+    "after": 0.3011,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 3.2607,
+    "after": 3.2607,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1354,
+    "after": 0.1354,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 10,
+    "after": 10,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0982,
+    "after": 0.0982,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.4611,
+    "after": 0.4611,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.0956,
+    "after": 0.0956,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0206,
+    "after": 0.0206,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 114.6,
+    "after": 114.6,
+    "relative": 0,
+    "significant": false
+   }
+  },
+  "stress-96/desktop/play-walk": {
+   "E_half": {
+    "before": 0.0696,
+    "after": 0.0696,
+    "relative": 0,
+    "significant": false
+   },
+   "E_full": {
+    "before": 0.0357,
+    "after": 0.0357,
+    "relative": 0,
+    "significant": false
+   },
+   "HB": {
+    "before": 0.0221,
+    "after": 0.0221,
+    "relative": 0,
+    "significant": false
+   },
+   "V": {
+    "before": 0.291,
+    "after": 0.291,
+    "relative": 0,
+    "significant": false
+   },
+   "S": {
+    "before": 2.1844,
+    "after": 2.1844,
+    "relative": 0,
+    "significant": false
+   },
+   "concavity": {
+    "before": 0.1094,
+    "after": 0.1094,
+    "relative": 0,
+    "significant": false
+   },
+   "C": {
+    "before": 12,
+    "after": 12,
+    "relative": 0,
+    "significant": false
+   },
+   "F": {
+    "before": 0.0814,
+    "after": 0.0814,
+    "relative": 0,
+    "significant": false
+   },
+   "blobIndex": {
+    "before": 0.6107,
+    "after": 0.6107,
+    "relative": 0,
+    "significant": false
+   },
+   "band_E_half": {
+    "before": 0.095,
+    "after": 0.095,
+    "relative": 0,
+    "significant": false
+   },
+   "band_HB": {
+    "before": 0.0203,
+    "after": 0.0203,
+    "relative": 0,
+    "significant": false
+   },
+   "avatarCssHeight": {
+    "before": 121.5,
+    "after": 121.5,
+    "relative": 0,
+    "significant": false
+   }
+  }
+ },
+ "structural": {
+  "worlds": {
+   "before": 16,
+   "after": 5
+  },
+  "entities": {
+   "before": 237,
+   "after": 160
+  },
+  "visible": {
+   "before": 234,
+   "after": 158
+  },
+  "grid": {
+   "before": 30,
+   "after": 30
+  },
+  "medianCustomParts": {
+   "before": 1,
+   "after": 1
+  },
+  "medianRecipeNodes": {
+   "before": 4,
+   "after": 9
+  },
+  "singlePrimitiveNonGridPercent": {
+   "before": 17.6,
+   "after": 10.9
+  },
+  "singlePrimitivePropPercent": {
+   "before": 19.3,
+   "after": 9.2
+  },
+  "underFloorPercent": {
+   "before": 61.1,
+   "after": 69
+  }
+ },
+ "perf": {},
+ "bundle": {
+  "before": {
+   "runtimeJs": 2624258,
+   "generatedGeometryWorker": 853292,
+   "assetGeometryWorker": 497592,
+   "modelingWorker": 545550,
+   "note": "Sizes of the target's committed or locally built public/ bundles."
+  },
+  "after": {
+   "runtimeJs": 2624258,
+   "generatedGeometryWorker": 853292,
+   "assetGeometryWorker": 497592,
+   "modelingWorker": 545550,
+   "note": "Sizes of the target's committed or locally built public/ bundles."
+  }
+ }
+}

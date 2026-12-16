@@ -1,0 +1,71 @@
+{
+  "version": 1,
+  "id": "1bb2c669-a1da-4e1e-bd1c-1ceda27e6cbe",
+  "title": "Build a moving bounce platform game with…",
+  "seed": 42,
+  "revision": 4,
+  "entities": [
+    {
+      "id": "moving-bounce-platform",
+      "label": "Moving bounce platform",
+      "position": [
+        -0.85,
+        0.35,
+        3.2
+      ],
+      "scale": [
+        3,
+        3,
+        3
+      ],
+      "color": "#74c884",
+      "geometry": {
+        "kind": "asset",
+        "assetId": "kenney.nature.platform-grass",
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "bounce"
+      },
+      "stage": "ready"
+    }
+  ],
+  "environment": {
+    "sky": "#dceee9",
+    "ground": "#91b977",
+    "water": "#59bdbb"
+  },
+  "game": {
+    "variables": [],
+    "rules": [
+      {
+        "id": "start-moving-bounce",
+        "trigger": {
+          "type": "start"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "move_path",
+            "entityId": "moving-bounce-platform",
+            "points": [
+              [
+                -0.85,
+                0.35,
+                3.2
+              ],
+              [
+                1.1,
+                0.35,
+                3.2
+              ]
+            ],
+            "duration": 2.8,
+            "loop": true
+          }
+        ]
+      }
+    ]
+  },
+  "messages": []
+}

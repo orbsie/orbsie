@@ -1,0 +1,452 @@
+{
+  "version": 1,
+  "id": "54a25260-049d-4c74-a821-123ddbe9544e",
+  "title": "The daydream garden",
+  "seed": 42,
+  "revision": 20,
+  "entities": [
+    {
+      "id": "garden-path",
+      "label": "Garden Stone Path",
+      "position": [
+        0,
+        0,
+        1.2
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#ff44aa",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.08,
+              4.3
+            ],
+            "scale": [
+              1.5,
+              0.16,
+              0.8
+            ],
+            "color": "#a6a69b"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.08,
+              3.1
+            ],
+            "scale": [
+              1.5,
+              0.16,
+              0.8
+            ],
+            "color": "#97988e"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.08,
+              1.9
+            ],
+            "scale": [
+              1.5,
+              0.16,
+              0.8
+            ],
+            "color": "#aaa99d"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.08,
+              0.7
+            ],
+            "scale": [
+              1.5,
+              0.16,
+              0.8
+            ],
+            "color": "#96978d"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              0.08,
+              -0.5
+            ],
+            "scale": [
+              1.5,
+              0.16,
+              0.8
+            ],
+            "color": "#a5a498"
+          }
+        ],
+        "detail": "refined",
+        "tint": "#ff44aa"
+      },
+      "behavior": {
+        "type": "static"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "garden-bench",
+      "label": "Quiet Garden Bench",
+      "position": [
+        3.2,
+        0,
+        2.8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#8b5a3c",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.05,
+              0
+            ],
+            "scale": [
+              2.6,
+              0.25,
+              0.65
+            ],
+            "color": "#8b5a3c"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0,
+              1.85,
+              0.25
+            ],
+            "scale": [
+              2.6,
+              1.1,
+              0.22
+            ],
+            "color": "#75472f"
+          },
+          {
+            "shape": "box",
+            "position": [
+              -0.95,
+              0.45,
+              0
+            ],
+            "scale": [
+              0.22,
+              0.9,
+              0.22
+            ],
+            "color": "#5e3928"
+          },
+          {
+            "shape": "box",
+            "position": [
+              0.95,
+              0.45,
+              0
+            ],
+            "scale": [
+              0.22,
+              0.9,
+              0.22
+            ],
+            "color": "#5e3928"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "static"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "flower-pink",
+      "label": "Pink Click Flower",
+      "position": [
+        -2.5,
+        0,
+        1.8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#e879a9",
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "bloom"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "flower-yellow",
+      "label": "Sunshine Click Flower",
+      "position": [
+        -1.8,
+        0,
+        3.7
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#f2c94c",
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "bloom"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "flower-blue",
+      "label": "Blue Click Flower",
+      "position": [
+        1.5,
+        0,
+        3.8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#70a7e8",
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "bloom"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "flower-purple",
+      "label": "Purple Click Flower",
+      "position": [
+        2.5,
+        0,
+        1.1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#a978d1",
+      "geometry": {
+        "kind": "flower",
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "bloom"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "garden-tree",
+      "label": "Garden Shade Tree",
+      "position": [
+        -5,
+        0,
+        -2.5
+      ],
+      "scale": [
+        1.2,
+        1.2,
+        1.2
+      ],
+      "color": "#6ead60",
+      "geometry": {
+        "kind": "asset",
+        "assetId": "kenney.nature.tree-default",
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "static"
+      },
+      "assetPolicy": "catalog-allowed",
+      "stage": "ready"
+    },
+    {
+      "id": "garden-bush",
+      "label": "Garden Bush",
+      "position": [
+        4.8,
+        0,
+        -2.8
+      ],
+      "scale": [
+        1.1,
+        1.1,
+        1.1
+      ],
+      "color": "#5f9f58",
+      "geometry": {
+        "kind": "asset",
+        "assetId": "kenney.nature.bush-detailed",
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "static"
+      },
+      "assetPolicy": "catalog-allowed",
+      "stage": "ready"
+    }
+  ],
+  "environment": {
+    "sky": "#dceee9",
+    "ground": "#91b977",
+    "water": "#59bdbb"
+  },
+  "game": {
+    "variables": [
+      {
+        "name": "flowersOpened",
+        "initial": 0
+      }
+    ],
+    "rules": [
+      {
+        "id": "open-pink",
+        "trigger": {
+          "type": "click",
+          "entityId": "flower-pink"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "set_color",
+            "entityId": "flower-pink",
+            "color": "#ff9fc4"
+          },
+          {
+            "type": "add_variable",
+            "name": "flowersOpened",
+            "amount": 1
+          }
+        ]
+      },
+      {
+        "id": "open-yellow",
+        "trigger": {
+          "type": "click",
+          "entityId": "flower-yellow"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "set_color",
+            "entityId": "flower-yellow",
+            "color": "#ffe27a"
+          },
+          {
+            "type": "add_variable",
+            "name": "flowersOpened",
+            "amount": 1
+          }
+        ]
+      },
+      {
+        "id": "open-blue",
+        "trigger": {
+          "type": "click",
+          "entityId": "flower-blue"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "set_color",
+            "entityId": "flower-blue",
+            "color": "#9bc8ff"
+          },
+          {
+            "type": "add_variable",
+            "name": "flowersOpened",
+            "amount": 1
+          }
+        ]
+      },
+      {
+        "id": "open-purple",
+        "trigger": {
+          "type": "click",
+          "entityId": "flower-purple"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "set_color",
+            "entityId": "flower-purple",
+            "color": "#c9a3ed"
+          },
+          {
+            "type": "add_variable",
+            "name": "flowersOpened",
+            "amount": 1
+          }
+        ]
+      },
+      {
+        "id": "peaceful-garden-complete",
+        "trigger": {
+          "type": "click",
+          "entityId": "flower-purple"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "flowersOpened"
+            },
+            "comparison": "gte",
+            "value": 4
+          }
+        ],
+        "actions": [
+          {
+            "type": "win"
+          }
+        ]
+      }
+    ]
+  },
+  "messages": []
+}

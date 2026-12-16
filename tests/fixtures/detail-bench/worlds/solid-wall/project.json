@@ -1,0 +1,134 @@
+{
+  "version": 1,
+  "id": "13c8f126-1af7-4018-8d68-380644567bab",
+  "title": "Create a bounded box wall with a collect…",
+  "seed": 42,
+  "revision": 6,
+  "entities": [
+    {
+      "id": "fixture-solid-wall",
+      "label": "Bounded test wall",
+      "position": [
+        1.1985638465105075,
+        1.5,
+        7.193956404725932
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#d19150",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              8,
+              3,
+              0.5
+            ],
+            "color": "#d19150",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "fixture-behind-wall",
+      "label": "Collectible behind wall",
+      "position": [
+        2,
+        0.5,
+        8.6
+      ],
+      "scale": [
+        0.6,
+        0.6,
+        0.6
+      ],
+      "color": "#7ad9bd",
+      "geometry": {
+        "kind": "crystal",
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "collect"
+      },
+      "stage": "ready"
+    }
+  ],
+  "environment": {
+    "sky": "#dceee9",
+    "ground": "#91b977",
+    "water": "#59bdbb"
+  },
+  "game": {
+    "spawn": [
+      0,
+      0.5,
+      5
+    ],
+    "variables": [
+      {
+        "name": "wallHit",
+        "initial": 0
+      }
+    ],
+    "rules": [
+      {
+        "id": "wallContact",
+        "trigger": {
+          "type": "collision",
+          "entityId": "fixture-solid-wall"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "wallHit"
+            },
+            "comparison": "eq",
+            "value": 0
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "wallHit",
+            "value": 1
+          },
+          {
+            "type": "add_score",
+            "amount": 11
+          }
+        ]
+      },
+      {
+        "id": "crossedWall",
+        "trigger": {
+          "type": "collect",
+          "entityId": "fixture-behind-wall"
+        },
+        "conditions": [],
+        "actions": [
+          {
+            "type": "add_score",
+            "amount": 100
+          }
+        ]
+      }
+    ]
+  },
+  "messages": []
+}

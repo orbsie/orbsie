@@ -1,0 +1,13 @@
+{
+  "note": "Example gates for --gate (metric paths: scripts/detail-bench/gates.mjs). delta.* reads zero-safe relative summary deltas against --baseline/--compare, absdelta.* absolute ones; summary.* absolute medians; perf.<profile>.<world>.<field> perf numbers (a perf gate switches perf to one page at a time and only means something on the baseline's host); bundle.* and bundledelta.* need the bundle profile. Flicker is gated on F_edge (flicker per unit of edge density), because raw F rises with real detail.",
+  "gates": [
+    { "name": "no forbidden requests", "metric": "guard.violations", "max": 0 },
+    { "name": "phone detail survives (play and zoom)", "metric": "delta.phone/play+zoom.E_half", "min": 0.1 },
+    { "name": "desktop detail (all cameras)", "metric": "delta.desktop/all.E_half", "min": 0.1 },
+    { "name": "phone band energy not lower", "metric": "delta.phone/all.HB", "min": -0.05 },
+    { "name": "blob index not worse", "metric": "delta.desktop/all.blobIndex", "max": 0.05 },
+    { "name": "flicker per edge not worse", "metric": "delta.phone/all.F_edge", "max": 0.15 },
+    { "name": "runtime.js under the hard budget", "metric": "bundle.runtimeJs", "max": 2831155 },
+    { "name": "stress-96 phone restore", "metric": "perf.phone-emu-cpu4.stress-96.restoreToSettledMs", "max": 20000 }
+  ]
+}

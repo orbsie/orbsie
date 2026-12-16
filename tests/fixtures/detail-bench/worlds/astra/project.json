@@ -1,0 +1,1552 @@
+{
+  "version": 1,
+  "id": "7ead6ad0-85b6-4fda-b2fe-8a117c2bb63a",
+  "title": "Build Clockwork Courier, a polished tiny…",
+  "seed": 42,
+  "revision": 19,
+  "entities": [
+    {
+      "id": "courier-r0-c0",
+      "label": "Low slate barrier",
+      "position": [
+        0,
+        0.325,
+        0
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r0-c1",
+      "label": "Low slate barrier",
+      "position": [
+        1.6,
+        0.325,
+        0
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r0-c2",
+      "label": "Low slate barrier",
+      "position": [
+        3.2,
+        0.325,
+        0
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r0-c3",
+      "label": "Low slate barrier",
+      "position": [
+        4.800000000000001,
+        0.325,
+        0
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r0-c4",
+      "label": "Low slate barrier",
+      "position": [
+        6.4,
+        0.325,
+        0
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r1-c0",
+      "label": "Low slate barrier",
+      "position": [
+        0,
+        0.325,
+        1.6
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r1-c4",
+      "label": "Low slate barrier",
+      "position": [
+        6.4,
+        0.325,
+        1.6
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r2-c0",
+      "label": "Low slate barrier",
+      "position": [
+        0,
+        0.325,
+        3.2
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r2-c2",
+      "label": "Low slate barrier",
+      "position": [
+        3.2,
+        0.325,
+        3.2
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r2-c4",
+      "label": "Low slate barrier",
+      "position": [
+        6.4,
+        0.325,
+        3.2
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r3-c0",
+      "label": "Low slate barrier",
+      "position": [
+        0,
+        0.325,
+        4.800000000000001
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r3-c1",
+      "label": "Low slate barrier",
+      "position": [
+        1.6,
+        0.325,
+        4.800000000000001
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r3-c2",
+      "label": "Low slate barrier",
+      "position": [
+        3.2,
+        0.325,
+        4.800000000000001
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r3-c3",
+      "label": "Low slate barrier",
+      "position": [
+        4.800000000000001,
+        0.325,
+        4.800000000000001
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "courier-r3-c4",
+      "label": "Low slate barrier",
+      "position": [
+        6.4,
+        0.325,
+        4.800000000000001
+      ],
+      "scale": [
+        1.6,
+        1,
+        1.6
+      ],
+      "parentId": "courier",
+      "color": "#596371",
+      "geometry": {
+        "kind": "custom",
+        "parts": [
+          {
+            "position": [
+              0,
+              0,
+              0
+            ],
+            "scale": [
+              1,
+              0.65,
+              1
+            ],
+            "color": "#596371",
+            "shape": "box"
+          }
+        ],
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "floor",
+      "label": "Terrazzo puzzle floor",
+      "position": [
+        1.6,
+        -0.08,
+        -0.8
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#c5beb2",
+      "materialRole": "neutral",
+      "surface": {
+        "id": "polished-oyster-terrazzo",
+        "repeatMeters": 0.7,
+        "projection": "xz"
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "slab",
+            "nodes": [
+              {
+                "id": "slab",
+                "kind": "box",
+                "size": [
+                  8,
+                  0.16,
+                  6.4
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "3566ce2df65f99edf43ac5a5f37786afe7151b4a642be6ac27308358248fac74",
+          "bytes": 1856,
+          "bounds": {
+            "min": [
+              -4,
+              -0.08,
+              -3.2
+            ],
+            "max": [
+              4,
+              0.08,
+              3.2
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.038Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "key",
+      "label": "Blue courier key",
+      "position": [
+        0,
+        0,
+        -1.6
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#348cff",
+      "materialRole": "accent",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "blue-key",
+            "nodes": [
+              {
+                "id": "ring-stock",
+                "kind": "cylinder",
+                "radius": 0.27,
+                "depth": 0.14,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring-hole",
+                "kind": "cylinder",
+                "radius": 0.14,
+                "depth": 0.3,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "ring",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "ring-stock",
+                  "ring-hole"
+                ]
+              },
+              {
+                "id": "shaft",
+                "kind": "box",
+                "size": [
+                  0.16,
+                  0.14,
+                  0.55
+                ]
+              },
+              {
+                "id": "shaft-placed",
+                "kind": "transform",
+                "input": "shaft",
+                "position": [
+                  0,
+                  0,
+                  0.42
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "tooth",
+                "kind": "box",
+                "size": [
+                  0.3,
+                  0.14,
+                  0.14
+                ]
+              },
+              {
+                "id": "tooth-placed",
+                "kind": "transform",
+                "input": "tooth",
+                "position": [
+                  0.08,
+                  0,
+                  0.62
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              },
+              {
+                "id": "joined",
+                "kind": "boolean",
+                "operation": "union",
+                "operands": [
+                  "ring",
+                  "shaft-placed",
+                  "tooth-placed"
+                ]
+              },
+              {
+                "id": "blue-key",
+                "kind": "transform",
+                "input": "joined",
+                "position": [
+                  0,
+                  0.4,
+                  -0.2
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "c69fd8f6a45bde4f8638e3b645310d3c9fa15a6a6fd5bc7ae0030b805c1c1aa2",
+          "bytes": 25088,
+          "bounds": {
+            "min": [
+              -0.27,
+              0.33,
+              -0.47000000000000003
+            ],
+            "max": [
+              0.27,
+              0.47000000000000003,
+              0.49500000000000005
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.437Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "collect"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "gate",
+      "label": "Locked brass gate",
+      "position": [
+        1.6,
+        0,
+        -1.6
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#b98d54",
+      "materialRole": "secondary",
+      "surface": {
+        "id": "satin-brass",
+        "repeatMeters": 0.35
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gate-raised",
+            "nodes": [
+              {
+                "id": "gate-panel",
+                "kind": "box",
+                "size": [
+                  1.45,
+                  0.95,
+                  1.45
+                ]
+              },
+              {
+                "id": "gate-raised",
+                "kind": "transform",
+                "input": "gate-panel",
+                "position": [
+                  0,
+                  0.475,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "64611665fd637e9a1bc2dbd744a419d7159174412be53cadfef90993eb84062f",
+          "bytes": 1864,
+          "bounds": {
+            "min": [
+              -0.725,
+              0,
+              -0.725
+            ],
+            "max": [
+              0.725,
+              0.95,
+              0.725
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:18.711Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "solid"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "dock",
+      "label": "Purple delivery dock",
+      "position": [
+        3.2,
+        0,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#9960db",
+      "materialRole": "goal",
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "dock-pad",
+            "nodes": [
+              {
+                "id": "pad",
+                "kind": "cylinder",
+                "radius": 0.58,
+                "depth": 0.12,
+                "axis": "y",
+                "segments": 32
+              },
+              {
+                "id": "dock-pad",
+                "kind": "transform",
+                "input": "pad",
+                "position": [
+                  0,
+                  0.06,
+                  0
+                ],
+                "rotation": [
+                  0,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "4eeb8a81d616561f8c9681e538bc08ba63f8291cd13b76db269f25438f0bcf10",
+          "bytes": 11280,
+          "bounds": {
+            "min": [
+              -0.58,
+              0,
+              -0.58
+            ],
+            "max": [
+              0.58,
+              0.12,
+              0.58
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:19.012Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "portal"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "decorative-gear",
+      "label": "Decorative Gear",
+      "position": [
+        -3,
+        0,
+        1
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "color": "#a87543",
+      "surface": {
+        "id": "oxidized-bronze",
+        "repeatMeters": 0.76
+      },
+      "geometry": {
+        "kind": "generated",
+        "collision": "none",
+        "job": {
+          "backend": "browser-manifold",
+          "recipe": {
+            "version": 1,
+            "revision": 0,
+            "output": "gear",
+            "nodes": [
+              {
+                "id": "teeth",
+                "kind": "extrude",
+                "profile": [
+                  [
+                    0.49,
+                    0
+                  ],
+                  [
+                    0.6146958140517624,
+                    0.08092623917643198
+                  ],
+                  [
+                    0.5988740122992223,
+                    0.16046780796356286
+                  ],
+                  [
+                    0.45270097093053047,
+                    0.18751488185889398
+                  ],
+                  [
+                    0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    0.4918790709805658,
+                    0.3774320859854068
+                  ],
+                  [
+                    0.43840620433565947,
+                    0.4384062043356594
+                  ],
+                  [
+                    0.29829310021427313,
+                    0.3887431367427052
+                  ],
+                  [
+                    0.24500000000000005,
+                    0.4243524478543749
+                  ],
+                  [
+                    0.2372637280663557,
+                    0.5728053101569978
+                  ],
+                  [
+                    0.16046780796356286,
+                    0.5988740122992223
+                  ],
+                  [
+                    0.06395783418782534,
+                    0.48580798207316706
+                  ],
+                  [
+                    3.0003846579110155e-17,
+                    0.49
+                  ],
+                  [
+                    -0.08092623917643199,
+                    0.6146958140517624
+                  ],
+                  [
+                    -0.16046780796356278,
+                    0.5988740122992223
+                  ],
+                  [
+                    -0.18751488185889387,
+                    0.4527009709305305
+                  ],
+                  [
+                    -0.24499999999999988,
+                    0.424352447854375
+                  ],
+                  [
+                    -0.3774320859854068,
+                    0.4918790709805658
+                  ],
+                  [
+                    -0.4384062043356594,
+                    0.43840620433565947
+                  ],
+                  [
+                    -0.38874313674270516,
+                    0.29829310021427324
+                  ],
+                  [
+                    -0.424352447854375,
+                    0.24499999999999997
+                  ],
+                  [
+                    -0.5728053101569978,
+                    0.23726372806635573
+                  ],
+                  [
+                    -0.5988740122992223,
+                    0.16046780796356303
+                  ],
+                  [
+                    -0.48580798207316706,
+                    0.06395783418782547
+                  ],
+                  [
+                    -0.49,
+                    6.000769315822031e-17
+                  ],
+                  [
+                    -0.6146958140517624,
+                    -0.0809262391764321
+                  ],
+                  [
+                    -0.5988740122992223,
+                    -0.1604678079635629
+                  ],
+                  [
+                    -0.4527009709305305,
+                    -0.18751488185889392
+                  ],
+                  [
+                    -0.42435244785437504,
+                    -0.24499999999999986
+                  ],
+                  [
+                    -0.4918790709805658,
+                    -0.3774320859854068
+                  ],
+                  [
+                    -0.4384062043356597,
+                    -0.43840620433565924
+                  ],
+                  [
+                    -0.29829310021427324,
+                    -0.3887431367427051
+                  ],
+                  [
+                    -0.24500000000000022,
+                    -0.42435244785437487
+                  ],
+                  [
+                    -0.23726372806635548,
+                    -0.5728053101569979
+                  ],
+                  [
+                    -0.16046780796356278,
+                    -0.5988740122992223
+                  ],
+                  [
+                    -0.0639578341878253,
+                    -0.48580798207316706
+                  ],
+                  [
+                    -9.001153973733046e-17,
+                    -0.49
+                  ],
+                  [
+                    0.08092623917643178,
+                    -0.6146958140517625
+                  ],
+                  [
+                    0.16046780796356258,
+                    -0.5988740122992224
+                  ],
+                  [
+                    0.1875148818588937,
+                    -0.4527009709305306
+                  ],
+                  [
+                    0.24500000000000005,
+                    -0.4243524478543749
+                  ],
+                  [
+                    0.37743208598540634,
+                    -0.49187907098056616
+                  ],
+                  [
+                    0.43840620433565936,
+                    -0.4384062043356596
+                  ],
+                  [
+                    0.3887431367427051,
+                    -0.29829310021427324
+                  ],
+                  [
+                    0.4243524478543748,
+                    -0.24500000000000022
+                  ],
+                  [
+                    0.5728053101569979,
+                    -0.2372637280663555
+                  ],
+                  [
+                    0.5988740122992222,
+                    -0.16046780796356339
+                  ],
+                  [
+                    0.48580798207316706,
+                    -0.06395783418782533
+                  ]
+                ],
+                "depth": 0.18
+              },
+              {
+                "id": "bore",
+                "kind": "cylinder",
+                "radius": 0.18,
+                "depth": 0.4,
+                "axis": "z",
+                "segments": 24
+              },
+              {
+                "id": "cut-gear",
+                "kind": "boolean",
+                "operation": "subtract",
+                "operands": [
+                  "teeth",
+                  "bore"
+                ]
+              },
+              {
+                "id": "gear",
+                "kind": "transform",
+                "input": "cut-gear",
+                "position": [
+                  0,
+                  0.09,
+                  0
+                ],
+                "rotation": [
+                  -1.5707963267948966,
+                  0,
+                  0
+                ],
+                "scale": [
+                  1,
+                  1,
+                  1
+                ]
+              }
+            ]
+          },
+          "authoring": {
+            "source": {
+              "version": 1,
+              "language": "quickjs",
+              "code": "(()=>{const p=[];for(let i=0;i<48;i++){const a=i*Math.PI/24;const r=(i%4===1||i%4===2)?0.62:0.49;p.push([r*Math.cos(a),r*Math.sin(a)]);}return {version:1,revision:0,output:'gear',nodes:[{id:'teeth',kind:'extrude',profile:p,depth:0.18},{id:'bore',kind:'cylinder',radius:0.18,depth:0.4,axis:'z',segments:24},{id:'cut-gear',kind:'boolean',operation:'subtract',operands:['teeth','bore']},{id:'gear',kind:'transform',input:'cut-gear',position:[0,0.09,0],rotation:[-1.5707963267948966,0,0],scale:[1,1,1]}]};})()",
+              "seed": 42
+            },
+            "sourceHash": "27846ac77a6a16be979f3ee4c82b82b75ce15dcbadb7868f35ae69214f784d15"
+          }
+        },
+        "model": {
+          "version": 1,
+          "sha256": "dd1b129a84078b31d98a5efd800a5004f907cafdb88979f13a6d5c5c079653f5",
+          "bytes": 25112,
+          "bounds": {
+            "min": [
+              -0.614695817232132,
+              0,
+              -0.614695817232132
+            ],
+            "max": [
+              0.614695817232132,
+              0.18,
+              0.614695817232132
+            ]
+          },
+          "createdAt": "2026-12-13T20:49:19.489Z",
+          "source": "browser-manifold",
+          "kernelVersion": "3.3.2"
+        },
+        "detail": "refined"
+      },
+      "behavior": {
+        "type": "static"
+      },
+      "assetPolicy": "new-only",
+      "stage": "ready"
+    },
+    {
+      "id": "gate-lock",
+      "label": "Blue lock indicator",
+      "position": [
+        0,
+        0.95,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "rotation": [
+        -1.5707963267948963,
+        0,
+        0
+      ],
+      "color": "#348cff",
+      "geometry": {
+        "kind": "decal",
+        "detail": "refined",
+        "targetId": "gate",
+        "shape": "ring",
+        "width": 0.45,
+        "height": 0.45
+      },
+      "stage": "ready"
+    },
+    {
+      "id": "dock-target",
+      "label": "Delivery target",
+      "position": [
+        0,
+        0.12,
+        0
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ],
+      "rotation": [
+        -1.5707963267948963,
+        0,
+        0
+      ],
+      "color": "#eedfff",
+      "geometry": {
+        "kind": "decal",
+        "detail": "refined",
+        "targetId": "dock",
+        "shape": "ring",
+        "width": 0.8,
+        "height": 0.8
+      },
+      "stage": "ready"
+    }
+  ],
+  "groups": [
+    {
+      "id": "courier",
+      "label": "Clockwork Courier boundary and low wall",
+      "position": [
+        -1.6,
+        0,
+        -3.2
+      ],
+      "scale": [
+        1,
+        1,
+        1
+      ]
+    }
+  ],
+  "environment": {
+    "sky": "#dce4eb",
+    "ground": "#384754",
+    "water": "#59bdbb",
+    "artDirection": {
+      "palette": {
+        "primary": "#426780",
+        "secondary": "#b98d54",
+        "accent": "#348cff",
+        "neutral": "#c5beb2",
+        "hazard": "#596371",
+        "goal": "#9960db"
+      },
+      "lighting": {
+        "keyColor": "#fff0d8",
+        "keyIntensity": 1.3,
+        "ambient": 0.9,
+        "horizon": "#dce4eb"
+      },
+      "camera": "overview",
+      "feedback": {
+        "score": {
+          "color": "#348cff",
+          "tone": "chime"
+        },
+        "win": {
+          "color": "#9960db",
+          "tone": "success"
+        }
+      }
+    }
+  },
+  "game": {
+    "instructions": "Clockwork Courier: use arrow keys/WASD or directional touch controls. Release between steps. Take the blue key (+5) to open the brass gate, then reach the purple dock. Route: Up, Right, Right, Down. Restart resets the puzzle.",
+    "spawn": [
+      0,
+      0.42,
+      0
+    ],
+    "controller": {
+      "type": "grid",
+      "cellSize": 1.6,
+      "stepSeconds": 0.2,
+      "repeat": "press"
+    },
+    "variables": [
+      {
+        "name": "hasKey",
+        "initial": 0
+      }
+    ],
+    "rules": [
+      {
+        "id": "collect-key",
+        "trigger": {
+          "type": "collect",
+          "entityId": "key"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "hasKey"
+            },
+            "comparison": "eq",
+            "value": 0
+          }
+        ],
+        "actions": [
+          {
+            "type": "set_variable",
+            "name": "hasKey",
+            "value": 1
+          },
+          {
+            "type": "add_score",
+            "amount": 5
+          },
+          {
+            "type": "set_visibility",
+            "entityId": "gate",
+            "visible": false
+          },
+          {
+            "type": "set_color",
+            "entityId": "dock",
+            "color": "#b983ff"
+          }
+        ]
+      },
+      {
+        "id": "deliver",
+        "trigger": {
+          "type": "collision",
+          "entityId": "dock"
+        },
+        "conditions": [
+          {
+            "operand": {
+              "type": "variable",
+              "name": "hasKey"
+            },
+            "comparison": "eq",
+            "value": 1
+          }
+        ],
+        "actions": [
+          {
+            "type": "win"
+          }
+        ]
+      }
+    ]
+  },
+  "messages": [],
+  "surfaceMaterialIndex": {
+    "version": 1,
+    "materials": [
+      {
+        "id": "oxidized-bronze",
+        "sha256": "5539c771fc37162a2c7f32c9c98be38d34c02f8b9cd4860d5e8b9e7f9ce03d97",
+        "bytes": 185038,
+        "size": 256,
+        "repeatMeters": 0.76
+      },
+      {
+        "id": "polished-oyster-terrazzo",
+        "sha256": "ee15bfe1f8d1e25dc6ea73d3e18cf9f07545536f26545ba69bc4b62edfcf6e74",
+        "bytes": 42896,
+        "size": 256,
+        "repeatMeters": 0.7
+      },
+      {
+        "id": "satin-brass",
+        "sha256": "d7498acc19be69ad6a35d8fb641bc0958332f878744f5275ed957d5d8777db55",
+        "bytes": 95488,
+        "size": 256,
+        "repeatMeters": 0.35
+      }
+    ]
+  }
+}
