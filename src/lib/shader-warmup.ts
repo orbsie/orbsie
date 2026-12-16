@@ -52,6 +52,16 @@ export type ShaderWarmupMaterials = Readonly<{
   /** The Play avatar's posed material and its shadow-pass depth twin. */
   avatar: () => THREE.Material;
   avatarDepth: () => THREE.Material;
+  /**
+   * A winning portal's ring, arc, lock and motes (portal-gate.tsx), which
+   * Play mounts on its first frame, with `map` standing in for their maps.
+   */
+  portalGate: (map: THREE.Texture) => Readonly<{
+    ring: THREE.Material;
+    arc: THREE.Material;
+    lock: THREE.Material;
+    motes: THREE.Material;
+  }>;
 }>;
 
 /**
@@ -127,6 +137,11 @@ export const SHADER_WARMUP_ENVIRONMENT_HEIGHT = 256;
 export const SHADER_WARMUP_START_DELAY_MS = 500;
 /** Without parallel compile, the link time left to the driver before use. */
 export const SHADER_WARMUP_LINK_SETTLE_MS = 160;
+/**
+ * Least time between steps while programs settle, so a program is first
+ * used at most once a frame.
+ */
+export const SHADER_WARMUP_SETTLE_FRAME_MS = 16;
 /** Idle time a step needs before it starts another link. */
 export const SHADER_WARMUP_MIN_IDLE_MS = 6;
 /**
@@ -196,8 +211,8 @@ function attributeGeometry(
  * shadow, catalog models (a base-colour map, alone or in a static instanced
  * batch), the
  * portal swirl, the selection outline and ground halo, the plain lit
- * material of the loading proxies, and finally the Play avatar and its
- * posed shadow.
+ * material of the loading proxies, and finally what Play mounts: the avatar,
+ * its posed shadow and a winning portal's gate.
  */
 export function createShaderWarmupVariants(
   materials: ShaderWarmupMaterials,
@@ -232,6 +247,7 @@ export function createShaderWarmupVariants(
   // The shadow pass draws a front-sided caster's back faces.
   const avatarDepth = materials.avatarDepth();
   avatarDepth.side = THREE.BackSide;
+  const gate = materials.portalGate(catalogMap);
   return [
     {
       id: "formation-particles",
@@ -328,6 +344,18 @@ export function createShaderWarmupVariants(
       id: "avatar-shadow-depth",
       object: new THREE.Mesh(avatarGeometry, avatarDepth),
       shadowPass: true,
+    },
+    // A winning portal's gate: ring and arc share a program; the
+    // double-sided lock links one per side, as its transparent pass draws.
+    ...(["ring", "arc", "lock"] as const).map((part) => ({
+      id: `portal-gate-${part}`,
+      object: new THREE.Mesh(planeGeometry, gate[part]),
+      workspaceOnly: true,
+    })),
+    {
+      id: "portal-gate-motes",
+      object: new THREE.Points(attributeGeometry({ position: 3 }), gate.motes),
+      workspaceOnly: true,
     },
   ];
 }
@@ -560,6 +588,9 @@ export class ShaderWarmupSession {
    * The next compile still to do, or undefined when everything is warm. The
    * stages are read from the planet's lights; while it is left they stay
    * fixed, so lights a build adds never start new links while it forms.
+   * Once the first lit entity has mounted the light pool, which stays, the
+   * stages without it can no longer light the page: they are skipped
+   * rather than linked while the build forms.
    */
   nextJob(
     scene: THREE.Object3D,
@@ -567,12 +598,12 @@ export class ShaderWarmupSession {
     landing: boolean,
   ): ShaderWarmupJob | undefined {
     this.descended = !landing;
+    const live = liveShaderWarmupRig(scene, camera);
     if (!this.descended || !this.stages)
-      this.stages = shaderWarmupStages(
-        liveShaderWarmupRig(scene, camera),
-        this.entityLights,
-      );
+      this.stages = shaderWarmupStages(live, this.entityLights);
+    const pooled = this.entityLights > 0 && live.point >= this.entityLights;
     for (const stage of this.stages) {
+      if (pooled && stage.rig.point < this.entityLights) continue;
       const job =
         this.nextVariantJob(stage, camera) ??
         (this.descended ? undefined : this.nextLiveJob(scene, camera, stage));
@@ -688,6 +719,17 @@ export class ShaderWarmupSession {
     rig: ShaderWarmupRig,
     camera: THREE.Camera,
   ) {
+    // Which swept materials are current is read before the compile: three
+    // prepares a transparent double-sided material once per side, marking
+    // it for update each time, and those marks are no change of its own
+    // either. Read after, they would drop its passes and sweep it forever
+    // (an opaque double-sided material's twin, such as Play's confetti).
+    const current = new Set<THREE.Material>();
+    object.traverse((child) => {
+      if (!isRenderable(child)) return;
+      for (const each of objectMaterials(child))
+        if (this.swept.get(each)?.version === each.version) current.add(each);
+    });
     const transparent = material.transparent;
     if (twin) material.transparent = true;
     let compiled: Set<THREE.Material> | undefined;
@@ -699,10 +741,9 @@ export class ShaderWarmupSession {
       // at its next draw: three finds it among the programs it already has.
       // That is no change of the material's own: its passes still count.
       for (const other of new Set([material, ...(compiled ?? [])])) {
-        const swept = this.swept.get(other);
-        const current = swept?.version === other.version;
         other.needsUpdate = true;
-        if (swept && current) swept.version = other.version;
+        const swept = this.swept.get(other);
+        if (swept && current.has(other)) swept.version = other.version;
       }
     }
   }
@@ -746,6 +787,21 @@ export class ShaderWarmupSession {
 
   get pending(): number {
     return this.settling.length;
+  }
+
+  /**
+   * When to step again while programs settle. A parallel compiler is asked
+   * each frame; otherwise the next step is due once the oldest link has had
+   * its time, a frame apart at least: programs linked a frame apart settle a
+   * frame apart, not a whole link time each.
+   */
+  settleDelay(now: number): number {
+    if (this.parallel || this.settling.length === 0)
+      return SHADER_WARMUP_SETTLE_FRAME_MS;
+    let wait = SHADER_WARMUP_LINK_SETTLE_MS;
+    for (const { at } of this.settling)
+      wait = Math.min(wait, at + SHADER_WARMUP_LINK_SETTLE_MS - now);
+    return Math.max(SHADER_WARMUP_SETTLE_FRAME_MS, Math.ceil(wait));
   }
 
   private programCount: number | undefined;
@@ -986,9 +1042,7 @@ export function startShaderWarmup({
         : status === "waiting"
           ? SHADER_WARMUP_QUIET_MS
           : status === "settling"
-            ? session.parallel
-              ? 16
-              : SHADER_WARMUP_LINK_SETTLE_MS
+            ? session.settleDelay(performance.now())
             : SHADER_WARMUP_SWEEP_INTERVAL_MS,
     );
   };

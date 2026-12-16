@@ -70,7 +70,7 @@ import {
 import { ShaderWarmup, type ShaderWarmupMaterials } from "@/lib/shader-warmup";
 import { activeCampaignView, renderedProject } from "@/lib/campaign-world";
 import type { GameCountdownHudStore } from "@/lib/game-countdown-hud";
-import { PortalGates } from "./portal-gate";
+import { createPortalGateMaterials, PortalGates } from "./portal-gate";
 import { PortalSwirl, createPortalSwirlMaterial } from "./portal-swirl";
 import {
   PlayerAvatar,
@@ -1989,6 +1989,7 @@ export const SHADER_WARMUP_MATERIALS: ShaderWarmupMaterials = {
   portal: createPortalSwirlMaterial,
   avatar: () => createAvatarMaterial(),
   avatarDepth: () => createAvatarDepthMaterial(),
+  portalGate: (map) => createPortalGateMaterials({ lock: map, mote: map }),
 };
 
 function Formation({

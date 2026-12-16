@@ -126,6 +126,48 @@ function moteTexture() {
   return texture;
 }
 
+/**
+ * The gate's materials. The shader warm-up (src/lib/shader-warmup.ts) links
+ * their programs on the landing with this factory, as Play mounts the gate
+ * on its first frame.
+ */
+export function createPortalGateMaterials(maps: {
+  lock: THREE.Texture;
+  mote: THREE.Texture;
+}) {
+  const ring = new THREE.MeshBasicMaterial({
+    color: LOCKED.ring.clone(),
+    transparent: true,
+    opacity: 0.8,
+    toneMapped: false,
+  });
+  const arc = new THREE.MeshBasicMaterial({
+    color: LOCKED.arc.clone(),
+    transparent: true,
+    opacity: 0.55,
+    toneMapped: false,
+  });
+  const lock = new THREE.MeshBasicMaterial({
+    map: maps.lock,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+  const motes = new THREE.PointsMaterial({
+    map: maps.mote,
+    color: OPEN.arc.clone(),
+    size: 0.16,
+    transparent: true,
+    opacity: 0,
+    depthWrite: false,
+    // Over the gold ring or the swirl, additive motes summed to near-white
+    // sparkles that read as the win's glint; blended, they stay gold.
+    toneMapped: false,
+  });
+  return { ring, arc, lock, motes };
+}
+
 function GateRing({
   gate,
   entity,
@@ -141,37 +183,11 @@ function GateRing({
   const spin = useRef<THREE.Group>(null);
   const corner = useMemo(() => new THREE.Vector3(), []);
   const resources = useMemo(() => {
-    const ring = new THREE.MeshBasicMaterial({
-      color: LOCKED.ring.clone(),
-      transparent: true,
-      opacity: 0.8,
-      toneMapped: false,
-    });
-    const arc = new THREE.MeshBasicMaterial({
-      color: LOCKED.arc.clone(),
-      transparent: true,
-      opacity: 0.55,
-      toneMapped: false,
-    });
     const lockMap = lockTexture();
-    const lock = new THREE.MeshBasicMaterial({
-      map: lockMap,
-      transparent: true,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      toneMapped: false,
-    });
     const moteMap = moteTexture();
-    const motes = new THREE.PointsMaterial({
-      map: moteMap,
-      color: OPEN.arc.clone(),
-      size: 0.16,
-      transparent: true,
-      opacity: 0,
-      depthWrite: false,
-      // Over the gold ring or the swirl, additive motes summed to near-white
-      // sparkles that read as the win's glint; blended, they stay gold.
-      toneMapped: false,
+    const { ring, arc, lock, motes } = createPortalGateMaterials({
+      lock: lockMap,
+      mote: moteMap,
     });
     const positions = new Float32Array(MOTES * 3);
     for (let index = 0; index < MOTES; index++) {
