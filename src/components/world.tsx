@@ -954,11 +954,12 @@ function LandingSceneLights({
         .lerp(workspacePosition, blend);
       key.current.target.position.set(0, 0, 0);
     }
-    // The workspace pushes receivers out by a fixed share of a shadow texel:
-    // fine near the camera, coarse enough for a wide view to stay clean.
+    // The workspace pushes receivers out by whole shadow texels, enough for
+    // its PCF radius: fine near the camera, coarse enough for a wide view
+    // and a soft shadow's outer taps to stay clean.
     shadow.normalBias = mix(
       light.shadowNormalBias,
-      keyShadowNormalBias(extent, shadow.mapSize.x),
+      keyShadowNormalBias(extent, shadow.mapSize.x, current.shadowRadius),
       blend,
     );
     key.current.target.updateMatrixWorld();

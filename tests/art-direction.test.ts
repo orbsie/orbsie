@@ -26,6 +26,7 @@ import {
 } from "../src/lib/world-navigation";
 import { worldTerrainGroundViewRadius } from "../src/lib/world-terrain";
 import {
+  AUTHORED_MAX_EXPOSURE_GAIN,
   authoredFill,
   getWorldLighting,
   worldFogAmount,
@@ -453,13 +454,30 @@ describe("saved art direction", () => {
     expect(lighting).toMatchObject({
       horizon: "#51415f",
       fogColor: "#51415f",
-      keyIntensity: 0.8,
       keyColor: "#6efafb",
     });
+    // Model 1, the revert, renders the authored intensities as written.
+    expect(
+      getWorldLighting(
+        "#dceee9",
+        "#91b977",
+        { ambient: 0.72, keyIntensity: 0.8, keyColor: "#6efafb" },
+        1,
+      ),
+    ).toMatchObject({ ambient: 0.72, keyIntensity: 0.8 });
     // Authored light is key-dominant (AUTHORED_LIGHTING_MODEL 2): the
-    // authored ambient sets a modest fill instead of the ambient light itself.
-    expect(lighting.ambient).toBeLessThanOrEqual(authoredFill(0.72).ambient);
+    // authored ambient sets a modest fill under the key, and one exposure
+    // gain on every light keeps the scene as bright as model 1.
+    const gain = lighting.keyIntensity / 0.8;
+    expect(gain).toBeGreaterThanOrEqual(1);
+    expect(gain).toBeLessThanOrEqual(AUTHORED_MAX_EXPOSURE_GAIN);
+    expect(lighting.ambient).toBeLessThanOrEqual(
+      authoredFill(0.72).ambient * gain,
+    );
     expect(lighting.ambient).toBeGreaterThan(0);
+    expect(lighting.ambient / lighting.keyIntensity).toBeLessThan(
+      0.72 / 0.8 / 2,
+    );
     expect(lighting.softwareExposure).toBeLessThan(legacy.softwareExposure);
     expect(lighting.softwareKeyTint?.[0]).toBeLessThan(
       lighting.softwareKeyTint![2],
