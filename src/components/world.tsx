@@ -5400,6 +5400,7 @@ const Scene = memo(function Scene({
     readonly WorldTerrainChunkKey[] | undefined
   >();
   const followTerrainSelectionKey = useRef<string | undefined>(undefined);
+  const followTerrainChunkKey = useRef<string | undefined>(undefined);
   const terrainAspect =
     size.width > 0 && size.height > 0 ? size.width / size.height : 1;
   // Terrain, visibility, and residency follow the displayed pose from the
@@ -6794,35 +6795,49 @@ const Scene = memo(function Scene({
       const conservativeHeightBucket = Math.ceil(
         activeNavigation.target[1] / 4,
       );
+      // The play camera eases its distance and rise over seconds: the chunk
+      // choice re-runs once per 0.1 m or 0.25 degree of that ease, and
+      // React commits (re-rendering the Scene) only when the chunk set
+      // itself changes.
       const selectionKey = [
         terrainCell.x,
         terrainCell.z,
         conservativeHeightBucket,
-        activeNavigation.distance,
-        activeNavigation.elevation,
+        Math.round(activeNavigation.distance * 10),
+        Math.round(
+          ((activeNavigation.elevation ??
+            WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS) *
+            720) /
+            Math.PI,
+        ),
         terrainAspect,
       ].join(":");
       if (followTerrainSelectionKey.current !== selectionKey) {
         followTerrainSelectionKey.current = selectionKey;
+        let chunks: readonly WorldTerrainChunkKey[];
         try {
-          setFollowTerrainChunks(
-            selectWorldTerrainChunks({
-              focus: [
-                activeNavigation.target[0],
-                conservativeHeightBucket * 4,
-                activeNavigation.target[2],
-              ],
-              distance: activeNavigation.distance,
-              elevation: activeNavigation.elevation,
-              aspect: terrainAspect,
-            }),
-          );
+          chunks = selectWorldTerrainChunks({
+            focus: [
+              activeNavigation.target[0],
+              conservativeHeightBucket * 4,
+              activeNavigation.target[2],
+            ],
+            distance: activeNavigation.distance,
+            elevation: activeNavigation.elevation,
+            aspect: terrainAspect,
+          });
         } catch {
-          setFollowTerrainChunks([]);
+          chunks = [];
+        }
+        const chunkKey = terrainChunkSetKey(chunks);
+        if (followTerrainChunkKey.current !== chunkKey) {
+          followTerrainChunkKey.current = chunkKey;
+          setFollowTerrainChunks(chunks);
         }
       }
     } else if (followTerrainSelectionKey.current !== undefined) {
       followTerrainSelectionKey.current = undefined;
+      followTerrainChunkKey.current = undefined;
       setFollowTerrainChunks(undefined);
     }
     if (
