@@ -13,6 +13,7 @@ import {
   softwareEntityMatrix,
   softwareGeometryVisibleInFrustum,
   softwarePickCenterIsVisible,
+  softwareFaceBaseColor,
   softwareSceneReviewSettled,
   terrainChunksForView,
   type TerrainChunkSelectionCache,
@@ -32,6 +33,10 @@ import { selectVisibleWorldEntityIds } from "../src/lib/world-visibility";
 import { GameSession } from "../src/lib/game-session";
 import { stepGameplay } from "../src/lib/gameplay";
 import { formationRecipeIdentity } from "../src/lib/formation-completion";
+import {
+  MATERIAL_ROLE_BLEND,
+  paletteColorForEntity,
+} from "../src/lib/art-direction";
 import {
   releaseOwnedSoftwareGeometry,
   softwareActiveProxyIds,
@@ -689,6 +694,65 @@ describe("software gameplay terrain follow", () => {
     expect(terrainChunksForView(terrainCache, invalidCamera, 1)).toBe(
       invalidChunks,
     );
+  });
+});
+
+describe("software palette roles", () => {
+  // A two-tone custom model (navy cap over a gold body) and a one-colour
+  // marker under the same palette, as drawEntity resolves each face.
+  const style = { palette: { primary: "#ffc84c" } };
+  const entity = (colors: string[]) =>
+    entitySchema.parse({
+      id: "courier",
+      label: "Courier",
+      position: [0, 0, 0],
+      color: "#ffc84c",
+      materialRole: "primary",
+      stage: "ready",
+      geometry: {
+        kind: "custom",
+        parts: colors.map((color, index) => ({
+          shape: "box",
+          position: [0, index, 0],
+          scale: [1, 1, 1],
+          color,
+        })),
+      },
+    });
+  const navy = new THREE.Color("#26395f");
+  const face = (palette: string | undefined) =>
+    softwareFaceBaseColor(
+      [navy.r, navy.g, navy.b],
+      undefined,
+      palette === undefined ? undefined : new THREE.Color(palette),
+    );
+
+  it("keeps a multi-colour model's own face colours, like the WebGL path", () => {
+    const palette = paletteColorForEntity(style, entity(["#26395f", "#ffc84c"]));
+    expect(palette).toBeUndefined();
+    expect(face(palette)).toEqual([navy.r, navy.g, navy.b]);
+  });
+
+  it("mixes the role colour into a one-colour model's faces", () => {
+    const palette = paletteColorForEntity(style, entity(["#26395f"]));
+    expect(palette).toBe("#ffc84c");
+    const gold = new THREE.Color("#ffc84c");
+    const mixed = face(palette);
+    expect(mixed[0]).toBeCloseTo(
+      navy.r + (gold.r - navy.r) * MATERIAL_ROLE_BLEND,
+      12,
+    );
+    expect(mixed[2]).toBeCloseTo(
+      navy.b + (gold.b - navy.b) * MATERIAL_ROLE_BLEND,
+      12,
+    );
+    // A gameplay recolour replaces the vertex colours before the mix.
+    const override = new THREE.Color("#ff0000");
+    expect(softwareFaceBaseColor([0, 0, 0], override, undefined)).toEqual([
+      override.r,
+      override.g,
+      override.b,
+    ]);
   });
 });
 

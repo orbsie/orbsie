@@ -270,6 +270,7 @@ import {
   environmentTweenAmount,
   getWorldLighting,
   keyLightFollow,
+  keyShadowNormalBias,
   landingGroundBlend,
   terrainHazeRange,
   terrainStageRange,
@@ -932,7 +933,6 @@ function LandingSceneLights({
     key.current.castShadow = tier === "high" || blend >= 0.5;
     const shadow = key.current.shadow;
     shadow.bias = mix(light.shadowBias, 0, blend);
-    shadow.normalBias = mix(light.shadowNormalBias, 0.05, blend);
     shadow.radius = mix(light.shadowRadius, current.shadowRadius, blend);
     let extent = mix(light.shadowExtent, 12, blend);
     // DirectionalLightShadow's own depth range outside the follow mode.
@@ -954,6 +954,14 @@ function LandingSceneLights({
         .lerp(workspacePosition, blend);
       key.current.target.position.set(0, 0, 0);
     }
+    // The workspace pushes receivers out by whole shadow texels, enough for
+    // its PCF radius: fine near the camera, coarse enough for a wide view
+    // and a soft shadow's outer taps to stay clean.
+    shadow.normalBias = mix(
+      light.shadowNormalBias,
+      keyShadowNormalBias(extent, shadow.mapSize.x, current.shadowRadius),
+      blend,
+    );
     key.current.target.updateMatrixWorld();
     updateFormationParticleLight(
       ambient.current,
@@ -4601,6 +4609,17 @@ function WorkspaceTerrain({
       // Ground takes less image-based fill than objects, so key-lit grass,
       // shade and contact shadows separate.
       envMapIntensity: 0.2,
+      // A floor whose top sits at y = 0 is coplanar with the ground: push
+      // the ground back in depth so it loses every tie instead of striping
+      // through the floor. One unit covers depth rounding; a sixteenth of a
+      // pixel's depth slope covers rasterizers that snap vertices to only
+      // 1/16 px at grazing views. Anything just below the ground within the
+      // offset shows through, so it stays this small: a whole pixel of slope
+      // (factor 1) drew a sunk floor slab's side as a light line along every
+      // wall base. Render state only; the program is unchanged.
+      polygonOffset: true,
+      polygonOffsetFactor: 1 / 16,
+      polygonOffsetUnits: 1,
     });
     // Fade the distant plane into the sky while the camera approaches its
     // editing pose. The opaque terrain shader needs no extra fragment math.
