@@ -81,6 +81,8 @@ export const generationObservationTerminalReasons = [
   "output-limit",
   "stale-run",
   "credential-finalization-failed",
+  // Browser only: the scene stream committed, then the review phase failed.
+  "review-failure",
   "unknown",
 ] as const;
 export type GenerationObservationTerminalReason =
@@ -139,6 +141,7 @@ export const generationObservationFailureCodes = [
   "output-limit",
   "parser",
   "transport",
+  "review",
   "unknown",
 ] as const;
 export type GenerationObservationFailureCode =

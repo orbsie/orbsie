@@ -83,6 +83,10 @@ import {
   type GenerationJournalConnection,
 } from "../src/lib/store";
 import type { GenerationRun } from "../src/lib/generation-journal";
+import {
+  clearGenerationDiagnostics,
+  readGenerationDiagnostics,
+} from "../src/lib/generation-diagnostics-client";
 
 const authoringRunId = "11111111-1111-4111-8111-111111111111";
 const connection = {
@@ -1441,6 +1445,44 @@ describe("store browser authoring review loop", () => {
     );
     expect(useOrb.getState().building).toBe(false);
   });
+
+  // Release replay (2026-12-15): the review request returned 409 after the
+  // stream committed, and the incident said terminal stream-error/transport.
+  it.each([409, 502])(
+    "reports a review request %i after a committed stream as a review failure, not transport",
+    async (status) => {
+      clearGenerationDiagnostics();
+      const fetcher = vi.fn<typeof fetch>(async (url, init) => {
+        if (url === "/api/generate")
+          return streamResponse(JSON.parse(String(init?.body)).project);
+        return new Response(JSON.stringify({ error: "Review unavailable." }), {
+          status,
+          headers: { "Content-Type": "application/json" },
+        });
+      });
+      vi.stubGlobal("fetch", fetcher);
+
+      await useOrb.getState().run("Recolor the tree", connection);
+
+      expect(fetcher).toHaveBeenCalledTimes(2);
+      expect(useOrb.getState().authoringActivity.at(-1)).toMatchObject({
+        kind: "failed",
+        message: "Scene saved, but review could not finish.",
+      });
+      const [diagnostic] = readGenerationDiagnostics();
+      expect(diagnostic).toMatchObject({
+        kind: "generation",
+        commandCount: expect.any(Number),
+        lastCommittedRevision: useOrb.getState().project.revision,
+        terminal: {
+          reason: "review-failure",
+          failureCode: "review",
+          httpStatus: status,
+        },
+      });
+      expect(JSON.stringify(diagnostic)).not.toContain("transport");
+    },
+  );
 
   it("offers a saved-revision continuation when an admitted review fails", async () => {
     let generationRequestedAt = 0;

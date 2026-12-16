@@ -64,6 +64,7 @@ const terminalReasons = new Set<GenerationObservationTerminalReason>([
   "transport-error",
   "stale-run",
   "credential-finalization-failed",
+  "review-failure",
   "unknown",
 ]);
 const failureCodes = new Set<GenerationObservationFailureCode>([
@@ -78,6 +79,7 @@ const failureCodes = new Set<GenerationObservationFailureCode>([
   "output-limit",
   "parser",
   "transport",
+  "review",
   "unknown",
 ]);
 const abortSources = new Set([

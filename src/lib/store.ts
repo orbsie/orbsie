@@ -4514,6 +4514,9 @@ export const useOrb = create<State>((setState, getState) => ({
     let lastReviewScope: AuthoringReviewResult["scope"] | undefined;
     let reviewStarted = false;
     let reviewRequestFailed = false;
+    // The review phase threw after the stream committed, and its HTTP status.
+    let reviewPhaseFailed = false;
+    let reviewFailureStatus: number | undefined;
     let reviewIncomplete = false;
     let backgroundReviewStatus: "active" | "ready" | undefined;
     let reviewPartial = false;
@@ -5382,6 +5385,7 @@ export const useOrb = create<State>((setState, getState) => ({
           backgroundReviewStatus = "ready";
       }
       if (!response.ok) {
+        reviewFailureStatus = response.status;
         if (response.status === 409 && body?.code === EDITOR_UPDATE_REQUIRED)
           throw new EditorUpdateRequiredError("review");
         throw new AuthoringReviewRequestError(
@@ -6410,6 +6414,7 @@ export const useOrb = create<State>((setState, getState) => ({
         try {
           await runAuthoringReview();
         } catch (error) {
+          reviewPhaseFailed = true;
           if (!backgroundReviewStatus) throw error;
           if (!currentAt()) return manuallyAccepted;
           // A background status is not a verdict for an active local preview.
@@ -6815,9 +6820,14 @@ export const useOrb = create<State>((setState, getState) => ({
                       ? "parser-failure"
                       : streamEnded && lastAppliedCommand !== "commit_revision"
                         ? "clean-eof-without-commit"
-                        : streamErrorRecord
-                          ? "stream-error"
-                          : "stream-error"));
+                        : "stream-error"));
+      // The stream committed and only the review after it failed. Nothing
+      // failed in transport, so the incident names the review phase instead.
+      const reviewFailure =
+        reviewPhaseFailed &&
+        failureReason === "stream-error" &&
+        streamFailure === undefined &&
+        !streamErrorRecord;
       const pausedAtOutputLimit =
         failureReason === "output-limit" &&
         streamFailure === "output-limit" &&
@@ -6839,12 +6849,17 @@ export const useOrb = create<State>((setState, getState) => ({
       } else {
         const reason = failureReason ?? "stream-error";
         diagnostic.terminal({
-          reason,
+          reason: reviewFailure ? "review-failure" : reason,
           failureCode: catalogMissing
             ? "host-unavailable"
             : localEditFailure || (applyFailure && !journalFailure)
               ? "invalid-input"
-              : generationFailureCode(reason),
+              : reviewFailure
+                ? "review"
+                : generationFailureCode(reason),
+          ...(reviewFailure && reviewFailureStatus !== undefined
+            ? { httpStatus: reviewFailureStatus }
+            : {}),
           finishReason: providerFinishReason,
           sceneFailure,
         });
