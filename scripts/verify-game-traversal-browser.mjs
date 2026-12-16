@@ -222,9 +222,10 @@ async function playRoute(page, editor, renderer) {
       path: join(screenshots, `platformer-${stage}-won.png`),
     });
   }
+  // Since wave 7 the editor result card also offers "Play again".
   await page
     .getByRole("button", {
-      name: editor ? "One more adventure" : "Play again",
+      name: "Play again",
       exact: true,
     })
     .click();

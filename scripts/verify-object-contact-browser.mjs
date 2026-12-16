@@ -174,9 +174,10 @@ async function play(page, editor, renderer) {
   await scoreObserver.dispose();
   const completed = await read();
   assert.deepEqual(completed.player.position, [0, 0.42, 4]);
+  // Since wave 7 the editor result card also offers "Play again".
   await page
     .getByRole("button", {
-      name: editor ? "One more adventure" : "Play again",
+      name: "Play again",
       exact: true,
     })
     .click();

@@ -197,9 +197,10 @@ async function play(page, renderer, editor) {
       id.startsWith("signal--c-steps--"),
     ),
   );
+  // Since wave 7 the editor result card also offers "Play again".
   await page
     .getByRole("button", {
-      name: editor ? "One more adventure" : "Play again",
+      name: "Play again",
       exact: true,
     })
     .click();
