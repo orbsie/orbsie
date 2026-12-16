@@ -62,6 +62,26 @@ export function isExistingProjectFrameOpen(
 }
 
 /**
+ * The open world lost its last object outside a build, as when its first
+ * build is undone. Nothing is left to frame, so the view returns to the
+ * parcel's default framing, as for a new world.
+ */
+export function isProjectEmptiedFrame(
+  previous: InitialProjectFrameLifecycle,
+  current: InitialProjectFrameLifecycle,
+) {
+  return (
+    previous.projectId === current.projectId &&
+    previous.phase === "editing" &&
+    current.phase === "editing" &&
+    !previous.building &&
+    !current.building &&
+    previous.entityCount > 0 &&
+    current.entityCount === 0
+  );
+}
+
+/**
  * The editor mounts showing a populated world that is already open, as on a
  * reload that restores the saved world before the canvas loads. It frames
  * that world once, like a world opened from the planet.

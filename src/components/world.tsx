@@ -171,6 +171,7 @@ import {
   isExistingProjectFrameMount,
   isExistingProjectFrameOpen,
   isInitialProjectFrameBuildStart,
+  isProjectEmptiedFrame,
   planFollowConstruction,
   type InitialProjectFrameAttempt,
   type InitialProjectFrameLifecycle,
@@ -8049,6 +8050,11 @@ function World({
     };
     if (pendingInitialFrameRef.current?.projectId !== projectId)
       pendingInitialFrameRef.current = null;
+    // An undone first build leaves the parcel framed as a new world arrives.
+    if (!playing && isProjectEmptiedFrame(previous, current)) {
+      pendingInitialFrameRef.current = null;
+      frameContent({ bounds: [] });
+    }
     if (
       isInitialProjectFrameBuildStart(previous, current) ||
       isExistingProjectFrameOpen(previous, current) ||

@@ -21,6 +21,10 @@ vi.mock("../src/lib/cloud-generation-journal", () => ({
 
 import { blankProject, type Project } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
+import {
+  isProjectEmptiedFrame,
+  type InitialProjectFrameLifecycle,
+} from "../src/lib/initial-project-frame";
 
 let store: typeof import("../src/lib/store");
 const orb = () => store.useOrb;
@@ -181,4 +185,30 @@ it("names and undoes the first build into an empty world with ground, then Redo 
 
   orb().getState().redo();
   expect(orb().getState().project.entities).toHaveLength(2);
+});
+
+it("frames the parcel again when an undo empties the open world, never during a build", () => {
+  const built: InitialProjectFrameLifecycle = {
+    projectId: "world",
+    phase: "editing",
+    building: false,
+    entityCount: 2,
+  };
+  const empty = { ...built, entityCount: 0 };
+  expect(isProjectEmptiedFrame(built, empty)).toBe(true);
+  // A failed first build that kept nothing, an empty world opened, a world
+  // that was already empty, or a still-running build keep their own view.
+  expect(isProjectEmptiedFrame({ ...built, building: true }, empty)).toBe(
+    false,
+  );
+  expect(isProjectEmptiedFrame({ ...built, projectId: "other" }, empty)).toBe(
+    false,
+  );
+  expect(isProjectEmptiedFrame(empty, empty)).toBe(false);
+  expect(isProjectEmptiedFrame(built, { ...empty, building: true })).toBe(
+    false,
+  );
+  expect(isProjectEmptiedFrame(built, { ...empty, phase: "landing" })).toBe(
+    false,
+  );
 });

@@ -17,9 +17,10 @@
  *   after that offers nothing. During the build the in-flight writes are
  *   timed at 4x CPU throttling: none may take 50 ms.
  * - undo: a build whose stream is cut after ten objects keeps them with a
- *   red toast. Undo clears the toast and empties the world with the parcel,
- *   the hint and "Undo the first build" before it; Redo brings Continue
- *   building back.
+ *   red toast. The view is zoomed in, then Undo clears the toast and empties
+ *   the world with the parcel back at a new world's framing (100% zoom), the
+ *   hint and "Undo the first build" before it; Redo brings Continue building
+ *   back.
  * - other tabs (desktop): while the first tab builds, a second tab on the
  *   planet and a duplicated tab on the session link leave the build, its
  *   record, lease and the composer alone; the first tab finishes the world.
@@ -509,6 +510,13 @@ async function undoAfterKeptFailure(browser, name, viewport) {
     await expect(page.locator(".toast.error")).toBeVisible();
     const failure = await page.locator(".toast .toast-copy").innerText();
     await page.screenshot({ path: join(output, `${name}-undo-failure.png`) });
+    // The user moves in close; undoing the first build still shows the
+    // parcel as a new world arrives (the default framing, 100% zoom).
+    const zoomIn = page.getByRole("button", { name: /^Zoom in, currently / });
+    await zoomIn.click();
+    await zoomIn.click();
+    const zoomedIn = await zoomIn.getAttribute("aria-label");
+    assert.notEqual(zoomedIn, "Zoom in, currently 100%");
     const undo = page.getByRole("button", { name: "Undo last change" });
     assert.equal(await undo.getAttribute("title"), "Undo the first build");
     await undo.click();
@@ -522,9 +530,16 @@ async function undoAfterKeptFailure(browser, name, viewport) {
     await expect(page.locator(".scene-caption")).toContainText(
       "This world is empty. Redo brings your build back",
     );
-    // The parcel stays: the workspace and its ground are still there.
+    // The parcel stays: the workspace and its ground are still there, framed
+    // as a new world's (no close-up of where the objects were).
     await expect(page.locator("main.app.is-workspace")).toBeVisible();
-    await page.waitForTimeout(800);
+    await expect(zoomIn).toHaveAttribute(
+      "aria-label",
+      "Zoom in, currently 100%",
+    );
+    await expect(
+      page.locator('canvas[data-navigation-settled="true"]'),
+    ).toHaveCount(1, { timeout: 10_000 });
     await page.screenshot({ path: join(output, `${name}-undo-empty.png`) });
     await page.getByRole("button", { name: "Redo last change" }).click();
     await expect(toastButton(page, "Continue building")).toBeVisible();
