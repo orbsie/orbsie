@@ -43,7 +43,6 @@ type SlotMaker = (
 ) => Slot;
 
 const GEM: Surface = [0.16, 0.14];
-const STONE: Surface = [0.72, 0.04];
 const WATER: Surface = [0.1, 0.08];
 const GOLD: Surface = [0.3, 0.4];
 const TAU = Math.PI * 2;
@@ -66,26 +65,6 @@ const matrix = (p: Vec3, r: Vec3 = [0, 0, 0], s: Vec3 = [1, 1, 1]) =>
     v3(...s),
   );
 
-const edge = v3();
-const across = v3();
-/**
- * Appends triangle a, b, c, wound so its face normal points along `toward`
- * when one is given.
- */
-function tri(
-  out: number[],
-  a: THREE.Vector3,
-  b: THREE.Vector3,
-  c: THREE.Vector3,
-  toward?: THREE.Vector3,
-) {
-  const flip =
-    toward &&
-    edge.subVectors(b, a).cross(across.subVectors(c, a)).dot(toward) < 0;
-  out.push(a.x, a.y, a.z);
-  for (const p of flip ? [c, b] : [b, c]) out.push(p.x, p.y, p.z);
-}
-
 /** Positions of `values` moved by `m`. */
 function moved(values: number[], m: THREE.Matrix4) {
   const vertex = v3();
@@ -98,6 +77,7 @@ function moved(values: number[], m: THREE.Matrix4) {
  * Adds a mesh, transformed, to a slot (keeping normals on smooth slots).
  * Given one slot per band of a lathe profile, each band's faces go to its
  * slot (a lathe emits two triangles per band, bands in profile order).
+ * Scratch geometries here never reach the GPU, so none needs disposing.
  */
 function put(
   target: Slot | readonly Slot[],
@@ -107,7 +87,6 @@ function put(
   const slots = Array.isArray(target) ? target : [target];
   const geometry = source.index ? source.toNonIndexed() : source;
   if (m) geometry.applyMatrix4(m);
-  if (!geometry.getAttribute("normal")) geometry.computeVertexNormals();
   const position = geometry.getAttribute("position").array;
   const normal = geometry.getAttribute("normal").array;
   for (let i = 0; i < position.length; i++) {
@@ -115,8 +94,6 @@ function put(
     slot.positions.push(position[i]);
     if (slot.smooth) slot.normals.push(normal[i]);
   }
-  source.dispose();
-  geometry.dispose();
 }
 
 /**
@@ -161,15 +138,15 @@ function lump(
 ): number[] {
   const geometry = new THREE.IcosahedronGeometry(1, detail);
   const position = geometry.getAttribute("position");
-  const radial = new Map<number, number>();
+  const radial = new Map<string, number>();
   const vertex = v3();
-  // Copies of one vertex on neighbouring faces share their jitter; unit
-  // coordinates rounded to 1e-4 pack exactly into one number key.
-  const grid = (value: number) => Math.round(value * 1e4) + 1e4;
   for (let index = 0; index < position.count; index++) {
     vertex.fromBufferAttribute(position, index);
-    const key =
-      (grid(vertex.x) * 20001 + grid(vertex.y)) * 20001 + grid(vertex.z);
+    // Copies of one vertex on neighbouring faces share their jitter.
+    const key = vertex
+      .toArray()
+      .map((value) => Math.round(value * 1e4))
+      .join();
     let scale = radial.get(key);
     if (scale === undefined)
       radial.set(key, (scale = 1 + jitter * (rand() * 2 - 1)));
@@ -181,14 +158,13 @@ function lump(
     }
     position.setXYZ(index, vertex.x, vertex.y, vertex.z);
   }
-  const values = moved(Array.from(position.array), m);
-  geometry.dispose();
-  return values;
+  return moved(Array.from(position.array), m);
 }
 
 /**
- * A smooth tube through `path` with one ring per point. `flare` widens ring
- * i into five root buttresses by that fraction of its radius.
+ * A smooth tube through `path` with one level ring per point (paths lean
+ * at most about 40 degrees). `flare` widens ring i into five root
+ * buttresses by that fraction of its radius.
  */
 function tube(
   slot: Slot,
@@ -199,25 +175,15 @@ function tube(
 ) {
   const positions: number[] = [];
   const indices: number[] = [];
-  const tangent = v3();
-  const side = v3();
-  const normal = v3();
-  path.forEach((point, ring) => {
-    tangent
-      .fromArray(path[Math.min(ring + 1, path.length - 1)])
-      .sub(v3(...path[Math.max(ring - 1, 0)]))
-      .normalize();
-    side.crossVectors(v3(0, 0, 1), tangent).normalize();
-    normal.crossVectors(tangent, side);
+  path.forEach(([x, y, z], ring) => {
     for (let i = 0; i < sides; i++) {
       const angle = (i / sides) * TAU;
       const bump = Math.max(0, Math.cos(angle * 5 + 0.4)) ** 3;
       const radius = radii[ring] * (1 + (flare[ring] ?? 0) * bump);
       positions.push(
-        ...v3(...point)
-          .addScaledVector(side, Math.cos(angle) * radius)
-          .addScaledVector(normal, Math.sin(angle) * radius)
-          .toArray(),
+        x - Math.cos(angle) * radius,
+        y,
+        z + Math.sin(angle) * radius,
       );
       if (ring) {
         const a = (ring - 1) * sides + i;
@@ -252,7 +218,8 @@ const lathe = (
  * A folded blade (petal or leaf) of unit length: an outline in the x-z
  * plane, tip along +x, closed by a ridge above and one below so both sides
  * show. `cup` lifts the edges and `curl` the tip. Upper faces go to `top`,
- * lower ones to `under`, both placed by `m`.
+ * lower ones to `under`, both placed by `m`. Outlines run from the -z side
+ * round the tip, so (a, ridge, b) faces up and (a, b, keel) faces down.
  */
 function blade(
   top: Slot,
@@ -262,96 +229,72 @@ function blade(
   cup: number,
   curl: number,
 ) {
-  const at = ([u, v]: readonly number[]) =>
-    v3(u, curl * u * u + cup * Math.abs(v), v);
-  const above = v3(0.42, curl * 0.18 + 0.05, 0);
-  const below = v3(0.42, curl * 0.18 - 0.03, 0);
+  const at = ([u, v]: readonly number[]) => [
+    u,
+    curl * u * u + cup * Math.abs(v),
+    v,
+  ];
+  const above = [0.42, curl * 0.18 + 0.05, 0];
+  const below = [0.42, curl * 0.18 - 0.03, 0];
   const upper: number[] = [];
   const lower: number[] = [];
   outline.forEach((point, index) => {
     const a = at(point);
     const b = at(outline[(index + 1) % outline.length]);
-    tri(upper, a, b, above, v3(0, 1, 0));
-    tri(lower, a, b, below, v3(0, -1, 0));
+    upper.push(...a, ...above, ...b);
+    lower.push(...a, ...b, ...below);
   });
   top.positions.push(...moved(upper, m));
   under.positions.push(...moved(lower, m));
 }
 
 /**
- * A box of half sizes `half` with every edge cut by a 45-degree chamfer
- * (44 faceted triangles), each point then placed by `place`.
+ * A block of half sizes `half` whose eight edges across its y axis are cut
+ * by a chamfer about `cut` wide: a four-sided lathe of 32 faceted triangles,
+ * each point then placed by `place`.
  */
-function chamferBox(
+function block(
   half: Vec3,
-  chamfer: number,
+  cut: number,
   place: (point: THREE.Vector3) => THREE.Vector3,
 ): number[] {
-  const out: number[] = [];
-  // Corner `s` (signs per axis) splits into one point on each face it joins.
-  const corner = (s: Vec3, axis: number) =>
-    place(
-      v3(...s.map((sign, a) => sign * (half[a] - (a === axis ? 0 : chamfer)))),
-    );
-  const signs: Vec3[] = [];
-  for (const x of [-1, 1])
-    for (const y of [-1, 1]) for (const z of [-1, 1]) signs.push([x, y, z]);
-  const center = place(v3());
-  const polygon = (points: THREE.Vector3[]) => {
-    const outward = points
-      .reduce((sum, p) => sum.add(p), v3())
-      .divideScalar(points.length)
-      .sub(center);
-    for (let i = 1; i + 1 < points.length; i++)
-      tri(out, points[0], points[i], points[i + 1], outward);
-  };
-  for (let a = 0; a < 3; a++)
-    for (const sign of [-1, 1]) {
-      const face = signs.filter((s) => s[a] === sign);
-      polygon([0, 1, 3, 2].map((i) => corner(face[i], a)));
-      for (let b = a + 1; b < 3; b++)
-        for (const other of [-1, 1]) {
-          const [low, high] = signs.filter(
-            (s) => s[a] === sign && s[b] === other,
-          );
-          polygon([
-            corner(low, a),
-            corner(high, a),
-            corner(high, b),
-            corner(low, b),
-          ]);
-        }
-    }
-  for (const s of signs) polygon([0, 1, 2].map((axis) => corner(s, axis)));
-  return out;
+  const r = Math.SQRT2;
+  const side = r - (cut * r) / half[0];
+  const end = 1 - cut / half[1];
+  const geometry = lathe(
+    [
+      [0, -1],
+      [side, -1],
+      [r, -end],
+      [r, end],
+      [side, 1],
+      [0, 1],
+    ],
+    4,
+    Math.PI / 4,
+  ).toNonIndexed();
+  const values = Array.from(geometry.getAttribute("position").array);
+  for (let i = 0; i < values.length; i += 3)
+    place(v3(...half).multiply(v3().fromArray(values, i))).toArray(values, i);
+  return values;
 }
 
-/** Gem cluster: seven pointed hexagonal prisms rooted in a dark base stone. */
+/**
+ * Gem cluster: a stout pointed hexagonal prism with six smaller ones fanned
+ * around its foot, lighter crowns over darker pavilions. No base stone, so a
+ * collectible hovering in the air still reads as a gem.
+ */
 function crystal(slot: SlotMaker) {
   const crown = slot(1, undefined, false, GEM);
   const body = slot(0.8, undefined, false, GEM);
   const pavilion = slot(0.58, undefined, false, GEM);
-  const stone = slot(0.36, undefined, false, STONE);
-  const rand = random(7);
-  stone.positions.push(
-    ...lump(
-      0,
-      rand,
-      0.16,
-      matrix([0, -0.15, 0], [0, 0.4, 0], [0.44, 0.18, 0.42]),
-      [[0, -1, 0, 0.9]],
-    ),
-  );
-  // A tall centre prism and six thinner ones fanned out around it.
-  for (const [x, z, rx, rz, radius, length, tip, twist] of [
-    [0, 0, 0.04, -0.04, 0.19, 1.08, 0.36, 0],
-    [0.09, 0.04, 0.14, -0.57, 0.13, 0.56, 0.19, 0.3],
-    [-0.1, 0.05, 0.2, 0.58, 0.12, 0.5, 0.17, 0.5],
-    [0.03, -0.11, -0.58, -0.1, 0.11, 0.44, 0.15, 0.2],
-    [-0.04, 0.11, 0.62, 0.18, 0.095, 0.34, 0.12, 0.7],
-    [0.08, 0.09, 0.5, -0.45, 0.075, 0.28, 0.1, 0.9],
-    [-0.08, -0.08, -0.5, 0.5, 0.08, 0.3, 0.1, 0.4],
-  ]) {
+  // A stout centre prism (k = 0), then six smaller ones fanned round it.
+  for (let k = 0; k < 7; k++) {
+    const yaw = k * 2.2;
+    const out = k && 0.12;
+    const lean = k && 0.42;
+    const radius = k ? 0.17 - k * 0.012 : 0.23;
+    const length = k ? 0.7 - k * 0.05 : 1.05;
     put(
       [pavilion, pavilion, body, crown],
       lathe(
@@ -360,19 +303,24 @@ function crystal(slot: SlotMaker) {
           [radius * 0.86, 0],
           [radius, length * 0.42],
           [radius, length],
-          [0, length + tip],
+          [0, length + radius * 1.4],
         ],
         6,
         Math.PI / 2,
       ),
-      matrix([x, -0.1, z], [rx, twist, rz]),
+      matrix(
+        [Math.sin(yaw) * out, -0.1, Math.cos(yaw) * out],
+        [Math.cos(yaw) * lean, k * 0.4, -Math.sin(yaw) * lean],
+      ),
     );
   }
 }
 
 /**
- * A cut, radially jittered boulder with a lobe leaning on each side and two
- * chips at its foot, in three facet tones.
+ * A cleaved, radially jittered boulder with a low side lobe and three chips
+ * at its foot, in three facet tones. The body fills the old two-sphere
+ * footprint with a nearly level top and the lobe stays low, so a rock scaled
+ * flat into an island keeps a full, even top above the ground.
  */
 function rock(slot: SlotMaker) {
   const tones = [slot(), slot(0.8), slot(0.62)];
@@ -380,30 +328,32 @@ function rock(slot: SlotMaker) {
   for (const [detail, jitter, p, r, s, cuts] of [
     [
       1,
-      0.16,
-      [0, 0.34, 0],
-      [0, 0.5, 0],
-      [0.62, 0.55, 0.56],
+      0.1,
+      [0, 0.45, 0],
+      [0, 0, 0],
+      [0.8, 0.58, 0.69],
       [
-        [0.3, 1, 0.2, 0.78],
-        [-1, 0.3, 0.4, 0.82],
-        [0.2, -1, 0, 0.95],
+        [0.15, 1, 0.1, 0.8],
+        [0.2, -1, 0, 0.7],
+        [-1, 0.15, 0.2, 0.88],
+        [0.1, 0.1, -1, 0.9],
+        [0.25, 0, 1, 0.9],
       ],
     ],
     [
       1,
-      0.15,
-      [0.56, 0.16, 0.12],
-      [0.3, 1.7, 0],
-      [0.36, 0.3, 0.38],
+      0.08,
+      [0.55, 0.24, 0.15],
+      [0, 1.7, 0],
+      [0.36, 0.3, 0.4],
       [
-        [0, 1, -0.3, 0.8],
+        [0, 1, 0, 0.72],
         [0, -1, 0, 0.5],
       ],
     ],
-    [0, 0.18, [-0.52, 0.12, -0.14], [0.4, 0.9, 0.3], [0.3, 0.27, 0.3], []],
-    [0, 0.2, [-0.44, 0.02, 0.38], [0.5, 0.2, 0], [0.18, 0.13, 0.16], []],
-    [0, 0.2, [0.82, 0.02, -0.2], [0.2, 0.7, 0.4], [0.14, 0.1, 0.12], []],
+    [0, 0.18, [-0.5, 0.02, 0.38], [0.4, 0.9, 0.3], [0.19, 0.17, 0.17], []],
+    [0, 0.2, [-0.48, 0, -0.4], [0.5, 0.2, 0], [0.17, 0.14, 0.16], []],
+    [0, 0.2, [0.6, 0, -0.38], [0.2, 0.7, 0.4], [0.15, 0.11, 0.14], []],
   ] as const)
     facets(
       tones,
@@ -445,7 +395,7 @@ function tree(slot: SlotMaker) {
       [0, 1.75, -0.04],
     ],
   ] as Vec3[][])
-    tube(bark, [[0.02, 1.12, 0], middle, end], [0.1, 0.072, 0.045], 6);
+    tube(bark, [[0.02, 1.12, 0], middle, end], [0.11, 0.08, 0.05], 6);
   const rand = random(5);
   for (const [x, y, z, r] of [
     [0, 2.48, -0.02, 0.62],
@@ -495,13 +445,14 @@ const LEAF = [
 /** A curved stem, two leaves, two petal fans and a domed centre. */
 function flower(slot: SlotMaker) {
   const stem = slot(1, "#779963", true);
-  const leafTop = slot(1, "#91b878");
-  const leafUnder = slot(0.66, "#91b878");
+  const leaf = "#91b878";
+  const leafTop = slot(1, leaf);
+  const leafUnder = slot(0.66, leaf);
   const petalTop = slot();
-  const innerTop = slot(0.84);
-  const petalUnder = slot(0.6);
+  const petalUnder = slot(0.7);
+  const inner = slot(0.88);
   const disc = slot(1, "#ffdf92");
-  const discRim = slot(0.66, "#ffdf92");
+  const discRim = slot(0.66, disc.color);
   tube(
     stem,
     [
@@ -513,32 +464,31 @@ function flower(slot: SlotMaker) {
     [0.045, 0.04, 0.034, 0.03],
     6,
   );
-  blade(
-    leafTop,
-    leafUnder,
-    LEAF,
-    matrix([0.02, 0.3, 0.01], [0, 0.3, 0.5], [0.42, 0.42, 0.5]),
-    0.18,
-    -0.12,
-  );
-  blade(
-    leafTop,
-    leafUnder,
-    LEAF,
-    matrix([0, 0.52, 0], [0, 2.6, 0.6], [0.34, 0.34, 0.42]),
-    0.18,
-    -0.12,
-  );
-  // An outer fan of seven petals and an inner, more upright one of five.
-  for (const [count, offset, radius, y, tilt, scale, cup, curl, top] of [
-    [7, 0, 0.08, 1.1, 0.24, [0.5, 0.5, 0.6], 0.1, 0.1, petalTop],
-    [5, 0.5, 0.06, 1.12, 0.5, [0.32, 0.36, 0.46], 0.12, 0.08, innerTop],
+  for (const [p, r, s] of [
+    [
+      [0.02, 0.3, 0.01],
+      [0, 0.3, 0.5],
+      [0.42, 0.42, 0.5],
+    ],
+    [
+      [0, 0.52, 0],
+      [0, 2.6, 0.6],
+      [0.34, 0.34, 0.42],
+    ],
+  ] as Vec3[][])
+    blade(leafTop, leafUnder, LEAF, matrix(p, r, s), 0.18, -0.12);
+  // An outer fan of seven petals and an inner, more upright one of six.
+  // Inner petals share one tone on both sides, so from a low camera their
+  // backs never draw a dark band across the centre.
+  for (const [count, offset, radius, y, tilt, scale, cup, curl, top, under] of [
+    [7, 0, 0.08, 1.1, 0.24, [0.52, 0.8, 0.7], 0.12, 0.12, petalTop, petalUnder],
+    [6, 0.5, 0.1, 1.1, 0.42, [0.4, 0.9, 0.6], 0.12, 0.1, inner, inner],
   ] as const)
     for (let i = 0; i < count; i++) {
       const yaw = ((i + offset) * TAU) / count;
       blade(
         top,
-        petalUnder,
+        under,
         PETAL,
         matrix(
           [Math.cos(yaw) * radius, y, -Math.sin(yaw) * radius],
@@ -566,9 +516,10 @@ function flower(slot: SlotMaker) {
 
 /** A stem with a skirt ring, a domed cap over pleated gills, raised spots. */
 function mushroom(slot: SlotMaker) {
-  const stem = slot(1, "#f6ebd3", true);
-  const skirt = slot(0.9, "#f6ebd3");
-  const gills = slot(0.72, "#f6ebd3");
+  const cream = "#f6ebd3";
+  const stem = slot(1, cream, true);
+  const skirt = slot(0.9, cream);
+  const gills = slot(0.72, cream);
   const cap = slot(1, undefined, true);
   const spots = slot(1, "#fff1de");
   put(
@@ -601,18 +552,20 @@ function mushroom(slot: SlotMaker) {
       14,
     ),
   );
-  const profile = [
-    [1.1, 1.44],
-    [1.16, 1.47],
-    [1.15, 1.56],
-    [1.08, 1.7],
-    [0.94, 1.86],
-    [0.74, 1.99],
-    [0.48, 2.09],
-    [0.22, 2.14],
-    [0, 2.15],
-  ];
-  put(cap, lathe(profile, 20));
+  const capShape = lathe(
+    [
+      [1.1, 1.44],
+      [1.16, 1.47],
+      [1.15, 1.56],
+      [1.08, 1.7],
+      [0.94, 1.86],
+      [0.74, 1.99],
+      [0.48, 2.09],
+      [0.22, 2.14],
+      [0, 2.15],
+    ],
+    20,
+  );
   // Gills: a down-facing ring from the stem to the rim, every other
   // spoke lifted into a pleat.
   const gill = lathe(
@@ -628,31 +581,11 @@ function mushroom(slot: SlotMaker) {
     if (Math.floor(i / 3) % 2)
       pleat.setY(i, pleat.getY(i) + [0, 0.05, 0.035][i % 3]);
   put(gills, gill);
-  // Spots sit on the cap profile at (profile position, angle, radius).
-  for (const [at, angle, radius] of [
-    [7.4, 0.4, 0.13],
-    [6.3, 1.3, 0.16],
-    [6.1, 3.2, 0.15],
-    [5.2, 0.2, 0.17],
-    [5.4, 2.3, 0.14],
-    [5.1, 4.4, 0.18],
-    [6.5, 5.3, 0.13],
-    [4.3, 1.2, 0.14],
-    [4.2, 3.4, 0.15],
-    [4.4, 5.6, 0.16],
-    [3.4, 0.7, 0.12],
-    [3.5, 4.9, 0.12],
-  ]) {
-    const k = Math.floor(at);
-    const [r0, y0] = profile[k];
-    const [r1, y1] = profile[k + 1];
-    const f = at - k;
-    const radial = v3(Math.sin(angle), 0, Math.cos(angle));
-    const normal = radial
-      .clone()
-      .multiplyScalar(y1 - y0)
-      .add(v3(0, r0 - r1, 0))
-      .normalize();
+  // Raised spots on cap vertices (column * 9 + profile row), facing out.
+  const surface = capShape.getAttribute("position");
+  const normal = capShape.getAttribute("normal");
+  [16, 42, 96, 14, 68, 131, 159, 40, 103, 166, 21, 147].forEach((at, k) => {
+    const radius = 0.12 + ((k * 7) % 5) * 0.015;
     put(
       spots,
       lathe(
@@ -664,12 +597,16 @@ function mushroom(slot: SlotMaker) {
         7,
       ),
       new THREE.Matrix4().compose(
-        radial.multiplyScalar(r0 + (r1 - r0) * f).setY(y0 + (y1 - y0) * f),
-        new THREE.Quaternion().setFromUnitVectors(v3(0, 1, 0), normal),
+        v3().fromBufferAttribute(surface, at),
+        new THREE.Quaternion().setFromUnitVectors(
+          v3(0, 1, 0),
+          v3().fromBufferAttribute(normal, at),
+        ),
         v3(1, 1, 1),
       ),
     );
-  }
+  });
+  put(cap, capShape);
 }
 
 /**
@@ -684,7 +621,7 @@ function platform(slot: SlotMaker) {
   put(cap, roundedBox(0.9, 0.07, 0.9, 0.03), matrix([0, 0.485, 0]));
   put(upper, roundedBox(1, 0.21, 1, 0.045), matrix([0, 0.365, 0]));
   groove.positions.push(
-    ...chamferBox([0.488, 0.03, 0.488], 0.012, (p) => p.setY(p.y + 0.25)),
+    ...block([0.488, 0.03, 0.488], 0.012, (p) => p.setY(p.y + 0.25)),
   );
   const slab = roundedBox(0.985, 0.255, 0.985, 0.04);
   const position = slab.getAttribute("position");
@@ -697,39 +634,40 @@ function platform(slot: SlotMaker) {
   put(lower, slab, matrix([0, 0.1025, 0]));
 }
 
-/** Nine voussoir stones and a gilded keystone on drum columns and plinths. */
+/** Eleven voussoir stones and a gilded keystone on drum columns and plinths. */
 function arch(slot: SlotMaker) {
   const plinth = slot(0.78, undefined, true);
   const shaft = slot();
   const impost = slot(0.78);
-  const stones = [slot(), slot(0.86)];
+  const stones = [slot(), slot(0.8)];
   const keystone = slot(1, "#f8d88d", false, GOLD);
   for (const x of [-0.8, 0.8]) {
     put(plinth, roundedBox(0.65, 0.2, 0.65, 0.035), matrix([x, 0.1, 0]));
-    for (const [y0, y1, r0, r1] of [
-      [0.2, 0.99, 0.22, 0.205],
-      [0.99, 1.76, 0.205, 0.19],
-    ]) {
-      const drum = lathe(
-        [
-          [0, y0],
-          [r0 - 0.025, y0],
-          [r0, y0 + 0.025],
-          [r1, y1 - 0.025],
-          [r1 - 0.025, y1],
-          [0, y1],
-        ],
-        8,
-        Math.PI / 8,
+    // Three tapering drums per column.
+    for (let k = 0; k < 3; k++) {
+      const r = 0.22 - k * 0.01;
+      put(
+        shaft,
+        lathe(
+          [
+            [0, 0],
+            [r - 0.025, 0],
+            [r, 0.025],
+            [r - 0.01, 0.495],
+            [r - 0.035, 0.52],
+            [0, 0.52],
+          ],
+          8,
+          Math.PI / 8,
+        ),
+        matrix([x, 0.2 + k * 0.52, 0]),
       );
-      drum.translate(x, 0, 0);
-      put(shaft, drum);
     }
     impost.positions.push(
-      ...chamferBox([0.28, 0.07, 0.25], 0.025, (p) => p.add(v3(x, 1.83, 0))),
+      ...block([0.28, 0.07, 0.25], 0.025, (p) => p.add(v3(x, 1.83, 0))),
     );
   }
-  const count = 9;
+  const count = 11;
   for (let i = 0; i < count; i++) {
     const key = i === (count - 1) / 2;
     const span = Math.PI / count;
@@ -739,15 +677,13 @@ function arch(slot: SlotMaker) {
     const radius = (inner + outer) / 2;
     const half = (span / 2 - 0.012) * radius;
     (key ? keystone : stones[i % 2]).positions.push(
-      ...chamferBox(
-        [half, (outer - inner) / 2, key ? 0.27 : 0.24],
-        0.025,
-        (p) => {
-          const angle = middle - p.x / radius;
-          const r = radius + p.y;
-          return p.set(Math.cos(angle) * r, 1.9 + Math.sin(angle) * r, p.z);
-        },
-      ),
+      // The block's axis runs through the arch, so each stone's face is
+      // outlined by its chamfers.
+      ...block([half, key ? 0.27 : 0.24, (outer - inner) / 2], 0.025, (p) => {
+        const angle = middle - p.x / radius;
+        const r = radius + p.z;
+        return p.set(Math.cos(angle) * r, 1.9 + Math.sin(angle) * r, p.y);
+      }),
     );
   }
 }
@@ -757,11 +693,7 @@ function pond(slot: SlotMaker) {
   const bank = slot(1, "#d3d7a8", true);
   const deep = slot(0.72, undefined, false, WATER);
   const shallow = slot(0.88, undefined, false, WATER);
-  const rimTones = [
-    slot(1, "#bdb8a6"),
-    slot(0.76, "#bdb8a6"),
-    slot(0.6, "#bdb8a6"),
-  ];
+  const rimTones = [1, 0.76, 0.6].map((shade) => slot(shade, "#bdb8a6"));
   const oval = matrix([0, 0, 0], [0, 0, 0], [1.3, 1, 1]);
   put(
     bank,
@@ -812,68 +744,23 @@ function pond(slot: SlotMaker) {
   }
 }
 
-/** Old (pre-kit) refined bounds, which every kit build fills exactly. */
+/**
+ * Each kind's builder and its old (pre-kit) refined bounds, min then max,
+ * which every kit build fills exactly.
+ */
 const BUILDERS = new Map<
   string,
-  [build: (slot: SlotMaker) => void, bounds: Bounds]
+  [build: (slot: SlotMaker) => void, bounds: readonly number[]]
 >(
   Object.entries({
-    crystal: [
-      crystal,
-      [
-        [-0.4225, -0.3125, -0.4225],
-        [0.4225, 1.3125, 0.4225],
-      ],
-    ],
-    rock: [
-      rock,
-      [
-        [-0.7, -0.2, -0.6],
-        [0.9, 0.9, 0.6],
-      ],
-    ],
-    tree: [
-      tree,
-      [
-        [-1.15, 0, -0.9],
-        [1.1, 3.05, 0.9],
-      ],
-    ],
-    flower: [
-      flower,
-      [
-        [-0.53029066, 0, -0.55247837],
-        [0.56, 1.25, 0.55247837],
-      ],
-    ],
-    mushroom: [
-      mushroom,
-      [
-        [-1.15, 0, -1.15],
-        [1.15, 2.15, 1.15],
-      ],
-    ],
-    platform: [
-      platform,
-      [
-        [-0.5, -0.025, -0.5],
-        [0.5, 0.52, 0.5],
-      ],
-    ],
-    arch: [
-      arch,
-      [
-        [-1.125, 0, -0.325],
-        [1.125, 2.91, 0.325],
-      ],
-    ],
-    pond: [
-      pond,
-      [
-        [-1.3, -0.0075, -1],
-        [1.3, 0.0925, 1],
-      ],
-    ],
+    crystal: [crystal, [-0.4225, -0.3125, -0.4225, 0.4225, 1.3125, 0.4225]],
+    rock: [rock, [-0.7, -0.2, -0.6, 0.9, 0.9, 0.6]],
+    tree: [tree, [-1.15, 0, -0.9, 1.1, 3.05, 0.9]],
+    flower: [flower, [-0.53029066, 0, -0.55247837, 0.56, 1.25, 0.55247837]],
+    mushroom: [mushroom, [-1.15, 0, -1.15, 1.15, 2.15, 1.15]],
+    platform: [platform, [-0.5, -0.025, -0.5, 0.5, 0.52, 0.5]],
+    arch: [arch, [-1.125, 0, -0.325, 1.125, 2.91, 0.325]],
+    pond: [pond, [-1.3, -0.0075, -1, 1.3, 0.0925, 1]],
   }),
 );
 
@@ -888,10 +775,8 @@ const designs = new Map<string, Bounds>();
  * the kind's old bounds (so navigation and collision never change) and
  * gives faceted slots one normal per face.
  */
-function build(kind: string): readonly ProceduralKitPiece[] | undefined {
-  const entry = BUILDERS.get(kind);
-  if (!entry) return undefined;
-  const [builder, [targetMin, targetMax]] = entry;
+function build(kind: string): readonly ProceduralKitPiece[] {
+  const [builder, target] = BUILDERS.get(kind)!;
   const slots: Slot[] = [];
   builder((shade = 1, color, smooth = false, surface) => {
     const slot = { color, shade, surface, smooth, positions: [], normals: [] };
@@ -908,12 +793,12 @@ function build(kind: string): readonly ProceduralKitPiece[] | undefined {
     }
   designs.set(kind, [min, max]);
   const factor = min.map(
-    (low, axis) => (targetMax[axis] - targetMin[axis]) / (max[axis] - low),
+    (low, axis) => (target[axis + 3] - target[axis]) / (max[axis] - low),
   );
   const fit = (value: number, axis: number) =>
     value === max[axis]
-      ? targetMax[axis]
-      : targetMin[axis] + (value - min[axis]) * factor[axis];
+      ? target[axis + 3]
+      : target[axis] + (value - min[axis]) * factor[axis];
   const a = v3();
   const b = v3();
   const c = v3();
@@ -948,9 +833,7 @@ function build(kind: string): readonly ProceduralKitPiece[] | undefined {
     });
     return {
       key: `kit1:${kind}:${index}`,
-      color: slot.color,
-      shade: slot.shade,
-      surface: slot.surface,
+      ...slot,
       create() {
         const geometry = new THREE.BufferGeometry();
         geometry.setAttribute(
@@ -967,7 +850,7 @@ function build(kind: string): readonly ProceduralKitPiece[] | undefined {
   });
 }
 
-const built = new Map<string, readonly ProceduralKitPiece[] | undefined>();
+const built = new Map<string, readonly ProceduralKitPiece[]>();
 
 /**
  * The designed pieces of a refined built-in kind, built once per kind and
