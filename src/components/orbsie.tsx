@@ -54,6 +54,8 @@ import {
 } from "./shell/element-slot";
 import { OrbSlice } from "./shell/orb-slice";
 import { isLaunchWait, ShellAnnouncer } from "./shell/shell-announcer";
+import { SheetPeek } from "./shell/sheet-peek";
+import { WORLD_NAVIGATION_KEY_SHORTCUTS } from "@/lib/world-navigation-keyboard";
 import {
   createPromptStore,
   PromptHasText,
@@ -786,7 +788,8 @@ function ObjectFinder({
   entities: Project["entities"];
   groups: Project["groups"];
   selected: string | undefined;
-  onSelect: (id: string) => void;
+  /** `fromKeyboard` when Enter or Space picked the row. */
+  onSelect: (id: string, fromKeyboard: boolean) => void;
   onClose: () => void;
   /** The collapsed sheet hides the finder from focus and touch. */
   inert?: boolean;
@@ -941,7 +944,8 @@ function ObjectFinder({
                 : undefined
             }
             aria-current={entity.id === selected ? "true" : undefined}
-            onClick={() => onSelect(entity.id)}
+            // A keyboard activation reports no clicks (detail 0).
+            onClick={(event) => onSelect(entity.id, event.detail === 0)}
           >
             <span className="object-finder-row-text">
               {entity.label}
@@ -2889,7 +2893,11 @@ export default function Orbsie() {
     objectListToggle.current?.focus({ preventScroll: true });
   };
   // Selections apply only to the edit scope the list or chat rendered.
-  const selectListedObject = (id: string, rendered: EditScope) => {
+  const selectListedObject = (
+    id: string,
+    rendered: EditScope,
+    fromKeyboard = false,
+  ) => {
     const current = useOrb.getState();
     const view = activeCampaignEditView(current);
     if (
@@ -2902,6 +2910,9 @@ export default function Orbsie() {
       return;
     current.set({ selected: id, playing: false });
     closeObjectList();
+    // A keyboard pick goes on to say the change; a tap keeps the on-screen
+    // keyboard closed.
+    if (fromKeyboard) textarea.current?.focus({ preventScroll: true });
   };
   /** Reselect an object named in the chat or offered as a scope choice. */
   const selectMessageEntity = (id: string, rendered: EditScope) => {
@@ -5344,6 +5355,8 @@ export default function Orbsie() {
   // Errors stay until dismissed.
   const [toastHeld, setToastHeld] = useState("");
   const [toastExpanded, setToastExpanded] = useState("");
+  // The error whose Details disclosure is open; a new error starts closed.
+  const [toastDetailsFor, setToastDetailsFor] = useState("");
   useEffect(() => {
     // A closed toast cannot report the pointer leaving it.
     if (!s.notice && !s.error) setToastHeld("");
@@ -6362,7 +6375,14 @@ export default function Orbsie() {
         role="region"
         aria-label="Gameplay area"
         data-playing={s.playing && !landing ? "" : undefined}
-        tabIndex={-1}
+        // While editing, the world is a tab stop whose keys move the camera
+        // (world.tsx); Play focuses it itself.
+        tabIndex={!landing && !publicView && !s.playing ? 0 : -1}
+        aria-keyshortcuts={
+          !landing && !publicView && !s.playing
+            ? WORLD_NAVIGATION_KEY_SHORTCUTS
+            : undefined
+        }
       >
         <ShellWorld
           key={rendererRetryToken}
@@ -6529,6 +6549,7 @@ export default function Orbsie() {
           <div className="play-toolbar">
             <button
               className={!s.playing ? "active" : ""}
+              aria-pressed={!s.playing}
               onClick={() => {
                 leavePlayForEdit(countdownHud);
                 setSheet(true);
@@ -6539,6 +6560,7 @@ export default function Orbsie() {
             </button>
             <button
               className={s.playing ? "active" : ""}
+              aria-pressed={s.playing}
               data-invited={playInvited || undefined}
               disabled={playDisabled}
               onClick={startPlaying}
@@ -6602,6 +6624,7 @@ export default function Orbsie() {
               >
                 <span />
                 <ChevronDown size={15} />
+                <SheetPeek chat={chat} active={sheetCollapsed} />
               </button>
               {objectList && (
                 // The list follows streamed objects on its own subscription.
@@ -6612,7 +6635,9 @@ export default function Orbsie() {
                       entities={scopeEntities(editScope)}
                       groups={editScope.project.groups}
                       selected={s.selected}
-                      onSelect={(id) => selectListedObject(id, editScope)}
+                      onSelect={(id, fromKeyboard) =>
+                        selectListedObject(id, editScope, fromKeyboard)
+                      }
                       onClose={closeObjectList}
                       inert={sheetCollapsed}
                     />
@@ -7219,13 +7244,15 @@ export default function Orbsie() {
                     ) : (
                       <span className="mode-dot" />
                     )}
-                    {connection.provider === "chatgpt-hosted"
-                      ? "Choose ChatGPT model"
-                      : connection.provider === "openai" && explicitOpenAI
-                        ? "Connect OpenAI API"
-                        : trial.enabled
-                          ? `Free · ${freeAllowancePercent}% left`
-                          : "Connect provider"}
+                    <span className="mode-label">
+                      {connection.provider === "chatgpt-hosted"
+                        ? "Choose ChatGPT model"
+                        : connection.provider === "openai" && explicitOpenAI
+                          ? "Connect OpenAI API"
+                          : trial.enabled
+                            ? `Free · ${freeAllowancePercent}% left`
+                            : "Connect provider"}
+                    </span>
                     <ChevronDown size={12} />
                   </button>
                 )
@@ -7757,13 +7784,33 @@ export default function Orbsie() {
                 connectProviderAction
               ) : null}
               {s.error && (
+                // Troubleshooting stays behind Details: the next step is
+                // the action above, not the file.
                 <button
                   type="button"
-                  className="toast-action"
-                  onClick={downloadDiagnostics}
+                  className="toast-action toast-details-toggle"
+                  aria-expanded={toastDetailsFor === s.error}
+                  aria-controls="toast-details"
+                  onClick={() =>
+                    setToastDetailsFor(
+                      toastDetailsFor === s.error ? "" : s.error,
+                    )
+                  }
                 >
-                  Download diagnostics
+                  Details
+                  <ChevronDown size={13} aria-hidden="true" />
                 </button>
+              )}
+              {s.error && toastDetailsFor === s.error && (
+                <div id="toast-details" className="toast-details">
+                  <button
+                    type="button"
+                    className="toast-action"
+                    onClick={downloadDiagnostics}
+                  >
+                    Download diagnostics
+                  </button>
+                </div>
               )}
             </div>
           )}

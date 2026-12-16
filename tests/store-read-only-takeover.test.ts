@@ -93,6 +93,30 @@ it("turns read-only when another tab takes the world and takes it back on reques
   expect(owner(project.id)).toBe(tab);
 });
 
+it("opens a world held by another tab as a neutral notice, not an error", async () => {
+  const project = world();
+  otherTab(project.id, "claim");
+  expect(await orb.getState().load(project)).toBe(true);
+  const state = orb.getState();
+  expect(state.readOnly).toBe(true);
+  // A second tab is a normal state: the banner offers Edit here instead.
+  expect(state.error).toBe("");
+  expect(state.notice).toBe(
+    "This world is open in another tab. Choose Edit here instead to make changes in this tab.",
+  );
+});
+
+it("reports another tab taking the world over as a notice", async () => {
+  const project = world();
+  expect(await orb.getState().load(project)).toBe(true);
+  await orb.getState().save();
+  otherTab(project.id, "claim");
+  const state = orb.getState();
+  expect(state.readOnly).toBe(true);
+  expect(state.error).toBe("");
+  expect(state.notice).toMatch(/^Another tab took over this world\./);
+});
+
 it("reclaims the world when the other tab releases it", async () => {
   const project = world();
   expect(await orb.getState().load(project)).toBe(true);

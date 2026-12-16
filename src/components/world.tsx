@@ -7,7 +7,14 @@ import {
   type ThreeEvent,
 } from "@react-three/fiber";
 import { Stars } from "@react-three/drei";
-import { Focus, Minus, Plus, Scan } from "lucide-react";
+import {
+  Focus,
+  Minus,
+  Plus,
+  RotateCcw,
+  RotateCw,
+  Scan,
+} from "lucide-react";
 import {
   useEffect,
   useLayoutEffect,
@@ -159,6 +166,10 @@ import {
   usesObjectInspection,
   WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
 } from "@/lib/world-navigation";
+import {
+  worldNavigationKeyCommand,
+  worldNavigationTurn,
+} from "@/lib/world-navigation-keyboard";
 import {
   markEditorNoticeBand,
   measureEditorFrameViewport,
@@ -7347,6 +7358,11 @@ function WorldNavigationControls({
       data-heading={
         inline && gameplayObservationRequested() ? headingDegrees : undefined
       }
+      data-target={
+        inline && gameplayObservationRequested()
+          ? view.target.map((value) => value.toFixed(2)).join(",")
+          : undefined
+      }
       data-inactive={inactive ? "" : undefined}
       aria-hidden={inactive || undefined}
       role="group"
@@ -7403,6 +7419,32 @@ function WorldNavigationControls({
         <Scan size={16} aria-hidden="true" />
         {!inline && <span>Frame</span>}
       </button>
+      {inline && (
+        // Turning the view without dragging (WCAG 2.5.7), in the same steps
+        // as Shift+Left and Shift+Right on the focused world.
+        <>
+          <button
+            type="button"
+            className="editor-camera-turn"
+            aria-label="Rotate view left"
+            title="Rotate view left (Shift+Left with the world focused)"
+            disabled={!usable}
+            onClick={() => onCommand(worldNavigationTurn(state.heading, -1))}
+          >
+            <RotateCcw size={16} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="editor-camera-turn"
+            aria-label="Rotate view right"
+            title="Rotate view right (Shift+Right with the world focused)"
+            disabled={!usable}
+            onClick={() => onCommand(worldNavigationTurn(state.heading, 1))}
+          >
+            <RotateCw size={16} aria-hidden="true" />
+          </button>
+        </>
+      )}
       {inline && (
         // The compass floats under the toolbar, so the toolbar never shifts;
         // it fades in only when the view is turned away from north.
@@ -8268,6 +8310,37 @@ function World({
       if (navigationProjectRef.current.navigation.heading === 0) return;
       event.preventDefault();
       dispatchNavigation({ type: "north_reset" });
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [cameraControlsHost, dispatchNavigation, navigationReady, phase, playing]);
+  // With the world itself focused, the keyboard moves the editor camera:
+  // arrows pan, Shift+Left and Shift+Right turn, + and - zoom. Only the
+  // focused world listens, so the chat keeps its arrow keys for scrolling.
+  useEffect(() => {
+    if (
+      cameraControlsHost === undefined ||
+      phase !== "editing" ||
+      playing ||
+      !navigationReady
+    )
+      return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        event.defaultPrevented ||
+        !(target instanceof HTMLElement) ||
+        !target.classList.contains("gameplay-region") ||
+        document.querySelector('[aria-modal="true"]')
+      )
+        return;
+      const command = worldNavigationKeyCommand(
+        event,
+        navigationProjectRef.current.navigation,
+      );
+      if (!command) return;
+      event.preventDefault();
+      dispatchNavigation(command);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);

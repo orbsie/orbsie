@@ -1586,7 +1586,7 @@ function watchDraftLeases() {
           awaitedLease = leasedProject;
           useOrb.setState({
             readOnly: true,
-            error:
+            notice:
               "Another tab took over this world. This tab is now read-only so your drafts cannot overwrite each other.",
           });
         }
@@ -2528,16 +2528,21 @@ export const useOrb = create<State>((setState, getState) => ({
       reviewContinuation: undefined,
       interruptedReviewContinuation,
       readOnly: !writer,
+      // A second tab and a build left to continue are normal states, not
+      // failures: they show as neutral notices. The read-only banner offers
+      // to edit here instead.
+      error: "",
       ...(!writer
         ? {
-            error:
-              "This world is open in another tab. This copy is read-only until that tab closes.",
+            notice:
+              "This world is open in another tab. Choose Edit here instead to make changes in this tab.",
           }
-        : {
-            error: buildRecovery
-              ? "Some build requirements are still open. Continue when you’re ready."
-              : "",
-          }),
+        : buildRecovery
+          ? {
+              notice:
+                "Some build requirements are still open. Continue when you’re ready.",
+            }
+          : {}),
     });
     return true;
   },

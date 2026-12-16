@@ -137,3 +137,32 @@
     padding-block: 6px;
   }
 }
+
+/* Phone Play keeps the score chip in the top-left corner, under the compact
+   bar (globals.css). The objectives stack under the chip in that corner
+   column instead of opening past the screen's left edge, with the chat open
+   or not. */
+@media (max-width: 650px) and (orientation: portrait),
+  (max-width: 650px) and (pointer: fine) {
+  :global(.is-workspace:not(.is-public):has(> .gameplay-region[data-playing]))
+    .editor {
+    position: static;
+    order: 1;
+    width: min(16rem, calc(100vw - 24px));
+  }
+
+  :global(.is-workspace:not(.is-public):has(> .gameplay-region[data-playing]))
+    .editor
+    .summary {
+    margin-inline-start: 0;
+  }
+
+  :global(.is-workspace:not(.is-public):has(> .gameplay-region[data-playing]))
+    .editor
+    .body {
+    position: static;
+    width: auto;
+    max-height: min(7rem, 18dvh);
+    margin-top: 6px;
+  }
+}
