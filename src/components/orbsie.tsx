@@ -115,6 +115,7 @@ import {
   isRunRejection,
   matchingKeptCloudBase,
   redoStepLabel,
+  undoEmptiesWorld,
   undoStepLabel,
   useOrb,
 } from "@/lib/store";
@@ -3573,11 +3574,24 @@ export default function Orbsie() {
   // Tooltips name the request each step reverses or repeats.
   const undoLabel = useOrb(undoStepLabel);
   const redoLabel = useOrb(redoStepLabel);
+  const undoesFirstBuild = useOrb(undoEmptiesWorld);
+  // After the first build is undone the parcel stays, with a hint.
+  const emptyWorldHint = useOrb((state) =>
+    state.phase === "editing" &&
+    !state.building &&
+    state.project.entities.length === 0
+      ? state.future.length
+        ? "This world is empty. Redo brings your build back, or describe something new."
+        : "This world is empty. Describe something to build."
+      : undefined,
+  );
   const undoTitle = s.readOnly
     ? readOnlyHint
-    : undoLabel
-      ? `Undo ${requestQuote(undoLabel)}`
-      : "Undo last change";
+    : undoesFirstBuild
+      ? "Undo the first build"
+      : undoLabel
+        ? `Undo ${requestQuote(undoLabel)}`
+        : "Undo last change";
   const redoTitle = s.readOnly
     ? readOnlyHint
     : redoLabel
@@ -3955,14 +3969,52 @@ export default function Orbsie() {
         }
       })();
     } else if (sessionProject) {
+      // A build this device started and a reload or closed tab interrupted
+      // comes back from its in-flight record, with Continue building.
+      const restoreStillCurrent = () =>
+        !sessionRequest.signal.aborted &&
+        (useOrb.getState().project === startProject ||
+          useOrb.getState().project.id === sessionProject);
+      const restoreInFlight = async () => {
+        const restored = await useOrb
+          .getState()
+          .restoreInFlightBuild(sessionProject, restoreStillCurrent)
+          .catch(() => undefined);
+        if (!restored || !restoreStillCurrent()) return restored;
+        if (restored.request) {
+          setPrompt(restored.request);
+          rememberKeptRequest();
+        }
+        return restored;
+      };
       void (async () => {
         try {
           if (
             await s
               .openLocalOrb(sessionProject, sessionStillCurrent)
               .catch(() => false)
-          )
+          ) {
+            await restoreInFlight();
             return;
+          }
+          if (!sessionStillCurrent()) return;
+          const restored = await restoreInFlight();
+          if (restored) {
+            // The record stays for a reload, so the session link does too.
+            if (restored.kind === "retry") void s.recover();
+            else if (restored.kind !== "world") {
+              // Nothing of the world was built here, or it still builds in
+              // another tab: start from the planet.
+              replaceWithPlanetUrl();
+              if (restored.kind === "interrupted")
+                s.set({
+                  notice:
+                    "Your last build was interrupted before it could be saved on this device.",
+                });
+              void s.recover();
+            }
+            return;
+          }
           if (!sessionStillCurrent()) return;
           const requestOptions = {
             cache: "no-store",
@@ -4021,7 +4073,20 @@ export default function Orbsie() {
       })();
     } else {
       if (session) s.set({ error: "This Orb session link is invalid." });
-      void s.recover();
+      void s.recover().then(async () => {
+        // The planet offers a build a reload or closed tab interrupted.
+        if (session || !sessionStillCurrent()) return;
+        const pending = await useOrb
+          .getState()
+          .offerPendingInFlightBuild(sessionStillCurrent)
+          .catch(() => undefined);
+        if (
+          pending?.kind === "prompt" &&
+          pending.request &&
+          sessionStillCurrent()
+        )
+          setPrompt(pending.request);
+      });
     }
     const configStartedAt = performance.now();
     fetch("/api/config", { credentials: "same-origin", cache: "no-store" })
@@ -7387,14 +7452,31 @@ export default function Orbsie() {
                     if (!draft) return;
                     parcelTransitionController.refreshUi();
                     parcelTransitionController.requestArrival();
-                    void s.load(draft).catch((error: unknown) => {
-                      s.set({
-                        error:
-                          error instanceof Error
-                            ? error.message
-                            : "Could not open the saved world.",
+                    void s
+                      .load(draft)
+                      .then(async (opened) => {
+                        // An interrupted build offers Continue building.
+                        if (!opened) return;
+                        const restored = await useOrb
+                          .getState()
+                          .restoreInFlightBuild(
+                            draft.id,
+                            () => useOrb.getState().project.id === draft.id,
+                          )
+                          .catch(() => undefined);
+                        if (restored?.request) {
+                          setPrompt(restored.request);
+                          rememberKeptRequest();
+                        }
+                      })
+                      .catch((error: unknown) => {
+                        s.set({
+                          error:
+                            error instanceof Error
+                              ? error.message
+                              : "Could not open the saved world.",
+                        });
                       });
-                    });
                   }}
                 >
                   <RotateCcw size={14} />
@@ -7411,6 +7493,16 @@ export default function Orbsie() {
             <div
               className="scene-caption"
               data-building={nextBuildStep ? "true" : undefined}
+              // The hint waits for any toast, which sits in the same place.
+              data-empty-world={
+                emptyWorldHint &&
+                !s.playing &&
+                s.phase === "editing" &&
+                !s.notice &&
+                !s.error
+                  ? "true"
+                  : undefined
+              }
               // Progress is announced by the shell's status region, which
               // speaks whether the chat sheet is open or collapsed.
             >
@@ -7421,7 +7513,8 @@ export default function Orbsie() {
                   ? "Finding a place for your imagination…"
                   : s.playing
                     ? "Your world. Your little adventure."
-                    : "Click an object to make it your own."}
+                    : (emptyWorldHint ??
+                      "Click an object to make it your own.")}
             </div>
           )}
           {!s.playing && campaignBuild && (
