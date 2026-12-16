@@ -680,6 +680,21 @@ describe("portrait look-ahead", () => {
       }
   });
 
+  it("keeps the plain anchor with reduced motion", () => {
+    const view = new PlayCamera().update({
+      saved: north,
+      player: spawn,
+      viewport: phonePlay,
+      framing,
+      delta: 1 / 60,
+      reducedMotion: true,
+    });
+    const follow = worldNavigationFollowState(north, spawn, phonePlay, framing);
+    expect(view.distance).toBeCloseTo(follow.distance, 10);
+    for (let axis = 0; axis < 3; axis++)
+      expect(view.target[axis]).toBeCloseTo(follow.target[axis], 10);
+  });
+
   it("leaves a landscape view centred", () => {
     const view = new PlayCamera().update({
       saved: north,

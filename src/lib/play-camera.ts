@@ -435,6 +435,9 @@ export class PlayCamera {
         player,
         viewport,
         frame.collected,
+        // Reduced motion keeps the plain anchor: the look-ahead would move
+        // the whole view each time the objective changes.
+        Boolean(frame.reducedMotion),
         heading,
         elevation,
         aspect,
@@ -502,6 +505,7 @@ export class PlayCamera {
     player: WorldNavigationVec3,
     viewport: WorldNavigationViewportSize | undefined,
     collected: readonly string[] | undefined,
+    still: boolean,
     heading: number,
     elevation: number,
     aspect: number,
@@ -514,9 +518,10 @@ export class PlayCamera {
       viewport !== undefined &&
       (playFrame.right - playFrame.left) * aspect <
         playFrame.top - playFrame.bottom;
-    const objective = portrait
-      ? playCameraObjective(this.framing, player, collected)
-      : undefined;
+    const objective =
+      portrait && !still
+        ? playCameraObjective(this.framing, player, collected)
+        : undefined;
     const candidates = occluders ? OCCLUSION_CANDIDATES.length / 2 : 1;
     const look = this.candidate;
     for (let index = 0; index < candidates; index++) {
