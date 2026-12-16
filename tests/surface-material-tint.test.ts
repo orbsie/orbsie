@@ -4,6 +4,7 @@ import type { LoadedSurfaceMaps } from "../src/lib/surface-material-loader";
 import {
   tintSurfaceBaseMap,
   tintSurfaceMaps,
+  wholeSurfaceTint,
 } from "../src/lib/surface-material-tint";
 
 const linear = (srgb8: number) =>
@@ -118,5 +119,31 @@ describe("recoloured surface materials", () => {
     expect(tintSurfaceMaps(source, "#d8453b")).not.toBe(blue);
     expect(blue.base.width).toBe(source.base.width);
     expect(blue.base.colorSpace).toBe("srgb");
+  });
+
+  it("recolours only a generated model's whole finish", () => {
+    // A generated model's finish always took its tint (WebGL multiplied it
+    // in); a procedural finish showed its own colours, and still does, so
+    // saved worlds keep their look.
+    expect(
+      wholeSurfaceTint({
+        kind: "generated",
+        detail: "refined",
+        collision: "none",
+        job: {} as never,
+        tint: "#3b7bd8",
+      }),
+    ).toBe("#3b7bd8");
+    expect(
+      wholeSurfaceTint({ kind: "rock", detail: "refined", tint: "#4f7a3a" }),
+    ).toBeUndefined();
+    expect(
+      wholeSurfaceTint({
+        kind: "platform",
+        detail: "refined",
+        tint: "#3b7bd8",
+      }),
+    ).toBeUndefined();
+    expect(wholeSurfaceTint(undefined)).toBeUndefined();
   });
 });

@@ -461,6 +461,13 @@ describe("GLB model export", () => {
       );
     const brass = gate("brass");
     const blue = gate("blue", "#3b7bd8");
+    // A procedural finish keeps its own colours, as it always rendered.
+    const plank = entity(
+      "plank",
+      "Plank",
+      { kind: "platform", detail: "refined", tint: "#3b7bd8" },
+      { surface: { id: finish.id, repeatMeters: 0.35 } },
+    );
     const mean = (texture: THREE.Texture | null) => {
       const data = (texture?.image as { data: Uint8Array }).data;
       const sum = [0, 0, 0];
@@ -470,10 +477,14 @@ describe("GLB model export", () => {
       return sum.map((value) => value / (data.length / 4));
     };
     await withStaticModelScene(
-      projectWith([brass, blue]),
+      projectWith([brass, blue, plank]),
       undefined,
       (scene) => {
-        const [brassMaterial, blueMaterial] = [brass, blue].map(
+        const [brassMaterial, blueMaterial, plankMaterial] = [
+          brass,
+          blue,
+          plank,
+        ].map(
           ({ label }) =>
             (scene.getObjectByName(label) as THREE.Mesh)
               .material as THREE.MeshStandardMaterial,
@@ -484,6 +495,7 @@ describe("GLB model export", () => {
         const [brassR, , brassB] = mean(brassMaterial.map);
         expect(brassR).toBeGreaterThan(brassB);
         expect(blueMaterial.map?.source).not.toBe(brassMaterial.map?.source);
+        expect(mean(plankMaterial.map)).toEqual(mean(brassMaterial.map));
         // The sheen maps are the material's own, shared by both gates.
         expect(blueMaterial.roughnessMap?.source).toBe(
           brassMaterial.roughnessMap?.source,

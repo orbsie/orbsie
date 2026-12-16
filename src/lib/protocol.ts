@@ -2088,9 +2088,7 @@ export function applyOperation(
     } else if (c.type === "set_surface") {
       if (c.surface && existing.geometry?.kind === "asset")
         throw Error("Apply surface materials to an original scene object.");
-      let appearance: Partial<
-        Pick<Entity, "surface" | "surfaceSlots" | "geometry">
-      >;
+      let appearance: Partial<Pick<Entity, "surface" | "surfaceSlots">>;
       if (c.slot !== undefined) {
         if (!geometryMaterialSlotIds(existing.geometry).has(c.slot))
           throw Error("This surface needs an existing material node.");
@@ -2104,19 +2102,6 @@ export function applyOperation(
         appearance = { surfaceSlots: retained.length ? retained : undefined };
       } else {
         appearance = { surface: c.surface ?? undefined };
-        // A new whole finish shows its own colours, replacing an earlier
-        // recolour; a later recolour tints the finish (tintSurfaceMaps).
-        // Linked copies share one recipe, so theirs keeps its tint.
-        if (
-          c.surface &&
-          existing.geometry?.tint !== undefined &&
-          existing.geometrySourceId === undefined &&
-          !entities.some((entity) => entity.geometrySourceId === c.id)
-        ) {
-          const geometry = { ...existing.geometry };
-          delete geometry.tint;
-          appearance.geometry = geometry;
-        }
       }
       entities = entities.map((entity) =>
         entity.id === c.id ? { ...entity, ...appearance } : entity,

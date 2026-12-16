@@ -124,7 +124,7 @@ import {
   surfaceSamplerKey,
   type LoadedSurfaceMaps,
 } from "@/lib/surface-material-loader";
-import { tintSurfaceMaps } from "@/lib/surface-material-tint";
+import { tintSurfaceMaps, wholeSurfaceTint } from "@/lib/surface-material-tint";
 import { isAssetId, requirePlaybackAsset } from "@/lib/asset-playback-catalog";
 import {
   COARSE_POINTER_FRAME_INTERVAL_MS,
@@ -2290,7 +2290,7 @@ function Formation({
         source = prepareAssignedSurfaceMaterialGeometry(source, wholeSurface);
         // A recolour takes the surface's hue, not a multiply into its map.
         const loaded = surfaceMapsForAssignment(
-          tintSurfaceMaps(wholeMaps, entity.geometry?.tint),
+          tintSurfaceMaps(wholeMaps, wholeSurfaceTint(entity.geometry)),
           wholeSurface,
         );
         sourceTexture = createAssetDataTexture(loaded.base);

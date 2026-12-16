@@ -197,7 +197,7 @@ describe("original texture materials", () => {
     ).toBe(false);
   });
 
-  it("lets the newest of a recolour and a whole finish decide the colour", () => {
+  it("keeps a recolour and a whole finish together, alike across linked copies", () => {
     let project = blankProject();
     let sequence = 0;
     const apply = (command: Command) => {
@@ -216,41 +216,70 @@ describe("original texture materials", () => {
         { runId: "tint-run", sequence: sequence - 1, seen: new Set() },
       ).project;
     };
-    const gate = () => project.entities.find(({ id }) => id === "gate")!;
-    apply({
-      type: "reserve_entity",
-      entity: {
-        id: "gate",
-        label: "Gate",
-        position: [0, 0, 0],
-        scale: [1, 1, 1],
-        stage: "seed",
-        color: "#b98d54",
-      },
-    });
-    apply({
+    const find = (id: string) =>
+      project.entities.find((entity) => entity.id === id)!;
+    const make = (id: string, geometry: Command & { type: "set_geometry" }) => {
+      apply({
+        type: "reserve_entity",
+        entity: {
+          id,
+          label: `Object ${id}`,
+          position: [0, 0, 0],
+          scale: [1, 1, 1],
+          stage: "seed",
+          color: "#b98d54",
+        },
+      });
+      apply(geometry);
+    };
+    make("gate", {
       type: "set_geometry",
       id: "gate",
       geometry: { kind: "platform", detail: "refined" },
     });
     const brass = { id: "satin-brass", repeatMeters: 0.35 };
     apply({ type: "set_surface", id: "gate", surface: brass });
-    // A recolour after the finish tints it (the renderers keep its sheen).
     apply({ type: "set_material", id: "gate", color: "#3b7bd8" });
-    expect(gate()).toMatchObject({ surface: brass, color: "#3b7bd8" });
-    expect(gate().geometry?.tint).toBe("#3b7bd8");
-    // A finish after the recolour shows its own colours.
+    // Restating the finish ("make the brass gate blue") keeps the recolour,
+    // so the drawn colour and the object's colour agree.
+    apply({ type: "set_surface", id: "gate", surface: brass });
+    expect(find("gate")).toMatchObject({ surface: brass, color: "#3b7bd8" });
+    expect(find("gate").geometry?.tint).toBe("#3b7bd8");
+    // A different finish leaves the recipe alone too.
     const oak = { id: "white-oak-grain", repeatMeters: 0.6 };
     apply({ type: "set_surface", id: "gate", surface: oak });
-    expect(gate().surface).toEqual(oak);
-    expect(gate().geometry).toEqual({ kind: "platform", detail: "refined" });
+    expect(find("gate").geometry?.tint).toBe("#3b7bd8");
+    apply({ type: "set_surface", id: "gate", surface: null });
+    expect(find("gate").geometry?.tint).toBe("#3b7bd8");
+
+    // Identical rocks end up alike whether or not one is a linked copy.
+    for (const id of ["a", "b"])
+      make(id, {
+        type: "set_geometry",
+        id,
+        geometry: { kind: "rock", detail: "refined", tint: "#4f7a3a" },
+      });
+    apply({
+      type: "duplicate_entity",
+      sourceId: "b",
+      id: "b2",
+      label: "Object b2",
+      position: [2, 0, 0],
+      linked: true,
+    } as Command);
+    const slate = { id: "split-slate" };
+    for (const id of ["a", "b", "b2"])
+      apply({ type: "set_surface", id, surface: slate });
+    const rocks = ["a", "b", "b2"].map(find);
+    expect(rocks.map(({ geometry }) => geometry?.tint)).toEqual([
+      "#4f7a3a",
+      "#4f7a3a",
+      "#4f7a3a",
+    ]);
+    expect(rocks.map(({ surface }) => surface)).toEqual([slate, slate, slate]);
     expect(() =>
       projectSchema.parse(JSON.parse(JSON.stringify(project))),
     ).not.toThrow();
-    // Removing a finish leaves a recolour alone.
-    apply({ type: "set_material", id: "gate", color: "#d8453b" });
-    apply({ type: "set_surface", id: "gate", surface: null });
-    expect(gate().geometry?.tint).toBe("#d8453b");
   });
 
   it("projects one UV per triangle vertex and retains authored bounds", () => {

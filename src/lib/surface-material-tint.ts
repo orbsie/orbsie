@@ -1,5 +1,6 @@
 import { Color } from "three";
 import type { AssetTextureTransfer } from "./asset-geometry-core";
+import type { Entity } from "./protocol";
 import type { LoadedSurfaceMaps } from "./surface-material-loader";
 
 // A recolour (set_material with a colour) of an object wearing a surface
@@ -69,6 +70,20 @@ export function tintSurfaceBaseMap(
     output[offset + 3] = pixels[offset + 3];
   }
   return { ...base, pixels: output };
+}
+
+/**
+ * The recolour a whole surface finish takes on this recipe. Only a generated
+ * model's tint reaches its finish: that is the one recipe whose finish the
+ * WebGL renderer always coloured by its tint (as a multiply into the map),
+ * so saved worlds keep the colours they had. A procedural recipe's finish
+ * shows the material's own colours, as it always has; its tint colours the
+ * parts only when it has no finish.
+ */
+export function wholeSurfaceTint(
+  geometry: Entity["geometry"],
+): string | undefined {
+  return geometry?.kind === "generated" ? geometry.tint : undefined;
 }
 
 const MAX_TINTS_PER_MATERIAL = 8;

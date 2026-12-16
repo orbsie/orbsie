@@ -22,7 +22,7 @@ import {
   surfaceSamplerKey,
   type LoadedSurfaceMaps,
 } from "./surface-material-loader";
-import { tintSurfaceMaps } from "./surface-material-tint";
+import { tintSurfaceMaps, wholeSurfaceTint } from "./surface-material-tint";
 import {
   prepareAssignedSurfaceMaterialGeometry,
   prepareAssignedSurfaceMaterialSpans,
@@ -313,7 +313,7 @@ async function loadAppearance(
         entity.surface,
         loaders,
         signal,
-        recipe?.tint,
+        wholeSurfaceTint(recipe),
       );
       geometry = prepareAssignedSurfaceMaterialGeometry(
         geometry,
@@ -421,7 +421,7 @@ async function loadAppearance(
           entity.surface,
           loaders,
           signal,
-          recipe.tint,
+          wholeSurfaceTint(recipe),
         );
         geometry = prepareAssignedSurfaceMaterialGeometry(
           geometry,

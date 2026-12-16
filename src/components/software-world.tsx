@@ -60,7 +60,7 @@ import {
   surfaceMapsForAssignment,
   type LoadedSurfaceMaps,
 } from "@/lib/surface-material-loader";
-import { tintSurfaceMaps } from "@/lib/surface-material-tint";
+import { tintSurfaceMaps, wholeSurfaceTint } from "@/lib/surface-material-tint";
 import {
   landingOrbPortraitBase,
   ORB_PORTRAIT_FULL_SIZE,
@@ -524,7 +524,7 @@ function SoftwareEntity({
       );
       // A recolour takes the surface's hue, not a multiply into its map.
       const maps = surfaceMapsForAssignment(
-        tintSurfaceMaps(wholeMaps, entity.geometry?.tint),
+        tintSurfaceMaps(wholeMaps, wholeSurfaceTint(entity.geometry)),
         wholeSurface,
       );
       const sample = createAssetDataTexture(maps.base);
