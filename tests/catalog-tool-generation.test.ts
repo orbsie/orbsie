@@ -658,6 +658,90 @@ describe("direct Astra catalog lookup", () => {
     warn.mockRestore();
   });
 
+  // The same production shape, but the commands round carried nothing except
+  // the unusable plan. One repair round names the failed check and builds.
+  it("repairs a commands round after lookups that carried only an unusable plan", async () => {
+    vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "3");
+    const invalidPlan = {
+      type: "authoring_plan",
+      version: 1,
+      intent: "game",
+      requirements: [
+        { id: "bridge-ready", kind: "ready-entities", targets: ["bridge"] },
+      ],
+      steps: [
+        {
+          id: "place",
+          summary: "Place the bridge",
+          targets: ["bridge"],
+          dependsOn: [],
+          requirements: ["bridge-ready", "restart-replay"],
+        },
+      ],
+    };
+    const fetch = vi
+      .fn()
+      .mockResolvedValueOnce(searchBridge("call_first", 60))
+      .mockResolvedValueOnce(searchBridge("call_second", 60))
+      .mockResolvedValueOnce(
+        responsesStream(
+          responsesEnvelope(invalidPlan),
+          responsesCompleted(120),
+        ),
+      )
+      .mockResolvedValueOnce(
+        responsesStream(
+          responsesEnvelope(reserve, geometry, commit),
+          responsesCompleted(230),
+        ),
+      );
+    vi.stubGlobal("fetch", fetch);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const repair = vi.fn(async () => true);
+    const sink = vi.fn();
+    const failures: SceneFailure[] = [];
+    const records = await nativeRecords(
+      await generateNative({
+        authoringPlan: true,
+        authoringCheckpoints: true,
+        authoringNotes: true,
+        claimGenerationContinuation: repair,
+        lifecycle: { onFailure: (failure) => void failures.push(failure) },
+        observability: createGenerationObservation({
+          layer: "provider",
+          requestId: crypto.randomUUID(),
+          sink,
+        }),
+      }),
+    );
+
+    expect(records).toEqual([
+      { type: "generation_catalog_lookup", version: 1, attempt: 1 },
+      { type: "generation_catalog_lookup", version: 1, attempt: 2 },
+      reserve,
+      geometry,
+      commit,
+    ]);
+    expect(failures).toEqual([]);
+    expect(repair).toHaveBeenCalledOnce();
+    expect(fetch).toHaveBeenCalledTimes(4);
+    const repairBody = JSON.stringify(JSON.parse(fetch.mock.calls[3][1].body));
+    expect(repairBody).toContain('\\"planCheck\\":\\"unknown-requirement\\"');
+    expect(repairBody).toContain('\\"reason\\":\\"invalid-plan\\"');
+    // The plan itself is never replayed to the model.
+    expect(repairBody).not.toContain("bridge-ready");
+    expect(sink).toHaveBeenCalledWith(
+      expect.objectContaining({ phase: "invalid-plan-continuation" }),
+    );
+    expect(sink).toHaveBeenLastCalledWith(
+      expect.objectContaining({
+        event: "terminal",
+        terminalReason: "completed",
+      }),
+    );
+    warn.mockRestore();
+  });
+
   it("preserves the strict response format across stateless catalog exchanges", async () => {
     vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "1");
     const fetch = vi
