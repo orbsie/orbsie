@@ -286,13 +286,69 @@ export function isInitialAuthoringWait(activity: {
 }
 
 /**
+ * Where a progress line's run is: still building, completed, or ended some
+ * other way (failed, stopped, paused).
+ */
+export type AuthoringRunState = "building" | "completed" | "ended";
+
+// The finished form of the steps a progress line can start with. A step whose
+// first words are not here keeps them.
+const FINISHED_STEPS: readonly [string, string][] = [
+  ["Adding", "Added"],
+  ["Applying", "Applied"],
+  ["Building", "Built"],
+  ["Checking", "Checked"],
+  ["Continuing", "Continued"],
+  ["Inspecting", "Inspected"],
+  ["Looking up", "Looked up"],
+  ["Placing", "Placed"],
+  ["Planning", "Planned"],
+  ["Planting", "Planted"],
+  ["Refining", "Refined"],
+  ["Restoring", "Restored"],
+  ["Reviewing", "Reviewed"],
+  ["Saving", "Saved"],
+  ["Setting up", "Set up"],
+  ["Shaping", "Shaped"],
+  ["Testing", "Tested"],
+  ["Updating", "Updated"],
+];
+
+/**
+ * How a progress line reads once its run has ended: never with the trailing
+ * ellipsis of work in progress. After a completed run its step reads as done
+ * ("Shaped a tree"); after a run that ended otherwise the step may not have
+ * finished, so it keeps its words ("Shaping a tree").
+ */
+export function settledAuthoringStep(copy: string, completed: boolean) {
+  if (!copy.endsWith("…")) return copy;
+  const step = copy.slice(0, -1).trimEnd();
+  if (!completed) return step;
+  const finished = FINISHED_STEPS.find(([doing]) =>
+    step.startsWith(`${doing} `),
+  );
+  return finished ? `${finished[1]}${step.slice(finished[0].length)}` : step;
+}
+
+// A run's outcome line is final copy, never a step in progress.
+const OUTCOME_KINDS = new Set(["completed", "paused", "cancelled", "failed"]);
+
+/**
  * The words the chat shows for an update. The initial wait reads as the
- * planning it is; every other update is shown as it was published.
+ * planning it is; every other update is shown as it was published. Once the
+ * run has ended, a progress line reads as a finished step.
  */
 export function authoringActivityCopy(
   activity: { kind: string; message: string },
   firstBuild: boolean,
+  run: AuthoringRunState = "building",
 ) {
-  if (!isInitialAuthoringWait(activity)) return activity.message;
-  return firstBuild ? "Planning your world…" : "Planning your change…";
+  const copy = !isInitialAuthoringWait(activity)
+    ? activity.message
+    : firstBuild
+      ? "Planning your world…"
+      : "Planning your change…";
+  return run === "building" || OUTCOME_KINDS.has(activity.kind)
+    ? copy
+    : settledAuthoringStep(copy, run === "completed");
 }

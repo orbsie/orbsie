@@ -83,6 +83,7 @@ import {
 import {
   authoringActivityCopy,
   isInitialAuthoringWait,
+  type AuthoringRunState,
 } from "@/lib/authoring-activity-summary";
 import {
   isLaunchBuild,
@@ -3513,6 +3514,7 @@ export default function Orbsie() {
     activity: AuthoringActivity,
     latest: boolean,
     wait?: OrbState["initialAuthoringWait"],
+    run?: AuthoringRunState,
   ) => {
     if (activity === buildingLevel?.activity || activity === resumePlanning)
       return null;
@@ -3533,6 +3535,7 @@ export default function Orbsie() {
               activity,
               isInitialAuthoringWait(activity) &&
                 isLaunchWait(activity, useOrb.getState()),
+              run,
             )}
           </p>
           {latest &&
@@ -6710,12 +6713,25 @@ export default function Orbsie() {
                       .slice(-VISIBLE_PROGRESS_LINES);
                     const terminalCount =
                       activity.filter(isTerminalActivity).length;
+                    // A line stays in progress while its run builds; once
+                    // the run has an outcome or the build is over, it reads
+                    // as a finished step.
+                    const outcomes = new Map(
+                      activity
+                        .filter(isTerminalActivity)
+                        .map(({ runId, kind }) => [runId, kind]),
+                    );
                     return nonterminalActivity.map((entry, index) =>
                       renderAuthoringActivity(
                         entry,
                         terminalCount === 0 &&
                           index === nonterminalActivity.length - 1,
                         wait,
+                        outcomes.get(entry.runId) === "completed"
+                          ? "completed"
+                          : outcomes.has(entry.runId) || !s.building
+                            ? "ended"
+                            : "building",
                       ),
                     );
                   }}

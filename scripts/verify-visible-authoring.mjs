@@ -445,7 +445,10 @@ try {
       ),
     ),
   );
-  const kept = [constructionMessage, shapingMessage, "Generation complete."]
+  // Once the build is done its steps read as finished, without the
+  // ellipsis of work in progress.
+  assert(!activityHistory.some((text) => text.trim().endsWith("…")));
+  const kept = ["Planted a lantern", "Shaped a lantern", "Generation complete."]
     .map((message) =>
       activityHistory.findIndex((text) => text.includes(message)),
     )

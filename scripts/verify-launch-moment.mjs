@@ -83,10 +83,16 @@ const NARRATIVE_NOISE = /Previewing the shape for|Crystal \d|Flower \d/;
 const COUNTED = /\b\d+ \p{L}/u;
 // Objects of one kind told apart when they arrive one at a time.
 const TOLD_APART = /\b(?:second|third|fourth|fifth|another)\b/;
-// Every progress line is planning, continuing, a plain summary of objects or
-// the game being tested once the scene is applied (src/lib/store.ts).
+// Every progress line is planning, continuing, a plain summary of objects, a
+// step that names no object (the game rules, the sky and light, the starting
+// point, the finishing touches, a saved section) or the game being tested once
+// the scene is applied (src/lib/store.ts).
 const PLAIN_PROGRESS =
-  /^(?:Planning your (?:world|change)|Continuing your build|(?:Planting|Shaping|Updating|Building|Adding) [^.]+|Testing the game [^.]+)…$/u;
+  /^(?:Planning your (?:world|change)|Continuing your build|(?:Planting|Shaping|Updating|Building|Adding) [^.]+|Setting up the game rules|Placing your starting point|Saving your progress so far|Testing the game [^.]+)…$/u;
+// Once the build has completed, the lines it leaves read as finished steps,
+// without the ellipsis of work in progress.
+const FINISHED_PROGRESS =
+  /^(?:Planned your (?:world|change)|Continued your build|(?:Planted|Shaped|Updated|Built|Added) [^.…]+|Set up the game rules|Placed your starting point|Saved your progress so far|Tested the game [^.…]+)$/u;
 const KEPT_PREFIX = "Continue this request from the kept objects.";
 
 const report = {
@@ -187,6 +193,8 @@ async function startRecorder(page) {
       statusIsPersistent: status?.id === "shell-status",
       statusTexts: [],
       progressSeen: [],
+      settledSeen: [],
+      sawBuilding: false,
       maxVisibleProgress: 0,
       planningAfterSeed: [],
       firstSeedAt: null,
@@ -223,8 +231,15 @@ async function startRecorder(page) {
         state.maxVisibleProgress,
         progress.length,
       );
-      for (const line of progress)
-        if (!state.progressSeen.includes(line)) state.progressSeen.push(line);
+      // Lines read as work in progress while the build runs and as finished
+      // steps once it is over.
+      if (building) state.sawBuilding = true;
+      const seen = building
+        ? state.progressSeen
+        : state.sawBuilding
+          ? state.settledSeen
+          : [];
+      for (const line of progress) if (!seen.includes(line)) seen.push(line);
       // The planning line gives way within one throttle window of a seed.
       if (
         state.firstSeedAt !== null &&
@@ -278,6 +293,7 @@ async function stopRecorder(page) {
       statusStable: Boolean(state.status) && current === state.status,
       statusTexts: state.statusTexts,
       progressSeen: state.progressSeen,
+      settledSeen: state.settledSeen,
       maxVisibleProgress: state.maxVisibleProgress,
       planningAfterSeed: [...new Set(state.planningAfterSeed)],
       firstSeedMs:
@@ -786,6 +802,12 @@ async function launchMoment(browser, size) {
     check(`${size}: narrative is plain summaries`, unplain.length === 0, {
       unplain,
     });
+    check(
+      `${size}: finished lines read as done`,
+      recorded.settledSeen.length > 0 &&
+        recorded.settledSeen.every((line) => FINISHED_PROGRESS.test(line)),
+      { settledSeen: recorded.settledSeen },
+    );
     // A fast stream groups several objects in a line; a live pace names one
     // at a time and tells objects of a kind apart.
     if (pace === 1)

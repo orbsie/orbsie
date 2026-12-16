@@ -19,6 +19,7 @@ import {
   createAuthoringRunObjects,
   isInitialAuthoringWait,
   parseAuthoringEntityUpdate,
+  settledAuthoringStep,
   summarizeAuthoringUpdates,
 } from "../src/lib/authoring-activity-summary";
 
@@ -274,9 +275,9 @@ describe("authoring activity", () => {
     throttle.publish(draft("waiting", "Waiting for a response…"));
     throttle.publish(draft("applied", "Previewing the shape for Crystal 1."));
     throttle.publish(draft("applied", "Previewing the shape for Crystal 2."));
-    throttle.publish(draft("applied", "Previewing the world rules."));
+    throttle.publish(draft("applied", "Updating the game rules…"));
     vi.advanceTimersByTime(AUTHORING_ACTIVITY_INTERVAL_MS);
-    expect(published.at(-1)?.message).toBe("Previewing the world rules.");
+    expect(published.at(-1)?.message).toBe("Updating the game rules…");
   });
 
   it("drops updates whose object is gone when the window flushes", () => {
@@ -473,12 +474,17 @@ describe("authoring activity", () => {
       verb: "Adding",
       label: "Lamp",
     });
-    expect(parseAuthoringEntityUpdate("Updated the world rules.")).toBe(
-      undefined,
-    );
-    expect(parseAuthoringEntityUpdate("Applied the final scene update.")).toBe(
-      undefined,
-    );
+    // The steps that name no object are not object updates.
+    for (const step of [
+      "Setting up the game rules…",
+      "Updating the game rules…",
+      "Updating the sky and light…",
+      "Placing your starting point…",
+      "Adding the finishing touches…",
+      "Saving your progress so far…",
+      "Testing the game controls and objectives…",
+    ])
+      expect(parseAuthoringEntityUpdate(step)).toBe(undefined);
     expect(parseAuthoringEntityUpdate("Waiting for a response…")).toBe(
       undefined,
     );
@@ -529,5 +535,76 @@ describe("authoring activity", () => {
     expect(authoringActivityCopy(review, true)).toBe("Waiting for the review…");
     const progress = { kind: "applied", message: "Shaping 3 crystals…" };
     expect(authoringActivityCopy(progress, true)).toBe("Shaping 3 crystals…");
+    expect(authoringActivityCopy(progress, true, "building")).toBe(
+      "Shaping 3 crystals…",
+    );
+  });
+
+  it("reads a progress line as a finished step once its run has ended", () => {
+    const line = (message: string, kind = "applied") => ({ kind, message });
+    // A completed run's steps read as done, without an ellipsis.
+    for (const [progress, done] of [
+      ["Shaping 3 platforms and a pond…", "Shaped 3 platforms and a pond"],
+      ["Planting a second tree…", "Planted a second tree"],
+      ["Updating the pond…", "Updated the pond"],
+      ["Building a maze…", "Built a maze"],
+      ["Adding the finishing touches…", "Added the finishing touches"],
+      ["Setting up the game rules…", "Set up the game rules"],
+      ["Updating the game rules…", "Updated the game rules"],
+      ["Updating the sky and light…", "Updated the sky and light"],
+      ["Placing your starting point…", "Placed your starting point"],
+      ["Saving your progress so far…", "Saved your progress so far"],
+      [
+        "Testing the game controls and objectives…",
+        "Tested the game controls and objectives",
+      ],
+      ["Looking up models in the catalog…", "Looked up models in the catalog"],
+      // A step without a known finished form keeps its words.
+      ["Still working…", "Still working"],
+      [
+        "Couldn’t add a bridge; keeping everything else…",
+        "Couldn’t add a bridge; keeping everything else",
+      ],
+    ])
+      expect(authoringActivityCopy(line(progress), true, "completed")).toBe(
+        done,
+      );
+    // After a failed or stopped run a step may not have finished.
+    expect(authoringActivityCopy(line("Shaping a tree…"), true, "ended")).toBe(
+      "Shaping a tree",
+    );
+    expect(
+      authoringActivityCopy(
+        line("Adding the finishing touches…"),
+        false,
+        "ended",
+      ),
+    ).toBe("Adding the finishing touches");
+    // The initial wait settles as the planning it read as.
+    expect(
+      authoringActivityCopy(
+        line("Waiting for a response…", "waiting"),
+        true,
+        "completed",
+      ),
+    ).toBe("Planned your world");
+    // A line without an ellipsis and every outcome line are kept as written.
+    expect(
+      authoringActivityCopy(
+        line("First on the plan: Shape the lantern case", "waiting"),
+        true,
+        "completed",
+      ),
+    ).toBe("First on the plan: Shape the lantern case");
+    for (const kind of ["completed", "failed", "cancelled", "paused"])
+      expect(
+        authoringActivityCopy(
+          line("Couldn’t reach the model; try again…", kind),
+          true,
+          "ended",
+        ),
+      ).toBe("Couldn’t reach the model; try again…");
+    // A word that only starts like a known step is not that step.
+    expect(settledAuthoringStep("Shapingly odd…", true)).toBe("Shapingly odd");
   });
 });

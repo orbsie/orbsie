@@ -848,6 +848,47 @@ describe("store authoring activity", () => {
     ).toBe(false);
   });
 
+  it("names steps without an object in plain in-progress words", async () => {
+    let stream!: ReadableStreamDefaultController<Uint8Array>;
+    vi.stubGlobal(
+      "fetch",
+      vi.fn<typeof fetch>(
+        async () =>
+          new Response(
+            new ReadableStream<Uint8Array>({
+              start(controller) {
+                stream = controller;
+              },
+            }),
+            { headers: { "Content-Type": "application/x-ndjson" } },
+          ),
+      ),
+    );
+    const encoder = new TextEncoder();
+    const send = (command: unknown) =>
+      stream.enqueue(encoder.encode(`${JSON.stringify(command)}\n`));
+    const messages = () =>
+      useOrb.getState().authoringActivity.map(({ message }) => message);
+
+    const run = useOrb.getState().run("Make the sky golden", connection);
+    await vi.advanceTimersByTimeAsync(0);
+    send({ type: "set_environment", sky: "#ffcc66" });
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(messages().at(-1)).toBe("Updating the sky and light…");
+    send({ type: "commit_revision", message: "The sky is golden." });
+    await vi.advanceTimersByTimeAsync(2_100);
+    expect(messages()).toContain("Adding the finishing touches…");
+    stream.close();
+    await expireEditCaptureWithoutRenderer();
+    await run;
+    expect(useOrb.getState().authoringActivity.at(-1)?.kind).toBe("completed");
+    expect(
+      messages().filter((message) =>
+        /Previewing|Applied the final|world (?:rules|atmosphere)/.test(message),
+      ),
+    ).toEqual([]);
+  });
+
   it("labels an uncommitted edit as a preview and rolls it back on clean EOF", async () => {
     const before = structuredClone(useOrb.getState().project);
     const previewCommand = commandSchema.parse({

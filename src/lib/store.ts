@@ -5046,7 +5046,7 @@ export const useOrb = create<State>((setState, getState) => ({
       else if (command.type === "commit_revision")
         publishActivity(
           "applied",
-          "Applied the final scene update.",
+          "Adding the finishing touches…",
           result.project.revision,
         );
       else if (updatedEntity)
@@ -5064,23 +5064,21 @@ export const useOrb = create<State>((setState, getState) => ({
       )
         publishActivity(
           "applied",
-          authoringDraws
-            ? "Updated the world rules."
-            : "Previewing the world rules.",
+          command.type === "set_game" && !s.project.game
+            ? "Setting up the game rules…"
+            : "Updating the game rules…",
           result.project.revision,
         );
       else if (command.type === "set_grid_spawn")
         publishActivity(
           "applied",
-          "Set the player's starting point.",
+          "Placing your starting point…",
           result.project.revision,
         );
       else if (command.type === "set_environment")
         publishActivity(
           "applied",
-          authoringDraws
-            ? "Updated the world atmosphere."
-            : "Previewing the world atmosphere.",
+          "Updating the sky and light…",
           result.project.revision,
         );
       if (command.type === "reserve_entity")
@@ -5216,7 +5214,7 @@ export const useOrb = create<State>((setState, getState) => ({
         }));
         publishActivity(
           "applied",
-          "Saved a build checkpoint on this device.",
+          "Saving your progress so far…",
           history.project.revision,
         );
       } catch {

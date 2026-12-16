@@ -391,10 +391,11 @@ try {
     );
   await gamePage.getByRole("button", { name: "Create", exact: true }).click();
   await expect.poll(() => requests.length).toBe(3);
+  // The conversation keeps the step; the status region may also speak it.
   await expect(
-    gamePage.getByText("Saved a build checkpoint on this device.", {
-      exact: true,
-    }),
+    gamePage
+      .getByRole("log", { name: "Conversation" })
+      .getByText("Saving your progress so far…", { exact: true }),
   ).toBeVisible();
   const core = (await storageSnapshot(gamePage)).project;
   assert.ok(core?.game);
@@ -489,10 +490,9 @@ try {
   await expect(
     broken.getByRole("status", { name: "Latest creation update" }),
   ).toContainText("Still to verify score");
+  // Neither while building nor as a finished step.
   await expect(
-    broken.getByText("Saved a build checkpoint on this device.", {
-      exact: true,
-    }),
+    broken.getByText(/^Sav(?:ing|ed) your progress so far/),
   ).toHaveCount(0);
   console.log(
     "Playable core, partial final save, explicit reload continuation, and preservation of a failing planned check passed with synthetic streams.",

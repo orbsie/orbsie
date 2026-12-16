@@ -123,8 +123,8 @@ const PENDING_ACTIVITY_LIMIT = 256;
 
 /**
  * The one line a window of updates shows. A latest update that names no
- * object (the world rules, a test, the final commit) is the current state and
- * is shown as it is. Updates that name objects become one plain summary; a
+ * object (the game rules, a test, the finishing touches) is the current state
+ * and is shown as it is. Updates that name objects become one plain summary; a
  * summary of one object keeps that object's link, a summary of several links
  * to none. Given the run's objects, one object is told apart from earlier
  * ones of its kind.
