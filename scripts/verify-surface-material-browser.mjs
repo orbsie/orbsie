@@ -270,11 +270,7 @@ try {
       .poll(
         async () => {
           project = (await storageSnapshot(page)).project;
-          if (
-            await page
-              .getByRole("button", { name: "Download diagnostics" })
-              .isVisible()
-          )
+          if (await page.locator(".toast.error").isVisible())
             throw Error("The editor rejected a fixture command.");
           const e = project?.entities.find((entity) => entity.id === id);
           const surface = selectedSurface(e);
@@ -548,6 +544,10 @@ try {
       .catch(() => undefined);
     await page
       .screenshot({ path: `${output}/failure.png` })
+      .catch(() => undefined);
+    await page
+      .locator(".toast-details-toggle[aria-expanded=false]")
+      .click({ timeout: 1000 })
       .catch(() => undefined);
     const diagnostics = page.getByRole("button", {
       name: "Download diagnostics",

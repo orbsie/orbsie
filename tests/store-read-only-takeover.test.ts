@@ -9,6 +9,7 @@ vi.mock("idb-keyval", () => ({
   clear: async () => db.values.clear(),
 }));
 
+import { compileAuthoringPlan } from "../src/lib/authoring-plan";
 import { blankProject, type Project } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
 
@@ -91,6 +92,102 @@ it("turns read-only when another tab takes the world and takes it back on reques
   expect(state.saved).toBe(true);
   expect(state.notice).toBe("You can edit this world here now.");
   expect(owner(project.id)).toBe(tab);
+});
+
+it("opens a world held by another tab as a neutral notice, not an error", async () => {
+  const project = world();
+  otherTab(project.id, "claim");
+  expect(await orb.getState().load(project)).toBe(true);
+  const state = orb.getState();
+  expect(state.readOnly).toBe(true);
+  // A second tab is a normal state: the banner offers Edit here instead.
+  expect(state.error).toBe("");
+  expect(state.notice).toBe(
+    "This world is open in another tab. Choose Edit here instead to make changes in this tab.",
+  );
+});
+
+it("reports another tab taking the world over as a notice", async () => {
+  const project = world();
+  expect(await orb.getState().load(project)).toBe(true);
+  await orb.getState().save();
+  otherTab(project.id, "claim");
+  const state = orb.getState();
+  expect(state.readOnly).toBe(true);
+  expect(state.error).toBe("");
+  expect(state.notice).toMatch(/^Another tab took over this world\./);
+});
+
+it("offers open build requirements as a neutral notice, not an error", async () => {
+  const base = world();
+  const id = base.entities[0].id;
+  const plan = compileAuthoringPlan(
+    {
+      type: "authoring_plan",
+      version: 1,
+      intent: "object",
+      design: { purpose: "A garden bed" },
+      requirements: [{ id: "bed-ready", kind: "ready-entities", targets: [id] }],
+      steps: [
+        {
+          id: "bed",
+          summary: "Plant the bed",
+          targets: [id],
+          dependsOn: [],
+          requirements: ["bed-ready"],
+        },
+      ],
+    },
+    [id],
+  );
+  expect(await orb.getState().load({ ...base, authoring: { plan } })).toBe(
+    true,
+  );
+  const state = orb.getState();
+  expect(state.readOnly).toBe(false);
+  expect(state.error).toBe("");
+  expect(state.notice).toBe(
+    "Some build requirements are still open. Continue when you’re ready.",
+  );
+});
+
+it("clears the last world's read-only notice when a writable world opens", async () => {
+  const held = world();
+  otherTab(held.id, "claim");
+  expect(await orb.getState().load(held)).toBe(true);
+  expect(orb.getState().notice).toMatch(/^This world is open in another tab\./);
+  // Back to planet, then a different world this tab can edit.
+  orb.getState().set({ phase: "landing" });
+  const next = { ...world(), id: "other-world", title: "Quiet pond" };
+  expect(await orb.getState().load(next)).toBe(true);
+  const state = orb.getState();
+  expect(state.readOnly).toBe(false);
+  expect(state.error).toBe("");
+  expect(state.notice).toBe("");
+});
+
+it("keeps a notice that loading did not set", async () => {
+  orb.getState().set({ notice: "Previous change restored." });
+  expect(await orb.getState().load(world())).toBe(true);
+  expect(orb.getState().notice).toBe("Previous change restored.");
+});
+
+it("reports a save that finds the world taken as a neutral notice", async () => {
+  const project = world();
+  expect(await orb.getState().load(project)).toBe(true);
+  // Both tabs opened the world at nearly the same time: the other tab's
+  // lease landed without a storage event reaching this tab.
+  storage.set(
+    leaseKey(project.id),
+    JSON.stringify({ owner: "other-tab", expiresAt: Date.now() + 45_000 }),
+  );
+  await orb.getState().save();
+  const state = orb.getState();
+  expect(state.readOnly).toBe(true);
+  expect(state.error).toBe("");
+  expect(state.notice).toBe(
+    "This world is open in another tab. Choose Edit here instead to make changes in this tab.",
+  );
 });
 
 it("reclaims the world when the other tab releases it", async () => {

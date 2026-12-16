@@ -69,10 +69,16 @@ try {
     await page.goto(base);
     await page.locator("#prompt").fill(promptSentinel);
     await page.getByRole("button", { name: "Create", exact: true }).click();
+    // The failure keeps its diagnostics behind Details.
+    const details = page
+      .locator(".toast-actions")
+      .getByRole("button", { name: "Details", exact: true });
+    await expect(details).toBeVisible({ timeout: 20000 });
+    await details.click();
     const downloadButton = page
       .locator(".toast-actions")
       .getByRole("button", { name: "Download diagnostics", exact: true });
-    await expect(downloadButton).toBeVisible({ timeout: 20000 });
+    await expect(downloadButton).toBeVisible();
     expect(generationCalls).toBe(1);
     expect(clientRunId).toMatch(/^[a-f0-9-]{36}$/);
     const [download] = await Promise.all([

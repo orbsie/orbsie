@@ -1656,6 +1656,18 @@ function leaseHolderAnswers(projectId: string, owner: string) {
     channel.postMessage({ type: "ping", projectId, nonce });
   });
 }
+const OPEN_IN_ANOTHER_TAB_NOTICE =
+  "This world is open in another tab. Choose Edit here instead to make changes in this tab.";
+const TAKEN_OVER_NOTICE =
+  "Another tab took over this world. This tab is now read-only so your drafts cannot overwrite each other.";
+const BUILD_REQUIREMENTS_OPEN_NOTICE =
+  "Some build requirements are still open. Continue when you’re ready.";
+/** Notices about the open world's state; opening another world clears them. */
+const WORLD_STATE_NOTICES = new Set([
+  OPEN_IN_ANOTHER_TAB_NOTICE,
+  TAKEN_OVER_NOTICE,
+  BUILD_REQUIREMENTS_OPEN_NOTICE,
+]);
 function watchDraftLeases() {
   if (leaseListeners) return;
   leaseListeners = true;
@@ -1671,8 +1683,7 @@ function watchDraftLeases() {
           awaitedLease = leasedProject;
           useOrb.setState({
             readOnly: true,
-            error:
-              "Another tab took over this world. This tab is now read-only so your drafts cannot overwrite each other.",
+            notice: TAKEN_OVER_NOTICE,
           });
         }
       } catch {}
@@ -2469,11 +2480,9 @@ export const useOrb = create<State>((setState, getState) => ({
     try {
       if (!activateWriter(capturedProject.id)) {
         if (isCurrent())
-          setState({
-            readOnly: true,
-            error:
-              "This world is open in another tab. Continue there, or wait a moment before editing here.",
-          });
+          // A normal second-tab state, as when the world opens: a notice,
+          // with the read-only banner's Edit here instead.
+          setState({ readOnly: true, notice: OPEN_IN_ANOTHER_TAB_NOTICE });
         return;
       }
       const snapshot = committed(capturedProject, capturedBaseline);
@@ -3170,16 +3179,18 @@ export const useOrb = create<State>((setState, getState) => ({
       reviewContinuation: undefined,
       interruptedReviewContinuation,
       readOnly: !writer,
+      // A second tab and a build left to continue are normal states, not
+      // failures: they show as neutral notices. The read-only banner offers
+      // to edit here instead.
+      error: "",
+      // The last world's state notices leave with it; others stay.
       ...(!writer
-        ? {
-            error:
-              "This world is open in another tab. This copy is read-only until that tab closes.",
-          }
-        : {
-            error: buildRecovery
-              ? "Some build requirements are still open. Continue when you’re ready."
-              : "",
-          }),
+        ? { notice: OPEN_IN_ANOTHER_TAB_NOTICE }
+        : buildRecovery
+          ? { notice: BUILD_REQUIREMENTS_OPEN_NOTICE }
+          : WORLD_STATE_NOTICES.has(getState().notice)
+            ? { notice: "" }
+            : {}),
     });
     return true;
   },

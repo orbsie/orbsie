@@ -381,6 +381,14 @@ async function assertToastLayout(page, result, mode) {
       };
       return {
         appClass: app?.className ?? "",
+        // Phone Play folds the editor chrome into Back, the title, Edit
+        // and Play.
+        compactPlay:
+          getComputedStyle(document.querySelector(".topbar")).display ===
+          "none",
+        back: hitFor(
+          document.querySelector(".workspace-heading .back-button"),
+        ),
         expectedSheet,
         app: boxFor(app),
         appStyle: styleFor(app),
@@ -407,6 +415,7 @@ async function assertToastLayout(page, result, mode) {
             [
               "Try again",
               "Use last working",
+              "Details",
               "Download diagnostics",
               "Dismiss message",
             ]
@@ -454,18 +463,26 @@ async function assertToastLayout(page, result, mode) {
       `Unexpected composer state in ${mode}: ${JSON.stringify({ expectedSheet, appClass: layoutState.appClass })}`,
     );
   const requiredTouch = ["Move w", "Move a", "Move s", "Move d", "Jump"];
-  const requiredToolbar = [
-    "Edit",
-    "Play",
-    "Undo last change",
-    "Redo last change",
-  ];
-  const requiredHeader = [
-    "Orbsie home",
-    "Connections",
-    "Your account and cloud worlds",
-    "Share Orb",
-  ];
+  const requiredToolbar = layoutState.compactPlay
+    ? ["Edit", "Play"]
+    : ["Edit", "Play", "Undo last change", "Redo last change"];
+  const requiredHeader = layoutState.compactPlay
+    ? []
+    : [
+        "Orbsie home",
+        "Connections",
+        "Your account and cloud worlds",
+        "Share Orb",
+      ];
+  if (
+    layoutState.compactPlay &&
+    (!layoutState.back?.button || layoutState.back.box.y < 0)
+  )
+    throw Error(`Back is not reachable in compact Play in ${mode}.`);
+  for (const label of Object.keys(toolbarButtons))
+    if (!requiredToolbar.includes(label)) delete toolbarButtons[label];
+  for (const label of Object.keys(headerButtons))
+    if (!requiredHeader.includes(label)) delete headerButtons[label];
   if (
     requiredTouch.some((label) => !touch[label]) ||
     requiredToolbar.some((label) => !toolbarButtons[label]) ||
@@ -564,14 +581,13 @@ async function assertToastLayout(page, result, mode) {
     if (requiredTouch.some((label) => overlaps(submit.box, touch[label].box)))
       throw Error(`Submit overlaps a touch control in ${mode}.`);
   }
+  // Troubleshooting waits behind Details, so the download is not shown.
   if (
     mode.startsWith("recovery") &&
-    [
-      "Try again",
-      "Use last working",
-      "Download diagnostics",
-      "Dismiss message",
-    ].some((label) => !actions[label])
+    (["Try again", "Use last working", "Details", "Dismiss message"].some(
+      (label) => !actions[label],
+    ) ||
+      actions["Download diagnostics"])
   )
     throw Error(`Recovery actions are missing in ${mode}.`);
   for (const [label, value] of Object.entries(actions))
@@ -1040,7 +1056,11 @@ try {
   });
   report.evidence.push("editor-touch.png");
 
-  await editor.getByRole("button", { name: "Share Orb", exact: true }).click();
+  // Phone Play folds the header away; Share is one tap away in Edit.
+  const share = editor.getByRole("button", { name: "Share Orb", exact: true });
+  if (!(await share.isVisible()))
+    await editor.getByRole("button", { name: "Edit", exact: true }).click();
+  await share.click();
   const download = await Promise.all([
     editor.waitForEvent("download"),
     editor.getByRole("button", { name: /Download your world/ }).click(),

@@ -43,10 +43,14 @@ button:disabled {
 button {
   border: 0;
 }
+/* The ring holds 3:1 or better on paper, sage and sky alike, and a paper
+   halo keeps it apart from dark buttons. */
 button:focus-visible,
-a:focus-visible {
-  outline: 3px solid #a184cc;
-  outline-offset: 4px;
+a:focus-visible,
+summary:focus-visible {
+  outline: 3px solid #5b3d8f;
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px #fbfcf5;
 }
 a {
   color: inherit;
@@ -75,10 +79,11 @@ h2,
 p {
   margin: 0;
 }
+/* The app fits the window at any size or zoom: it never grows past it, so
+   the document never scrolls and no control is pushed off-screen. */
 .app {
   --campaign-progress-hud-width: min(15rem, 56vw);
   height: 100dvh;
-  min-height: 660px;
   overflow: hidden;
   position: relative;
   background: radial-gradient(
@@ -102,8 +107,9 @@ p {
   z-index: 1;
 }
 .gameplay-region:focus-visible {
-  outline: 3px solid #a184cc;
+  outline: 3px solid #5b3d8f;
   outline-offset: -3px;
+  box-shadow: inset 0 0 0 5px #fbfcf5;
 }
 /* Play owns touches on the world: no pinch zoom, selection, or callouts. */
 .gameplay-region[data-playing],
@@ -569,7 +575,8 @@ html:has(.published-orb) body {
   position: absolute;
   z-index: 3;
   left: calc(var(--chat-panel-width) + 48px);
-  right: 390px;
+  /* The toolbar beside it is about 433px wide with its camera controls. */
+  right: 470px;
   top: 91px;
   display: flex;
   align-items: center;
@@ -1054,7 +1061,7 @@ html:has(.published-orb) body {
 }
 @media (pointer: coarse) {
   .workspace-heading {
-    right: 430px;
+    right: 530px;
   }
   .editor-camera-controls > button,
   .editor-camera-controls > .editor-camera-compass {
@@ -1529,6 +1536,17 @@ button.entity-chip:hover {
 }
 .toast-action:disabled {
   opacity: 0.55;
+}
+/* Troubleshooting waits behind Details; the download joins the action row
+   when it opens. */
+.toast-details-toggle {
+  gap: 3px;
+}
+.toast-details-toggle[aria-expanded="true"] svg {
+  transform: rotate(180deg);
+}
+.toast-details {
+  display: contents;
 }
 .modal {
   border: 1px solid #e8efdf;
@@ -2063,10 +2081,15 @@ button.entity-chip:hover {
     gap: 0;
   }
 }
-@media (max-width: 650px) {
+/* Narrow desktop windows shorter than the phone layout's fixed rows (the
+   toolbar ends at 180px, the sheet is at least 270px) keep scrolling a
+   600px workspace; touch phones always fit their screen. */
+@media (max-width: 650px) and (max-height: 599px) and (pointer: fine) {
   .app {
     min-height: 600px;
   }
+}
+@media (max-width: 650px) {
   .topbar,
   .is-workspace .topbar {
     padding: 20px;
@@ -3470,6 +3493,32 @@ button.entity-chip:hover {
     > .toast:not(.error, :has(> .toast-actions)) {
     bottom: 60px;
   }
+  /* Errors and messages with actions dock there too, across the width, so
+     they never cover the middle of the world. A long one scrolls instead of
+     climbing over the toolbar. */
+  .is-workspace:not(.is-public):not(:has(> .touch-controls))
+    > .toast:is(.error, :has(> .toast-actions)) {
+    --notice-bottom: calc(10px + max(43dvh, 270px) + 6px);
+    top: auto;
+    right: 12px;
+    bottom: var(--notice-bottom);
+    left: 12px;
+    width: auto;
+    max-height: max(96px, calc(100% - var(--notice-bottom) - 184px));
+  }
+  .is-workspace.sheet-closed:not(.is-public):not(:has(> .touch-controls))
+    > .toast:is(.error, :has(> .toast-actions)) {
+    --notice-bottom: 60px;
+  }
+  .is-workspace.sheet-open:not(.is-public):not(:has(> .touch-controls)):has(
+      > .chat-panel .object-finder
+    )
+    > .toast:is(.error, :has(> .toast-actions)) {
+    --notice-bottom: min(
+      calc(10px + min(420px, 100dvh - 62px) + 6px),
+      calc(100dvh - 224px)
+    );
+  }
   /* The open object finder makes the sheet taller; stay above it, but not
      above the toolbar on short screens. */
   .is-workspace.sheet-open:not(.is-public, [data-notice-band="over-world"]):not(
@@ -3953,5 +4002,290 @@ button.entity-chip:hover {
     left: 10px;
     right: 10px;
     width: auto;
+  }
+}
+
+/* Short desktop windows (a laptop at 150% scaling, or 200% zoom): the top
+   rows and the chat column tighten so the composer, Send and the toolbar
+   all stay on screen. Touch phones in landscape keep their own layout. */
+@media (min-width: 651px) and (max-height: 680px) and (pointer: fine),
+  (min-width: 651px) and (min-height: 601px) and (max-height: 680px) {
+  .is-workspace .topbar {
+    padding-block: 10px;
+  }
+  .workspace-heading {
+    top: 62px;
+  }
+  .play-toolbar {
+    top: 58px;
+  }
+  .game-hud-stack {
+    top: 116px;
+  }
+  .chat-panel {
+    top: 60px;
+    bottom: 12px;
+  }
+  .chat-messages {
+    padding: 12px 14px;
+  }
+  .message {
+    margin-bottom: 12px;
+  }
+  .chat-panel .prompt-form {
+    padding-block: 8px;
+  }
+  .chat-panel textarea {
+    min-height: 44px;
+  }
+  .chat-panel .composer-bottom {
+    margin-top: 6px;
+  }
+  .scene-caption {
+    bottom: 12px;
+  }
+  .toast {
+    bottom: 12px;
+  }
+  .is-workspace:not(.is-public) {
+    --workspace-notice-band: 56px;
+  }
+  .landing-note,
+  .landing-footer {
+    display: none;
+  }
+}
+@media (min-width: 651px) and (max-width: 1180px) and (max-height: 680px) and (pointer: fine),
+  (min-width: 651px) and (max-width: 1180px) and (min-height: 601px) and (max-height: 680px) {
+  /* The heading takes the row beside the chat; the toolbar sits under it. */
+  .play-toolbar {
+    top: 100px;
+  }
+  .game-hud-stack {
+    top: 158px;
+  }
+}
+
+/* Up to 1180px the toolbar, about 433px wide with its camera controls, takes
+   its own row under the heading, so the title keeps its room. */
+@media (min-width: 901px) and (max-width: 1180px) {
+  .workspace-heading {
+    right: 27px;
+  }
+  .play-toolbar {
+    top: 140px;
+  }
+  .game-hud-stack {
+    top: 204px;
+  }
+}
+@media (min-width: 901px) and (max-width: 1180px) and (max-height: 680px) and (pointer: fine),
+  (min-width: 901px) and (max-width: 1180px) and (min-height: 601px) and (max-height: 680px) {
+  .play-toolbar {
+    top: 100px;
+  }
+  .game-hud-stack {
+    top: 158px;
+  }
+}
+
+/* Two columns: notices rest in the world's column, centred there, so they
+   never cover the chat's Send. */
+@media (min-width: 651px) and (pointer: fine),
+  (min-width: 651px) and (min-height: 601px) {
+  .is-workspace:not(.is-public) > .toast {
+    left: calc((100% + 20px + var(--chat-panel-width)) / 2);
+    max-width: calc(100% - var(--chat-panel-width) - 56px);
+  }
+}
+@media (min-width: 651px) and (max-width: 900px) and (pointer: fine),
+  (min-width: 651px) and (max-width: 900px) and (min-height: 601px) {
+  .is-workspace:not(.is-public) > .toast {
+    left: calc((100% + 325px) / 2);
+    max-width: calc(100% - 361px);
+  }
+}
+
+/* The composer shows where focus is: a ring around the whole field. */
+.prompt-form:has(textarea:focus-visible) {
+  border-radius: 12px;
+  outline: 2px solid #5b3d8f;
+  outline-offset: -2px;
+}
+.chat-panel .prompt-form:has(textarea:focus-visible) {
+  border-top-color: transparent;
+}
+/* High contrast: the current mode keeps a visible mark. */
+@media (forced-colors: active) {
+  .play-toolbar > button[aria-pressed="true"] {
+    outline: 2px solid Highlight;
+    outline-offset: -2px;
+  }
+}
+/* The landing's model chip keeps one line on the narrowest phones. */
+@media (max-width: 379px) {
+  .is-landing .mode-button {
+    min-width: 0;
+    justify-content: flex-start;
+    white-space: nowrap;
+  }
+  .is-landing .mode-button > span:not(.mode-dot, .provider-logo) {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+}
+
+/* The collapsed chat sheet shows one line: the newest message, under the
+   handle's bar. The rest of the sheet hides once it has slid down, so no
+   older line scrolled to its top peeks out clipped. */
+.sheet-peek {
+  display: none;
+}
+@media (max-width: 650px),
+  (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .sheet-closed .chat-panel > :not(.sheet-handle) {
+    visibility: hidden;
+    transition: visibility 0s 0.3s;
+  }
+  .sheet-closed .sheet-handle {
+    align-items: flex-start;
+    padding-top: 8px;
+    background: transparent;
+  }
+  .sheet-closed .sheet-handle > .sheet-peek {
+    display: block;
+    position: absolute;
+    top: 18px;
+    left: 44px;
+    right: 44px;
+    width: auto;
+    height: auto;
+    border-radius: 0;
+    background: none;
+    overflow: hidden;
+    color: #3f6354;
+    font-size: 0.8125rem;
+    line-height: 20px;
+    text-align: center;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+  }
+}
+@media (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .sheet-closed .sheet-handle {
+    align-items: flex-end;
+    padding-top: 0;
+  }
+  .sheet-closed .sheet-handle > .sheet-peek {
+    top: calc(100% + 1px);
+  }
+}
+
+/* Phone Play: the editor's chrome folds into one compact bar (Back, the
+   title, and Edit beside the pressed Play) and the score becomes a corner
+   chip, so the game gets the screen and the goal is not hidden under
+   panels. */
+@media (max-width: 650px) and (orientation: portrait),
+  (max-width: 650px) and (pointer: fine) {
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing]) {
+    --play-bar-top: max(8px, env(safe-area-inset-top, 0px));
+  }
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    > .topbar {
+    display: none;
+  }
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    > .workspace-heading {
+    top: var(--play-bar-top);
+    left: max(12px, env(safe-area-inset-left, 0px));
+    right: calc(max(12px, env(safe-area-inset-right, 0px)) + 146px);
+  }
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    .back-button {
+    min-width: 44px;
+    min-height: 44px;
+    padding: 6px;
+    gap: 0;
+    font-size: 0;
+  }
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    > .play-toolbar {
+    top: var(--play-bar-top);
+    right: max(12px, env(safe-area-inset-right, 0px));
+    padding: 3px;
+  }
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    > .play-toolbar
+    > :not(:nth-child(-n + 2)) {
+    display: none;
+  }
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    > .play-toolbar
+    > button:nth-child(-n + 2) {
+    flex-direction: row;
+    gap: 5px;
+    max-width: none;
+    min-width: 64px;
+    min-height: 44px;
+    padding: 4px 10px;
+    font-size: 0.8125rem;
+  }
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    > .game-hud-stack {
+    top: calc(var(--play-bar-top) + 58px);
+    right: auto;
+    left: max(12px, env(safe-area-inset-left, 0px));
+    justify-items: start;
+  }
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    .game-hud {
+    padding: 2px 4px 2px 10px;
+    gap: 6px;
+  }
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    .game-hud
+    .crystal-symbol {
+    font-size: 16px;
+  }
+  /* The chip keeps its words for screen readers only, and so does a longer
+     Play label ("Play first section"), so the bar keeps its width. */
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    .game-hud
+    > span:nth-child(3),
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    > .play-toolbar
+    .play-label-detail {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+/* Phone Play on screens under 760px tall: the collapsed sheet's row would
+   take the scene under 85% of the height, so the sheet leaves the screen
+   while playing; Edit in the bar brings it back. */
+@media (max-width: 650px) and (orientation: portrait) and (max-height: 759px) {
+  .is-workspace.sheet-closed:not(.is-public):has(
+      > .gameplay-region[data-playing]
+    )
+    > .chat-panel {
+    transform: translateY(calc(100% + 10px));
+    visibility: hidden;
+    transition:
+      transform 0.3s,
+      visibility 0s 0.3s;
+  }
+}
+/* The Rotate buttons need a toolbar row of their own. Up to 900px the
+   toolbar shares its row with the chat column (and phones have no room at
+   all), so they stay out rather than push Edit under the chat; two-finger
+   turning and the focused world's Shift+arrow keys remain there. */
+@media (max-width: 900px),
+  (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
+  .editor-camera-controls > .editor-camera-turn {
+    display: none;
   }
 }
