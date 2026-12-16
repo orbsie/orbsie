@@ -4611,10 +4611,15 @@ function WorkspaceTerrain({
       envMapIntensity: 0.2,
       // A floor whose top sits at y = 0 is coplanar with the ground: push
       // the ground back in depth so it loses every tie instead of striping
-      // through the floor. Render state only; the program is unchanged.
+      // through the floor. One unit covers depth rounding; a sixteenth of a
+      // pixel's depth slope covers rasterizers that snap vertices to only
+      // 1/16 px at grazing views. Anything just below the ground within the
+      // offset shows through, so it stays this small: a whole pixel of slope
+      // (factor 1) drew a sunk floor slab's side as a light line along every
+      // wall base. Render state only; the program is unchanged.
       polygonOffset: true,
-      polygonOffsetFactor: 1,
-      polygonOffsetUnits: 2,
+      polygonOffsetFactor: 1 / 16,
+      polygonOffsetUnits: 1,
     });
     // Fade the distant plane into the sky while the camera approaches its
     // editing pose. The opaque terrain shader needs no extra fragment math.
