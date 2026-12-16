@@ -25,6 +25,8 @@ import {
   type BuildLevelLayoutCommandInput,
 } from "../src/lib/level-layout";
 import { decodeWorld, encodeWorld } from "../src/lib/export";
+import { entityGeometry } from "../src/lib/geometry";
+import { completeGenerationSurfaces } from "../src/lib/server/complete-generation-surfaces";
 import {
   applyOperation,
   blankProject,
@@ -1710,5 +1712,157 @@ describe("non-grid spatial level composer", () => {
         overLimit.issues.some((issue) => /single-flight/.test(issue.message)),
       ).toBe(true);
     }
+  });
+});
+
+describe("faceted level dressing", () => {
+  function dressingProps(kinds: string[], palette: string[]) {
+    return applyBuildLevelLayout(makeProject(), {
+      type: "build_level_layout",
+      id: "grove",
+      label: "Grove",
+      origin: [0, 0, 0],
+      seed: 7,
+      zones: [
+        {
+          id: "glade",
+          label: "Glade",
+          center: [0, 0],
+          elevation: 0,
+          size: [14, 14],
+          floor: { kind: "flat", color: "#9eb884" },
+          dressing: {
+            density: "rich",
+            count: 8,
+            kinds,
+            palette,
+            scaleRange: [1, 1],
+          },
+        },
+      ],
+      connectors: [],
+    } as unknown as BuildLevelLayoutCommandInput).entities.filter((entity) =>
+      entity.id.includes("--prop-"),
+    );
+  }
+
+  /** Horizontal reach from the prop's origin and its height range. */
+  function extent(prop: Entity) {
+    const floor = 0;
+    const geometry = entityGeometry(prop);
+    const position = geometry.getAttribute("position");
+    const [sx, sy, sz] = prop.scale ?? [1, 1, 1];
+    let reach = 0;
+    let low = Infinity;
+    let high = -Infinity;
+    for (let i = 0; i < position.count; i++) {
+      reach = Math.max(
+        reach,
+        Math.hypot(position.getX(i) * sx, position.getZ(i) * sz),
+      );
+      const y = prop.position[1] - floor + position.getY(i) * sy;
+      low = Math.min(low, y);
+      high = Math.max(high, y);
+    }
+    const triangles = position.count / 3;
+    geometry.dispose();
+    return { reach, low, high, triangles };
+  }
+
+  it("builds toned leaf bushes and faceted boulders inside the old props' room", () => {
+    // The pre-kit props: a three-sphere bush (2,184 triangles) reaching
+    // 0.662 m and 0.8 m high, and a two-sphere boulder (1,456 triangles)
+    // reaching 0.741 m between -0.04 m and 0.84 m.
+    const old = {
+      bush: { reach: 0.6621, low: -0.04, high: 0.8, triangles: 2184 },
+      boulder: { reach: 0.7407, low: -0.04, high: 0.84, triangles: 1456 },
+    };
+    for (const [kind, color] of [
+      ["bush", "#6fa36d"],
+      ["boulder", "#8f99a3"],
+    ] as const) {
+      const props = dressingProps([kind], [color]);
+      expect(props.length, kind).toBeGreaterThan(0);
+      for (const prop of props) {
+        const { reach, low, high, triangles } = extent(prop);
+        expect(reach, kind).toBeLessThanOrEqual(old[kind].reach + 1e-3);
+        expect(low, kind).toBeGreaterThanOrEqual(old[kind].low - 1e-3);
+        expect(high, kind).toBeLessThanOrEqual(old[kind].high + 1e-3);
+        // Grounded, not floating.
+        expect(low, kind).toBeLessThanOrEqual(0.001);
+        expect(triangles, kind).toBeLessThan(old[kind].triangles / 2);
+      }
+    }
+    const [bush] = dressingProps(["bush"], ["#6fa36d"]);
+    expect(bush.geometry?.kind).toBe("custom");
+    const parts =
+      bush.geometry?.kind === "custom" ? (bush.geometry.parts ?? []) : [];
+    expect(parts.length).toBeGreaterThanOrEqual(6);
+    expect(
+      new Set(parts.map((part) => part.color)).size,
+    ).toBeGreaterThanOrEqual(4);
+    const [boulder] = dressingProps(["boulder"], ["#8f99a3"]);
+    expect(boulder.geometry?.kind).toBe("rock");
+    expect(boulder.geometry?.detail).toBe("refined");
+  });
+
+  it("keeps automatic whole-object surfaces off dressing boulders", () => {
+    // The pre-kit boulder was a two-colour custom prop, so generation never
+    // mapped one surface over it. The kit boulder keeps a darker chip part
+    // for the same reason: it keeps its facet tones and spends none of the
+    // automatic surface budget. A one-colour rock in the same draft
+    // still gets the default rock finish, which keeps this check live.
+    const boulders = dressingProps(["boulder"], ["#8f99a3"]);
+    expect(boulders.length).toBeGreaterThan(0);
+    const control = {
+      ...boulders[0],
+      id: "lone-rock",
+      geometry: { kind: "rock", detail: "refined" },
+    } as Entity;
+    const commands = completeGenerationSurfaces({
+      baseline: makeProject(),
+      draft: makeProject({ entities: [...boulders, control] }),
+      prompt: "Build a quiet glade with a few boulders",
+      scopedToSelected: false,
+      surfaceSlotEditing: true,
+      uniformProcedural: new Set(),
+      explicitSurfaces: new Set(),
+      gridLayouts: new Set(),
+      availableCommands: 40,
+    });
+    expect(commands).toEqual([
+      { type: "set_surface", id: "lone-rock", surface: { id: "split-slate" } },
+    ]);
+  });
+
+  it("scales a boulder's axes with the zone's uniform dressing scale", () => {
+    const props = applyBuildLevelLayout(makeProject(), {
+      type: "build_level_layout",
+      id: "grove",
+      label: "Grove",
+      origin: [0, 0, 0],
+      seed: 3,
+      zones: [
+        {
+          id: "glade",
+          label: "Glade",
+          center: [0, 0],
+          elevation: 0,
+          size: [14, 14],
+          floor: { kind: "flat", color: "#9eb884" },
+          dressing: {
+            density: "sparse",
+            count: 2,
+            kinds: ["boulder"],
+            scaleRange: [1.1, 1.1],
+          },
+        },
+      ],
+      connectors: [],
+    } as unknown as BuildLevelLayoutCommandInput).entities.filter((entity) =>
+      entity.id.includes("--prop-"),
+    );
+    expect(props.length).toBeGreaterThan(0);
+    for (const prop of props) expect(prop.scale).toEqual([0.8525, 0.88, 0.968]);
   });
 });

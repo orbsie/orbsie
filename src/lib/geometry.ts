@@ -5,6 +5,7 @@ import type { LocalBounds } from "./scene-transform";
 import { GENERATED_SURFACE_ATTRIBUTE } from "./generated-materials";
 import { SURFACE_DECAL_LIFT } from "./surface-decals";
 import { RAMP_VERTICES, RAMP_TRIANGLES } from "./walkable-ramp";
+import { proceduralKitPieces } from "./procedural-kit";
 
 const DEFAULT_CUSTOM_ROUGHNESS = 0.76;
 const DEFAULT_CUSTOM_METALNESS = 0.02;
@@ -38,6 +39,12 @@ export interface ProceduralColorSlot {
   readonly count: number;
   /** A fixed part color, or undefined when the part follows `entity.color`. */
   readonly color: string | undefined;
+  /**
+   * Linear multiplier applied to the slot's color, tint included, so a
+   * recolor keeps every tone of a multi-tone part in proportion. Absent
+   * means 1. A slot that follows `entity.color` still counts as that color.
+   */
+  readonly shade?: number;
 }
 
 /**
@@ -57,7 +64,8 @@ const primitive = (
 
 /**
  * Receives one primitive of a procedural recipe with its part transform,
- * fixed color (undefined follows the entity color) and authored surface.
+ * fixed color (undefined follows the entity color), authored surface and
+ * color shade (1 when absent).
  */
 type ProceduralPartSink = (
   g: ProceduralPrimitive,
@@ -66,6 +74,7 @@ type ProceduralPartSink = (
   color?: string,
   r?: number[],
   surface?: readonly [roughness: number, metalness: number],
+  shade?: number,
 ) => void;
 
 /**
@@ -172,8 +181,22 @@ function emitProceduralParts(
       surface,
     );
   };
+  // Refined built-in kinds draw their designed kit (procedural-kit.ts),
+  // which fills the same bounds; coarse previews keep the recipes below.
+  const kit = coarse ? undefined : proceduralKitPieces(recipe?.kind);
+  for (const piece of kit ?? [])
+    add(
+      primitive(piece.key, piece.create),
+      undefined,
+      undefined,
+      piece.color,
+      undefined,
+      piece.surface,
+      piece.shade,
+    );
   switch (recipe?.kind) {
     case "tree":
+      if (kit) break;
       cylinder([0, 0.8, 0], [0.2, 1.6, 0.2], "#98775a");
       sphere([0, 2, 0], [0.95, 1.05, 0.9]);
       if (!coarse) {
@@ -182,6 +205,7 @@ function emitProceduralParts(
       }
       break;
     case "mushroom":
+      if (kit) break;
       cylinder([0, 0.7, 0], [0.25, 1.4, 0.25], "#f6ebd3");
       sphere([0, 1.5, 0], [1.15, 0.65, 1.15]);
       if (!coarse)
@@ -197,6 +221,7 @@ function emitProceduralParts(
           );
       break;
     case "platform":
+      if (kit) break;
       add(
         primitive(
           "platform-base",
@@ -240,6 +265,7 @@ function emitProceduralParts(
       break;
     }
     case "arch":
+      if (kit) break;
       for (const x of [-0.8, 0.8]) {
         cylinder([x, 1, 0], [0.24, 2, 0.25]);
         add(
@@ -259,6 +285,7 @@ function emitProceduralParts(
         sphere([0, 2.75, 0], [0.16, 0.16, 0.16], "#f8d88d", [0.28, 0.65]);
       break;
     case "crystal":
+      if (kit) break;
       add(
         primitive("crystal", () => new THREE.OctahedronGeometry(0.65, 0)),
         [0, 0.5, 0],
@@ -269,10 +296,12 @@ function emitProceduralParts(
       );
       break;
     case "pond":
+      if (kit) break;
       cylinder([0, 0.02, 0], [1.3, 0.055, 1], "#d3d7a8");
       cylinder([0, 0.06, 0], [1.2, 0.065, 0.9], undefined, [0.1, 0.08]);
       break;
     case "flower":
+      if (kit) break;
       cylinder([0, 0.5, 0], [0.055, 1, 0.055], "#779963");
       for (let i = 0; i < (coarse ? 4 : 7); i++) {
         const a = (i * Math.PI * 2) / (coarse ? 4 : 7);
@@ -285,6 +314,7 @@ function emitProceduralParts(
       sphere([0.19, 0.4, 0], [0.3, 0.08, 0.12], "#91b878");
       break;
     case "rock":
+      if (kit) break;
       sphere([0, 0.35, 0], [0.7, 0.55, 0.6]);
       sphere([0.55, 0.18, 0.15], [0.35, 0.3, 0.4]);
       break;
@@ -378,6 +408,7 @@ export function entityGeometry(
     color,
     r = [0, 0, 0],
     surface,
+    shade = 1,
   ) => {
     const g = primitive.create();
     let geometry = g.index ? g.toNonIndexed() : g;
@@ -393,6 +424,7 @@ export function entityGeometry(
       ),
     );
     const c = new THREE.Color(tint ?? color ?? entity.color);
+    if (shade !== 1) c.multiplyScalar(shade);
     const count = geometry.attributes.position.count;
     const colors = new Float32Array(count * 3);
     for (let i = 0; i < colors.length; i += 3) {
@@ -401,7 +433,11 @@ export function entityGeometry(
       colors[i + 2] = c.b;
     }
     geometry.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    colorSlots?.push({ start: vertexOffset, count, color: tint ?? color });
+    colorSlots?.push(
+      shade === 1
+        ? { start: vertexOffset, count, color: tint ?? color }
+        : { start: vertexOffset, count, color: tint ?? color, shade },
+    );
     vertexOffset += count;
     const roughness = surface ? surface[0] : DEFAULT_CUSTOM_ROUGHNESS;
     const metalness = surface ? surface[1] : DEFAULT_CUSTOM_METALNESS;
