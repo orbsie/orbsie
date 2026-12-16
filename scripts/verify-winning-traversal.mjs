@@ -8,6 +8,12 @@ import { join, resolve, posix as posixPath } from "node:path";
 import { pathToFileURL } from "node:url";
 import { strFromU8, unzipSync } from "fflate";
 import { validateProjectGame } from "./lib/winning-traversal-contract.mjs";
+import { readExportedRuntimeOverride } from "./lib/exported-runtime.mjs";
+import {
+  pressPlayStartCard,
+  runtimeHasPlayStartCard,
+  startStandalonePlay,
+} from "./lib/play-start-card.mjs";
 import {
   createTraversalTouchInput,
   TRAVERSAL_TOUCH_LABELS,
@@ -17,6 +23,11 @@ const base = process.env.TEST_URL ?? "https://orbsie.com";
 const published = process.env.WIN_PUBLISHED === "1";
 const gameZipPath = process.env.WIN_GAME_ZIP;
 const gameZip = Boolean(gameZipPath);
+// Optional with WIN_GAME_ZIP: replay the saved world with another player
+// build, such as WIN_RUNTIME_DIR=public/player after scripts/build-player.mjs.
+const runtimeDir = process.env.WIN_RUNTIME_DIR?.trim() || null;
+if (runtimeDir && !gameZip)
+  throw Error("WIN_RUNTIME_DIR requires WIN_GAME_ZIP.");
 const output = process.env.WIN_OUTPUT ?? "/tmp/orbsie-winning-traversal";
 const firstDefinedEnvironmentValue = (names) => {
   const supplied = names
@@ -56,6 +67,8 @@ const traversalOptions = { expectedCollectibleCount, portalComparison };
 await mkdir(output, { recursive: true });
 const temp = await mkdtemp(join(tmpdir(), "orbsie-win-"));
 let world, project, standaloneServer, standaloneOrigin;
+// Players since wave 7 open on a start card; older saved runtimes do not.
+let startCard = "required";
 let snapshot;
 let traversalContract;
 let releaseActiveTouchInput = async () => {};
@@ -71,6 +84,11 @@ async function openStandaloneSnapshot(zipPath) {
   const runtimeCssBytes = files["runtime.css"];
   if (!projectBytes || !runtimeBytes || !runtimeCssBytes)
     throw Error("Saved standalone ZIP is missing project or runtime files.");
+  if (runtimeDir)
+    Object.assign(files, await readExportedRuntimeOverride(runtimeDir));
+  startCard = runtimeHasPlayStartCard(files["runtime.js"])
+    ? "required"
+    : "absent";
   const loadedProject = JSON.parse(strFromU8(projectBytes));
   const contract = validateProjectGame(loadedProject, traversalOptions);
   traversalContract = contract;
@@ -80,6 +98,13 @@ async function openStandaloneSnapshot(zipPath) {
     projectSha256: sha256(projectBytes),
     runtimeSha256: sha256(runtimeBytes),
     runtimeCssSha256: sha256(runtimeCssBytes),
+    runtimeOverride: runtimeDir
+      ? {
+          directory: resolve(runtimeDir),
+          runtimeSha256: sha256(files["runtime.js"]),
+          runtimeCssSha256: sha256(files["runtime.css"]),
+        }
+      : null,
     projectRevision: loadedProject.revision,
     projectId: loadedProject.id,
     title: loadedProject.title,
@@ -147,6 +172,13 @@ if (published) {
   project = await response.json();
   if (!Array.isArray(project.entities))
     throw Error("Published project snapshot has no entity list.");
+  const runtime = await fetch(new URL("runtime.js", origin), {
+    signal: AbortSignal.timeout(15000),
+  });
+  if (!runtime.ok) throw Error(`Published runtime HTTP ${runtime.status}`);
+  startCard = runtimeHasPlayStartCard(await runtime.text())
+    ? "required"
+    : "absent";
   if (project.game)
     traversalContract = validateProjectGame(project, traversalOptions);
 } else if (gameZip) {
@@ -192,6 +224,7 @@ const report = {
   errors: [],
   externalRequests: [],
   mutatingRequests: [],
+  starts: [],
   runs: [],
 };
 if (snapshot) report.snapshot = snapshot;
@@ -407,11 +440,24 @@ try {
     await page.goto(
       gameZip ? standaloneOrigin : published ? base : `${base}/#orb=${world}`,
     );
-    await expect(
-      gameZip || published
-        ? page.locator('main[data-ready="true"]')
-        : page.getByText("Crystals collected", { exact: true }),
-    ).toBeVisible({ timeout: 30000 });
+    // A shared game opens on its start card: a tap or click on Play starts it.
+    const startInput = mobile ? "tap" : "click";
+    if (gameZip || published)
+      report.starts.push(
+        await startStandalonePlay(page, {
+          input: startInput,
+          card: startCard,
+          timeout: 30000,
+        }),
+      );
+    else {
+      report.starts.push(
+        await pressPlayStartCard(page, { input: startInput, timeout: 30000 }),
+      );
+      await expect(
+        page.getByText("Crystals collected", { exact: true }),
+      ).toBeVisible({ timeout: 30000 });
+    }
     await page.waitForFunction(() => window.__orbReadPlayer()?.visible);
     await page.waitForTimeout(6000);
     const read = () => page.evaluate(() => window.__orbReadPlayer());

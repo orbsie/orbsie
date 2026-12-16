@@ -14,6 +14,14 @@ import { posix as posixPath, resolve, join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 import {
+  EXPORTED_RUNTIME_FILES,
+  readExportedRuntimeOverride,
+} from "./lib/exported-runtime.mjs";
+import {
+  runtimeHasPlayStartCard,
+  startStandalonePlay,
+} from "./lib/play-start-card.mjs";
+import {
   GRAVITY,
   PLAYER_HALF_HEIGHT,
   renderedDimensionsMatchSource,
@@ -126,19 +134,10 @@ assert(projectBytes && runtimeBytes && runtimeCssBytes && indexBytes);
 // SAVED_BOUNCE_ROUTE_RUNTIME_DIR=public/player after scripts/build-player.mjs.
 // The saved project, page and models stay byte-for-byte; only the runtime
 // files are replaced, under the names an export gives them.
-const EXPORTED_RUNTIME_FILES = {
-  "runtime.js": "runtime.js",
-  "runtime.css": "runtime.css",
-  "generated-geometry-worker.js": "generated-geometry-worker.js",
-  "asset-geometry-worker.js": "asset-standalone-worker.js",
-};
 const runtimeDir = process.env.SAVED_BOUNCE_ROUTE_RUNTIME_DIR?.trim() || null;
-const runtimeOverrides = {};
-if (runtimeDir)
-  for (const [exported, built] of Object.entries(EXPORTED_RUNTIME_FILES))
-    runtimeOverrides[exported] = new Uint8Array(
-      await readFile(join(resolve(runtimeDir), built)),
-    );
+const runtimeOverrides = runtimeDir
+  ? await readExportedRuntimeOverride(runtimeDir)
+  : {};
 const servedFiles = { ...files, ...runtimeOverrides };
 const project = JSON.parse(strFromU8(projectBytes));
 // The standalone player installs the world's own catalog data
@@ -789,14 +788,28 @@ try {
   page.on("pageerror", (error) => report.pageErrors.push(error.message));
   await page.addInitScript(makeTelemetryInitScript());
   await page.goto(standaloneOrigin);
-  await expect(page.locator("main[data-ready=true]")).toBeVisible({
+  // Today's runtime opens on its start card and Enter on the focused Play
+  // starts the round; the pinned saved runtime predates the card and starts
+  // on load.
+  report.checks.standaloneStart = await startStandalonePlay(page, {
+    input: "enter",
+    card: runtimeHasPlayStartCard(servedFiles["runtime.js"])
+      ? "required"
+      : "absent",
     timeout: 30000,
   });
   report.checks.standaloneReady = true;
 
   const read = () => page.evaluate(() => window.__orbReadWorld?.());
   const score = async () => {
-    const body = await page.locator("body").innerText();
+    // The score pill carries the raw score (a goal shows "◆ 2 / 5 Crystals");
+    // runtimes without it print "Score: N".
+    const body = await page.evaluate(() => {
+      const pill = document.querySelector(".score[data-game-score]");
+      return pill
+        ? `Score: ${pill.getAttribute("data-game-score")}`
+        : document.body.innerText;
+    });
     const match = body.match(/Score:\s*(\d+)/);
     return match ? Number(match[1]) : null;
   };

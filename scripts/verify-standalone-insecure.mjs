@@ -6,7 +6,8 @@
 //    provider calls) and unzip it.
 // 2. Serve it with `python3 -m http.server` on 127.0.0.1 and open it as
 //    http://lan.test:PORT (--host-resolver-rules maps lan.test to loopback):
-//    it reaches main[data-ready=true] and plays (holding W scores).
+//    it reaches main[data-ready=true], opens on its start card, and plays
+//    once Play is pressed (holding W scores).
 // 3. A forced start-up failure (runtime.js throws, or is missing) shows the
 //    readable message instead of a blank page.
 // 4. localhost keeps the native randomUUID and plays; file:// keeps its own
@@ -23,6 +24,7 @@ import { pathToFileURL } from "node:url";
 import { chromium } from "@playwright/test";
 import { unzipSync } from "fflate";
 import { installFixtureGeneration } from "./fixture-generation.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const appUrl = process.env.TEST_URL ?? "http://127.0.0.1:3871";
 const appOrigin = new URL(appUrl).origin;
@@ -157,12 +159,16 @@ const environment = (page) =>
     })(),
   }));
 
-/** Ready, then holding W on the island route collects the first crystal. */
-async function plays(name, url) {
+/**
+ * Ready, Play on the start card (with `input`), then holding W on the island
+ * route collects the first crystal.
+ */
+async function plays(name, url, input) {
   const { context, page, run } = await open(name, url);
   try {
     await page.locator("main[data-ready=true]").waitFor({ timeout: 60_000 });
     Object.assign(run, await environment(page));
+    run.start = await startStandalonePlay(page, { input });
     await page.waitForFunction(
       () => window.__ORBSIE_GAMEPLAY_READ__?.()?.status === "playing",
       undefined,
@@ -255,7 +261,11 @@ try {
     await new Promise((resolve) => setTimeout(resolve, 100));
   }
 
-  const lan = await plays("lan-http", `http://lan.test:${port}/export/`);
+  const lan = await plays(
+    "lan-http",
+    `http://lan.test:${port}/export/`,
+    "enter",
+  );
   assert.equal(lan.secureContext, false, "lan.test should be insecure.");
   assert.equal(lan.randomUUID, "function");
   assert.equal(lan.startError, null);
@@ -264,6 +274,7 @@ try {
   const local = await plays(
     "localhost-http",
     `http://localhost:${port}/export/`,
+    "click",
   );
   assert.equal(local.secureContext, true);
   assert.equal(local.nativeRandomUUID, true, "localhost lost native UUIDs.");

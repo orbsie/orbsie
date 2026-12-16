@@ -22,6 +22,14 @@ import {
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 import {
+  EXPORTED_RUNTIME_FILES,
+  readExportedRuntimeOverride,
+} from "./lib/exported-runtime.mjs";
+import {
+  runtimeHasPlayStartCard,
+  startStandalonePlay,
+} from "./lib/play-start-card.mjs";
+import {
   CONTACT_HORIZONTAL_TOLERANCE,
   DEFAULT_JUMP_REACH_MARGIN,
   GRAVITY,
@@ -112,6 +120,15 @@ if (!projectBytes || !runtimeBytes || !runtimeCssBytes)
   throw Error(
     "Flagship ZIP is missing project.json, runtime.js, or runtime.css.",
   );
+// Optional: replay the saved world with another player build, such as
+// FLAGSHIP_RUNTIME_DIR=public/player after scripts/build-player.mjs. The
+// project and models stay byte-for-byte; only the runtime files are replaced,
+// under the names an export gives them.
+const runtimeDir = process.env.FLAGSHIP_RUNTIME_DIR?.trim() || null;
+if (runtimeDir && published)
+  throw Error("FLAGSHIP_RUNTIME_DIR applies to the ZIP, not a published URL.");
+if (runtimeDir)
+  Object.assign(files, await readExportedRuntimeOverride(runtimeDir));
 const project = JSON.parse(strFromU8(projectBytes));
 const platforms = project.entities.filter(
   (entity) =>
@@ -289,6 +306,17 @@ const report = {
     runtimeBytes: runtimeBytes.byteLength,
     runtimeCssSha256: sha256(runtimeCssBytes),
     runtimeCssBytes: runtimeCssBytes.byteLength,
+    override: runtimeDir
+      ? {
+          directory: resolve(runtimeDir),
+          files: Object.fromEntries(
+            Object.keys(EXPORTED_RUNTIME_FILES).map((name) => [
+              name,
+              sha256(files[name]),
+            ]),
+          ),
+        }
+      : null,
   },
   platforms: platforms.map((entity) => ({
     id: entity.id,
@@ -1545,6 +1573,10 @@ const browser = await chromium.launch({
   ],
 });
 
+// Runtimes since wave 7 open on a start card; the saved ZIP's may predate it.
+let startCard = runtimeHasPlayStartCard(files["runtime.js"])
+  ? "required"
+  : "absent";
 try {
   if (published) {
     const [publishedProjectAsset, publishedRuntimeAsset, publishedCssAsset] =
@@ -1565,6 +1597,9 @@ try {
         "Published project snapshot differs from the flagship source after ignoring only id, revision, and messages.",
       );
     }
+    startCard = runtimeHasPlayStartCard(publishedRuntimeAsset.bytes)
+      ? "required"
+      : "absent";
     report.published = {
       url: publishedTarget.href,
       projectId: publishedProject.id,
@@ -1626,9 +1661,13 @@ try {
   page.setDefaultTimeout(30000);
   page.on("pageerror", (error) => report.pageErrors.push(error.message));
   await page.goto(published ? publishedTarget.href : standaloneOrigin);
-  await expect(page.locator('main[data-ready="true"]')).toBeVisible({
-    timeout: 30000,
-  });
+  const startPlay = () =>
+    startStandalonePlay(page, {
+      input: touchInput ? "tap" : "click",
+      card: startCard,
+      timeout: 30000,
+    });
+  report.standaloneStart = [await startPlay()];
   await expect
     .poll(
       async () =>
@@ -1710,9 +1749,7 @@ try {
       // while retaining the same immutable ZIP bytes and runtime.
       if (entity !== selectedPlatforms.at(-1)) {
         await page.reload();
-        await expect(page.locator('main[data-ready="true"]')).toBeVisible({
-          timeout: 30000,
-        });
+        report.standaloneStart.push(await startPlay());
         await expect
           .poll(
             async () =>

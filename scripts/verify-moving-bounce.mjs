@@ -10,6 +10,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const appUrl = process.env.TEST_URL ?? "http://127.0.0.1:3068";
 const appOrigin = new URL(appUrl).origin;
@@ -985,7 +986,10 @@ try {
   );
   await standalonePage.addInitScript(makeTelemetryInitScript());
   await standalonePage.goto(standaloneOrigin);
-  await expect(standalonePage.locator("main[data-ready=true]")).toBeVisible({
+  // The export opens on its start card; a tap on Play starts the game and
+  // brings up the touch controls this run drives.
+  report.checks.standaloneStart = await startStandalonePlay(standalonePage, {
+    input: "tap",
     timeout: 30000,
   });
   report.checks.standaloneReady = true;
