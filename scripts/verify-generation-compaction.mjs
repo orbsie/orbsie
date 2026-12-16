@@ -394,7 +394,7 @@ async function playExport(page, project) {
   }
   const won = await frame();
   assert.equal(won.status, "won");
-  await button(page, "One more adventure").click();
+  await button(page, "Play again").click();
   await expect
     .poll(async () => {
       const frameNow = await frame();

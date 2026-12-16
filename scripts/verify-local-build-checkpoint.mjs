@@ -391,10 +391,11 @@ try {
     );
   await gamePage.getByRole("button", { name: "Create", exact: true }).click();
   await expect.poll(() => requests.length).toBe(3);
+  // The conversation and the latest-update status both show this line.
   await expect(
-    gamePage.getByText("Saved a build checkpoint on this device.", {
-      exact: true,
-    }),
+    gamePage
+      .getByRole("status", { name: "Latest creation update" })
+      .getByText("Saved a build checkpoint on this device.", { exact: true }),
   ).toBeVisible();
   const core = (await storageSnapshot(gamePage)).project;
   assert.ok(core?.game);
@@ -452,7 +453,7 @@ try {
     gamePage.getByText("Final score: 4", { exact: true }),
   ).toBeVisible();
   await gamePage.keyboard.up("Space");
-  await gamePage.getByRole("button", { name: "One more adventure" }).click();
+  await gamePage.getByRole("button", { name: "Play again" }).click();
   await gamePage.waitForFunction(
     () => window.__ORBSIE_GAMEPLAY_READ__?.()?.status === "playing",
   );

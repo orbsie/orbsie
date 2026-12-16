@@ -463,7 +463,7 @@ try {
   assert.equal(await score(), 7);
   await page.screenshot({ path: `${EVIDENCE_DIR}/won-goal-7.png` });
   report.checks.winGoal7 = { collected: 7, won: true };
-  await page.getByRole("button", { name: "One more adventure" }).click();
+  await page.getByRole("button", { name: "Play again" }).click();
   await expect(page.locator(".win-card")).toHaveCount(0);
   await expect.poll(score).toBe(0);
   report.checks.playReset = true;

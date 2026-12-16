@@ -733,9 +733,7 @@ async function resetRound(page, editorMode, expectedSpawn) {
       ? editorMode
         ? "Restart game"
         : /Restart$/
-      : editorMode
-        ? "One more adventure"
-        : "Play again";
+      : "Play again";
   await page.getByRole("button", { name, exact: true }).click({ force: true });
   await page.clock.runFor(80);
   const state = await read(page);
@@ -791,9 +789,17 @@ async function verifyBrowserRounds(page, fixture, editorMode) {
       assert.equal(state.player.position[0], fixture.game.spawn[0]);
     }
     if (status !== "playing") {
+      // The card reports the goal's progress when the game has one
+      // ("You collected all 3 keys.", "Shield: 2 / 2"), else the score.
       await expect(
-        page.getByText(`Final score: ${expected.score}`, { exact: true }),
-      ).toBeVisible();
+        page.locator(
+          editorMode ? "#play-result-detail" : "#player-result-detail",
+        ),
+      ).toHaveText(
+        new RegExp(
+          `^(?:Final score: ${expected.score}|You collected (?:all \\d+|\\d+ of \\d+) [\\w -]+\\.|[\\w -]+: [\\d.]+ / \\d+)$`,
+        ),
+      );
     }
     return {
       status,
@@ -894,7 +900,14 @@ async function verifyEditor(fixture) {
       saved,
     );
     await play.click();
-    await page.getByText("Objectives", { exact: true }).click();
+    // Play opens the objectives briefly. A player's own toggle keeps them
+    // open, so close them first if they are open, then open them.
+    const objectives = page.getByText("Objectives", { exact: true });
+    const panel = page.locator("details").filter({ has: objectives });
+    if (await panel.evaluate((element) => element.open))
+      await objectives.click();
+    await objectives.click();
+    await expect(panel).toHaveJSProperty("open", true);
     await expect(
       page.getByText(fixture.game.instructions, { exact: true }),
     ).toBeVisible();

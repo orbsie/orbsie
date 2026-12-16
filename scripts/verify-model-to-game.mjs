@@ -368,7 +368,7 @@ async function runEditor(failedConversion) {
     await expect(page.getByText(instructions, { exact: true })).toBeVisible();
     await objectives.click();
     await page.getByRole("region", { name: "Gameplay area" }).focus();
-    report.success.editor = await playRounds(page, "One more adventure");
+    report.success.editor = await playRounds(page, "Play again");
     await page.screenshot({
       path: join(output, "converted-editor-restarted.png"),
     });
