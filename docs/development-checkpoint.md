@@ -39,7 +39,36 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
   - WP21: with 100 objects at 4x, Undo and Redo take 55-90 ms, against about 340 ms. This comes from stable entity identity across history, in-place recolor (`recolorProceduralInstance`) and a save deferred one task after a history step.
   - WP22: the planet controller steps onto solid tops up to a 1.2 m-per-metre rise. The bounce-route, moving-bounce, fresh-flagship, selected-object framing and editor-overlay framing verifiers work again. `scripts/build-player.mjs` also rebuilds `public/modeling/game-verification-worker.js`: commit it with the player bundle.
   - WP23: notices clamp to 2 lines with More and Less (`scripts/verify-notice-overlap.mjs`); trackpad two-finger pan, with pinch and wheel notch still zooming; an eased camera and a review-capture gate in the Canvas2D renderer.
-- **Open owner decision:** WP12 proposes removing molten, lunar and neon from the default landing-theme pool.
+- **Production incident, 2026-12-15:** real free-tier builds failed with "The model sent a plan that could not be used". The server rejected the model's `authoring_plan` after catalog lookups (`invalid-authoring-plan`, not repairable) and discarded the whole build. The same failure is on record before wave 6. Wave 6 was wrongly rolled back (the fixture checks passed because they never send a plan), then redeployed with `88f66e12`: an unusable plan is dropped (`generation-authoring-plan-dropped` names the failing check) and the build continues. A plan-only round still fails without repair. Lessons:
+  - count `orbsie_generation_incidents` by run, because the browser outbox re-sends stored incidents on every page load;
+  - after a `vercel rollback`, a new production deploy needs `vercel promote` to take the domain;
+  - fixture checks stub `/api/generate`, so a release also replays a recorded real response through the real server (the real-path harness: a fake OpenAI with real timing, a fake Postgres, and the real UI).
+- **Wave 7 (`bic/int7`, released with detail wave 1 on `bic/int8`):**
+  - WP24: play arc, with a goal HUD, start and result cards, and a "Ready to play" card when a shared or exported game opens;
+  - WP25: typed failure copy and a stall watchdog;
+  - WP26: a completion card, an announcer and kept-build continuations;
+  - WP27: in-world pickup and win bursts with sounds.
+
+  Its interaction-review fixes are in `89e5bba0` and `a59eedf5`.
+- **Detail program** (the owner asked for "much more detailed, less blobby" models; the plan is in four waves):
+  - Wave 1, on `bic/int8`:
+    - the detail bench (`scripts/detail-bench.mjs`; pre-wave-1 baseline in `docs/evidence/detail-bench-20261215/`);
+    - the explorer mascot avatar and closer play framing (`PLAY_FRAMING_MODEL`);
+    - key-first authored lighting (`AUTHORED_LIGHTING_MODEL = 2`; 1 reverts);
+    - palette roles that keep a multi-colour model's own colours;
+    - a faceted, multi-tone built-in kit;
+    - versioned detail generators, off behind a flag in `src/lib/detail-generators/flags.ts`.
+  - Wave 2, in progress:
+    - formation material v8, which reads the `orbsieFinish` contract in `src/lib/formation-finish.ts`;
+    - bevels and junction occlusion;
+    - character, creature, architecture and prop generators.
+  - Wave 3: automatic completion of under-detailed objects, prompt and review changes, and richer grid shapes. Its live evaluation needs the owner's approval for 12 generations on the owner's OpenAI key.
+  - Wave 4: ground and surface work, gated on performance.
+- **Open owner decisions:**
+  - WP12 proposes removing molten, lunar and neon from the default landing-theme pool;
+  - the island edge;
+  - named worlds;
+  - sign-off on the detail look (mascot, framing, lighting model 2, true colours, faceted kit).
 - **Database:** the additive `publish_attempts` table is applied in development and production. The publish route also checks `to_regclass('public.publish_attempts')` and falls back to the legacy quota check if the table is missing.
 - **Free tier** (no migration; keys in `orbsie_trial_usage`): 10 prompts per visitor per UTC day (`FREE_PROMPTS_VISITOR_DAILY_LIMIT`), 100 per network (`FREE_PROMPTS_NETWORK_DAILY_LIMIT`), and the 100-unit shared pool. See `docs/free-prompts.md`.
 - **Release checks for each merge:**
@@ -47,7 +76,8 @@ All achievable Catalog Quality Plan milestones (Stages 1–5 first milestone) an
   - the fixture browser journey at 1440x900 and 390x844 on the RTX 5080;
   - `verify-workspace-history`, `verify-player-touch-layout`, `verify-scoped-followups`, `verify-context-restore`, `verify-shader-warmup`, `verify-touch-input-lifecycle` and `verify-mobile-navigation-overlays` (the last needs a new child directory of `docs/evidence/mobile-navigation-overlays/` as its argument);
   - since wave 6, also `verify-moving-bounce`, `verify-fresh-flagship-gameplay`, `verify-notice-overlap`, `verify-departure-cancel`, `verify-saved-bounce-route`, `verify-selected-object-framing-browser`, `verify-editor-overlay-framing-browser` and `verify-flagship-platforms`;
-  - after deploy, a fixture-generation journey against `https://orbsie.com` that blocks every API write, plus `vercel logs --environment production --level error --no-branch`.
+  - before deploy, the real-path replay of recorded real model responses (including one whose authoring plan fails validation) through `next start` with the real `/api/generate`;
+  - after deploy, a fixture-generation journey against `https://orbsie.com` that blocks every API write, plus `vercel logs --environment production --level error --no-branch`. Also compare new generation-incident runs per hour with the previous build.
 - **Pulling:** pull before deploying from any checkout. A local `main` behind `origin/main` would roll production back.
 - **Warm-globe memory:** WP12 keeps the landing globe resident in the workspace for an instant return: about 36-47 MB on the high tier and 10-13 MB compact. It stays warm only with `deviceMemory >= 4` or a fine pointer.
 - **Known follow-ups:**
