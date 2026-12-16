@@ -124,6 +124,7 @@ import {
   surfaceSamplerKey,
   type LoadedSurfaceMaps,
 } from "@/lib/surface-material-loader";
+import { tintSurfaceMaps } from "@/lib/surface-material-tint";
 import { isAssetId, requirePlaybackAsset } from "@/lib/asset-playback-catalog";
 import {
   COARSE_POINTER_FRAME_INTERVAL_MS,
@@ -2263,13 +2264,23 @@ function Formation({
           procedural = { source: new WeakRef(shared), maxPoints };
         }
       }
+      const wholeSurfaced = Boolean(wholeMaps && wholeSurface);
       if (wholeMaps && wholeSurface) {
         source = prepareAssignedSurfaceMaterialGeometry(source, wholeSurface);
-        const loaded = surfaceMapsForAssignment(wholeMaps, wholeSurface);
+        // A recolour takes the surface's hue, not a multiply into its map.
+        const loaded = surfaceMapsForAssignment(
+          tintSurfaceMaps(wholeMaps, entity.geometry?.tint),
+          wholeSurface,
+        );
         sourceTexture = createAssetDataTexture(loaded.base);
         sourceSurface = createCatalogSurface(loaded.surface);
       }
-      if (assetRecipe?.tint && asset?.geometry && !catalog?.partsApplied) {
+      if (
+        assetRecipe?.tint &&
+        asset?.geometry &&
+        !catalog?.partsApplied &&
+        !wholeSurfaced
+      ) {
         const tint = new THREE.Color(assetRecipe.tint);
         const colors = source.getAttribute("color");
         if (colors) {
