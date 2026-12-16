@@ -380,6 +380,30 @@ describe("built-in procedural kit", () => {
     }
   });
 
+  it("shows the entity's own colour on every kind's lit surface", () => {
+    // Darker shades are for undersides and recesses; the colour a creator
+    // picked must still appear as is (a pond's shallows, a flower's petals).
+    for (const kind of [
+      "crystal",
+      "rock",
+      "tree",
+      "flower",
+      "mushroom",
+      "platform",
+      "arch",
+      "pond",
+    ]) {
+      const slots: ProceduralColorSlot[] = [];
+      entityGeometry(entity(kind), undefined, slots).dispose();
+      expect(
+        slots.some(
+          (slot) => slot.color === undefined && (slot.shade ?? 1) === 1,
+        ),
+        kind,
+      ).toBe(true);
+    }
+  });
+
   it("scales every shade in proportion through recolour and tint", () => {
     const crystal = entity("crystal", {}, "#a1f0d7");
     const source = proceduralGeometrySource(crystal.geometry);

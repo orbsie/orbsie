@@ -451,7 +451,7 @@ function flower(slot: SlotMaker) {
   const leafUnder = slot(0.66, leaf);
   const petalTop = slot();
   const petalUnder = slot(0.7);
-  const inner = slot(0.88);
+  const inner = slot(1);
   const disc = slot(1, "#ffdf92");
   const discRim = slot(0.66, disc.color);
   tube(
@@ -480,7 +480,9 @@ function flower(slot: SlotMaker) {
     blade(leafTop, leafUnder, LEAF, matrix(p, r, s), 0.18, -0.12);
   // An outer fan of seven petals and an inner, more upright one of six.
   // Inner petals share one tone on both sides, so from a low camera their
-  // backs never draw a dark band across the centre.
+  // backs never draw a dark band across the centre. That tone is the
+  // flower's own colour: the inner fan is most of what the editor camera
+  // sees of a head, and a darker shade sank it toward the grass.
   for (const [count, offset, radius, y, tilt, scale, cup, curl, top, under] of [
     [7, 0, 0.08, 1.1, 0.24, [0.52, 0.8, 0.7], 0.12, 0.12, petalTop, petalUnder],
     [6, 0.5, 0.1, 1.1, 0.42, [0.4, 0.9, 0.6], 0.12, 0.1, inner, inner],
@@ -690,11 +692,15 @@ function arch(slot: SlotMaker) {
   }
 }
 
-/** A stone-rimmed bank around a two-tone water inset. */
+/**
+ * A stone-rimmed bank around a two-tone water inset. The shallows show the
+ * pond's own colour (like every other kind's lit top), the inset a darker
+ * shade of it, so the water stays lighter than a meadow of similar value.
+ */
 function pond(slot: SlotMaker) {
   const bank = slot(1, "#d3d7a8", true);
-  const deep = slot(0.72, undefined, false, WATER);
-  const shallow = slot(0.88, undefined, false, WATER);
+  const deep = slot(0.82, undefined, false, WATER);
+  const shallow = slot(1, undefined, false, WATER);
   const rimTones = [1, 0.76, 0.6].map((shade) => slot(shade, "#bdb8a6"));
   const oval = matrix([0, 0, 0], [0, 0, 0], [1.3, 1, 1]);
   put(
