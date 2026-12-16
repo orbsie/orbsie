@@ -56,7 +56,11 @@ if (metrics) {
     out.push(`\n## Structural aggregate (detail-inspection)\n\n| field | value |\n| --- | ---: |`);
     for (const [k, v] of Object.entries(metrics.structural.aggregate)) if (typeof v !== "object") out.push(`| ${k} | ${v} |`);
   }
-  if (metrics.bundle) out.push(`\n## Bundle\n\nruntime.js ${metrics.bundle.runtimeJs} B; generated-geometry-worker.js ${metrics.bundle.generatedGeometryWorker} B; asset-geometry-worker.js ${metrics.bundle.assetGeometryWorker} B; modeling worker ${metrics.bundle.modelingWorker} B.`);
+  if (metrics.bundle) {
+    const b = metrics.bundle;
+    const source = b.source === "built" ? `fresh build-player in a scratch copy, exit ${b.build?.exitCode}` : "committed files, not a fresh build";
+    out.push(`\n## Bundle\n\nruntime.js ${b.runtimeJs} B; generated-geometry-worker.js ${b.generatedGeometryWorker} B; asset-geometry-worker.js ${b.assetGeometryWorker} B; modeling worker ${b.modelingWorker} B (${source}).`);
+  }
 }
 if (noise) {
   out.push(`\n## Noise floor (two identical runs)\n\nPer-image mean absolute difference: max ${noise.mad.max}/255, mean ${noise.mad.mean}/255 over ${noise.mad.images} images.\n\n| metric | captures | max relative | mean relative | worst capture | delta bar |\n| --- | ---: | ---: | ---: | --- | ---: |`);

@@ -262,6 +262,7 @@ async function captureFrame(page, dir, name, { flickerShift = true, touch } = {}
     labels: { width: ids.width, height: ids.height, ids: ids.ids },
     matrices,
     entities: info.entities,
+    proxies: info.proxies ?? null,
     css: info.css,
     buffer: info.buffer,
     pixelRatio: info.pixelRatio,

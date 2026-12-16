@@ -14,9 +14,16 @@
  *
  * Optionally (--perf-extras) runs scripts/measure-build-smoothness.mjs with
  * BUILD_THROTTLE=4 and scripts/verify-render-idle-lights-residency.mjs, both
- * fixture-only, against the same origin.
+ * fixture-only, against the same origin. They run from the target checkout
+ * (a candidate may update them with its behaviour), falling back to the
+ * bench's copies when the target has none.
+ *
+ * Perf numbers are single runs on a shared host. Lanes run concurrently by
+ * default; a perf gate needs --perf-concurrency 1 on the same host as the
+ * baseline (the CLI switches to 1 when a gate reads perf.*).
  */
 import { spawn } from "node:child_process";
+import { existsSync } from "node:fs";
 import { mkdir, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium } from "@playwright/test";
@@ -181,9 +188,14 @@ async function perfWorld(browser, { world, profileName, origin, routeLog, threeS
   return out;
 }
 
-function runScript(script, env, timeoutMs) {
+/** The checkout a verifier script runs from: the target's when it has the script. */
+export function scriptHome(script, appDir) {
+  return appDir && existsSync(join(appDir, script)) ? appDir : BENCH_ROOT;
+}
+
+function runScript(script, env, timeoutMs, cwd = BENCH_ROOT) {
   return new Promise((done) => {
-    const child = spawn(process.execPath, [script], { cwd: BENCH_ROOT, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(process.execPath, [script], { cwd, env: { ...process.env, ...env }, stdio: ["ignore", "pipe", "pipe"] });
     let tail = "";
     const keep = (d) => {
       tail = (tail + d).slice(-4000);
@@ -213,7 +225,7 @@ export function perfTable(result) {
   return rows.join("\n");
 }
 
-export async function perfRun({ worlds, origin, profiles, out, args, log }) {
+export async function perfRun({ worlds, origin, appDir, profiles, out, args, log, concurrency }) {
   const seconds = Number(args["perf-seconds"] ?? 10);
   const threeSource = await benchThreeSource(BENCH_ROOT);
   // Frames stay capped at the display rate (60 Hz in headless), as users see
@@ -224,7 +236,7 @@ export async function perfRun({ worlds, origin, profiles, out, args, log }) {
   const started = Date.now();
   // Lanes run concurrently (default one per profile, each lane its own
   // renderer process); --perf-concurrency 1 measures one page at a time.
-  const lanes = Math.max(1, Number(args["perf-concurrency"] ?? profiles.length));
+  const lanes = Math.max(1, Number(concurrency ?? args["perf-concurrency"] ?? profiles.length));
   result.concurrency = lanes;
   const jobs = worlds.flatMap((world) => profiles.map((profileName) => ({ world, profileName })));
   let next = 0;
@@ -253,14 +265,18 @@ export async function perfRun({ worlds, origin, profiles, out, args, log }) {
   if (args["perf-extras"]) {
     const dir = join(out, "perf-extras");
     await mkdir(dir, { recursive: true });
-    const smooth = await runScript("scripts/measure-build-smoothness.mjs", { TEST_URL: origin, BUILD_THROTTLE: "4", BUILD_RUNS: String(args["build-runs"] ?? 2), BUILD_PLAY_SECONDS: "0", BUILD_OUT: join(dir, "build-smoothness.json") }, 15 * 60000);
-    result.buildSmoothness = { exitCode: smooth.exitCode, report: "perf-extras/build-smoothness.json" };
+    const smoothScript = "scripts/measure-build-smoothness.mjs";
+    const smoothHome = scriptHome(smoothScript, appDir);
+    const smooth = await runScript(smoothScript, { TEST_URL: origin, BUILD_THROTTLE: "4", BUILD_RUNS: String(args["build-runs"] ?? 2), BUILD_PLAY_SECONDS: "0", BUILD_OUT: join(dir, "build-smoothness.json") }, 15 * 60000, smoothHome);
+    result.buildSmoothness = { exitCode: smooth.exitCode, report: "perf-extras/build-smoothness.json", ranFrom: smoothHome === BENCH_ROOT ? "bench" : "target" };
     try {
       const report = JSON.parse(await readFile(join(dir, "build-smoothness.json"), "utf8"));
       result.buildSmoothness.summary = Object.fromEntries(Object.entries(report.viewports ?? {}).map(([view, v]) => [view, v.summary]));
     } catch {}
-    const idle = await runScript("scripts/verify-render-idle-lights-residency.mjs", { TEST_URL: origin, ORBSIE_RENDER_GPU: "1", ORBSIE_RENDER_EVIDENCE_DIR: join(dir, "render-idle-lights-residency") }, 15 * 60000);
-    result.renderIdleLightsResidency = { exitCode: idle.exitCode, report: "perf-extras/render-idle-lights-residency/report.json" };
+    const idleScript = "scripts/verify-render-idle-lights-residency.mjs";
+    const idleHome = scriptHome(idleScript, appDir);
+    const idle = await runScript(idleScript, { TEST_URL: origin, ORBSIE_RENDER_GPU: "1", ORBSIE_RENDER_EVIDENCE_DIR: join(dir, "render-idle-lights-residency") }, 15 * 60000, idleHome);
+    result.renderIdleLightsResidency = { exitCode: idle.exitCode, report: "perf-extras/render-idle-lights-residency/report.json", ranFrom: idleHome === BENCH_ROOT ? "bench" : "target" };
     try {
       const report = JSON.parse(await readFile(join(dir, "render-idle-lights-residency", "report.json"), "utf8"));
       result.renderIdleLightsResidency.passed = Boolean(report.passed);

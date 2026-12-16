@@ -1,7 +1,11 @@
 /**
  * Export smoke: pack the astra world with the target's freshly built
- * standalone player (public/player) into /dev/shm, serve it on loopback and
- * screenshot play start on desktop and phone. Passes with 0 page errors.
+ * standalone player into /dev/shm, serve it on loopback and screenshot play
+ * start on desktop and phone. Passes when build-player exits 0 (it fails
+ * over budget) and the page shows 0 errors.
+ *
+ * The player is built in a scratch copy of the target (player-build.mjs),
+ * never in the target checkout, whose public/player is tracked.
  *
  * The world comes from the pinned astra world.zip; its runtime files are
  * replaced the way src/lib/export.ts packs them (runtime.js, runtime.css,
@@ -11,6 +15,7 @@
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
+import { existsSync } from "node:fs";
 import { createServer } from "node:http";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { dirname, extname, join, normalize } from "node:path";
@@ -18,8 +23,10 @@ import { build } from "esbuild";
 import { unzipSync } from "fflate";
 import { chromium } from "@playwright/test";
 import { BENCH_ROOT } from "./corpus.mjs";
+import { exportPassed } from "./gates.mjs";
 import { createRouteLog, guardSummary, installGuard } from "./guard.mjs";
 import { decodeImage, encodeWebp } from "./metrics.mjs";
+import { buildPlayerScratch } from "./player-build.mjs";
 import { GPU_ARGS, SWIFTSHADER_ARGS, VIEWPORTS } from "./render.mjs";
 
 const ASTRA_ZIP = "docs/evidence/oneshot-integration-20261213/astra-public-replay/world.zip";
@@ -63,26 +70,45 @@ function gitShow(dir, spec) {
   });
 }
 
-function buildPlayer(appDir, log) {
-  return new Promise((done) => {
-    log("building the standalone player (scripts/build-player.mjs)");
-    const child = spawn(process.execPath, ["scripts/build-player.mjs"], { cwd: appDir, stdio: ["ignore", "pipe", "pipe"], env: { ...process.env, TMPDIR: process.env.TMPDIR ?? "/dev/shm" } });
-    let tail = "";
-    child.stdout.on("data", (d) => (tail = (tail + d).slice(-2000)));
-    child.stderr.on("data", (d) => (tail = (tail + d).slice(-2000)));
-    child.on("close", (code) => done({ exitCode: code, tail }));
-  });
-}
-
-export async function exportSmoke({ appDir, out, log, renderer = "gpu", rebuild = true }) {
+/**
+ * playerDir: a checkout copy whose public/player was just built (shared
+ * with the bundle profile); playerBuild: that build's { exitCode, tail }.
+ * Without them the player is built here, in a scratch copy of appDir.
+ */
+export async function exportSmoke({ appDir, out, log, renderer = "gpu", playerDir, playerBuild }) {
   const result = { world: "astra", pageErrors: 0, viewports: {} };
   const committed = await gitShow(appDir, "HEAD:public/player/runtime.js");
   if (committed) result.committedRuntimeJs = { bytes: committed.byteLength, sha256: sha256(committed) };
-  if (rebuild) {
-    const built = await buildPlayer(appDir, log);
-    result.playerBuild = { exitCode: built.exitCode, tail: built.tail.split("\n").slice(-6) };
+  let own;
+  if (!playerDir) {
+    own = await buildPlayerScratch(appDir, { log });
+    playerDir = own.dir;
+    playerBuild = own;
   }
-  const player = join(appDir, "public/player");
+  try {
+    result.playerBuild = { exitCode: playerBuild?.exitCode ?? null, tail: String(playerBuild?.tail ?? "").split("\n").filter(Boolean).slice(-6), scratch: true };
+    if (!existsSync(join(playerDir, "public/player/runtime.js"))) result.error = "build-player produced no runtime.js";
+    else
+      await smoke(result, { out, renderer, playerDir, committed }).catch((error) => {
+        result.error = String(error?.message ?? error).split("\n")[0].slice(0, 300);
+      });
+  } finally {
+    await own?.cleanup();
+  }
+  return await finish(result, out, log);
+}
+
+async function finish(result, out, log) {
+  result.guard ??= { requests: 0, violations: 0, violationList: [], blockedWrites: [], api: {} };
+  result.pass = exportPassed(result);
+  await mkdir(out, { recursive: true });
+  await writeFile(join(out, "export.json"), JSON.stringify(result, null, 1));
+  log(`export smoke: ${result.pass ? "PASS" : "FAIL"} (build-player exit ${result.playerBuild?.exitCode}, ${result.pageErrors} page errors${result.error ? `, ${result.error}` : ""})`);
+  return result;
+}
+
+async function smoke(result, { out, renderer, playerDir, committed }) {
+  const player = join(playerDir, "public/player");
   const runtime = await readFile(join(player, "runtime.js"));
   result.runtimeJs = { bytes: runtime.byteLength, sha256: sha256(runtime) };
   result.runtimeMatchesCommitted = committed ? Buffer.compare(committed, runtime) === 0 : null;
@@ -106,7 +132,7 @@ export async function exportSmoke({ appDir, out, log, renderer = "gpu", rebuild 
   const title = String(project.title ?? "Orbsie").replace(/[<>&"']/g, "");
   await writeFile(
     join(dir, "index.html"),
-    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${await playerBootTag(appDir)}<title>${title} — Orbsie</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>`,
+    `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">${await playerBootTag(playerDir)}<title>${title} — Orbsie</title><link rel="stylesheet" href="runtime.css"></head><body><div id="root"></div><script type="module" src="runtime.js"></script></body></html>`,
   );
   const server = createServer(async (request, response) => {
     try {
@@ -172,8 +198,4 @@ export async function exportSmoke({ appDir, out, log, renderer = "gpu", rebuild 
     await rm(dir, { recursive: true, force: true });
   }
   result.guard = guardSummary(routeLog);
-  result.pass = result.pageErrors === 0 && Object.values(result.viewports).every((v) => !v.error) && result.guard.violations === 0;
-  await writeFile(join(out, "export.json"), JSON.stringify(result, null, 1));
-  log(`export smoke: ${result.pass ? "PASS" : "FAIL"} (${result.pageErrors} page errors)`);
-  return result;
 }

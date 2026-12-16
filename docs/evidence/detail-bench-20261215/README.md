@@ -17,12 +17,22 @@ violations.
 - `baseline/images/` (WebP) and `baseline/heat/` (edge heat maps).
 - `baseline/gallery.html`: every capture with its heat map and the noise table.
 
-Compare a candidate (see `scripts/detail-bench/README.md`):
+Compare a candidate (see `scripts/detail-bench/README.md`). Run the bench
+from the W1-BENCH checkout, because candidate worktrees have neither the
+bench nor this baseline until it merges:
 
 ```sh
-TMPDIR=/dev/shm node scripts/detail-bench.mjs --app-dir . --port 3812 \
-  --baseline docs/evidence/detail-bench-20261215/baseline --out /dev/shm/bench
+BENCH=/home/marcos/Disk-Combined-8TB/Projects/Personal/.orbsie-bic-20261214/W1-BENCH
+cd "$BENCH" && TMPDIR=/dev/shm node scripts/detail-bench.mjs \
+  --app-dir /path/to/candidate-worktree --port 3812 \
+  --baseline "$BENCH/docs/evidence/detail-bench-20261215/baseline" --out /dev/shm/bench
 ```
+
+Editor cameras (overview, zoom, focus) move only the camera transform. Fog,
+the far plane and the key-light shadow box still follow the app's
+navigation target and distance. Those shots measure geometry and materials
+faithfully, but not focus-dependent lighting or shadows; the play cameras
+do. See "What the cameras show" in the bench README.
 
 Recorded with:
 
@@ -51,6 +61,25 @@ image (E_full 1.7%, flicker F 5% on one tidepool shot), from an app-side
 appearance state of `courier-details` that sometimes settles differently.
 Summary deltas are judged against the summary-median noise and per-capture
 flags against the per-capture noise, both with a 5% floor.
+
+Acceptance status: partial. The brief's bar is MAD 0.5/255 or less and
+every metric within 2%. Every continuous metric meets it, but the integer
+colour-cluster count `C` cannot: a flip by one is 11% on a capture with 9
+clusters. The proposal is to accept `C` as integer noise. Its per-capture
+bar is 33% (3 x 11.1%), and its summary-median noise is 0, so summary `C`
+deltas keep the 5% bar. This needs the lead's sign-off. The rare courier
+appearance flake is app-side and belongs in a ticket for a src/components
+package.
+
+Comparisons made after this baseline was recorded also report:
+
+- `F_edge`, which is F / E_full, computed from the recorded fields. Raw `F`
+  tracks edge density (r = 0.94 with E_full), so it is reported as up or
+  down, and `F_edge` is judged instead.
+- Zero-safe relative deltas, which divide by a per-metric floor (see the
+  bench README).
+
+Neither needs this baseline to be re-recorded.
 
 Two further checks (`checks/`):
 
@@ -111,7 +140,7 @@ Phone: shadow map 1024, pixel ratio 1.5, at most 56 full formations (ceiling 64)
 
 ## Bundle
 
-runtime.js 2624258 B; generated-geometry-worker.js 853292 B; asset-geometry-worker.js 497592 B; modeling worker 545550 B.
+runtime.js 2624258 B; generated-geometry-worker.js 853292 B; asset-geometry-worker.js 497592 B; modeling worker 545550 B. These are the committed files of 709e50ce. A fresh `build-player` of that commit is byte-identical (`baseline-perf/export.json`), so bundle deltas of a candidate's fresh build are measured against these sizes.
 
 ## Noise floor (two identical runs)
 
@@ -209,11 +238,11 @@ Recorded with `--profile perf,export --perf-extras` against the same server: 10 
 
 - `measure-build-smoothness.mjs` (BUILD_THROTTLE=4, 2 runs, desktop): building task max [114, 115] ms, build frame max [133.3, 133.3] ms, build frame p99 [33.3, 50] ms, submit to complete [9707, 9785] ms, 0 page errors, 0 external requests.
 - `measure-build-smoothness.mjs` (BUILD_THROTTLE=4, 2 runs, mobile): building task max [154, 123] ms, build frame max [166.7, 133.3] ms, build frame p99 [50, 16.8] ms, submit to complete [9802, 9661] ms, 0 page errors, 0 external requests.
-- `verify-render-idle-lights-residency.mjs` (GPU): idle-desktop pass, platform-desktop pass, lights-desktop FAIL, trees-desktop pass, idle-mobile pass, platform-mobile pass, lights-mobile FAIL, trees-mobile pass. The `lights` scenario fails on this base in both views ("every lit program uses the pool's fixed point-light count", 2 !== 1); idle, platform and trees pass. This is the state of 709e50ce, not a bench change.
+- `verify-render-idle-lights-residency.mjs` (GPU): idle-desktop pass, platform-desktop pass, lights-desktop FAIL, trees-desktop pass, idle-mobile pass, platform-mobile pass, lights-mobile FAIL, trees-mobile pass. The `lights` scenario fails on this base in both views ("every lit program uses the pool's fixed point-light count", 2 !== 1); idle, platform and trees pass. This is the state of 709e50ce, not a bench change. It is a real program-count risk and needs an owner in the lighting package. The bench reports perf extras without failing the run on them.
 
 ## Export smoke (`baseline-perf/export/`)
 
-The astra world packed with a freshly built standalone player, served on loopback: PASS, 0 page errors, 0 forbidden requests. The rebuilt `runtime.js` is 2624258 B (sha256 6178e6c2cb1f4d625ea91e7990fef40237874a0bf4154f8c3819e24a71d7caa7) and byte-identical to the committed file; generated-geometry-worker.js 853292 B, asset-geometry-worker.js 497592 B, modeling worker 545550 B. Hard budget 2,831,155 B; this package adds 0 B.
+The astra world packed with a freshly built standalone player, served on loopback: PASS, 0 page errors, 0 forbidden requests. (This recording built the player in the bench checkout; the export smoke now builds it in a scratch copy and also fails when `build-player` exits non-zero.) The rebuilt `runtime.js` is 2624258 B (sha256 6178e6c2cb1f4d625ea91e7990fef40237874a0bf4154f8c3819e24a71d7caa7) and byte-identical to the committed file; generated-geometry-worker.js 853292 B, asset-geometry-worker.js 497592 B, modeling worker 545550 B. Hard budget 2,831,155 B; this package adds 0 B.
 
 ## Corpus (tests/fixtures/detail-bench/corpus.json)
 

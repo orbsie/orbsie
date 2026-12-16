@@ -6,6 +6,13 @@
  * footprint, by ray-plane intersection at y = 0), and per entity. Plus the
  * flicker F, the blob index, the avatar's projected height and the wall
  * top/front luma ratio for grid walls (astra's courier wall).
+ *
+ * Residency proxies (the placeholder boxes of entities beyond the full-
+ * formation ceiling, e.g. 48 of stress-96's entities on phones) are drawn
+ * outside entity roots. The ID pass labels them "other scene mesh", so they
+ * are excluded from object and per-entity metrics and can fall inside the
+ * terrain band. `proxies` counts them scene-wide (from readiness for
+ * captures recorded before the per-capture count existed).
  */
 import { readFile } from "node:fs/promises";
 import { join } from "node:path";
@@ -312,7 +319,7 @@ export async function analyzeCapture(dir, name, capture, report) {
     terrainBand: band,
     blobIndex: objectPixels ? round(blobPixels / objectPixels) : null,
     entities,
-    proxies: capture.entities.filter((e) => e.proxy).length,
+    proxies: capture.proxies ?? report.readiness?.proxies ?? null,
     fullFormations: capture.entities.filter((e) => !e.proxy && e.meshes > 0).length,
     triangles: capture.entities.reduce((s, e) => s + (e.triangles || 0), 0),
   };
@@ -405,7 +412,7 @@ export async function analyzeWorldViewport(dir) {
     restoreToSettledMs: report.restoreToSettledMs,
     shadowMapSize: report.scene?.shadowMapSize ?? null,
     pixelRatio: report.scene?.pixelRatio ?? null,
-    proxies: report.scene?.entities?.filter((e) => e.proxy).length ?? null,
+    proxies: report.readiness?.proxies ?? null,
     fullFormations: report.scene?.entities?.filter((e) => !e.proxy && e.meshes > 0).length ?? null,
     notes: report.notes,
     pageErrors: (report.errors ?? []).filter((e) => e.startsWith("pageerror")),

@@ -6,12 +6,19 @@
  *   node scripts/detail-bench.mjs --out DIR [options]
  *
  * Target (pick one; default builds and starts this worktree on port 3811):
- *   --origin http://127.0.0.1:PORT   measure an already-running server
- *   --app-dir DIR [--port N]         build (next build) and start DIR
+ *   --app-dir DIR [--port N]         build (next build) and start DIR; the
+ *                                    port must be free
  *   --no-build                       with --app-dir: start the existing build
+ *   --origin http://127.0.0.1:PORT [--app-dir DIR]
+ *                                    measure an already-running server; with
+ *                                    --app-dir the server must serve DIR's
+ *                                    .next build (checked by BUILD_ID), and
+ *                                    the bundle and export profiles need it
  *
  * What to run:
- *   --profile visual|perf|export|structural|all   (comma list; default visual)
+ *   --profile visual|bundle|perf|export|structural|all
+ *                                    (comma list; default visual,bundle, or
+ *                                    visual with --origin and no --app-dir)
  *   --perf-profiles desktop-gpu,phone-emu,phone-emu-cpu4
  *   --corpus A|A-only|synthetic|gallery|B|PATH    (comma list; default A)
  *   --corpus-dir DIR                 directory for gallery or B
@@ -23,26 +30,35 @@
  * Comparison:
  *   --baseline DIR   pin cameras to DIR's poses and compare against it
  *   --compare DIR    compare against DIR (gallery.html, deltas.json)
- *   --gate FILE      JSON gates; exit 1 when any fails
+ *   --gate FILE      JSON gates; exit 1 when any fails (see detail-bench/gates.mjs)
  *   --target-commit SHA  record the measured build's commit (with --origin)
  *   --blind          also write a 20-pair blind A/B sheet (answer key apart)
  *
  * Output (--out DIR): metrics.json, cameras.json, images/<world>/<viewport>/
  * <camera>.webp, noise.json (with --repeat 2), perf.json, export.json,
- * gallery.html and deltas.json (with --compare/--baseline).
+ * gallery.html and deltas.json (with --compare/--baseline), blind/index.html
+ * and blind-key.json (with --blind).
+ *
+ * The bench runs from its own checkout against any target: the scripts,
+ * corpus and baseline come from this checkout, the server and the player
+ * build from the target. It never writes into the target checkout apart from
+ * `next build` output (.next); the player is built in a scratch copy.
  */
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { existsSync, openSync } from "node:fs";
-import { mkdir, readFile, rm, stat, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { build } from "esbuild";
 import { Worker } from "node:worker_threads";
 import { BENCH_ROOT, resolveCorpus } from "./detail-bench/corpus.mjs";
+import { builtInFailures, evaluateGates, hasPerfGates } from "./detail-bench/gates.mjs";
 import { createRouteLog, guardSummary } from "./detail-bench/guard.mjs";
 import { decodeImage, meanAbsoluteDifference } from "./detail-bench/metrics.mjs";
 import { packImages } from "./detail-bench/images.mjs";
-import { summarizeCaptures } from "./detail-bench/gallery.mjs";
+import { headlineOf, relativeDifference, summarizeCaptures } from "./detail-bench/gallery.mjs";
+import { assertPortFree, resolveRunDir, usageError, verifyServedBuild } from "./detail-bench/options.mjs";
+import { buildPlayerScratch, bundleFromBuild, committedBundle } from "./detail-bench/player-build.mjs";
 import { benchThreeSource } from "./detail-bench/page.mjs";
 import { CAMERAS, GPU_ARGS, SWIFTSHADER_ARGS, VIEWPORTS, captureWorld } from "./detail-bench/render.mjs";
 
@@ -69,14 +85,40 @@ const args = parseArgs(process.argv.slice(2));
 const list = (value, fallback) => (value === undefined || value === true ? fallback : String(value).split(",").filter(Boolean));
 const OUT = resolve(args.out ?? `/dev/shm/detail-bench-${new Date().toISOString().replace(/[:.]/g, "-")}`);
 const WORK = resolve(args.work ?? join("/dev/shm", `detail-bench-work-${process.pid}`));
-const profiles = new Set(list(args.profile, ["visual"]).flatMap((p) => (p === "all" ? ["structural", "visual", "perf", "export"] : [p])));
+/** Print an error and exit 1; usage errors without a stack. */
+function die(error) {
+  console.error(error?.code === "BENCH_USAGE" ? `detail-bench: ${error.message}` : error);
+  process.exit(1);
+}
+// With --origin, the target checkout is only known when --app-dir names it.
+const appDir = args["app-dir"] ? resolve(String(args["app-dir"])) : args.origin ? undefined : BENCH_ROOT;
+const KNOWN_PROFILES = new Set(["structural", "visual", "bundle", "perf", "export", "desktop-gpu", "phone-emu", "phone-emu-cpu4"]);
+const profiles = new Set(
+  list(args.profile, appDir ? ["visual", "bundle"] : ["visual"]).flatMap((p) => (p === "all" ? ["structural", "visual", "bundle", "perf", "export"] : [p])),
+);
 const viewports = list(args.viewports, Object.keys(VIEWPORTS));
 const cameras = list(args.cameras, CAMERAS);
 const renderer = args.renderer === "swiftshader" ? "swiftshader" : "gpu";
 const repeat = Math.max(1, Number(args.repeat ?? 1));
 const concurrency = Math.max(1, Number(args.concurrency ?? 3));
-const baselineDir = args.baseline ? resolve(args.baseline) : undefined;
-const compareDir = args.compare ? resolve(args.compare) : baselineDir;
+// Validate options before any capture: a bad path must not cost a full run
+// and then crash, and --baseline must pin the cameras.
+let baselineDir;
+let compareDir;
+try {
+  for (const p of profiles) if (!KNOWN_PROFILES.has(p)) throw usageError(`Unknown --profile ${p}.`);
+  if (!appDir && (profiles.has("bundle") || profiles.has("export")))
+    throw usageError("--origin without --app-dir: the bundle and export profiles build the target's player, so name its checkout with --app-dir DIR.");
+  if (appDir && !existsSync(appDir)) throw usageError(`--app-dir ${appDir} does not exist.`);
+  baselineDir = resolveRunDir(args.baseline, {
+    flag: "--baseline",
+    require: profiles.has("visual") ? ["metrics.json", "cameras.json"] : ["metrics.json"],
+  });
+  compareDir = args.compare ? resolveRunDir(args.compare, { flag: "--compare" }) : baselineDir;
+  if (args.gate && !existsSync(resolve(String(args.gate)))) throw usageError(`--gate ${args.gate} does not exist.`);
+} catch (error) {
+  die(error);
+}
 
 // --------------------------------------------------------------- helpers ---
 const sha256 = (bytes) => createHash("sha256").update(bytes).digest("hex");
@@ -87,13 +129,6 @@ async function git(dir, ...cmd) {
     child.stdout.on("data", (d) => (text += d));
     child.on("close", () => done(text.trim()));
   });
-}
-async function fileSize(path) {
-  try {
-    return (await stat(path)).size;
-  } catch {
-    return null;
-  }
 }
 async function pool(items, size, fn) {
   const results = new Array(items.length);
@@ -130,10 +165,14 @@ function run(cmd, cmdArgs, options) {
 }
 async function startServer(appDir, port) {
   const origin = `http://127.0.0.1:${port}`;
+  // A server already on the port would answer the readiness poll while
+  // `next start` exits with EADDRINUSE, and the bench would measure it.
+  await assertPortFree(port);
   if (!args["no-build"]) {
     log(`next build in ${appDir}`);
     await run("npx", ["next", "build"], { cwd: appDir, env: { ...process.env, ...BLANK_PROVIDERS } });
   }
+  await assertPortFree(port);
   const serverLog = join(WORK, "server.log");
   log(`next start ${origin} (log: ${serverLog})`);
   const logFd = openSync(serverLog, "a");
@@ -143,15 +182,35 @@ async function startServer(appDir, port) {
     stdio: ["ignore", logFd, logFd],
     detached: true,
   });
-  for (let i = 0; i < 120; i++) {
+  let exited = null;
+  child.on("exit", (code, signal) => (exited = { code, signal }));
+  const stop = () => {
+    try {
+      process.kill(-child.pid, "SIGTERM");
+    } catch {}
+  };
+  let ready = false;
+  for (let i = 0; i < 120 && !exited && !ready; i++) {
     try {
       const response = await fetch(origin, { signal: AbortSignal.timeout(2000) });
-      if (response.ok) return { origin, stop: () => process.kill(-child.pid, "SIGTERM") };
+      ready = response.ok;
     } catch {}
-    await new Promise((r) => setTimeout(r, 500));
+    if (!ready) await new Promise((r) => setTimeout(r, 500));
   }
-  process.kill(-child.pid, "SIGTERM");
-  throw Error(`Server at ${origin} did not start.`);
+  if (exited) throw Error(`next start exited (${exited.code ?? exited.signal}) before serving ${origin}; see ${serverLog}.`);
+  if (!ready) {
+    stop();
+    throw Error(`Server at ${origin} did not answer within 60 s; see ${serverLog}.`);
+  }
+  try {
+    const build = await verifyServedBuild(origin, appDir);
+    if (!build.verified) throw Error(`Server at ${origin} did not start or its build could not be verified (${build.note ?? "no answer"}).`);
+    if (exited || child.exitCode !== null) throw Error(`next start exited before the run; see ${serverLog}.`);
+    return { origin, buildId: build.buildId, stop };
+  } catch (error) {
+    stop();
+    throw error;
+  }
 }
 
 // ------------------------------------------------------------ structural ---
@@ -194,7 +253,7 @@ async function structural(worlds) {
 // ---------------------------------------------------------------- visual ---
 async function visualRun(worlds, origin, runDir, posesByKey) {
   const { chromium } = await import("@playwright/test");
-  const threeSource = await benchThreeSource(args["app-dir"] ? resolve(args["app-dir"]) : BENCH_ROOT);
+  const threeSource = await benchThreeSource(appDir ?? BENCH_ROOT);
   const browser = await chromium.launch({ headless: true, args: renderer === "gpu" ? GPU_ARGS : SWIFTSHADER_ARGS });
   const routeLog = createRouteLog();
   const jobs = worlds.flatMap((world) => viewports.map((viewportName) => ({ world, viewportName })));
@@ -256,26 +315,6 @@ async function analyzeRun(worlds, runDir) {
   return out;
 }
 
-/** Headline metrics of one capture (the values deltas and noise are judged on). */
-export function headline(camera) {
-  return {
-    E_half: camera.objects?.E_half ?? null,
-    E_full: camera.objects?.E_full ?? null,
-    HB: camera.objects?.HB ?? null,
-    V: camera.objects?.V ?? null,
-    S: camera.objects?.S ?? null,
-    concavity: camera.objects?.concavity ?? null,
-    C: camera.objects?.C ?? null,
-    F: camera.F ?? null,
-    blobIndex: camera.blobIndex ?? null,
-    band_E_half: camera.terrainBand?.E_half ?? null,
-    band_HB: camera.terrainBand?.HB ?? null,
-    avatarCssHeight: camera.avatarCssHeight ?? null,
-    wallTopFront: camera.wallTopFront?.ratio ?? null,
-    objectPixels: camera.objects?.pixels ?? null,
-  };
-}
-
 /**
  * Coarse-pointer tier checks: phones render a 1024 shadow map and never keep
  * more than 64 full formations (desktop: 2048 and 96).
@@ -301,7 +340,7 @@ function flatten(visual) {
   const rows = {};
   for (const [world, vps] of Object.entries(visual))
     for (const [vp, data] of Object.entries(vps))
-      for (const [cam, metrics] of Object.entries(data.cameras)) rows[`${world}/${vp}/${cam}`] = headline(metrics);
+      for (const [cam, metrics] of Object.entries(data.cameras)) rows[`${world}/${vp}/${cam}`] = headlineOf(metrics);
   return rows;
 }
 
@@ -321,7 +360,7 @@ async function noiseFloor(runA, runB, dirA, dirB, worlds) {
       const vb = b[key][metric];
       if (va === null || vb === null) continue;
       const abs = Math.abs(va - vb);
-      const rel = abs / Math.max(Math.abs(va), Math.abs(vb), 1e-6);
+      const rel = relativeDifference(metric, va, vb);
       const entry = (perMetric[metric] ??= { n: 0, maxRel: 0, maxAbs: 0, sumRel: 0, worst: null });
       entry.n++;
       entry.sumRel += rel;
@@ -358,7 +397,7 @@ async function noiseFloor(runA, runB, dirA, dirB, worlds) {
     for (const [metric, va] of Object.entries(metrics)) {
       const vb = sb[group]?.[metric];
       if (va === null || vb === null || vb === undefined) continue;
-      summary[group][metric] = +(Math.abs(va - vb) / Math.max(Math.abs(va), Math.abs(vb), 1e-6)).toFixed(5);
+      summary[group][metric] = +relativeDifference(metric, va, vb).toFixed(5);
     }
   }
   return {
@@ -369,32 +408,6 @@ async function noiseFloor(runA, runB, dirA, dirB, worlds) {
   };
 }
 
-// ----------------------------------------------------------------- gates ---
-function evaluateGates(gates, metrics, deltas) {
-  const results = [];
-  for (const gate of gates.gates ?? []) {
-    let value;
-    if (gate.metric?.startsWith("summary.")) {
-      const [, key, metric] = gate.metric.split(".");
-      value = metrics.visual?.summary?.[key]?.[metric] ?? null;
-    } else if (gate.metric?.startsWith("delta.")) {
-      const [, key, metric] = gate.metric.split(".");
-      value = deltas?.summary?.[key]?.[metric]?.relative ?? null;
-    } else if (gate.metric?.startsWith("perf.")) {
-      const [, profile, world, ...path] = gate.metric.split(".");
-      value = path.reduce((node, key) => node?.[key], metrics.perf?.worlds?.[world]?.[profile]) ?? null;
-      if (typeof value !== "number") value = null;
-    } else if (gate.metric === "guard.violations") value = metrics.guard?.violations ?? null;
-    else if (gate.metric === "export.pageErrors") value = metrics.export?.pageErrors ?? null;
-    const pass =
-      value !== null &&
-      (gate.min === undefined || value >= gate.min) &&
-      (gate.max === undefined || value <= gate.max);
-    results.push({ ...gate, value, pass });
-  }
-  return results;
-}
-
 // ------------------------------------------------------------------ main ---
 async function main() {
   await mkdir(OUT, { recursive: true });
@@ -403,14 +416,18 @@ async function main() {
   const only = list(args.worlds, null);
   const worlds = only ? worldsAll.filter((w) => only.includes(w.name)) : worldsAll;
   if (!worlds.length) throw Error("No worlds selected.");
-  const appDir = args["app-dir"] ? resolve(args["app-dir"]) : BENCH_ROOT;
+  // Gates are read up front: a bad gate file must fail before the captures,
+  // and perf gates change how perf runs.
+  const gates = args.gate ? JSON.parse(await readFile(resolve(String(args.gate)), "utf8")) : null;
   const metrics = {
     version: 1,
     createdAt: new Date().toISOString(),
     target: {
       origin: args.origin ?? null,
-      appDir: args.origin ? null : appDir,
-      commit: args["target-commit"] ?? (args.origin ? null : await git(appDir, "rev-parse", "HEAD")),
+      appDir: appDir ?? null,
+      commit: args["target-commit"] ?? (appDir ? (await git(appDir, "rev-parse", "HEAD")) || null : null),
+      // Uncommitted changes in the target are measured too (next build reads the working tree).
+      dirty: appDir ? Boolean(await git(appDir, "status", "--porcelain", "--untracked-files=no")) : null,
       benchCommit: await git(BENCH_ROOT, "rev-parse", "HEAD"),
     },
     renderer,
@@ -421,22 +438,33 @@ async function main() {
   if (profiles.has("structural") || profiles.has("visual")) metrics.structural = await structural(worlds);
 
   let server;
+  let player;
   let origin = args.origin ? new URL(args.origin).origin : undefined;
-  const needsServer = ["visual", "perf", "export"].some((p) => profiles.has(p));
+  const perfProfiles = list(args["perf-profiles"], ["desktop-gpu", "phone-emu", "phone-emu-cpu4"]);
+  const wantsPerf = profiles.has("perf") || [...profiles].some((p) => p.startsWith("desktop-") || p.startsWith("phone-"));
+  const needsServer = profiles.has("visual") || wantsPerf;
   try {
     if (needsServer && !origin) {
       server = await startServer(appDir, Number(args.port ?? 3811));
       origin = server.origin;
+      Object.assign(metrics.target, { buildId: server.buildId, buildVerified: true });
+    } else if (origin && appDir && needsServer) {
+      // --origin with --app-dir: the running server must serve that checkout's build.
+      if (args["skip-build-check"]) Object.assign(metrics.target, { buildId: null, buildVerified: false });
+      else {
+        const build = await verifyServedBuild(origin, appDir);
+        Object.assign(metrics.target, { buildId: build.buildId, buildVerified: build.verified });
+        if (!build.verified) log(`warning: could not verify the server's build (${build.note})`);
+      }
     }
     metrics.target.origin = origin ?? null;
-    const runtimeDir = join(appDir, "public/player");
-    metrics.bundle = {
-      runtimeJs: await fileSize(join(runtimeDir, "runtime.js")),
-      generatedGeometryWorker: await fileSize(join(runtimeDir, "generated-geometry-worker.js")),
-      assetGeometryWorker: await fileSize(join(runtimeDir, "asset-geometry-worker.js")),
-      modelingWorker: await fileSize(join(appDir, "public/modeling/worker.js")),
-      note: "Sizes of the target's committed or locally built public/ bundles.",
-    };
+    // Bundle sizes come from a fresh build-player run in a scratch copy;
+    // otherwise only the committed files are known, and they are labelled so.
+    if (profiles.has("bundle") || profiles.has("export")) {
+      player = await buildPlayerScratch(appDir, { log });
+      metrics.bundle = await bundleFromBuild(appDir, player);
+      log(`player build: exit ${player.exitCode}, runtime.js ${metrics.bundle.runtimeJs} B (committed ${metrics.bundle.committed.runtimeJs} B) in ${player.seconds} s`);
+    } else metrics.bundle = appDir ? await committedBundle(appDir) : null;
 
     if (profiles.has("visual")) {
       let posesByKey;
@@ -504,45 +532,47 @@ async function main() {
         log(`noise: max MAD ${noise.mad.max}/255; per metric maxRel ${Object.entries(noise.perMetric).map(([k, v]) => `${k}=${v.maxRel}`).join(" ")}`);
       }
     }
-    if (profiles.has("perf") || [...profiles].some((p) => p.startsWith("desktop-") || p.startsWith("phone-"))) {
+    if (wantsPerf) {
       const { perfRun } = await import("./detail-bench/perf.mjs");
-      metrics.perf = await perfRun({ worlds, origin, appDir, profiles: list(args["perf-profiles"], ["desktop-gpu", "phone-emu", "phone-emu-cpu4"]), out: OUT, args, log });
+      // Perf gates compare single runs, so they need one page at a time.
+      let perfConcurrency = args["perf-concurrency"] === undefined ? undefined : Number(args["perf-concurrency"]);
+      if (perfConcurrency === undefined && hasPerfGates(gates)) {
+        perfConcurrency = 1;
+        log("perf gates present: running perf one page at a time (--perf-concurrency 1)");
+      }
+      metrics.perf = await perfRun({ worlds, origin, appDir, profiles: perfProfiles, out: OUT, args, log, concurrency: perfConcurrency });
       metrics.guard = { ...(metrics.guard ?? {}), perfViolations: metrics.perf.guard.violations };
     }
     if (profiles.has("export")) {
       const { exportSmoke } = await import("./detail-bench/export-smoke.mjs");
-      metrics.export = await exportSmoke({ appDir, out: OUT, log, renderer });
+      metrics.export = await exportSmoke({ appDir, playerDir: player.dir, playerBuild: player, out: OUT, log, renderer });
     }
   } finally {
     server?.stop();
+    await player?.cleanup();
   }
 
   let deltas;
-  if (compareDir && metrics.visual) {
+  if (compareDir) {
     const { compareRuns } = await import("./detail-bench/gallery.mjs");
     const before = JSON.parse(await readFile(join(compareDir, "metrics.json"), "utf8"));
     const noise = existsSync(join(compareDir, "noise.json")) ? JSON.parse(await readFile(join(compareDir, "noise.json"), "utf8")) : null;
     deltas = compareRuns(before, metrics, noise);
     await writeFile(join(OUT, "deltas.json"), JSON.stringify(deltas, null, 1));
   }
-  if (args.gate) {
-    const gates = JSON.parse(await readFile(resolve(args.gate), "utf8"));
-    metrics.gates = evaluateGates(gates, metrics, deltas);
-  }
+  if (gates) metrics.gates = evaluateGates(gates, metrics, deltas);
   await writeFile(join(OUT, "metrics.json"), JSON.stringify(metrics, null, 1));
   if (metrics.visual) {
     const { writeGallery } = await import("./detail-bench/gallery.mjs");
     if (compareDir) await writeGallery({ beforeDir: compareDir, afterDir: OUT, deltas, out: OUT, blind: Boolean(args.blind) });
     else await writeGallery({ beforeDir: OUT, out: OUT });
     log(`gallery: ${join(OUT, "gallery.html")}`);
+    if (compareDir && args.blind) log(`blind sheet: ${join(OUT, "blind", "index.html")} (answer key ${join(OUT, "blind-key.json")})`);
   }
   if (!args["keep-work"]) await rm(WORK, { recursive: true, force: true });
   else log(`raw captures kept in ${WORK}`);
   const violations = (metrics.guard?.violations ?? 0) + (metrics.guard?.perfViolations ?? 0) + (metrics.export?.guard?.violations ?? 0);
-  const failedGates = (metrics.gates ?? []).filter((g) => !g.pass);
-  if (metrics.tiers?.failures.length) failedGates.push({ name: "phone tiers", value: metrics.tiers.failures.join("; ") });
-  if (metrics.visual?.coverage.failed.length)
-    failedGates.push({ name: "capture coverage", value: metrics.visual.coverage.failed.map((f) => f.key).join("; ") });
+  const failedGates = [...(metrics.gates ?? []).filter((g) => !g.pass), ...builtInFailures(metrics, profiles)];
   log(`wrote ${join(OUT, "metrics.json")}; request violations ${violations}; failed gates ${failedGates.length}`);
   if (violations) {
     console.error("FAIL: the run attempted generate, provider, publish or non-loopback requests.");
@@ -553,4 +583,11 @@ async function main() {
   }
 }
 
-await main();
+try {
+  await main();
+} catch (error) {
+  // Keep the work directory only when it holds a server log worth reading.
+  if (!args["keep-work"] && !existsSync(join(WORK, "server.log"))) await rm(WORK, { recursive: true, force: true });
+  else console.error(`work directory kept: ${WORK}`);
+  die(error);
+}

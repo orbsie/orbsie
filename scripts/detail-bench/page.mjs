@@ -343,8 +343,15 @@ export function pageBootstrap() {
       }
       const dir = camera.getWorldDirection(new T.Vector3());
       const buffer = gl.getDrawingBufferSize(new (webgl().Vector2)());
+      // Residency proxies are drawn apart from entity roots, so count them
+      // scene-wide (read-only; captures and labels are unchanged).
+      const proxyIds = new Set();
+      scene.traverse((o) => {
+        if (o.userData?.orbsieFormationProxy) proxyIds.add(o.userData.orbsieFormationProxy);
+      });
       return {
         entities,
+        proxies: proxyIds.size,
         camera: {
           position: camera.position.toArray(),
           direction: dir.toArray(),
