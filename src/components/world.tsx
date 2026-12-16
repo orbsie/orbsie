@@ -8134,8 +8134,10 @@ function World({
     if (phase !== "editing" || !playing) return;
     const host = frameAnchorRef.current?.parentElement;
     if (!host) return;
+    // Chrome shown once this session keeps covering while laid out.
+    const seen = new WeakSet<Element>();
     const measure = () => {
-      const frame = measurePlayFrameViewport(host)?.frameViewport;
+      const frame = measurePlayFrameViewport(host, seen)?.frameViewport;
       playFrameViewportRef.current = frame;
       const canvas = host.querySelector("canvas");
       if (canvas)

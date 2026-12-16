@@ -242,6 +242,7 @@ function measureEditorFrameLayout(
   host: HTMLElement,
   restingRect?: (element: Element) => FrameRect | undefined,
   overlays: string = overlaySelector,
+  covers?: (element: Element, shown: boolean) => boolean,
 ): EditorFrameLayout | null {
   const canvas = (host.querySelector("canvas") ?? host).getBoundingClientRect();
   const editor = host.closest(editorSelector);
@@ -267,9 +268,11 @@ function measureEditorFrameLayout(
   const blocked = Array.from(editor.querySelectorAll(overlays)).flatMap(
     (element) => {
       const style = getComputedStyle(element);
-      if (style.visibility !== "visible" || !(Number(style.opacity) > 0))
-        return [];
+      const shown = style.visibility === "visible" && Number(style.opacity) > 0;
+      if (!(covers ? covers(element, shown) : shown)) return [];
       const rect = restingRect?.(element) ?? element.getBoundingClientRect();
+      if (!shown && !(rect.right > rect.left && rect.bottom > rect.top))
+        return [];
       const sheetBand = element.matches(".chat-panel")
         ? noticeBand(element, "--sheet-notice-band")
         : 0;
@@ -289,14 +292,26 @@ function measureEditorFrameLayout(
 /**
  * The unobscured canvas in Play: measureEditorFrameViewport with the game
  * HUD counted as an overlay, so the play camera keeps the avatar and the
- * goals out from under it.
+ * goals out from under it. An overlay shown once in the session (`seen`)
+ * keeps covering while it stays laid out, even when it fades or is hidden:
+ * the view then does not jump mid-game, as it would when a capture style
+ * hides the chrome. Overlays that move, resize or leave the layout still
+ * change the frame.
  */
 export function measurePlayFrameViewport(
   host: HTMLElement,
+  seen: WeakSet<Element> = new WeakSet(),
 ): EditorFrameViewport | null {
   return (
-    measureEditorFrameLayout(host, undefined, playOverlaySelector)?.viewport ??
-    null
+    measureEditorFrameLayout(
+      host,
+      undefined,
+      playOverlaySelector,
+      (element, shown) => {
+        if (shown) seen.add(element);
+        return shown || seen.has(element);
+      },
+    )?.viewport ?? null
   );
 }
 
