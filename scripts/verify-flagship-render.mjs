@@ -1,6 +1,7 @@
 import { chromium, expect } from "@playwright/test";
 import { readFile, writeFile } from "node:fs/promises";
 import { encodeWorld } from "../.vercel/browser-share-helper.mjs";
+import { pressPlayStartCard } from "./lib/play-start-card.mjs";
 const browser = await chromium.launch({
   headless: true,
   args: [
@@ -24,6 +25,8 @@ for (const kind of ["creation", "edited"]) {
   });
   await page.goto(`http://localhost:3001/#orb=${encodeWorld(project)}`);
   await expect(page.locator("canvas")).toBeVisible();
+  // A play link opens on its start card; Play starts the game.
+  await pressPlayStartCard(page);
   await page.waitForTimeout(8000);
   await page.screenshot({ path: `docs/evidence/flagship-${kind}.png` });
   const before = await page.locator("body").innerText();

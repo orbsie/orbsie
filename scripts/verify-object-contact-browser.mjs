@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://localhost:3159").origin;
 const pair = { type: "object-contact", firstId: "cart", secondId: "sensor" };
@@ -173,9 +174,10 @@ async function play(page, editor, renderer) {
   await scoreObserver.dispose();
   const completed = await read();
   assert.deepEqual(completed.player.position, [0, 0.42, 4]);
+  // Since wave 7 the editor result card also offers "Play again".
   await page
     .getByRole("button", {
-      name: editor ? "One more adventure" : "Play again",
+      name: "Play again",
       exact: true,
     })
     .click();
@@ -297,6 +299,8 @@ try {
   await expect(page.locator("main[data-ready=true]")).toBeVisible({
     timeout: 20_000,
   });
+  // The export opens on its start card; Play starts the game.
+  await startStandalonePlay(page);
   await play(page, false, "webgl");
   assert.deepEqual(errors, []);
   assert.deepEqual(externalRequests, []);

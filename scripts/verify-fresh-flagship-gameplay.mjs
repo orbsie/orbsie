@@ -1570,9 +1570,13 @@ async function runRenderer(browser, renderer) {
       { projectId: sourceProjectId, inputMode: "keyboard" },
     );
     releaseBuild();
-    await expect(page.getByText(CREATED_MESSAGE, { exact: false })).toBeVisible(
-      { timeout: SAVED_PROJECT_TIMEOUT_MS },
-    );
+    // The persistent status region also announces the reply, so look for it
+    // in the conversation log.
+    await expect(
+      page
+        .getByRole("log", { name: "Conversation" })
+        .getByText(CREATED_MESSAGE, { exact: false }),
+    ).toBeVisible({ timeout: SAVED_PROJECT_TIMEOUT_MS });
     const project = await savedProject(
       page,
       (candidate) =>

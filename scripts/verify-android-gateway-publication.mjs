@@ -9,6 +9,7 @@ import { readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
 import { resolve, relative, dirname } from "node:path";
 import { chromium, expect } from "@playwright/test";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const provider = process.env.ORBSIE_PUBLICATION_PROVIDER ?? "gateway";
 assert(
@@ -699,6 +700,8 @@ try {
   await expect(game.locator('main[data-ready="true"]')).toBeVisible({
     timeout: 30_000,
   });
+  // Players since wave 7 open on a start card; Play starts the game.
+  await startStandalonePlay(game, { card: "auto" });
   if (rendererMode === "canvas2d")
     await expect(game.locator(".software-world")).toBeVisible({
       timeout: 30_000,

@@ -22,6 +22,14 @@ import {
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 import {
+  EXPORTED_RUNTIME_FILES,
+  readExportedRuntimeOverride,
+} from "./lib/exported-runtime.mjs";
+import {
+  runtimeHasPlayStartCard,
+  startStandalonePlay,
+} from "./lib/play-start-card.mjs";
+import {
   CONTACT_HORIZONTAL_TOLERANCE,
   DEFAULT_JUMP_REACH_MARGIN,
   GRAVITY,
@@ -112,6 +120,15 @@ if (!projectBytes || !runtimeBytes || !runtimeCssBytes)
   throw Error(
     "Flagship ZIP is missing project.json, runtime.js, or runtime.css.",
   );
+// Optional: replay the saved world with another player build, such as
+// FLAGSHIP_RUNTIME_DIR=public/player after scripts/build-player.mjs. The
+// project and models stay byte-for-byte; only the runtime files are replaced,
+// under the names an export gives them.
+const runtimeDir = process.env.FLAGSHIP_RUNTIME_DIR?.trim() || null;
+if (runtimeDir && published)
+  throw Error("FLAGSHIP_RUNTIME_DIR applies to the ZIP, not a published URL.");
+if (runtimeDir)
+  Object.assign(files, await readExportedRuntimeOverride(runtimeDir));
 const project = JSON.parse(strFromU8(projectBytes));
 const platforms = project.entities.filter(
   (entity) =>
@@ -129,6 +146,18 @@ assert.equal(
   3,
   "Moving platform IDs must be unique.",
 );
+// How the per-platform driver times its jump. "sweep-end" (default) jumps so
+// the landing falls near a turnaround of the platform's sweep, as a player
+// would. "immediate" jumps as soon as the avatar stands under the platform,
+// at whatever point of the sweep that is, as this verifier's earlier driver
+// did. Mid-sweep landings are sensitive to slow frames: the avatar's physics
+// step is capped at 40 ms (world.tsx) while platforms follow the wall clock,
+// so that case is kept as an explicit run.
+const jumpTimingMode = process.env.FLAGSHIP_JUMP_TIMING?.trim() || "sweep-end";
+if (!["sweep-end", "immediate"].includes(jumpTimingMode))
+  throw Error("FLAGSHIP_JUMP_TIMING must be sweep-end or immediate.");
+if (sequential && process.env.FLAGSHIP_JUMP_TIMING)
+  throw Error("FLAGSHIP_JUMP_TIMING applies to per-platform runs only.");
 const selectedPlatformId = process.env.FLAGSHIP_PLATFORM_ID;
 if (
   selectedPlatformId &&
@@ -254,6 +283,7 @@ const report = {
       : `saved-${provider}-flagship-desktop-platform-landing-carry`,
   provider,
   liveProvider: false,
+  jumpTiming: sequential ? null : jumpTimingMode,
   startedAt,
   finishedAt: null,
   repoHead: rootHead,
@@ -289,6 +319,17 @@ const report = {
     runtimeBytes: runtimeBytes.byteLength,
     runtimeCssSha256: sha256(runtimeCssBytes),
     runtimeCssBytes: runtimeCssBytes.byteLength,
+    override: runtimeDir
+      ? {
+          directory: resolve(runtimeDir),
+          files: Object.fromEntries(
+            Object.keys(EXPORTED_RUNTIME_FILES).map((name) => [
+              name,
+              sha256(files[name]),
+            ]),
+          ),
+        }
+      : null,
   },
   platforms: platforms.map((entity) => ({
     id: entity.id,
@@ -952,6 +993,77 @@ async function runPlatform(page, entity, mapping, run, asset) {
         `Could not approach ${entity.id} within the bounded driver window.`,
       );
   }
+  // Time the jump the way a player would. Platforms follow the wall clock
+  // from page load, so the sweep phase at this point depends on how long
+  // loading and the start card took. A slow software-rendered frame in mid
+  // sweep can carry the platform past the airborne correction; near the end
+  // of a sweep it barely moves. Keep under the platform, watch for one
+  // turnaround, then jump so the landing falls on the next one.
+  const axisIndex = { x: 0, y: 1, z: 2 }[entity.behavior?.axis ?? "y"];
+  const halfPeriodMs = (Math.PI / (entity.behavior?.speed ?? 1)) * 1000;
+  const landingLeadMs = (JUMP_SPEED / GRAVITY) * 1000 + 150;
+  const jumpTiming = {
+    mode: jumpTimingMode,
+    halfPeriodMs,
+    landingLeadMs,
+    turnaroundsAtPerformanceMs: [],
+    plannedTurnaroundAtPerformanceMs: null,
+  };
+  run.jumpTiming = jumpTiming;
+  run.timingSamples = [];
+  if (axisIndex !== 1 && jumpTimingMode === "sweep-end") {
+    let previous;
+    let direction = 0;
+    let lastTurnAt;
+    const deadline = 3 * halfPeriodMs + 2000;
+    let firstAt;
+    for (let step = 0; step < 400; step++) {
+      const current = await sample("timing");
+      run.timingSamples.push(current);
+      const view = current.platforms[entity.id];
+      if (!current.player || !view)
+        throw Error(`Missing rendered telemetry for ${entity.id}.`);
+      const at = current.atPerformanceMs;
+      firstAt ??= at;
+      const coordinate = view.center[axisIndex];
+      if (previous) {
+        const delta = coordinate - previous.coordinate;
+        // Repeated frames and sub-centimetre noise say nothing about direction.
+        if (Math.abs(delta) > 0.01) {
+          const next = Math.sign(delta);
+          if (direction && next !== direction) {
+            lastTurnAt = previous.at;
+            jumpTiming.turnaroundsAtPerformanceMs.push(lastTurnAt);
+          }
+          direction = next;
+          previous = { coordinate, at };
+        }
+      } else previous = { coordinate, at };
+      const dx = view.center[0] - current.player.center[0];
+      const dz = view.center[2] - current.player.center[2];
+      if (lastTurnAt !== undefined) {
+        // Landing within about 0.3 s of the turnaround keeps the platform
+        // within about ten centimetres of its end point.
+        let nextTurnAt = lastTurnAt + halfPeriodMs;
+        while (nextTurnAt - at < landingLeadMs - 300)
+          nextTurnAt += halfPeriodMs;
+        if (
+          nextTurnAt - at <= landingLeadMs + 100 &&
+          Math.hypot(dx, dz) <= 0.3
+        ) {
+          jumpTiming.plannedTurnaroundAtPerformanceMs = nextTurnAt;
+          break;
+        }
+      }
+      if (at - firstAt > deadline) break;
+      await setKeys(
+        Math.hypot(dx, dz) > 0.12 ? movementKeys(dx, dz) : [],
+        "timing",
+      );
+      await page.waitForTimeout(30);
+    }
+  }
+  jumpTiming.timed = jumpTiming.plannedTurnaroundAtPerformanceMs !== null;
   await release("pre-jump-release");
   await page.waitForTimeout(70);
   const beforeJump = await sample("before-jump");
@@ -1545,6 +1657,10 @@ const browser = await chromium.launch({
   ],
 });
 
+// Runtimes since wave 7 open on a start card; the saved ZIP's may predate it.
+let startCard = runtimeHasPlayStartCard(files["runtime.js"])
+  ? "required"
+  : "absent";
 try {
   if (published) {
     const [publishedProjectAsset, publishedRuntimeAsset, publishedCssAsset] =
@@ -1565,6 +1681,9 @@ try {
         "Published project snapshot differs from the flagship source after ignoring only id, revision, and messages.",
       );
     }
+    startCard = runtimeHasPlayStartCard(publishedRuntimeAsset.bytes)
+      ? "required"
+      : "absent";
     report.published = {
       url: publishedTarget.href,
       projectId: publishedProject.id,
@@ -1626,9 +1745,13 @@ try {
   page.setDefaultTimeout(30000);
   page.on("pageerror", (error) => report.pageErrors.push(error.message));
   await page.goto(published ? publishedTarget.href : standaloneOrigin);
-  await expect(page.locator('main[data-ready="true"]')).toBeVisible({
-    timeout: 30000,
-  });
+  const startPlay = () =>
+    startStandalonePlay(page, {
+      input: touchInput ? "tap" : "click",
+      card: startCard,
+      timeout: 30000,
+    });
+  report.standaloneStart = [await startPlay()];
   await expect
     .poll(
       async () =>
@@ -1710,9 +1833,7 @@ try {
       // while retaining the same immutable ZIP bytes and runtime.
       if (entity !== selectedPlatforms.at(-1)) {
         await page.reload();
-        await expect(page.locator('main[data-ready="true"]')).toBeVisible({
-          timeout: 30000,
-        });
+        report.standaloneStart.push(await startPlay());
         await expect
           .poll(
             async () =>

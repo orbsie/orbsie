@@ -10,6 +10,7 @@ import { chromium, expect } from "@playwright/test";
 import { build } from "esbuild";
 import { strFromU8, unzipSync } from "fflate";
 import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const segment = (frames, ...held) => ({ frames, held });
@@ -960,6 +961,8 @@ async function verifyArchive(fixture, files) {
     await expect(page.locator("main[data-ready=true]")).toBeVisible({
       timeout: 20_000,
     });
+    // The export opens on its start card; Play starts the game.
+    await startStandalonePlay(page);
     await expect(
       page.getByText(fixture.game.instructions, { exact: true }),
     ).toBeVisible();

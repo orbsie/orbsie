@@ -10,6 +10,7 @@ import { parseEnv } from "node:util";
 import { chromium, expect } from "@playwright/test";
 import { unzipSync, strFromU8 } from "fflate";
 import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const free = process.env.ORBSIE_LIVE_FREE === "1";
 const createOnly = process.env.ORBSIE_LIVE_CREATE_ONLY === "1";
@@ -662,6 +663,8 @@ try {
   await expect(player.locator("main[data-ready=true]")).toBeVisible({
     timeout: 30_000,
   });
+  // Players since wave 7 open on a start card; Play starts the game.
+  await startStandalonePlay(player, { card: "auto" });
   report.standalonePlay = await playAndRestart(
     player,
     "standalone",

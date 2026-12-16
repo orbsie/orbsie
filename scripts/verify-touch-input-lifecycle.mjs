@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, posix as posixPath, resolve } from "node:path";
 import { unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const base = process.env.TEST_URL ?? "http://127.0.0.1:3027";
 const output = resolve(
@@ -1069,7 +1070,10 @@ try {
   const standalone = await standaloneContext.newPage();
   trackPage(standalone, standaloneOrigin);
   await standalone.goto(standaloneOrigin);
-  await expect(standalone.locator('main[data-ready="true"]')).toBeVisible({
+  // The export opens on its start card; the touch controls this run drives
+  // appear once a tap on Play starts the game.
+  report.standalone.start = await startStandalonePlay(standalone, {
+    input: "tap",
     timeout: 30000,
   });
   await runTouchSequence(

@@ -10,6 +10,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const appUrl = process.env.TEST_URL ?? "http://127.0.0.1:3068";
 const appOrigin = new URL(appUrl).origin;
@@ -872,8 +873,11 @@ try {
     .getByPlaceholder("What experience to build?")
     .fill("Build a moving bounce platform game with one reachable jump.");
   await editorPage.getByRole("button", { name: "Create", exact: true }).click();
+  // The editor's status region (#shell-status) also announces the build
+  // reply and keeps it, so look for the reply in the conversation log.
+  const conversation = editorPage.getByRole("log", { name: "Conversation" });
   await expect(
-    editorPage.getByText("A moving bounce platform is ready.", {
+    conversation.getByText("A moving bounce platform is ready.", {
       exact: false,
     }),
   ).toBeVisible({ timeout: 30000 });
@@ -894,7 +898,7 @@ try {
   // The workspace reopens the saved world directly on reload; the landing's
   // "Continue your saved world" prompt is no longer part of this flow.
   await expect(
-    editorPage.getByText("A moving bounce platform is ready.", {
+    conversation.getByText("A moving bounce platform is ready.", {
       exact: false,
     }),
   ).toBeVisible({ timeout: 15000 });
@@ -903,7 +907,7 @@ try {
   ).toHaveCount(0);
   report.checks.reloadResume = "direct";
   await expect(
-    editorPage.getByText("A moving bounce platform is ready.", {
+    conversation.getByText("A moving bounce platform is ready.", {
       exact: false,
     }),
   ).toBeVisible({ timeout: 15000 });
@@ -985,7 +989,10 @@ try {
   );
   await standalonePage.addInitScript(makeTelemetryInitScript());
   await standalonePage.goto(standaloneOrigin);
-  await expect(standalonePage.locator("main[data-ready=true]")).toBeVisible({
+  // The export opens on its start card; a tap on Play starts the game and
+  // brings up the touch controls this run drives.
+  report.checks.standaloneStart = await startStandalonePlay(standalonePage, {
+    input: "tap",
     timeout: 30000,
   });
   report.checks.standaloneReady = true;

@@ -11,6 +11,7 @@ import {
   PublicationAcceptanceError,
 } from "./lib/publication-acceptance.mjs";
 import { createPublicationTransport } from "./lib/publication-transport.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const EXPECTED_PROJECT_ID = "4a5d7783-c7fd-44e0-bf19-864bab9f9b08";
 const SOURCE_REVISION = 9;
@@ -302,6 +303,8 @@ async function validateSignedOutGameplay(deploymentUrl, evidenceDir, report) {
         await expect(page.locator('main[data-ready="true"]')).toBeVisible({
           timeout: 30_000,
         });
+        // Players since wave 7 open on a start card; Play starts the game.
+        await startStandalonePlay(page, { card: "auto" });
         await expect(page.locator("canvas")).toBeVisible({ timeout: 30_000 });
         const score = page.locator(".score");
         await expect(score).toHaveText("Score: 0");

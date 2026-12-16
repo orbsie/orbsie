@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 import assert from "node:assert/strict";
 import { unzipSync, strFromU8 } from "fflate";
 import { LocalChatGPT } from "./local-chatgpt.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const replayPath = process.env.ORBSIE_GAME_COMMAND_REPLAY;
 if (!replayPath && process.env.ORBSIE_LIVE_E2E !== "1")
@@ -395,6 +396,8 @@ try {
   await expect(player.locator("main[data-ready=true]")).toBeVisible({
     timeout: 30000,
   });
+  // Players since wave 7 open on a start card; Play starts the game.
+  await startStandalonePlay(player, { card: "auto" });
   await expect(player.locator(".score")).toHaveText("Score: 0");
   await player.keyboard.press("d", { delay: 100 });
   await expect(player.locator(".score")).toHaveText("Score: 7");

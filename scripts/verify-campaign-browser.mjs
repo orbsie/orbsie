@@ -22,6 +22,7 @@ import {
   trimColor,
 } from "./fixtures/cinderline-relay.mjs";
 import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const model = "deepseek/deepseek-v4.1-flash-1017";
@@ -535,13 +536,8 @@ async function openPlayer(page, layer, origin, reload = false) {
     if (await resume.isVisible()) await resume.click();
     await play.click({ timeout });
   } else {
-    await expect(page.locator("main[data-ready=true]")).toBeVisible({
-      timeout,
-    });
     // A shared campaign opens on its title card, after a reload too.
-    const startCard = page.locator("[data-play-card=start]");
-    await button(startCard, "Play").click({ timeout });
-    await expect(startCard).toHaveCount(0);
+    await startStandalonePlay(page, { timeout });
   }
 }
 

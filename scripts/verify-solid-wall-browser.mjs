@@ -14,6 +14,7 @@ import { createServer } from "node:http";
 import { resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 import { createTraversalTouchInput } from "./lib/traversal-touch-input.mjs";
 
 const appUrl = process.env.TEST_URL ?? "http://127.0.0.1:3024";
@@ -387,6 +388,13 @@ async function runEditorScenario(
   try {
     await page.goto(appUrl, { waitUntil: "domcontentloaded" });
     await expect(page).toHaveTitle(/Orbsie/i, { timeout: 10000 });
+    // Hydration resets text filled into the server-rendered composer, so
+    // type only once the client app reports its renderer.
+    await expect(page.locator("main")).toHaveAttribute(
+      "data-renderer-availability",
+      "ready",
+      { timeout: 30000 },
+    );
     await page
       .locator("#prompt")
       .fill(
@@ -667,7 +675,9 @@ async function runStandalone(browser) {
       await route.continue();
     });
     await page.goto(origin, { waitUntil: "domcontentloaded" });
-    await expect(page.locator("main[data-ready=true]")).toBeVisible({
+    // The export opens on its start card; Enter on the focused Play starts it.
+    const start = await startStandalonePlay(page, {
+      input: "enter",
       timeout: 30000,
     });
     await expect(page.locator(".score")).toHaveText("Score: 0", {
@@ -753,6 +763,7 @@ async function runStandalone(browser) {
       offline: true,
       renderer: "exported-standalone",
       inputMode: "keyboard",
+      start,
       score,
       wallCollisionRuleFired: true,
       gameplayObservation: {

@@ -377,7 +377,13 @@ async function runInitialDescent(browser, fixture, report, scenario) {
   await expect(page.getByRole("button", { name: /^Zoom in\b/ })).toBeVisible({
     timeout: 30000,
   });
-  await expect(page.getByText("Fixture descent is ready.")).toBeVisible();
+  // The editor's status region also announces the build reply and keeps it,
+  // so look for the reply in the conversation log.
+  await expect(
+    page
+      .getByRole("log", { name: "Conversation" })
+      .getByText("Fixture descent is ready."),
+  ).toBeVisible();
   await observe(page, name, `${name}.png`, report);
   if (mobile) {
     const sheet = page.locator(".sheet-handle");

@@ -24,6 +24,7 @@ import {
   spawn,
   wallId,
 } from "./fixtures/model-to-game.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const editor = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3179");
 assert(
@@ -441,6 +442,8 @@ async function runOffline(files) {
     await expect(page.locator("main[data-ready=true]")).toBeVisible({
       timeout,
     });
+    // The export opens on its start card; Play starts the game.
+    await startStandalonePlay(page);
     await expect(page.getByText(instructions, { exact: true })).toBeVisible();
     const standalone = await playRounds(page, "Play again");
     assert.deepEqual(external, []);

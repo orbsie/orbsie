@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { unzipSync, strFromU8 } from "fflate";
 import sharp from "sharp";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 const dir =
   process.env.ORBSIE_GAME_ACTIONS_EVIDENCE_DIRECTORY ??
   "docs/evidence/game-actions";
@@ -293,9 +294,7 @@ try {
   await expect(player.locator("main[data-ready=true]")).toBeVisible();
   await expect(player.locator(".message")).toHaveCount(0);
   // A shared game opens on its title card; Play starts it.
-  const startCard = player.locator("[data-play-card=start]");
-  await startCard.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(startCard).toHaveCount(0);
+  await startStandalonePlay(player);
   await exercise(player, false, report.standalone);
   expect(report.pageErrors).toEqual([]);
   expect(report.externalStandaloneRequests).toEqual([]);

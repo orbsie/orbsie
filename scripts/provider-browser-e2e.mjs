@@ -48,6 +48,7 @@ import {
 } from "./lib/fresh-flagship-gameplay.mjs";
 import { flagshipJourneyAcceptance } from "./lib/flagship-journey-acceptance.mjs";
 import { createTraversalTouchInput } from "./lib/traversal-touch-input.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 /**
  * Opt-in, provider-backed browser acceptance harness.
@@ -5891,13 +5892,11 @@ async function focusGameplaySurface(page) {
 
 /**
  * A shared game opens on a title card; press its Play so the round starts.
- * Players built before the card start on load and have nothing to press.
+ * Players built before the card, and ?autoplay=1, start on load and have
+ * nothing to press.
  */
 async function startFromPlayCard(page) {
-  const play = page.locator(
-    '[data-play-card="start"] [data-play-card-action="play"]',
-  );
-  if (await play.isVisible()) await play.click();
+  await startStandalonePlay(page, { card: "auto", timeout: 30000 });
   await expect(page.locator("[data-play-card]")).toHaveCount(0);
 }
 

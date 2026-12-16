@@ -22,6 +22,7 @@ import { chromium, expect } from "@playwright/test";
 import { compressSync, strFromU8, strToU8, unzipSync } from "fflate";
 import sharp from "sharp";
 import { installFixtureGeneration } from "./fixture-generation.mjs";
+import { pressPlayStartCard } from "./lib/play-start-card.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3861").origin;
 const OUT = process.env.PLAY_ARC_OUT ?? "docs/evidence/play-arc";
@@ -633,7 +634,7 @@ async function standalone() {
         card.focused === "play",
       card,
     );
-    await startCard.getByRole("button", { name: "Play" }).click();
+    await pressPlayStartCard(page);
     await expect.poll(async () => (await observe(page))?.playing).toBe(true);
     const before = (await observe(page)).player.position;
     await page.keyboard.down("w");
@@ -736,7 +737,7 @@ async function playLink() {
       card.focused === "play",
     card,
   );
-  await startCard.getByRole("button", { name: "Play" }).click();
+  await pressPlayStartCard(page);
   await expect.poll(async () => (await observe(page))?.playing).toBe(true);
   const before = (await observe(page)).player.position;
   await page.keyboard.down("w");
@@ -805,7 +806,7 @@ async function frame() {
     await page.waitForTimeout(500);
     await page.keyboard.up("w");
     const beforeClick = await observe(child);
-    await game.getByRole("button", { name: "Play" }).click();
+    await pressPlayStartCard(game);
     await expect.poll(async () => (await observe(child))?.playing).toBe(true);
     const before = (await observe(child)).player.position;
     await page.keyboard.down("w");
@@ -930,10 +931,7 @@ async function countdown() {
       timeout: 60_000,
     });
     await page.waitForTimeout(3000);
-    await page
-      .locator("[data-play-card=start]")
-      .getByRole("button", { name: "Play" })
-      .click();
+    await pressPlayStartCard(page);
     const timer = page.locator("[role=timer] b");
     await expect(timer).toBeVisible();
     const first = await timer.textContent();

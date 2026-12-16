@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://localhost:3158").origin;
 const sentinel = "sentinel";
@@ -307,6 +308,8 @@ try {
   await expect(page.locator("main[data-ready=true]")).toBeVisible({
     timeout: 20_000,
   });
+  // The export opens on its start card; Play starts the game.
+  await startStandalonePlay(page);
   await play(page, false, "webgl");
   assert.deepEqual(errors, []);
   assert.deepEqual(external, []);

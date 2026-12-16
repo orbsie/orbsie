@@ -4,6 +4,7 @@ import { createServer } from "node:http";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { pressPlayStartCard } from "./lib/play-start-card.mjs";
 
 const zipPath =
   process.env.PLAYER_TOUCH_ZIP ??
@@ -378,8 +379,8 @@ async function verifyCountdownTouch(
   // The campaign waits on its title card; its countdowns start with Play.
   const startCard = page.locator("[data-play-card=start]");
   await expect(page.getByRole("list", { name: "Countdowns" })).toHaveCount(0);
-  await startCard.getByRole("button", { name: "Play", exact: true }).tap();
-  await expect(startCard).toHaveCount(0);
+  await expect(startCard).toBeVisible();
+  await pressPlayStartCard(page, { input: "tap" });
   await main.evaluate((node, safeArea) => {
     for (const [side, value] of Object.entries(safeArea))
       node.style.setProperty(`--player-safe-${side}`, `${value}px`);
@@ -607,8 +608,7 @@ async function runMode(browser, origin, mode, report, projectSha256) {
         startBox && startBox.height >= 44 && startBox.width >= 44,
         `${mode.name} ${scenario.name}: the Play target is too small.`,
       );
-      await startPlay.tap();
-      await expect(startCard).toHaveCount(0);
+      await pressPlayStartCard(page, { input: "tap" });
       await expect(page.locator(".score")).toHaveText("Score: 0");
       await expect(page.locator("footer")).toContainText(
         "Use the controls below to move and jump",

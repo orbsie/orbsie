@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { extname, join, relative, resolve, sep } from "node:path";
 import { expect, webkit } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const FIXTURE_ZIP =
   "docs/evidence/provider-e2e/gateway-reload-recovery/gateway/world.zip";
@@ -495,6 +496,8 @@ try {
   await expect(playerPage.locator('main[data-ready="true"]')).toBeVisible({
     timeout: 60_000,
   });
+  // The export opens on its start card; Play starts the game.
+  await startStandalonePlay(playerPage);
   await expect(playerPage.locator("canvas")).toBeVisible();
   await expect(playerPage.locator(".score")).toHaveText("Score: 0");
   for (const name of ["Forward", "Left", "Back", "Right", "Jump"]) {

@@ -9,6 +9,7 @@ import { createServer } from "node:http";
 import { unzipSync, strFromU8 } from "fflate";
 import sharp from "sharp";
 import { chromium, expect as baseExpect } from "@playwright/test";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 // Locator expectations use their own 5 s default; match the page timeout so
 // a slow cold start is not reported as a missing element.
 const expect = baseExpect.configure({ timeout: 30000 });
@@ -670,6 +671,8 @@ async function runEditorJourney(browser, rendererName, forceSoftware) {
     await expect(player.locator('main[data-ready="true"]')).toBeVisible({
       timeout: 30000,
     });
+    // The export opens on its start card; Play starts the game.
+    await startStandalonePlay(player);
     await expect.poll(() => served.has("project.json")).toBe(true);
     await expect(player.getByRole("button", { name: "Restart" })).toBeVisible();
     await expect(player.locator(".score")).toBeVisible();

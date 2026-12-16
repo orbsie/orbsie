@@ -9,6 +9,7 @@ import { chromium, expect, request } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 import { assertLivePublicationOptIn } from "./lib/publication-acceptance.mjs";
 import { createPublicationTransport } from "./lib/publication-transport.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const PRODUCTION_HOST = "orbsie.com";
 const DEFAULT_SOURCE = "gateway";
@@ -657,6 +658,8 @@ async function runGameplayMode(browser, deploymentUrl, evidenceDir, mode) {
       await expect(page.locator('main[data-ready="true"]')).toBeVisible({
         timeout: 30_000,
       });
+      // Players since wave 7 open on a start card; Play starts the game.
+      await startStandalonePlay(page, { card: "auto" });
       await expect(page.locator("canvas")).toBeVisible({ timeout: 30_000 });
     } catch {
       throw new AcceptanceFailure("browser-world-readiness");
