@@ -228,29 +228,49 @@ describe("nature generators", () => {
 });
 
 describe("generator gallery fixture", () => {
-  it("is a valid world whose models match their recorded hashes", async () => {
+  it("is one valid world per generator whose models match their recorded hashes", async () => {
     const { projectSchema } = await import("../src/lib/protocol");
     const { createHash } = await import("node:crypto");
+    const { GALLERY_MAX_WORLD_MODELS } =
+      await import("./fixtures/detail-generators/gallery-build");
     const directory = new URL(
       "./fixtures/detail-generators/gallery/",
       import.meta.url,
     );
-    const project = projectSchema.parse(
-      JSON.parse(readFileSync(new URL("project.json", directory), "utf8")),
-    );
-    expect(project.entities).toHaveLength(natureGenerators.length * 6);
-    for (const entity of project.entities) {
-      const geometry = entity.geometry;
-      if (geometry?.kind !== "generated" || !geometry.model)
-        throw Error(`${entity.id} has no generated model.`);
-      const glb = new Uint8Array(
-        readFileSync(new URL(`models/${geometry.model.sha256}.glb`, directory)),
+    const ids = new Set<string>();
+    for (const generator of natureGenerators) {
+      const project = projectSchema.parse(
+        JSON.parse(
+          readFileSync(
+            new URL(`${generator.id}/project.json`, directory),
+            "utf8",
+          ),
+        ),
       );
-      expect(createHash("sha256").update(glb).digest("hex")).toBe(
-        geometry.model.sha256,
-      );
-      expect(glb.byteLength).toBe(geometry.model.bytes);
-      validateGeneratedGLB(glb, geometry.model.bounds);
+      expect(project.entities).toHaveLength(6);
+      const models = new Set<string>();
+      for (const entity of project.entities) {
+        ids.add(entity.id);
+        // Every gallery object is a finished, ready model.
+        expect(entity.stage).toBe("ready");
+        const geometry = entity.geometry;
+        if (geometry?.kind !== "generated" || !geometry.model)
+          throw Error(`${entity.id} has no generated model.`);
+        models.add(geometry.model.sha256);
+        const glb = new Uint8Array(
+          readFileSync(
+            new URL(`models/${geometry.model.sha256}.glb`, directory),
+          ),
+        );
+        expect(createHash("sha256").update(glb).digest("hex")).toBe(
+          geometry.model.sha256,
+        );
+        expect(glb.byteLength).toBe(geometry.model.bytes);
+        validateGeneratedGLB(glb, geometry.model.bounds);
+      }
+      // The editor decodes at most nine distinct generated models at once.
+      expect(models.size).toBeLessThanOrEqual(GALLERY_MAX_WORLD_MODELS);
     }
+    expect(ids.size).toBe(natureGenerators.length * 6);
   });
 });

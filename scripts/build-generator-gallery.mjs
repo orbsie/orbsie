@@ -1,12 +1,15 @@
-// Bake every detail generator at three seeds and two sizes into a fixture
-// world: tests/fixtures/detail-generators/gallery/{project.json,models/*.glb}.
+// Bake every detail generator at three seeds and two sizes into fixture
+// worlds, one per generator so each stays inside the editor's
+// generated-model decode queue:
+// tests/fixtures/detail-generators/gallery/{<generator>/project.json,models/*.glb}.
 //
 //   node scripts/build-generator-gallery.mjs [--out DIR] [--renders FILE.png]
 //
 // No model calls. The output is reproducible byte for byte; --renders also
-// writes a shaded contact sheet from the node rasterizer.
+// writes a shaded contact sheet from the node rasterizer. Only the default
+// gallery directory is replaced; any other --out must be new or empty.
 import { build } from "esbuild";
-import { mkdir, rm, writeFile } from "node:fs/promises";
+import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
@@ -15,11 +18,21 @@ const argument = (name) => {
   const index = process.argv.indexOf(name);
   return index > 0 ? process.argv[index + 1] : undefined;
 };
-const out = resolve(
-  argument("--out") ??
-    join(project, "tests/fixtures/detail-generators/gallery"),
-);
+const defaultOut = join(project, "tests/fixtures/detail-generators/gallery");
+const out = resolve(argument("--out") ?? defaultOut);
 const renders = argument("--renders");
+if (out !== defaultOut) {
+  const existing = await readdir(out).catch((error) => {
+    if (error.code === "ENOENT") return [];
+    throw error;
+  });
+  if (existing.length) {
+    console.error(
+      `Refusing to write into ${out}: it is not empty. Pass a new or empty directory.`,
+    );
+    process.exit(1);
+  }
+}
 
 // Bundle the TypeScript builder next to node_modules so bare imports such as
 // manifold-3d resolve from the project.
@@ -40,12 +53,15 @@ await build({
 const { buildGeneratorGallery } = await import(pathToFileURL(bundled).href);
 const gallery = await buildGeneratorGallery({ renders: Boolean(renders) });
 
-await rm(out, { recursive: true, force: true });
+if (out === defaultOut) await rm(out, { recursive: true, force: true });
 await mkdir(join(out, "models"), { recursive: true });
-await writeFile(
-  join(out, "project.json"),
-  JSON.stringify(gallery.project) + "\n",
-);
+for (const world of gallery.worlds) {
+  await mkdir(join(out, world.generator), { recursive: true });
+  await writeFile(
+    join(out, world.generator, "project.json"),
+    JSON.stringify(world.project) + "\n",
+  );
+}
 for (const [sha256, glb] of gallery.models)
   await writeFile(join(out, "models", `${sha256}.glb`), glb);
 if (renders && gallery.sheet) await writeFile(resolve(renders), gallery.sheet);
@@ -59,5 +75,5 @@ for (const entry of gallery.entries)
     `${entry.generator.padEnd(17)} ${entry.style.padEnd(10)} ${pad(entry.seed, 4)}  ${entry.size.join("x").padEnd(16)} ${pad(entry.triangles, 5)} ${pad((entry.glbBytes / 1024).toFixed(0), 5)} ${pad(entry.milliseconds.toFixed(0), 5)}`,
   );
 console.log(
-  `${gallery.entries.length} objects, ${gallery.models.size} GLBs written to ${out}`,
+  `${gallery.entries.length} objects in ${gallery.worlds.length} worlds, ${gallery.models.size} GLBs written to ${out}`,
 );

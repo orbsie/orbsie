@@ -1,7 +1,9 @@
-// Builds the detail generator gallery world: every registered generator at
-// three seeds and two sizes, baked exactly as the editor bakes them. Used by
-// scripts/build-generator-gallery.mjs; the output is a fixture directory of
-// project.json plus models/<sha256>.glb that the detail bench can load.
+// Builds the detail generator gallery: every registered generator at three
+// seeds and two sizes, baked exactly as the editor bakes them. Used by
+// scripts/build-generator-gallery.mjs; the output is a fixture directory with
+// one world per generator (<generator>/project.json, six distinct models, so
+// each world stays inside the editor's generated-model decode queue) and the
+// shared models/<sha256>.glb that the detail bench loads.
 import { createHash } from "node:crypto";
 import Module from "manifold-3d";
 import { BROWSER_MANIFOLD_KERNEL_VERSION } from "../../../src/lib/browser-modeling";
@@ -34,8 +36,13 @@ export type GalleryEntry = {
   sha256: string;
 };
 
+/** Distinct generated models one gallery world may hold (decode queue). */
+export const GALLERY_MAX_WORLD_MODELS = 8;
+
+export type GalleryWorld = { generator: string; project: Project };
+
 export type Gallery = {
-  project: Project;
+  worlds: GalleryWorld[];
   models: Map<string, Uint8Array>;
   entries: GalleryEntry[];
   sheet?: Uint8Array;
@@ -57,12 +64,18 @@ export async function buildGeneratorGallery(
   manifold.setup();
   const models = new Map<string, Uint8Array>();
   const entries: GalleryEntry[] = [];
-  const entities: unknown[] = [];
+  const worlds: GalleryWorld[] = [];
   const images = [];
-  let row = 0;
   for (const generator of detailGenerators) {
-    let column = 0;
-    const spacing = Math.max(...generator.defaultSize) * 1.4;
+    const entities: unknown[] = [];
+    // Three columns by two rows centred on the origin: default sizes in the
+    // first row, the narrower size in the second.
+    const step = Number(
+      (
+        Math.max(generator.defaultSize[0], generator.defaultSize[2]) * 1.35
+      ).toFixed(3),
+    );
+    let index = 0;
     for (const [sizeIndex, size] of [
       [...generator.defaultSize] as [number, number, number],
       alternateSize(generator.defaultSize),
@@ -113,7 +126,11 @@ export async function buildGeneratorGallery(
         entities.push({
           id,
           label: `${style} ${generator.id} (seed ${seed})`,
-          position: [column * spacing, 0, row * 8],
+          position: [
+            Number((((index % 3) - 1) * step).toFixed(3)),
+            0,
+            Number(((Math.floor(index / 3) - 0.5) * step).toFixed(3)),
+          ],
           scale: [1, 1, 1],
           color,
           stage: "ready",
@@ -140,25 +157,34 @@ export async function buildGeneratorGallery(
               background: [236, 240, 245],
             }),
           );
-        column += 1;
+        index += 1;
       }
-    row += 1;
+    const project = projectSchema.parse({
+      version: 1,
+      id: `detail-generator-gallery-${generator.id}`,
+      title: `${generator.id} generator gallery`,
+      seed: 42,
+      revision: 1,
+      entities,
+      environment: { sky: "#dceee9", ground: "#91b977", water: "#59bdbb" },
+      messages: [],
+    });
+    const distinct = new Set(
+      project.entities.map((entity) =>
+        entity.geometry?.kind === "generated"
+          ? entity.geometry.model?.sha256
+          : undefined,
+      ),
+    );
+    if (distinct.size > GALLERY_MAX_WORLD_MODELS)
+      throw Error(`${generator.id} gallery world exceeds the decode queue.`);
+    worlds.push({ generator: generator.id, project });
   }
-  const project = projectSchema.parse({
-    version: 1,
-    id: "detail-generator-gallery",
-    title: "Detail generator gallery",
-    seed: 42,
-    revision: 1,
-    entities,
-    environment: { sky: "#dceee9", ground: "#91b977", water: "#59bdbb" },
-    messages: [],
-  });
   const sheet = images.length
     ? (() => {
         const image = contactSheet(images, 6);
         return encodePng(image.width, image.height, image.pixels);
       })()
     : undefined;
-  return { project, models, entries, sheet };
+  return { worlds, models, entries, sheet };
 }
