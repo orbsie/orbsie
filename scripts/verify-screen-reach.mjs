@@ -5,10 +5,11 @@
 // and Play:
 // - the document never scrolls past the viewport;
 // - every primary control (Create or Send, Edit, Play, Undo, Redo, zoom,
-//   Frame, Back) is inside the viewport and is what a click at its centre
-//   hits;
+//   Frame, Back, and Rotate wherever it shows) is inside the viewport and is
+//   what a click at its centre hits, in Edit and in Play;
 // - on phones in Play the scene gets at least 85% of the height and the
-//   score chip does not cover the portal;
+//   score chip does not cover the portal; where the collapsed sheet's row
+//   would cost that share, the sheet leaves the screen;
 // - Edit and Play expose aria-pressed, and the composer shows a focus ring.
 // Then, once, at 390x844 and 1280x620: a second tab opens the world
 // read-only with a neutral notice (no error, no diagnostics); an error keeps
@@ -65,20 +66,29 @@ const SIZES = {
   // A 1920x1080 laptop at 150% scaling, less the browser's own chrome.
   "1280x620": desktop(1280, 620, 1.5),
   "1440x900": desktop(1440, 900),
+  // Tablets and narrow windows where the toolbar shares its row with the
+  // chat column: Edit must stay clear of the column in Edit and Play.
+  "768x1024": phone(768, 1024),
+  "820x1180": phone(820, 1180),
+  "760x800": desktop(760, 800),
+  "680x800": desktop(680, 800),
+  // The first width where the Rotate buttons join the toolbar.
+  "901x700": phone(901, 700),
 };
+/** Widths up to this use the phone layout (the chat is a bottom sheet). */
+const PHONE_LAYOUT_WIDTH = 650;
 const sizeNames = (process.env.SCREEN_SIZES ?? Object.keys(SIZES).join(","))
   .split(",")
   .filter(Boolean);
 for (const name of sizeNames)
   if (!SIZES[name]) throw Error(`Unknown size ${name}.`);
-/**
- * Minimum share of the height the scene keeps in phone Play. The shortest
- * phones (under 640px) keep two 44px touch rows, the bar and the sheet's
- * handle, so they are held to a lower share.
- */
+/** Minimum share of the height the scene keeps in phone Play. */
 const PHONE_PLAY_SCENE_SHARE = 0.85;
-const SHORT_PHONE_PLAY_SCENE_SHARE = 0.78;
-const SHORT_PHONE_HEIGHT = 640;
+/**
+ * Below this height the collapsed sheet's 54px row would take the scene
+ * under that share, so in Play the sheet leaves the screen (globals.css).
+ */
+const SHEET_LEAVES_PLAY_BELOW_HEIGHT = 760;
 /** WCAG 2.2 focus appearance: the ring contrasts at least 3:1. */
 const MIN_RING_CONTRAST = 3;
 
@@ -268,7 +278,7 @@ function audit(page, names) {
   }, names);
 }
 
-function checkAudit(where, result) {
+function checkAudit(where, result, optional = []) {
   const [width, height] = result.viewport;
   if (result.document[0] > width + 1 || result.document[1] > height + 1)
     fail(
@@ -278,8 +288,9 @@ function checkAudit(where, result) {
   if (result.scrolled[0] || result.scrolled[1])
     fail(where, `the document is scrolled by ${result.scrolled.join(",")}`);
   for (const [key, control] of Object.entries(result.controls)) {
-    if (!control) fail(where, `${key} is missing`);
-    else if (!control.inside)
+    if (!control) {
+      if (!optional.includes(key)) fail(where, `${key} is missing`);
+    } else if (!control.inside)
       fail(where, `${key} at ${control.box.join(",")} leaves the viewport`);
     else if (!control.hit)
       fail(where, `${key} is covered by ${control.coveredBy}`);
@@ -330,6 +341,16 @@ const WORKSPACE_CONTROLS = {
   frame: ["Frame content", "Frame selected object"],
   back: ["Back to planet", "Back"],
 };
+/**
+ * The toolbar carries Rotate from ROTATE_MIN_WIDTH up, where its row has
+ * room; narrower layouts leave them out rather than push Edit under the
+ * chat column.
+ */
+const ROTATE_MIN_WIDTH = 901;
+const ROTATE_CONTROLS = {
+  rotateLeft: "Rotate view left",
+  rotateRight: "Rotate view right",
+};
 
 async function runSize(browser, name) {
   const options = SIZES[name];
@@ -378,8 +399,17 @@ async function runSize(browser, name) {
       .catch(() => {});
     await settle(page);
     await shot("2-workspace");
-    result.workspace = await audit(page, WORKSPACE_CONTROLS);
-    checkAudit(`${name} workspace`, result.workspace);
+    result.workspace = await audit(page, {
+      ...WORKSPACE_CONTROLS,
+      ...ROTATE_CONTROLS,
+    });
+    checkAudit(
+      `${name} workspace`,
+      result.workspace,
+      options.viewport.width < ROTATE_MIN_WIDTH
+        ? Object.keys(ROTATE_CONTROLS)
+        : [],
+    );
     result.pressed = await page.evaluate(() =>
       [...document.querySelectorAll(".play-toolbar > button")]
         .slice(0, 2)
@@ -419,7 +449,8 @@ async function runSize(browser, name) {
         `${name} play`,
         `Edit and Play report aria-pressed ${result.play.pressed.join()} in Play`,
       );
-    if (touch) await measurePhonePlay(page, name, result);
+    if (touch && options.viewport.width <= PHONE_LAYOUT_WIDTH)
+      await measurePhonePlay(page, name, result);
     await page.locator(".play-toolbar > button", { hasText: /^Edit/ }).click();
     await page.waitForTimeout(800);
   } catch (error) {
@@ -461,7 +492,10 @@ async function measurePhonePlay(page, name, result) {
       ...chrome.map((element) => element.getBoundingClientRect().bottom),
     );
     const sheet = document.querySelector(".chat-panel");
-    const bottom = Math.min(innerHeight, sheet.getBoundingClientRect().top);
+    const sheetShown = visible(sheet);
+    const bottom = sheetShown
+      ? Math.min(innerHeight, sheet.getBoundingClientRect().top)
+      : innerHeight;
     const chip = document.querySelector(".game-hud-stack:not([hidden])");
     const chipBox = chip?.getBoundingClientRect();
     let portal;
@@ -499,6 +533,11 @@ async function measurePhonePlay(page, name, result) {
       ?.querySelectorAll("button, [aria-hidden='true'], .assistant-icon")
       .forEach((element) => element.remove());
     return {
+      sheetShown,
+      // A sheet that left the screen keeps nothing focusable on it.
+      sheetFocusable: [
+        ...sheet.querySelectorAll("button, textarea, a[href]"),
+      ].some((element) => visible(element) && !element.closest("[inert]")),
       peek: peek && {
         text: peek.textContent,
         inside: peekBox.top >= 0 && peekBox.bottom <= innerHeight + 0.5,
@@ -519,16 +558,19 @@ async function measurePhonePlay(page, name, result) {
     };
   }, portalBounds);
   result.phonePlay = layout;
-  const minimumShare =
-    SIZES[name].viewport.height < SHORT_PHONE_HEIGHT
-      ? SHORT_PHONE_PLAY_SCENE_SHARE
-      : PHONE_PLAY_SCENE_SHARE;
-  if (layout.share < minimumShare)
+  if (layout.share < PHONE_PLAY_SCENE_SHARE)
     fail(
       `${name} play`,
       `the scene gets ${(layout.share * 100).toFixed(1)}% of the height (chrome to ${Math.round(layout.chromeBottom)}px, sheet from ${Math.round(layout.sheetTop)}px)`,
     );
-  if (!layout.peek?.text || layout.peek.text !== layout.latestLine)
+  const sheetLeaves =
+    SIZES[name].viewport.height < SHEET_LEAVES_PLAY_BELOW_HEIGHT;
+  if (sheetLeaves) {
+    if (layout.sheetShown || layout.sheetFocusable)
+      fail(`${name} play`, "the collapsed sheet stays on this short screen");
+  } else if (!layout.sheetShown)
+    fail(`${name} play`, "the collapsed sheet left a screen that has room");
+  else if (!layout.peek?.text || layout.peek.text !== layout.latestLine)
     fail(
       `${name} play`,
       `the collapsed sheet shows "${layout.peek?.text}", not the newest line "${layout.latestLine}"`,

@@ -4244,10 +4244,14 @@ button.entity-chip:hover {
     .crystal-symbol {
     font-size: 16px;
   }
-  /* The chip keeps its words for screen readers only. */
+  /* The chip keeps its words for screen readers only, and so does a longer
+     Play label ("Play first section"), so the bar keeps its width. */
   .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
     .game-hud
-    > span:nth-child(3) {
+    > span:nth-child(3),
+  .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
+    > .play-toolbar
+    .play-label-detail {
     position: absolute;
     width: 1px;
     height: 1px;
@@ -4256,9 +4260,26 @@ button.entity-chip:hover {
     white-space: nowrap;
   }
 }
-/* Phones turn the view with two fingers; their toolbar has no room for the
-   Rotate buttons, so the focused world's Shift+arrow keys remain. */
-@media (max-width: 650px),
+/* Phone Play on screens under 760px tall: the collapsed sheet's row would
+   take the scene under 85% of the height, so the sheet leaves the screen
+   while playing; Edit in the bar brings it back. */
+@media (max-width: 650px) and (orientation: portrait) and (max-height: 759px) {
+  .is-workspace.sheet-closed:not(.is-public):has(
+      > .gameplay-region[data-playing]
+    )
+    > .chat-panel {
+    transform: translateY(calc(100% + 10px));
+    visibility: hidden;
+    transition:
+      transform 0.3s,
+      visibility 0s 0.3s;
+  }
+}
+/* The Rotate buttons need a toolbar row of their own. Up to 900px the
+   toolbar shares its row with the chat column (and phones have no room at
+   all), so they stay out rather than push Edit under the chat; two-finger
+   turning and the focused world's Shift+arrow keys remain there. */
+@media (max-width: 900px),
   (orientation: landscape) and (max-height: 600px) and (pointer: coarse) {
   .editor-camera-controls > .editor-camera-turn {
     display: none;

@@ -6566,11 +6566,13 @@ export default function Orbsie() {
               onClick={startPlaying}
             >
               <Play size={14} fill="currentColor" />
-              {newerCheckedBuild
-                ? "Play newer version"
-                : firstSectionReady
-                  ? "Play first section"
-                  : "Play"}
+              Play
+              {/* The compact phone Play bar keeps only "Play" on screen. */}
+              {newerCheckedBuild ? (
+                <span className="play-label-detail"> newer version</span>
+              ) : firstSectionReady ? (
+                <span className="play-label-detail"> first section</span>
+              ) : null}
             </button>
             <span />
             <button
