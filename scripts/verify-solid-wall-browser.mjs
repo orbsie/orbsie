@@ -388,6 +388,13 @@ async function runEditorScenario(
   try {
     await page.goto(appUrl, { waitUntil: "domcontentloaded" });
     await expect(page).toHaveTitle(/Orbsie/i, { timeout: 10000 });
+    // Hydration resets text filled into the server-rendered composer, so
+    // type only once the client app reports its renderer.
+    await expect(page.locator("main")).toHaveAttribute(
+      "data-renderer-availability",
+      "ready",
+      { timeout: 30000 },
+    );
     await page
       .locator("#prompt")
       .fill(
