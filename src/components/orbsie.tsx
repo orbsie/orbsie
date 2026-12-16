@@ -3991,8 +3991,11 @@ export default function Orbsie() {
           if (!sessionStillCurrent()) return;
           const restored = await restoreInFlight();
           if (restored) {
-            if (restored.kind !== "world") {
-              // Nothing of the world was built: start again from the planet.
+            // The record stays for a reload, so the session link does too.
+            if (restored.kind === "retry") void s.recover();
+            else if (restored.kind !== "world") {
+              // Nothing of the world was built here, or it still builds in
+              // another tab: start from the planet.
               replaceWithPlanetUrl();
               if (restored.kind === "interrupted")
                 s.set({

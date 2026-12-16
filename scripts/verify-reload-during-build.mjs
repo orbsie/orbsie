@@ -20,6 +20,9 @@
  *   red toast. Undo clears the toast and empties the world with the parcel,
  *   the hint and "Undo the first build" before it; Redo brings Continue
  *   building back.
+ * - other tabs (desktop): while the first tab builds, a second tab on the
+ *   planet and a duplicated tab on the session link leave the build, its
+ *   record, lease and the composer alone; the first tab finishes the world.
  * Requests to model, publication, account, cloud-write and non-loopback
  * endpoints are aborted, so the check makes no inference or cloud writes.
  */
@@ -58,6 +61,7 @@ const viewports = {
   desktop: {
     options: { viewport: { width: 1440, height: 900 } },
     interruptions: ["reload", "crash"],
+    otherTabs: true,
   },
   phone: {
     options: {
@@ -371,9 +375,122 @@ async function interrupt(browser, name, viewport, how) {
       inFlightWrites4x: {
         count: probe.length,
         inLongTasks: longWrites,
-        maxMs: Math.round(Math.max(0, ...probe.map(({ ms }) => ms)) * 10) / 10,
+        // Keeping the finished part; the IndexedDB copy that follows in the
+        // same task is covered by inLongTasks.
+        maxKeepMs:
+          Math.round(Math.max(0, ...probe.map(({ ms }) => ms)) * 10) / 10,
       },
     };
+  } finally {
+    await context.close();
+  }
+}
+
+/**
+ * While the first tab still builds, a second tab on the planet and a
+ * duplicated tab (same sessionStorage) on the session link leave the build,
+ * its record, its lease and the composer alone, and the first tab finishes.
+ */
+async function otherTabs(browser, name, viewport) {
+  const { context, unexpected } = await openContext(browser, viewport);
+  const stream = { create: island, edits: [] };
+  // Slow enough that the build outlasts both other tabs.
+  await installFixtureGeneration(context, { stream, pace: 12 });
+  const errors = [];
+  const page = watchPage(await context.newPage(), errors);
+  const owner = (id) =>
+    JSON.parse(localStorage.getItem(`orbsie-writer:${id}`) ?? "null")?.owner;
+  try {
+    const projectId = await create(page);
+    await expect
+      .poll(
+        async () =>
+          (await page.evaluate(readLocal, projectId)).record?.finished,
+        { timeout: 90_000 },
+      )
+      .toBeGreaterThanOrEqual(2);
+    const writer = await page.evaluate(owner, projectId);
+    assert.ok(writer, `${name} other tabs: no writer lease`);
+
+    // The home page in a second tab.
+    const planet = watchPage(await context.newPage(), errors);
+    await planet.goto(base, { waitUntil: "domcontentloaded" });
+    await planet
+      .locator("main.app[data-renderer-availability=ready]")
+      .waitFor({ timeout: 120_000 });
+    await planet.waitForTimeout(3000);
+    const second = {
+      composer: await planet.locator("#prompt").inputValue(),
+      toasts: await planet.locator(".toast").allInnerTexts(),
+      resume: await planet.getByRole("button", { name: /Resume/ }).count(),
+    };
+    await planet.screenshot({ path: join(output, `${name}-second-tab.png`) });
+    await planet.close();
+    const afterPlanet = await page.evaluate(readLocal, projectId);
+    assert.equal(second.composer, "", `${name} second tab: prompt copied`);
+    assert.equal(second.resume, 0, `${name} second tab: Resume offered`);
+    assert.ok(
+      !second.toasts.some((text) => /interrupted/.test(text)),
+      `${name} second tab: ${second.toasts.join(" | ")}`,
+    );
+    assert.equal(afterPlanet.library, null, `${name} second tab: library`);
+    assert.equal(afterPlanet.record?.request, PROMPT);
+
+    // Chrome's Duplicate tab copies sessionStorage and opens the session link.
+    const tabSession = await page.evaluate(() =>
+      sessionStorage.getItem("orbsie-tab-session"),
+    );
+    const duplicate = watchPage(await context.newPage(), errors);
+    await duplicate.addInitScript((id) => {
+      if (!sessionStorage.getItem("orbsie-tab-session"))
+        sessionStorage.setItem("orbsie-tab-session", id);
+    }, tabSession);
+    await duplicate.goto(page.url(), { waitUntil: "domcontentloaded" });
+    await expect(duplicate.locator(".toast")).toContainText(
+      "This build is still open in another tab.",
+      { timeout: 60_000 },
+    );
+    const copy = {
+      composer: await duplicate.locator("#prompt").inputValue(),
+      continueBuilding: await toastButton(
+        duplicate,
+        "Continue building",
+      ).count(),
+    };
+    await duplicate.screenshot({ path: join(output, `${name}-duplicate.png`) });
+    await duplicate.close();
+    assert.equal(copy.composer, "", `${name} duplicate: prompt copied`);
+    assert.equal(copy.continueBuilding, 0);
+    assert.equal(await page.evaluate(owner, projectId), writer);
+    assert.equal((await page.evaluate(readLocal, projectId)).library, null);
+
+    // The first tab never noticed, and finishes the whole world.
+    await expect(page.getByText(islandDone, { exact: true })).toBeVisible({
+      timeout: 180_000,
+    });
+    assert.equal(
+      await page
+        .locator(".toast", { hasText: /Another tab|read-only/ })
+        .count(),
+      0,
+    );
+    await expect
+      .poll(async () => (await page.evaluate(readLocal, projectId)).record, {
+        timeout: 10_000,
+      })
+      .toBeNull();
+    const finished = await page.evaluate(readLocal, projectId);
+    assert.deepEqual(
+      finished.library.entities.map(({ id }) => id).sort(),
+      [...islandIds].sort(),
+      `${name} other tabs: world incomplete`,
+    );
+    await page.screenshot({
+      path: join(output, `${name}-other-tabs-complete.png`),
+    });
+    assert.deepEqual(unexpected, [], `${name} other tabs: external requests`);
+    assert.deepEqual(errors, [], `${name} other tabs: page errors`);
+    return { second, duplicate: copy };
   } finally {
     await context.close();
   }
@@ -453,11 +570,17 @@ try {
         name,
         viewport,
       );
+    if (viewport.otherTabs && wanted(`${name}-other-tabs`))
+      report.checks[`${name}-other-tabs`] = await otherTabs(
+        browser,
+        name,
+        viewport,
+      );
   }
   for (const [check, result] of Object.entries(report.checks))
     if (result.inFlightWrites4x)
       assert.ok(
-        result.inFlightWrites4x.maxMs < 50 &&
+        result.inFlightWrites4x.maxKeepMs < 50 &&
           result.inFlightWrites4x.inLongTasks === 0,
         `${check}: an in-flight write made a task of 50 ms or more at 4x`,
       );

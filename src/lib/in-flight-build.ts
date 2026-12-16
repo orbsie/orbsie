@@ -167,16 +167,18 @@ export function clearInFlightBuild(id: string): Promise<void> {
 }
 
 /**
- * A new request from this browser tab supersedes the tab's earlier records
- * for other worlds (a failed first build's, say): the tab already showed
- * their outcome, and the planet must not offer an old request later.
+ * Worlds whose records a new request from this browser tab supersedes: the
+ * tab's earlier records for other worlds (a failed first build's, say). The
+ * tab already showed their outcome, and the planet must not offer an old
+ * request later.
  */
-export function supersedeInFlightBuilds(id: string, tabSession?: string) {
-  if (!tabSession) return;
-  const superseded = readIndex().filter(
-    (entry) => entry.projectId !== id && entry.tabSession === tabSession,
-  );
-  for (const entry of superseded) void clearInFlightBuild(entry.projectId);
+export function supersededInFlightWorlds(id: string, tabSession?: string) {
+  if (!tabSession) return [];
+  return readIndex()
+    .filter(
+      (entry) => entry.projectId !== id && entry.tabSession === tabSession,
+    )
+    .map(({ projectId }) => projectId);
 }
 
 /** Drop index entries and records past their age. */
@@ -250,7 +252,11 @@ export function trackInFlightBuild(options: {
   now?: () => number;
   intervalMs?: number;
   schedule?: (task: () => void) => IdleHandle;
-  /** Measurement probe: how long each write took on the main thread. */
+  /**
+   * Measurement probe: how long keeping the finished part took on the main
+   * thread. The IndexedDB copy runs in a later microtask of the same task,
+   * so a check pairs `at` with long tasks to cover it.
+   */
   probe?: { at: number; ms: number; finished: number }[];
 }) {
   const write = options.write ?? writeInFlightBuild;

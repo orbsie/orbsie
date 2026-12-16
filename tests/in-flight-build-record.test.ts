@@ -33,6 +33,64 @@ let storage: Map<string, string>;
 let tabStorage: Map<string, string>;
 let pageListeners: Map<string, Listener[]>;
 let orb: typeof import("../src/lib/store").useOrb;
+let store: typeof import("../src/lib/store");
+
+/**
+ * Web Locks shared by every page of the test browser. A page's locks go
+ * when the page does (reload, close, crash), never while it lives.
+ */
+const locks = {
+  held: new Map<string, number>(),
+  waiting: new Set<() => void>(),
+  page: 0,
+  free(name: string, page: number) {
+    if (locks.held.get(name) !== page) return;
+    locks.held.delete(name);
+    for (const wake of [...locks.waiting]) wake();
+  },
+  /** The page is gone: the browser lets go of its locks. */
+  drop(page: number) {
+    for (const [name, holder] of [...locks.held])
+      if (holder === page) locks.free(name, page);
+  },
+  manager(page: number) {
+    return {
+      async request(
+        name: string,
+        options: unknown,
+        callback?: (lock: unknown) => unknown,
+      ) {
+        const settings = (
+          typeof options === "function" ? {} : (options ?? {})
+        ) as { ifAvailable?: boolean; signal?: AbortSignal };
+        const task = (typeof options === "function" ? options : callback) as (
+          lock: unknown,
+        ) => unknown;
+        if (locks.held.has(name)) {
+          if (settings.ifAvailable) return task(null);
+          await new Promise<void>((resolve, reject) => {
+            const wake = () => {
+              if (locks.held.has(name)) return;
+              locks.waiting.delete(wake);
+              resolve();
+            };
+            settings.signal?.addEventListener("abort", () => {
+              locks.waiting.delete(wake);
+              reject(settings.signal!.reason);
+            });
+            locks.waiting.add(wake);
+          });
+        }
+        locks.held.set(name, page);
+        try {
+          return await task({ name, mode: "exclusive" });
+        } finally {
+          locks.free(name, page);
+        }
+      },
+    };
+  },
+};
 
 function target(listeners: Map<string, Listener[]>) {
   return {
@@ -48,20 +106,31 @@ function target(listeners: Map<string, Listener[]>) {
   };
 }
 /**
- * A fresh page in the same tab: new store module, same IndexedDB,
- * localStorage and sessionStorage. A reload or a closed tab fires pagehide
- * on the page it replaces; a crash does not.
+ * A fresh page: new store module, same IndexedDB, localStorage and (in the
+ * same tab) sessionStorage. A reload or a closed tab fires pagehide on the
+ * page it replaces; a crash does not. Either way that page's locks go. With
+ * `alive`, the earlier page stays open in another tab and keeps its locks.
  */
-async function openPage({ crash = false } = {}) {
-  if (!crash) pagehide();
+async function openPage({ crash = false, alive = false } = {}) {
+  if (!alive) {
+    if (!crash) pagehide();
+    locks.drop(locks.page);
+  }
+  const page = ++locks.page;
   pageListeners = new Map();
   vi.stubGlobal("window", target(pageListeners));
   vi.stubGlobal("document", {
     ...target(pageListeners),
     visibilityState: "visible",
   });
+  vi.stubGlobal("navigator", {
+    onLine: true,
+    maxTouchPoints: 0,
+    locks: locks.manager(page),
+  });
   vi.resetModules();
-  orb = (await import("../src/lib/store")).useOrb;
+  store = await import("../src/lib/store");
+  orb = store.useOrb;
 }
 function pagehide() {
   for (const listener of pageListeners?.get("pagehide") ?? []) listener();
@@ -137,6 +206,8 @@ const stubStorage = (values: Map<string, string>) => ({
 });
 beforeEach(async () => {
   db.values.clear();
+  locks.held.clear();
+  locks.waiting.clear();
   storage = new Map();
   tabStorage = new Map();
   pageListeners = new Map();
@@ -410,13 +481,14 @@ it("brings a build back after the tab crashed or was discarded, taking back the 
 
   // Another tab (its own session) never takes a live world this way.
   tabStorage.clear();
-  await openPage({ crash: true });
+  await openPage({ alive: true });
   expect(await orb.getState().openLocalOrb(id, () => true)).toBe(true);
   expect(orb.getState().readOnly).toBe(true);
-  expect(
-    await orb.getState().restoreInFlightBuild(id, () => true),
-  ).toBeUndefined();
+  expect(await orb.getState().restoreInFlightBuild(id, () => true)).toEqual({
+    kind: "elsewhere",
+  });
   expect(orb.getState().readOnly).toBe(true);
+  expect(record(id)?.finished).toBe(3);
 
   // A holder that no longer answers (its page crashed in another tab) is
   // taken over, and the build is offered again.
@@ -425,6 +497,7 @@ it("brings a build back after the tab crashed or was discarded, taking back the 
     JSON.stringify({ owner: "crashed-page", expiresAt: Date.now() + 45_000 }),
   );
   tabStorage.clear();
+  locks.held.clear();
   await openPage({ crash: true });
   expect(await orb.getState().openLocalOrb(id, () => true)).toBe(true);
   expect(orb.getState().readOnly).toBe(true);
@@ -461,4 +534,175 @@ it("lets a new request from the same tab supersede an earlier world's record", a
   await vi.waitFor(() => expect(third.started()).toBe(true));
   expect(record(id)?.request).toBe("Build a lantern market");
   expect(index()).toHaveLength(2);
+});
+
+const liveBuildLocks = () =>
+  [...locks.held.keys()].filter((name) =>
+    name.startsWith("orbsie-live-build:"),
+  );
+
+it("leaves a build that still runs alone in a duplicated tab, whose tab session matches", async () => {
+  const prompt = "Build a lantern market";
+  const stream = openStream();
+  const running = orb.getState().run(prompt);
+  await vi.waitFor(() => expect(stream.started()).toBe(true));
+  const builder = orb;
+  const id = builder.getState().project.id;
+  stream.send(...lantern(0), ...lantern(1), ...lantern(2));
+  await vi.waitFor(() =>
+    expect(readyLanterns(builder.getState().project)).toBe(3),
+  );
+  hide();
+  await vi.waitFor(() => expect(record(id)?.finished).toBe(3));
+  const lease = storage.get(`orbsie-writer:${id}`);
+  expect(liveBuildLocks()).toEqual([`orbsie-live-build:${id}`]);
+
+  // Chrome's Duplicate tab copies sessionStorage and opens the session link
+  // while the original page keeps building.
+  await openPage({ alive: true });
+  expect(await orb.getState().openLocalOrb(id, () => true)).toBe(false);
+  expect(await orb.getState().restoreInFlightBuild(id, () => true)).toEqual({
+    kind: "elsewhere",
+  });
+  expect(orb.getState().notice).toBe(store.IN_FLIGHT_ELSEWHERE_NOTICE);
+  expect(orb.getState().generationRecovery).toBeUndefined();
+  // Its record, lease and world are untouched.
+  expect(storage.get(`orbsie-writer:${id}`)).toBe(lease);
+  expect(record(id)?.finished).toBe(3);
+  expect(index().map(({ projectId }) => projectId)).toEqual([id]);
+  expect(db.values.get("orbsie-library")).toBeUndefined();
+
+  // The original never noticed, and finishes its build.
+  expect(builder.getState().readOnly).toBe(false);
+  expect(builder.getState().building).toBe(true);
+  stream.send(...lantern(3), {
+    type: "commit_revision",
+    message: "Four lanterns light the market.",
+  });
+  stream.end();
+  await running;
+  expect(builder.getState().error).toBe("");
+  expect(readyLanterns(builder.getState().project)).toBe(4);
+  await vi.waitFor(() => expect(record(id)).toBeUndefined());
+  expect(liveBuildLocks()).toEqual([]);
+}, 30_000);
+
+it.each([0, 2])(
+  "leaves a running build alone when the planet opens in another tab (%i finished)",
+  async (finished) => {
+    const prompt = "Build a lantern market";
+    const stream = openStream();
+    void orb.getState().run(prompt);
+    await vi.waitFor(() => expect(stream.started()).toBe(true));
+    const builder = orb;
+    const builderPage = locks.page;
+    const id = builder.getState().project.id;
+    if (finished) {
+      stream.send(...lantern(0), ...lantern(1));
+      await vi.waitFor(() =>
+        expect(readyLanterns(builder.getState().project)).toBe(finished),
+      );
+      hide();
+    }
+    await vi.waitFor(() => expect(record(id)?.finished).toBe(finished));
+
+    // The home page in a second tab, while the first one builds.
+    tabStorage.clear();
+    await openPage({ alive: true });
+    await orb.getState().recover();
+    const notice = orb.getState().notice;
+    expect(
+      await orb.getState().offerPendingInFlightBuild(() => true),
+    ).toBeUndefined();
+    expect(orb.getState().notice).toBe(notice);
+    expect(orb.getState().recovered).toBeUndefined();
+    expect(record(id)).toMatchObject({ request: prompt, finished });
+    expect(index().map(({ projectId }) => projectId)).toEqual([id]);
+    expect(db.values.get("orbsie-library")).toBeUndefined();
+    expect(builder.getState().building).toBe(true);
+    expect(builder.getState().readOnly).toBe(false);
+
+    // Once the building page is gone, its build is offered.
+    locks.drop(builderPage);
+    tabStorage.clear();
+    await openPage({ alive: true });
+    await orb.getState().recover();
+    expect(await orb.getState().offerPendingInFlightBuild(() => true)).toEqual({
+      kind: finished ? "world" : "prompt",
+      request: prompt,
+    });
+  },
+  30_000,
+);
+
+it("keeps the record and the link when the catalog cannot be reached during a restore", async () => {
+  const prompt = "Build a lantern market";
+  const stream = openStream();
+  void orb.getState().run(prompt);
+  await vi.waitFor(() => expect(stream.started()).toBe(true));
+  const id = orb.getState().project.id;
+  stream.send(...lantern(0), ...lantern(1), ...lantern(2));
+  await vi.waitFor(() => expect(readyLanterns(orb.getState().project)).toBe(3));
+  pagehide();
+  await vi.waitFor(() => expect(record(id)?.finished).toBe(3));
+
+  // Offline after the reload: the catalog lookup fails.
+  vi.doMock("../src/lib/editor-catalog", async (importOriginal) => {
+    const actual =
+      await importOriginal<typeof import("../src/lib/editor-catalog")>();
+    return {
+      ...actual,
+      resolveEditorCatalogForProjects: async () => {
+        throw new actual.EditorCatalogLookupError(TypeError("offline"));
+      },
+    };
+  });
+  try {
+    await openPage();
+    expect(await orb.getState().restoreInFlightBuild(id, () => true)).toEqual({
+      kind: "retry",
+    });
+  } finally {
+    vi.doUnmock("../src/lib/editor-catalog");
+  }
+  expect(orb.getState().error).toBe(store.IN_FLIGHT_RETRY_ERROR);
+  expect(orb.getState().notice).not.toMatch(/before anything finished/);
+  expect(record(id)?.finished).toBe(3);
+  expect(index().map(({ projectId }) => projectId)).toEqual([id]);
+  expect(db.values.get("orbsie-library")).toBeUndefined();
+
+  // Back online, the next reload restores the kept objects.
+  await openPage();
+  expect(await orb.getState().restoreInFlightBuild(id, () => true)).toEqual({
+    kind: "world",
+    request: prompt,
+  });
+  expect(readyLanterns(orb.getState().project)).toBe(3);
+});
+
+it("clears the record of a build this tab showed failing with nothing kept", async () => {
+  const prompt = "Build a quiet pond";
+  const stream = openStream();
+  const running = orb.getState().run(prompt);
+  await vi.waitFor(() => expect(stream.started()).toBe(true));
+  const id = orb.getState().project.id;
+  expect(record(id)?.request).toBe(prompt);
+  // The stream ends before any object finished.
+  stream.send(lantern(0)[0]);
+  stream.end();
+  await running;
+  expect(orb.getState().building).toBe(false);
+  expect(orb.getState().error).not.toBe("");
+  await vi.waitFor(() => expect(record(id)).toBeUndefined());
+  expect(index()).toEqual([]);
+  expect(liveBuildLocks()).toEqual([]);
+
+  // A later visit from any tab offers nothing.
+  tabStorage.clear();
+  await openPage();
+  await orb.getState().recover();
+  expect(
+    await orb.getState().offerPendingInFlightBuild(() => true),
+  ).toBeUndefined();
+  expect(orb.getState().notice ?? "").not.toMatch(/before anything finished/);
 });
