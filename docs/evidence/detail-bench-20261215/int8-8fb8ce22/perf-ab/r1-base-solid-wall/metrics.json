@@ -1,0 +1,305 @@
+{
+ "version": 1,
+ "createdAt": "2026-12-16T04:02:54.490Z",
+ "target": {
+  "origin": "http://127.0.0.1:3763",
+  "appDir": "/home/marcos/Disk-Combined-8TB/Projects/Personal/.orbsie-bic-20261214/rel-bench-base",
+  "commit": "709e50ced0ff05e4ab2c05ffba483bcd1f6f628c",
+  "dirty": false,
+  "benchCommit": "8fb8ce22ecfc7b10591085868163376d0e5444c6",
+  "buildId": "b8mHSfqN7Y3OlXmXWsEFU",
+  "buildVerified": true
+ },
+ "renderer": "gpu",
+ "viewports": [
+  "desktop",
+  "phone"
+ ],
+ "cameras": [
+  "overview",
+  "zoom",
+  "focus-1",
+  "focus-2",
+  "focus-3",
+  "play-start",
+  "play-walk"
+ ],
+ "corpus": [
+  {
+   "name": "solid-wall",
+   "corpus": "A",
+   "source": "docs/evidence/solid-wall-browser/world.zip",
+   "projectSha256": "dbd976f477612d2424cd2738bdfc5b0f9cf02bcc06d0a1667667bd44fa26db9a"
+  }
+ ],
+ "bundle": {
+  "source": "committed",
+  "note": "git HEAD:public/ of /home/marcos/Disk-Combined-8TB/Projects/Personal/.orbsie-bic-20261214/rel-bench-base; candidates do not commit public/player, so this is not their build.",
+  "runtimeJs": 2624258,
+  "runtimeCss": 18748,
+  "generatedGeometryWorker": 853292,
+  "assetGeometryWorker": 497592,
+  "assetStandaloneWorker": 460870,
+  "modelingWorker": 545550,
+  "runtimeJsSha256": "6178e6c2cb1f4d625ea91e7990fef40237874a0bf4154f8c3819e24a71d7caa7"
+ },
+ "perf": {
+  "seconds": 10,
+  "profiles": [
+   "desktop-gpu",
+   "phone-emu",
+   "phone-emu-cpu4"
+  ],
+  "worlds": {
+   "solid-wall": {
+    "desktop-gpu": {
+     "world": "solid-wall",
+     "profile": "desktop-gpu",
+     "restoreToSettledMs": 3859,
+     "ready": true,
+     "restoreLongTasks": {
+      "count": 3,
+      "over50ms": 3,
+      "maxMs": 89
+     },
+     "shadowMapSize": 2048,
+     "pixelRatio": 1,
+     "proxies": 0,
+     "fullFormations": 2,
+     "gpuTimer": true,
+     "orbit": {
+      "frames": 600,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over20ms": 0,
+      "gpuMs": {
+       "p50": 0.06,
+       "p95": 0.28,
+       "samples": 300
+      },
+      "drawCalls": {
+       "p50": 20,
+       "max": 36
+      },
+      "triangles": {
+       "p50": 7284,
+       "max": 9332
+      },
+      "longTasks": {
+       "count": 0,
+       "over50ms": 0,
+       "maxMs": 0
+      },
+      "programs": 72,
+      "geometries": 64,
+      "textures": 11,
+      "heapMB": 51.02
+     },
+     "play": {
+      "frames": 665,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over20ms": 0,
+      "gpuMs": {
+       "p50": 0.07,
+       "p95": 0.27,
+       "samples": 300
+      },
+      "drawCalls": {
+       "p50": 24,
+       "max": 32
+      },
+      "triangles": {
+       "p50": 10960,
+       "max": 11058
+      },
+      "longTasks": {
+       "count": 0,
+       "over50ms": 0,
+       "maxMs": 0
+      },
+      "programs": 75,
+      "geometries": 59,
+      "textures": 13,
+      "heapMB": 51.02
+     },
+     "pageErrors": []
+    },
+    "phone-emu": {
+     "world": "solid-wall",
+     "profile": "phone-emu",
+     "restoreToSettledMs": 3700,
+     "ready": true,
+     "restoreLongTasks": {
+      "count": 2,
+      "over50ms": 2,
+      "maxMs": 67
+     },
+     "shadowMapSize": 1024,
+     "pixelRatio": 1.5,
+     "proxies": 0,
+     "fullFormations": 2,
+     "gpuTimer": true,
+     "orbit": {
+      "frames": 598,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 50,
+      "over20ms": 1,
+      "gpuMs": {
+       "p50": 0.06,
+       "p95": 0.09,
+       "samples": 298
+      },
+      "drawCalls": {
+       "p50": 14,
+       "max": 33
+      },
+      "triangles": {
+       "p50": 4722,
+       "max": 6258
+      },
+      "longTasks": {
+       "count": 0,
+       "over50ms": 0,
+       "maxMs": 0
+      },
+      "programs": 72,
+      "geometries": 50,
+      "textures": 11,
+      "heapMB": 42.63
+     },
+     "play": {
+      "frames": 680,
+      "p50": 16.7,
+      "p95": 16.7,
+      "p99": 16.8,
+      "max": 16.8,
+      "over20ms": 0,
+      "gpuMs": {
+       "p50": 0.06,
+       "p95": 0.07,
+       "samples": 296
+      },
+      "drawCalls": {
+       "p50": 18,
+       "max": 25
+      },
+      "triangles": {
+       "p50": 6960,
+       "max": 7490
+      },
+      "longTasks": {
+       "count": 0,
+       "over50ms": 0,
+       "maxMs": 0
+      },
+      "programs": 75,
+      "geometries": 53,
+      "textures": 13,
+      "heapMB": 42.63
+     },
+     "pageErrors": []
+    },
+    "phone-emu-cpu4": {
+     "world": "solid-wall",
+     "profile": "phone-emu-cpu4",
+     "restoreToSettledMs": 6798,
+     "ready": true,
+     "restoreLongTasks": {
+      "count": 7,
+      "over50ms": 7,
+      "maxMs": 2362
+     },
+     "shadowMapSize": 1024,
+     "pixelRatio": 1.5,
+     "proxies": 0,
+     "fullFormations": 2,
+     "gpuTimer": true,
+     "orbit": {
+      "frames": 601,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 16.8,
+      "over20ms": 0,
+      "gpuMs": {
+       "p50": 0.05,
+       "p95": 0.06,
+       "samples": 301
+      },
+      "drawCalls": {
+       "p50": 14,
+       "max": 32
+      },
+      "triangles": {
+       "p50": 4722,
+       "max": 6258
+      },
+      "longTasks": {
+       "count": 0,
+       "over50ms": 0,
+       "maxMs": 0
+      },
+      "programs": 72,
+      "geometries": 50,
+      "textures": 11,
+      "heapMB": 48.07
+     },
+     "play": {
+      "frames": 689,
+      "p50": 16.7,
+      "p95": 16.8,
+      "p99": 16.8,
+      "max": 83.3,
+      "over20ms": 1,
+      "gpuMs": {
+       "p50": 0.05,
+       "p95": 0.06,
+       "samples": 298
+      },
+      "drawCalls": {
+       "p50": 18,
+       "max": 25
+      },
+      "triangles": {
+       "p50": 6960,
+       "max": 7490
+      },
+      "longTasks": {
+       "count": 1,
+       "over50ms": 1,
+       "maxMs": 63
+      },
+      "programs": 75,
+      "geometries": 53,
+      "textures": 13,
+      "heapMB": 48.07
+     },
+     "pageErrors": []
+    }
+   }
+  },
+  "concurrency": 1,
+  "guard": {
+   "requests": 219,
+   "violations": 0,
+   "violationList": [],
+   "blockedWrites": [],
+   "api": {
+    "GET /api/trial": 6,
+    "GET /api/config": 6,
+    "GET /api/auth/get-session": 6
+   }
+  },
+  "seconds_total": 81
+ },
+ "guard": {
+  "perfViolations": 0
+ }
+}

@@ -1,0 +1,479 @@
+{
+ "origin": "http://127.0.0.1:3763",
+ "label": "base",
+ "seconds": 6,
+ "guard": {
+  "requests": 726,
+  "violations": 0,
+  "violationList": [],
+  "blockedWrites": [],
+  "api": {
+   "GET /api/trial": 20,
+   "GET /api/config": 20,
+   "GET /api/auth/get-session": 20,
+   "POST /api/catalog/playback": 6
+  }
+ },
+ "results": [
+  {
+   "world": "kind-gallery",
+   "profile": "desktop",
+   "label": "base",
+   "renderer": "software",
+   "idle": {
+    "duration": {
+     "n": 102,
+     "p50": 31.7,
+     "p95": 51.3,
+     "p99": 62.3,
+     "max": 72.2,
+     "mean": 35.49
+    },
+    "gap": {
+     "n": 101,
+     "p50": 50,
+     "p95": 83.4,
+     "p99": 99.9,
+     "max": 100,
+     "mean": 59.07
+    }
+   },
+   "play": {
+    "duration": {
+     "n": 114,
+     "p50": 29.5,
+     "p95": 40.3,
+     "p99": 43.1,
+     "max": 53,
+     "mean": 29.8
+    },
+    "gap": {
+     "n": 113,
+     "p50": 50,
+     "p95": 83.3,
+     "p99": 83.4,
+     "max": 83.4,
+     "mean": 55.31
+    }
+   },
+   "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context.",
+    "THREE.WebGLRenderer: Error creating WebGL context."
+   ]
+  },
+  {
+   "world": "kind-gallery",
+   "profile": "phone-cpu4",
+   "label": "base",
+   "renderer": "software",
+   "idle": {
+    "duration": {
+     "n": 37,
+     "p50": 112.8,
+     "p95": 136.1,
+     "p99": 139.4,
+     "max": 141.1,
+     "mean": 115.49
+    },
+    "gap": {
+     "n": 36,
+     "p50": 166.6,
+     "p95": 183.4,
+     "p99": 183.4,
+     "max": 183.4,
+     "mean": 164.81
+    }
+   },
+   "play": {
+    "duration": {
+     "n": 90,
+     "p50": 79.9,
+     "p95": 118.5,
+     "p99": 128.7,
+     "max": 133.9,
+     "mean": 86.04
+    },
+    "gap": {
+     "n": 89,
+     "p50": 133.3,
+     "p95": 183.4,
+     "p99": 200,
+     "max": 200,
+     "mean": 137.07
+    }
+   },
+   "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context.",
+    "THREE.WebGLRenderer: Error creating WebGL context."
+   ]
+  },
+  {
+   "world": "stress-96",
+   "profile": "desktop",
+   "label": "base",
+   "renderer": "software",
+   "idle": {
+    "duration": {
+     "n": 34,
+     "p50": 166,
+     "p95": 189.9,
+     "p99": 200.5,
+     "max": 200.9,
+     "mean": 170.19
+    },
+    "gap": {
+     "n": 33,
+     "p50": 183.3,
+     "p95": 200.1,
+     "p99": 216.7,
+     "max": 216.7,
+     "mean": 181.3
+    }
+   },
+   "play": {
+    "duration": {
+     "n": 44,
+     "p50": 148.1,
+     "p95": 168.1,
+     "p99": 181.2,
+     "max": 184.8,
+     "mean": 147.83
+    },
+    "gap": {
+     "n": 43,
+     "p50": 150.1,
+     "p95": 183.3,
+     "p99": 183.4,
+     "max": 199.9,
+     "mean": 159.3
+    }
+   },
+   "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context.",
+    "THREE.WebGLRenderer: Error creating WebGL context."
+   ]
+  },
+  {
+   "world": "stress-96",
+   "profile": "phone-cpu4",
+   "label": "base",
+   "renderer": "software",
+   "idle": {
+    "duration": {
+     "n": 10,
+     "p50": 615.7,
+     "p95": 681.3,
+     "p99": 681.3,
+     "max": 686.7,
+     "mean": 633.82
+    },
+    "gap": {
+     "n": 9,
+     "p50": 650,
+     "p95": 716.6,
+     "p99": 716.6,
+     "max": 716.7,
+     "mean": 666.64
+    }
+   },
+   "play": {
+    "duration": {
+     "n": 58,
+     "p50": 290.3,
+     "p95": 383.2,
+     "p99": 397.3,
+     "max": 410.7,
+     "mean": 306.39
+    },
+    "gap": {
+     "n": 57,
+     "p50": 333.3,
+     "p95": 433.3,
+     "p99": 433.4,
+     "max": 466.7,
+     "mean": 345.02
+    }
+   },
+   "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context.",
+    "THREE.WebGLRenderer: Error creating WebGL context."
+   ]
+  },
+  {
+   "world": "gateway-r5",
+   "profile": "desktop",
+   "label": "base",
+   "renderer": "software",
+   "idle": {
+    "duration": {
+     "n": 207,
+     "p50": 17.1,
+     "p95": 22.1,
+     "p99": 27.7,
+     "max": 31,
+     "mean": 17.12
+    },
+    "gap": {
+     "n": 206,
+     "p50": 33.3,
+     "p95": 33.4,
+     "p99": 50,
+     "max": 50.1,
+     "mean": 29.04
+    }
+   },
+   "play": {
+    "duration": {
+     "n": 196,
+     "p50": 15.7,
+     "p95": 25.4,
+     "p99": 34.6,
+     "max": 38.5,
+     "mean": 16.85
+    },
+    "gap": {
+     "n": 195,
+     "p50": 33.3,
+     "p95": 50,
+     "p99": 66.6,
+     "max": 66.7,
+     "mean": 31.88
+    }
+   },
+   "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context.",
+    "THREE.WebGLRenderer: Error creating WebGL context."
+   ]
+  },
+  {
+   "world": "gateway-r5",
+   "profile": "phone-cpu4",
+   "label": "base",
+   "renderer": "software",
+   "idle": {
+    "duration": {
+     "n": 71,
+     "p50": 54.2,
+     "p95": 77.8,
+     "p99": 82.6,
+     "max": 93.7,
+     "mean": 56.48
+    },
+    "gap": {
+     "n": 70,
+     "p50": 83.3,
+     "p95": 116.6,
+     "p99": 116.7,
+     "max": 133.3,
+     "mean": 83.81
+    }
+   },
+   "play": {
+    "duration": {
+     "n": 116,
+     "p50": 49.7,
+     "p95": 72.1,
+     "p99": 79.7,
+     "max": 81.8,
+     "mean": 52.76
+    },
+    "gap": {
+     "n": 115,
+     "p50": 83.3,
+     "p95": 116.7,
+     "p99": 116.7,
+     "max": 133.4,
+     "mean": 85.5
+    }
+   },
+   "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context.",
+    "THREE.WebGLRenderer: Error creating WebGL context."
+   ]
+  },
+  {
+   "world": "garden",
+   "profile": "desktop",
+   "label": "base",
+   "renderer": "software",
+   "idle": {
+    "duration": {
+     "n": 178,
+     "p50": 21.4,
+     "p95": 27.5,
+     "p99": 31.9,
+     "max": 32.4,
+     "mean": 22.03
+    },
+    "gap": {
+     "n": 177,
+     "p50": 33.3,
+     "p95": 50,
+     "p99": 50.1,
+     "max": 50.1,
+     "mean": 33.9
+    }
+   },
+   "play": {
+    "duration": {
+     "n": 231,
+     "p50": 17.2,
+     "p95": 24.5,
+     "p99": 31.9,
+     "max": 36.2,
+     "mean": 16.96
+    },
+    "gap": {
+     "n": 230,
+     "p50": 33.3,
+     "p95": 33.4,
+     "p99": 50,
+     "max": 50.1,
+     "mean": 26.67
+    }
+   },
+   "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context.",
+    "THREE.WebGLRenderer: Error creating WebGL context."
+   ]
+  },
+  {
+   "world": "garden",
+   "profile": "phone-cpu4",
+   "label": "base",
+   "renderer": "software",
+   "idle": {
+    "duration": {
+     "n": 52,
+     "p50": 80.6,
+     "p95": 99.5,
+     "p99": 111.5,
+     "max": 114.4,
+     "mean": 83.33
+    },
+    "gap": {
+     "n": 51,
+     "p50": 116.7,
+     "p95": 133.4,
+     "p99": 150,
+     "max": 150,
+     "mean": 117.64
+    }
+   },
+   "play": {
+    "duration": {
+     "n": 94,
+     "p50": 84.7,
+     "p95": 104.9,
+     "p99": 118.9,
+     "max": 129.9,
+     "mean": 84.31
+    },
+    "gap": {
+     "n": 93,
+     "p50": 116.7,
+     "p95": 150,
+     "p99": 166.7,
+     "max": 183.3,
+     "mean": 119.89
+    }
+   },
+   "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context.",
+    "THREE.WebGLRenderer: Error creating WebGL context."
+   ]
+  },
+  {
+   "world": "tidepool",
+   "profile": "desktop",
+   "label": "base",
+   "renderer": "software",
+   "idle": {
+    "duration": {
+     "n": 331,
+     "p50": 6.4,
+     "p95": 9.4,
+     "p99": 10.4,
+     "max": 17.2,
+     "mean": 6.77
+    },
+    "gap": {
+     "n": 330,
+     "p50": 16.7,
+     "p95": 33.3,
+     "p99": 33.4,
+     "max": 33.4,
+     "mean": 18.13
+    }
+   },
+   "play": {
+    "duration": {
+     "n": 360,
+     "p50": 4.1,
+     "p95": 5.8,
+     "p99": 6.9,
+     "max": 16.1,
+     "mean": 4.26
+    },
+    "gap": {
+     "n": 359,
+     "p50": 16.7,
+     "p95": 16.7,
+     "p99": 16.8,
+     "max": 33.3,
+     "mean": 16.76
+    }
+   },
+   "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context.",
+    "THREE.WebGLRenderer: Error creating WebGL context."
+   ]
+  },
+  {
+   "world": "tidepool",
+   "profile": "phone-cpu4",
+   "label": "base",
+   "renderer": "software",
+   "idle": {
+    "duration": {
+     "n": 83,
+     "p50": 42,
+     "p95": 54.1,
+     "p99": 59.1,
+     "max": 63.8,
+     "mean": 43.09
+    },
+    "gap": {
+     "n": 82,
+     "p50": 66.7,
+     "p95": 83.4,
+     "p99": 100,
+     "max": 100,
+     "mean": 73.17
+    }
+   },
+   "play": {
+    "duration": {
+     "n": 256,
+     "p50": 16.2,
+     "p95": 24.9,
+     "p99": 35.6,
+     "max": 39.4,
+     "mean": 13.93
+    },
+    "gap": {
+     "n": 255,
+     "p50": 33.3,
+     "p95": 50,
+     "p99": 66.6,
+     "max": 66.7,
+     "mean": 30.39
+    }
+   },
+   "pageErrors": [
+    "THREE.WebGLRenderer: Error creating WebGL context.",
+    "THREE.WebGLRenderer: Error creating WebGL context."
+   ]
+  }
+ ]
+}
