@@ -4,7 +4,10 @@ import {
   generationIncidentSchema,
 } from "@/lib/generation-incident";
 import { boundedJSON, checkOrigin, HttpError } from "@/lib/server/auth";
-import { storeGenerationIncident } from "@/lib/server/generation-incident-store";
+import {
+  isTransientIncidentStoreError,
+  storeGenerationIncident,
+} from "@/lib/server/generation-incident-store";
 import { trialIdentity } from "@/lib/server/trial";
 
 export const runtime = "nodejs";
@@ -46,9 +49,27 @@ export async function POST(request: Request) {
       headers,
     });
   } catch (error) {
+    if (!(error instanceof HttpError)) logStoreFailure(error);
     return new Response(null, {
       status: error instanceof HttpError ? error.status : 503,
       headers,
     });
   }
+}
+
+/**
+ * A 503 used to leave no trace in the logs. Log the error's class and code
+ * only: never its message, pg detail or the report.
+ */
+function logStoreFailure(error: unknown) {
+  const code = (error as { code?: unknown } | undefined)?.code;
+  console.error(
+    JSON.stringify({
+      event: "generation-diagnostics-store-failed",
+      name: error instanceof Error ? error.name : typeof error,
+      code:
+        typeof code === "string" && /^[\w-]{1,32}$/.test(code) ? code : null,
+      transient: isTransientIncidentStoreError(error),
+    }),
+  );
 }

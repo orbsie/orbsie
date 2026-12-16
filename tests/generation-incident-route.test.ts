@@ -14,6 +14,7 @@ import {
 import * as route from "../src/app/api/generation-diagnostics/route";
 import {
   GENERATION_INCIDENT_MAX_BYTES,
+  generationIncidentSchema,
   type GenerationIncident,
 } from "../src/lib/generation-incident";
 import { orbSessionId } from "../src/lib/orb-session";
@@ -141,6 +142,125 @@ it("bounds the request and rejects private fields, invalid values and non-failur
     expect((await submit(invalid)).status).toBe(400);
   }
   expect(mockDatabase).not.toHaveBeenCalled();
+});
+
+it("accepts a review-phase failure with its own reason and code", () => {
+  const source = report();
+  expect(
+    generationIncidentSchema.safeParse({
+      ...source,
+      terminal: {
+        reason: "review-failure",
+        failureCode: "review",
+        httpStatus: 409,
+      },
+    }).success,
+  ).toBe(true);
+});
+
+// Production (2026-12-16): the first post of a page load got 503 and the
+// posts right behind it, about 1.3-1.8 s later, got 202. The first reached a
+// fresh instance whose first database connection outlasted the 1 s acquire
+// budget; the warm pool then served the rest.
+describe("diagnostic ingestion on a cold or stale database connection", () => {
+  type FakeClient = {
+    query: ReturnType<typeof vi.fn>;
+    release: ReturnType<typeof vi.fn>;
+  };
+  function client(broken = false): FakeClient {
+    return {
+      query: vi.fn(async (sql: string) => {
+        if (broken) throw new Error("Connection terminated unexpectedly");
+        if (sql.includes("count(*)"))
+          return { rows: [{ total: 0, recent: 0, visitor: 0, network: 0 }] };
+        return { rows: [], rowCount: 1 };
+      }),
+      release: vi.fn(),
+    };
+  }
+  const inserts = (clients: FakeClient[]) =>
+    clients.flatMap(({ query }) =>
+      query.mock.calls.filter(([sql]) =>
+        String(sql).includes("INSERT INTO public.orbsie_generation_incidents"),
+      ),
+    );
+
+  function stubEnv() {
+    vi.stubEnv("DATABASE_URL", "postgres://synthetic.invalid/orbsie");
+    vi.stubEnv("BETTER_AUTH_URL", origin);
+    vi.stubEnv("BETTER_AUTH_SECRET", "synthetic-diagnostics-test-secret");
+  }
+  afterEach(() => mockDatabase.mockReset());
+
+  it("waits for a cold first connection instead of answering 503", async () => {
+    stubEnv();
+    const fresh = client();
+    const connect = vi.fn(
+      () =>
+        new Promise<FakeClient>((resolve) =>
+          setTimeout(() => resolve(fresh), 1500),
+        ),
+    );
+    mockDatabase.mockReturnValue({ connect });
+    expect((await submit(report())).status).toBe(202);
+    expect(connect).toHaveBeenCalledOnce();
+    expect(inserts([fresh])).toHaveLength(1);
+  });
+
+  it("retries once on a pooled connection that closed while idle", async () => {
+    stubEnv();
+    const stale = client(true);
+    const fresh = client();
+    const connect = vi
+      .fn()
+      .mockResolvedValueOnce(stale)
+      .mockResolvedValueOnce(fresh);
+    mockDatabase.mockReturnValue({ connect });
+    expect((await submit(report())).status).toBe(202);
+    expect(connect).toHaveBeenCalledTimes(2);
+    expect(inserts([stale, fresh])).toHaveLength(1);
+    // The closed client is evicted, not returned to the pool.
+    expect(stale.release).toHaveBeenCalledWith(expect.any(Error));
+  });
+
+  it("answers 503 after one retry and logs only the error class", async () => {
+    stubEnv();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const connect = vi.fn(async () => client(true));
+    mockDatabase.mockReturnValue({ connect });
+    expect((await submit(report())).status).toBe(503);
+    expect(connect).toHaveBeenCalledTimes(2);
+    const lines = error.mock.calls.map(([line]) => String(line));
+    expect(lines).toEqual([
+      JSON.stringify({
+        event: "generation-diagnostics-store-failed",
+        name: "Error",
+        code: null,
+        transient: true,
+      }),
+    ]);
+    error.mockRestore();
+  });
+
+  it("does not retry a statement failure", async () => {
+    stubEnv();
+    const error = vi.spyOn(console, "error").mockImplementation(() => {});
+    const failing = client();
+    failing.query.mockImplementation(async (sql: string) => {
+      if (sql.includes("DELETE FROM"))
+        throw Object.assign(new Error("relation does not exist"), {
+          code: "42P01",
+        });
+      return { rows: [], rowCount: 0 };
+    });
+    const connect = vi.fn(async () => failing);
+    mockDatabase.mockReturnValue({ connect });
+    expect((await submit(report())).status).toBe(503);
+    expect(connect).toHaveBeenCalledOnce();
+    expect(String(error.mock.calls[0]?.[0])).toContain('"code":"42P01"');
+    expect(String(error.mock.calls[0]?.[0])).not.toContain("relation");
+    error.mockRestore();
+  });
 });
 
 describe.skipIf(!databaseUrl)("diagnostic ingestion against PostgreSQL", () => {
