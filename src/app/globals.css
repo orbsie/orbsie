@@ -4179,8 +4179,9 @@ button.entity-chip:hover {
 }
 
 /* Phone Play: the editor's chrome folds into one compact bar (Back, the
-   title and Edit) and the score becomes a corner chip, so the game gets the
-   screen and the goal is not hidden under panels. */
+   title, and Edit beside the pressed Play) and the score becomes a corner
+   chip, so the game gets the screen and the goal is not hidden under
+   panels. */
 @media (max-width: 650px) and (orientation: portrait),
   (max-width: 650px) and (pointer: fine) {
   .is-workspace:not(.is-public):has(> .gameplay-region[data-playing]) {
@@ -4194,7 +4195,7 @@ button.entity-chip:hover {
     > .workspace-heading {
     top: var(--play-bar-top);
     left: max(12px, env(safe-area-inset-left, 0px));
-    right: calc(max(12px, env(safe-area-inset-right, 0px)) + 76px);
+    right: calc(max(12px, env(safe-area-inset-right, 0px)) + 146px);
   }
   .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
     .back-button {
@@ -4212,12 +4213,12 @@ button.entity-chip:hover {
   }
   .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
     > .play-toolbar
-    > :not(:first-child) {
+    > :not(:nth-child(-n + 2)) {
     display: none;
   }
   .is-workspace:not(.is-public):has(> .gameplay-region[data-playing])
     > .play-toolbar
-    > button:first-child {
+    > button:nth-child(-n + 2) {
     flex-direction: row;
     gap: 5px;
     max-width: none;
