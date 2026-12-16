@@ -257,6 +257,9 @@ import {
   emphasisGlowColor,
   groundMarkHeightFade,
   groundMarkRadius,
+  groundPaleness,
+  seedGlowGain,
+  seedPoolDepth,
   worldEmphasis,
   type WorldEmphasis,
 } from "@/lib/world-emphasis";
@@ -1793,6 +1796,13 @@ void main() {
 /** Ground marks rest on the terrain this far up, like the selection halo. */
 const GROUND_MARK_LIFT = 0.02;
 /**
+ * Lightness (sRGB luma) of the colour each scene's terrain shows this frame,
+ * written by the terrain before shapes draw, so seeds glow brighter and pool
+ * deeper on pale ground. A scene with no terrain has none.
+ */
+const terrainLightness = new WeakMap<THREE.Scene, number>();
+const terrainLightnessRgb = { r: 0, g: 0, b: 0 };
+/**
  * A pose's world scale along one local axis: the length of the matrix
  * column for hierarchical poses, else the object's own scale.
  */
@@ -3187,6 +3197,10 @@ function Formation({
       !shapeSettled || pendingAsset
         ? 1
         : 1 - THREE.MathUtils.smoothstep(progress.current.value, 0.35, 1);
+    // On pale ground a seed glows brighter and its pool goes deeper, so it
+    // still reads (a pale planet, or the default meadow).
+    const paleness = groundPaleness(terrainLightness.get(scene));
+    const seedGlow = seedGlowGain(paleness);
     const pulse = reduced()
       ? 0
       : Math.sin(clock.elapsedTime * 2.6 + entity.position[0]);
@@ -3206,12 +3220,12 @@ function Formation({
         material.emissive.lerpColors(collectibleEmissive, SEED_EMISSIVE, glow);
         material.emissiveIntensity = THREE.MathUtils.lerp(
           0.3 + pulse * 0.08,
-          0.72 + pulse * 0.1,
+          (0.72 + pulse * 0.1) * seedGlow,
           glow,
         );
       } else if (glow > 0) {
         material.emissive.copy(SEED_EMISSIVE);
-        material.emissiveIntensity = glow * (0.72 + pulse * 0.1);
+        material.emissiveIntensity = glow * (0.72 + pulse * 0.1) * seedGlow;
       } else {
         material.emissive.setRGB(0, 0, 0);
         material.emissiveIntensity = 0;
@@ -3227,7 +3241,7 @@ function Formation({
       );
     } else rim.value.set(0, 0, 0, 2.6);
     glowStrength.value = glow * (0.9 + pulse * 0.1);
-    particleGlow.value = glow * (1.3 + pulse * 0.1);
+    particleGlow.value = glow * (1.3 + pulse * 0.1) * seedGlow;
     if (particles.current?.visible && camera instanceof THREE.PerspectiveCamera)
       // PointsMaterial attenuates by viewport half-height over depth; the
       // projection's focal term turns that into a true world diameter.
@@ -3351,6 +3365,7 @@ function Formation({
             gap,
             glow,
             occlusion,
+            seedPoolDepth(paleness),
           ) * fade;
         const ring = emphasized
           ? (0.8 + 0.2 * pulse) * (1 - glow) * groundMarkHeightFade(gap) * fade
@@ -4795,6 +4810,8 @@ float orbsieTerrainTufts(vec2 p) {
     },
     [material, noiseTexture],
   );
+  const scene = useThree((state) => state.scene);
+  useEffect(() => () => void terrainLightness.delete(scene), [scene]);
   const focusPoint = useMemo(() => new THREE.Vector3(), []);
   const contentPoint = useMemo(() => new THREE.Vector3(), []);
   const stageRange = useMemo(
@@ -4845,6 +4862,11 @@ float orbsieTerrainTufts(vec2 p) {
       ground.step(color, dt),
       landed,
     );
+    const { r, g, b } = material.color.getRGB(
+      terrainLightnessRgb,
+      THREE.SRGBColorSpace,
+    );
+    terrainLightness.set(scene, 0.2126 * r + 0.7152 * g + 0.0722 * b);
     patches.value = landed;
     if (content && stageRange) {
       stage.footprint.set(

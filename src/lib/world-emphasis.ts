@@ -173,8 +173,49 @@ const unit = (value: number) => Math.min(1, Math.max(0, value));
 
 /** Ready shapes' contact shadow at its centre. */
 export const CONTACT_SHADE_READY = 0.36;
-/** Seeds' and forming shapes' deeper pool. */
+/** Seeds' and forming shapes' deeper pool, on mid and dark ground. */
 export const CONTACT_SHADE_SEED = 0.46;
+/**
+ * Ground lightness (sRGB luma of the terrain colour) over which ground counts
+ * as pale: the ice, lunar, candy and ringed planets and the default meadow
+ * (0.65-0.75) are pale, the other planets (0.11-0.45) are not.
+ */
+export const PALE_GROUND_LIGHTNESS = [0.45, 0.7] as const;
+/**
+ * The seed pool on pale ground. A glowing seed has the least headroom above
+ * pale ground, so its pool goes deeper there.
+ */
+export const CONTACT_SHADE_SEED_PALE = 0.62;
+/**
+ * Gain on a seed's glow on pale ground, so it still outshines the ground
+ * around it (on darker ground it already does).
+ */
+export const SEED_GLOW_PALE_GAIN = 1.6;
+
+/**
+ * How pale ground of this lightness is (sRGB luma of the terrain colour,
+ * 0-1): 0 up to mid lightness, 1 on pale ground. Unknown ground counts as
+ * not pale.
+ */
+export function groundPaleness(groundLightness: number | undefined): number {
+  if (groundLightness === undefined || !Number.isFinite(groundLightness))
+    return 0;
+  const [start, end] = PALE_GROUND_LIGHTNESS;
+  return smoothstep(start, end, groundLightness);
+}
+
+/** Darkness at the centre of a seed's pool on ground of this paleness. */
+export function seedPoolDepth(paleness: number): number {
+  return (
+    CONTACT_SHADE_SEED +
+    (CONTACT_SHADE_SEED_PALE - CONTACT_SHADE_SEED) * unit(paleness)
+  );
+}
+
+/** Multiplier on a seed's glow on ground of this paleness. */
+export function seedGlowGain(paleness: number): number {
+  return 1 + (SEED_GLOW_PALE_GAIN - 1) * unit(paleness);
+}
 
 /**
  * Heights (m) of a shape's base above the ground over which its ground mark
@@ -203,7 +244,8 @@ export function groundMarkHeightFade(gap: number): number {
  *   hovering above the ground casts a lighter one. `occlusion` false leaves
  *   it out (phones and instanced batches skip plain contact shadows).
  * - Seeds and forming shapes (glow 1) get a deeper pool, so a pale seed
- *   reads against pale planets; it fades as the shape solidifies.
+ *   reads against pale planets; it fades as the shape solidifies. Pass
+ *   seedPoolDepth(paleness) as `seedDepth` to deepen it on pale ground.
  * - Both fade out with height (groundMarkHeightFade).
  */
 export function contactShadeStrength(
@@ -217,6 +259,8 @@ export function contactShadeStrength(
   glow: number,
   /** Whether a ready shape darkens the ground under it. */
   occlusion = true,
+  /** Darkness of a seed's pool (seedPoolDepth). */
+  seedDepth = CONTACT_SHADE_SEED,
 ): number {
   const upright =
     occlusion && width > 0 && Number.isFinite(height / width)
@@ -224,7 +268,7 @@ export function contactShadeStrength(
       : 0;
   const lift = 1 - 0.55 * smoothstep(0, 1.6, Math.max(0, gap));
   const shade = CONTACT_SHADE_READY * upright * lift;
-  const seed = CONTACT_SHADE_SEED * unit(glow);
+  const seed = seedDepth * unit(glow);
   return Math.max(shade, seed) * groundMarkHeightFade(gap);
 }
 
