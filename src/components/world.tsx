@@ -881,6 +881,15 @@ function LandingSceneLights({
     | undefined
   >(undefined);
   const groundBounce = useMemo(() => new THREE.Color(), []);
+  const camera = useThree((state) => state.camera);
+  const localSun = useMemo(
+    () => ({
+      up: new THREE.Vector3(),
+      tilt: new THREE.Quaternion(),
+      direction: new THREE.Vector3(),
+    }),
+    [],
+  );
 
   useFrame((_, dt) => {
     if (!ambient.current || !hemisphere.current || !key.current) return;
@@ -953,10 +962,22 @@ function LandingSceneLights({
     // DirectionalLightShadow's own depth range outside the follow mode.
     let near = 0.5;
     let far = 500;
+    // Planet play turns the camera's up to the ground's normal under the
+    // player (elsewhere it is +Y). Keep the sun and sky above that ground, as
+    // on a flat world: a world-fixed sun leaves the far side of the planet
+    // unlit and the player in the planet's own shadow.
+    localSun.up.copy(follow ? camera.up : THREE.Object3D.DEFAULT_UP);
+    if (localSun.up.lengthSq() < 1e-6) localSun.up.set(0, 1, 0);
+    localSun.up.normalize();
+    hemisphere.current.position.copy(localSun.up);
     if (follow) {
+      localSun.tilt.setFromUnitVectors(THREE.Object3D.DEFAULT_UP, localSun.up);
       const placement = keyLightFollow(
         follow.target,
-        lightDirection,
+        localSun.direction
+          .fromArray(lightDirection)
+          .applyQuaternion(localSun.tilt)
+          .toArray(),
         follow.distance,
         shadow.mapSize.x,
       );
