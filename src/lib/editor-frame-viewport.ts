@@ -30,7 +30,8 @@ const editorSelector = ".app.is-workspace:not(.is-public)";
 // moves up into the heading's row.
 const overlaySelector =
   ".chat-panel, .world-navigation-controls, .workspace-heading, .play-toolbar, .editor-camera-slot, .topbar > *";
-const geometrySelector = `${overlaySelector}, canvas`;
+/** In Play the game HUD (score, objectives, countdown) also covers the world. */
+const playOverlaySelector = `${overlaySelector}, .game-hud-stack`;
 
 function intersect(a: FrameRect, b: FrameRect): FrameRect | null {
   const left = Math.max(a.left, b.left);
@@ -240,6 +241,7 @@ export function markEditorNoticeBand(host: HTMLElement, clear = false) {
 function measureEditorFrameLayout(
   host: HTMLElement,
   restingRect?: (element: Element) => FrameRect | undefined,
+  overlays: string = overlaySelector,
 ): EditorFrameLayout | null {
   const canvas = (host.querySelector("canvas") ?? host).getBoundingClientRect();
   const editor = host.closest(editorSelector);
@@ -262,7 +264,7 @@ function measureEditorFrameLayout(
     const { left, right, bottom } = editor.getBoundingClientRect();
     notices.push({ left, right, top: bottom - workspaceBand, bottom });
   }
-  const overlays = Array.from(editor.querySelectorAll(overlaySelector)).flatMap(
+  const blocked = Array.from(editor.querySelectorAll(overlays)).flatMap(
     (element) => {
       const style = getComputedStyle(element);
       if (style.visibility !== "visible" || !(Number(style.opacity) > 0))
@@ -281,7 +283,21 @@ function measureEditorFrameLayout(
       return [rect];
     },
   );
-  return editorFrameLayout(canvas, visible, overlays, notices);
+  return editorFrameLayout(canvas, visible, blocked, notices);
+}
+
+/**
+ * The unobscured canvas in Play: measureEditorFrameViewport with the game
+ * HUD counted as an overlay, so the play camera keeps the avatar and the
+ * goals out from under it.
+ */
+export function measurePlayFrameViewport(
+  host: HTMLElement,
+): EditorFrameViewport | null {
+  return (
+    measureEditorFrameLayout(host, undefined, playOverlaySelector)?.viewport ??
+    null
+  );
 }
 
 export function sameEditorFrameViewport(
@@ -302,7 +318,10 @@ export function sameEditorFrameViewport(
 export function observeEditorFrameViewport(
   host: HTMLElement,
   onChange: () => void,
+  { play = false }: { play?: boolean } = {},
 ) {
+  const overlays = play ? playOverlaySelector : overlaySelector;
+  const geometrySelector = `${overlays}, canvas`;
   const editor = host.closest(editorSelector);
   const viewport = window.visualViewport;
   const observed = new Set<Element>();
@@ -355,7 +374,7 @@ export function observeEditorFrameViewport(
     if (editor) {
       elements.add(editor);
       editor
-        .querySelectorAll(overlaySelector)
+        .querySelectorAll(overlays)
         .forEach((element) => elements.add(element));
     }
     for (const element of observed) {
@@ -378,7 +397,7 @@ export function observeEditorFrameViewport(
       records.some(({ type, target, addedNodes, removedNodes }) =>
         type === "attributes"
           ? affectsGeometry(target) ||
-            (target instanceof Element && target.matches(overlaySelector))
+            (target instanceof Element && target.matches(overlays))
           : [...removedNodes].some(affectsGeometry) ||
             [...addedNodes].some(
               (node) =>

@@ -30,6 +30,17 @@ export const AVATAR_LIMB_COUNT = 8;
 /** Half the avatar's height: the capsule's, so the feet stay planted. */
 export const AVATAR_HALF_HEIGHT = 0.4;
 
+/**
+ * The drawn avatar's scale about its feet. The 0.8 m model reads smaller
+ * than the old capsule and orb did (about 0.98 m), so Play draws it at
+ * 0.96 m. Only the visual mesh scales: the collider, contacts, step-up and
+ * the verifiers' capsule anchor keep the 0.8 m capsule.
+ */
+export const AVATAR_VISUAL_SCALE = 1.2;
+/** The drawn avatar's standing height in metres. */
+export const AVATAR_VISUAL_HEIGHT =
+  2 * AVATAR_HALF_HEIGHT * AVATAR_VISUAL_SCALE;
+
 type Vec3 = readonly [number, number, number];
 
 /**
