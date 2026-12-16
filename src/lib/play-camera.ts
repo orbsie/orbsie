@@ -31,11 +31,12 @@ import {
  *   PLAY_AVATAR_MIN_PIXELS) so the current objective within
  *   PLAY_OBJECTIVE_RADIUS reads on screen.
  * - Line of sight: about ten times a second the segments from the camera to
- *   the avatar's chest and head are tested against the world's entity
+ *   the avatar's middle and head are tested against the world's entity
  *   boxes. When one is blocked the camera pulls in along the view axis or
  *   rises toward the steepest elevation until both are clear; it lets go
- *   slowly once the view behind is clear again. The test reuses fixed
- *   scratch state, so it allocates nothing.
+ *   slowly once the view behind is clear again. Each candidate is tested
+ *   with the look-ahead it would be drawn with. The segment test works in
+ *   scalars on a packed box array, so it allocates nothing.
  *
  * Heading never changes: movement keys keep their basis.
  */
@@ -231,8 +232,7 @@ type LookAhead = { anchorX: number; anchorY: number; distance: number };
  * from the play anchor and distance that does it, within the lower part of
  * the frame and the avatar's minimum size. When nothing fits, the play
  * anchor and distance stay as they are. `elevation` and `pull` are the
- * camera's current rise and pull-in for line of sight, which the view the
- * objective has to fit in is drawn with.
+ * rise and pull-in for line of sight that the view is drawn with.
  */
 function portraitLookAhead(
   saved: WorldNavigationState,
