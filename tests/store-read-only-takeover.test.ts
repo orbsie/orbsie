@@ -151,6 +151,45 @@ it("offers open build requirements as a neutral notice, not an error", async () 
   );
 });
 
+it("clears the last world's read-only notice when a writable world opens", async () => {
+  const held = world();
+  otherTab(held.id, "claim");
+  expect(await orb.getState().load(held)).toBe(true);
+  expect(orb.getState().notice).toMatch(/^This world is open in another tab\./);
+  // Back to planet, then a different world this tab can edit.
+  orb.getState().set({ phase: "landing" });
+  const next = { ...world(), id: "other-world", title: "Quiet pond" };
+  expect(await orb.getState().load(next)).toBe(true);
+  const state = orb.getState();
+  expect(state.readOnly).toBe(false);
+  expect(state.error).toBe("");
+  expect(state.notice).toBe("");
+});
+
+it("keeps a notice that loading did not set", async () => {
+  orb.getState().set({ notice: "Previous change restored." });
+  expect(await orb.getState().load(world())).toBe(true);
+  expect(orb.getState().notice).toBe("Previous change restored.");
+});
+
+it("reports a save that finds the world taken as a neutral notice", async () => {
+  const project = world();
+  expect(await orb.getState().load(project)).toBe(true);
+  // Both tabs opened the world at nearly the same time: the other tab's
+  // lease landed without a storage event reaching this tab.
+  storage.set(
+    leaseKey(project.id),
+    JSON.stringify({ owner: "other-tab", expiresAt: Date.now() + 45_000 }),
+  );
+  await orb.getState().save();
+  const state = orb.getState();
+  expect(state.readOnly).toBe(true);
+  expect(state.error).toBe("");
+  expect(state.notice).toBe(
+    "This world is open in another tab. Choose Edit here instead to make changes in this tab.",
+  );
+});
+
 it("reclaims the world when the other tab releases it", async () => {
   const project = world();
   expect(await orb.getState().load(project)).toBe(true);
