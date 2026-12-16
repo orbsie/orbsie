@@ -5,6 +5,8 @@ import { Matrix4, Vector3 } from "three";
 
 export const PLAYER_HALF_HEIGHT = 0.42;
 export const LANDING_CROSSING_TOLERANCE = 0.08;
+// A rendered frame lower than the one before by more than this is falling.
+export const LANDING_DESCENT_DELTA = 0.005;
 // The runtime clamps a successful landing to this source contact height. A
 // sampled frame materially below it is a late pass-through, not proof of a
 // landing, even when the crossing tolerance was satisfied previously. The
@@ -311,12 +313,19 @@ export function sourcePlatformContact(
  * height, and the player center inside the source X/Z footprint. New samples
  * provide runtimeCenter from the Player group's local frame so the query and
  * contact matrix stay in the same coordinates; center is a legacy fallback.
+ *
+ * With `earlierSample`, the rendered frame before `previousSample`, a fall
+ * also counts when it shows on that earlier step: the runtime clamps a
+ * landing to the contact height, so when the previous frame happened to end
+ * just above the surface, the contact frame's own drop is cut to less than
+ * the descent threshold although the player was falling at full speed.
  */
 export function sourceLandingEvidence(
   previousSample,
   currentSample,
   entity,
   asset,
+  earlierSample,
 ) {
   const player = currentSample?.player;
   const previousPlayer = previousSample?.player;
@@ -324,6 +333,8 @@ export function sourceLandingEvidence(
   const playerCenter = player?.runtimeCenter ?? player?.center;
   const previousPlayerCenter =
     previousPlayer?.runtimeCenter ?? previousPlayer?.center;
+  const earlierY = (earlierSample?.player?.runtimeCenter ??
+    earlierSample?.player?.center)?.[1];
   const source = sourcePlatformContact(
     entity,
     renderedPlatform,
@@ -334,6 +345,7 @@ export function sourceLandingEvidence(
     return {
       accepted: false,
       descending: false,
+      descentObservedFrom: null,
       sourceOverlap: false,
       crossedContactHeight: false,
       atContactHeight: false,
@@ -341,7 +353,13 @@ export function sourceLandingEvidence(
     };
   const currentY = playerCenter[1];
   const previousY = previousPlayerCenter[1];
-  const descending = currentY < previousY - 0.005;
+  const descendingIntoContact = currentY < previousY - LANDING_DESCENT_DELTA;
+  const descendingBeforeClamp =
+    !descendingIntoContact &&
+    Number.isFinite(earlierY) &&
+    currentY < previousY &&
+    previousY < earlierY - LANDING_DESCENT_DELTA;
+  const descending = descendingIntoContact || descendingBeforeClamp;
   // The runtime clamps to its own sum of the same terms, which can round a
   // hair above this matrix-derived height; allow the contact tolerance.
   const crossedContactHeight =
@@ -356,11 +374,17 @@ export function sourceLandingEvidence(
     accepted:
       descending && crossedContactHeight && atContactHeight && sourceOverlap,
     descending,
+    descentObservedFrom: descendingIntoContact
+      ? "contact-frame"
+      : descendingBeforeClamp
+        ? "earlier-frame"
+        : null,
     sourceOverlap,
     crossedContactHeight,
     atContactHeight,
     currentY,
     previousY,
+    earlierY: Number.isFinite(earlierY) ? earlierY : null,
     source,
   };
 }
