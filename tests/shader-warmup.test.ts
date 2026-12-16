@@ -8,6 +8,7 @@ import {
   type Mock,
 } from "vitest";
 import * as THREE from "three";
+import { createPortalGateMaterials } from "../src/components/portal-gate";
 import { SHADER_WARMUP_MATERIALS } from "../src/components/world";
 import { entityLightPoolSize } from "../src/lib/entity-light";
 import {
@@ -20,6 +21,7 @@ import {
   SHADER_WARMUP_LINK_SETTLE_MS,
   SHADER_WARMUP_MAX_FORCED_JOBS,
   SHADER_WARMUP_QUIET_MS,
+  SHADER_WARMUP_SETTLE_FRAME_MS,
   SHADER_WARMUP_START_DELAY_MS,
   ShaderWarmupSession,
   shaderWarmupRigKey,
@@ -48,7 +50,9 @@ type Compile = {
 
 /**
  * Compiles like three: one program per material state and target-scene rig,
- * found again when the same key comes back. It cannot draw.
+ * found again when the same key comes back, and a transparent double-sided
+ * material prepared once per side, marked for update each time. It cannot
+ * draw.
  */
 function fakeRenderer({
   parallel = false,
@@ -115,23 +119,38 @@ function fakeRenderer({
             intoTarget: target !== null,
             rig,
           });
-          const key = [
-            sharedPrograms ? material.type : material.uuid,
-            material.transparent,
-            Boolean((material as THREE.MeshStandardMaterial).map),
-            Boolean(target),
-            instanced,
-            rig,
-          ].join("|");
-          if (byKey.has(key)) continue;
-          const program: FakeProgram = {
-            key,
-            program: {},
-            isReady: ready,
-            getUniforms: vi.fn<() => unknown>(),
-          };
-          byKey.set(key, program);
-          programs.push(program);
+          const side = material.side;
+          const sides =
+            material.transparent &&
+            side === THREE.DoubleSide &&
+            !material.forceSinglePass
+              ? [THREE.BackSide, THREE.FrontSide]
+              : [side];
+          for (const prepared of sides) {
+            if (prepared !== side) {
+              material.side = prepared;
+              material.needsUpdate = true;
+            }
+            const key = [
+              sharedPrograms ? material.type : material.uuid,
+              material.transparent,
+              Boolean((material as THREE.MeshStandardMaterial).map),
+              Boolean(target),
+              instanced,
+              rig,
+              prepared,
+            ].join("|");
+            if (byKey.has(key)) continue;
+            const program: FakeProgram = {
+              key,
+              program: {},
+              isReady: ready,
+              getUniforms: vi.fn<() => unknown>(),
+            };
+            byKey.set(key, program);
+            programs.push(program);
+          }
+          material.side = side;
         }
       });
       return compiled;
@@ -235,6 +254,10 @@ describe("shader warm-up variant inventory", () => {
       "standard",
       "avatar",
       "avatar-shadow-depth",
+      "portal-gate-ring",
+      "portal-gate-arc",
+      "portal-gate-lock",
+      "portal-gate-motes",
     ]);
   });
 
@@ -270,6 +293,42 @@ describe("shader warm-up variant inventory", () => {
       (depth.object.material as THREE.Material).customProgramCacheKey(),
     ).toBe("orbsie-avatar-depth-v1");
     expect(depth.object.geometry).toBe(avatar.object.geometry);
+  });
+
+  it("warms a winning portal's gate with its own materials, as Play mounts it", () => {
+    const map = new THREE.Texture();
+    const live = createPortalGateMaterials({ lock: map, mote: map });
+    for (const part of ["ring", "arc", "lock"] as const) {
+      const variant = byId.get(`portal-gate-${part}`)!;
+      expect(variant.workspaceOnly).toBe(true);
+      expect(variant.object).toBeInstanceOf(THREE.Mesh);
+      const warm = variant.object.material as THREE.MeshBasicMaterial;
+      expect(warm).toBeInstanceOf(THREE.MeshBasicMaterial);
+      expect(warm).not.toBe(live[part]);
+      const flags = (value: THREE.MeshBasicMaterial) => [
+        value.transparent,
+        value.side,
+        value.toneMapped,
+        Boolean(value.map),
+      ];
+      expect(flags(warm)).toEqual(flags(live[part]));
+    }
+    // The lock is double-sided: its transparent pass draws each side.
+    expect(material("portal-gate-lock").side).toBe(THREE.DoubleSide);
+    const motes = byId.get("portal-gate-motes")!;
+    expect(motes.workspaceOnly).toBe(true);
+    expect(motes.object).toBeInstanceOf(THREE.Points);
+    const points = motes.object.material as THREE.PointsMaterial;
+    expect(points).toBeInstanceOf(THREE.PointsMaterial);
+    expect([
+      points.transparent,
+      points.toneMapped,
+      Boolean(points.map),
+    ]).toEqual([
+      live.motes.transparent,
+      live.motes.toneMapped,
+      Boolean(live.motes.map),
+    ]);
   });
 
   it("warms the parcel beacon the descent shows, which the landing hides", () => {
@@ -379,6 +438,10 @@ describe("shader warm-up variant inventory", () => {
       "selection-halo",
       "standard",
       "avatar",
+      "portal-gate-ring",
+      "portal-gate-arc",
+      "portal-gate-lock",
+      "portal-gate-motes",
     ]);
     // A copy of World's shared halo: the same shaders, so the same program,
     // without tying the shared one to a renderer a context loss replaces.
@@ -470,14 +533,14 @@ describe("shader warm-up session", () => {
     expect(statuses[0]).toBe("waiting");
     expect(statuses.at(-1)).toBe("idle");
     // Every variant under every stage it is drawn in: the desktop workspace
-    // (18), its fog (13: depth is drawn without fog), the light pool (18)
-    // and the pool with fog (13).
-    expect(session.compiled.size).toBe(62);
+    // (22), its fog (17: depth is drawn without fog), the light pool (22)
+    // and the pool with fog (17).
+    expect(session.compiled.size).toBe(78);
     for (const stage of shaderWarmupStages(desktopRig, 8))
       expect(session.compiled).toContain(
         `formation@${shaderWarmupRigKey(stage.rig)}`,
       );
-    expect(programs.length).toBeGreaterThan(62);
+    expect(programs.length).toBeGreaterThan(78);
     // Every program got its first use in an idle step, exactly once.
     for (const program of programs)
       expect(program.getUniforms).toHaveBeenCalledTimes(1);
@@ -602,6 +665,32 @@ describe("shader warm-up session", () => {
     ).toBeGreaterThan(0);
   });
 
+  it("skips the rigs without the light pool once it has mounted", () => {
+    const { renderer, compiles } = fakeRenderer();
+    const { scene } = landingScene();
+    const session = new ShaderWarmupSession(
+      renderer,
+      SHADER_WARMUP_MATERIALS,
+      4,
+    );
+    // Planned on the planet: its rig, the workspace's and the pool's.
+    expect(session.nextJob(scene, camera, true)).toBeDefined();
+    // The descent begins and the first lamp mounts the pool, which stays,
+    // before any of it has linked.
+    const pool = new THREE.Group();
+    for (let index = 0; index < 4; index++)
+      pool.add(new THREE.PointLight(0xffffff, 0));
+    scene.add(pool);
+    const { statuses } = warmUp(session, renderer, scene, { landing: false });
+    expect(statuses.at(-1)).toBe("done");
+    // Nothing links for a rig that can no longer light the page.
+    expect(new Set(compiles.map(({ rig }) => rig))).toEqual(
+      new Set(["1,1,4,0,0,0,1,clear", "1,1,4,0,0,0,1,fog"]),
+    );
+    expect(session.compiled).toContain("formation@1,1,4,0,0,0,1,clear");
+    expect(session.compiled).not.toContain("formation@1,1,0,0,0,0,1,clear");
+  });
+
   it("waits while the page links programs of its own", () => {
     const { renderer, programs } = fakeRenderer();
     const { scene } = landingScene();
@@ -653,6 +742,50 @@ describe("shader warm-up session", () => {
     expect(first.getUniforms).not.toHaveBeenCalled();
     step(SHADER_WARMUP_QUIET_MS + SHADER_WARMUP_LINK_SETTLE_MS);
     expect(first.getUniforms).toHaveBeenCalledOnce();
+  });
+
+  it("steps again as soon as the oldest link has had its time", () => {
+    const { renderer } = fakeRenderer();
+    const session = new ShaderWarmupSession(
+      renderer,
+      SHADER_WARMUP_MATERIALS,
+      0,
+    );
+    const linked = (at: number): FakeProgram => {
+      const program: FakeProgram = {
+        key: String(at),
+        program: {},
+        getUniforms: vi.fn<() => unknown>(),
+      };
+      (renderer.info.programs as FakeProgram[]).push(program);
+      session.track([program], at);
+      return program;
+    };
+    const uses = (programs: FakeProgram[]) =>
+      programs.map(({ getUniforms }) => getUniforms.mock.calls.length);
+    // The last compiles link a frame apart.
+    const programs = [linked(0), linked(17), linked(34)];
+    expect(session.settleDelay(34)).toBe(SHADER_WARMUP_LINK_SETTLE_MS - 34);
+    // Without parallel compile, a step first uses one program. The next is
+    // due once its own link has had its time, not a whole link time later.
+    const one = () => {
+      let used = 0;
+      return () => used++ < 1;
+    };
+    session.settle(SHADER_WARMUP_LINK_SETTLE_MS, one());
+    expect(uses(programs)).toEqual([1, 0, 0]);
+    expect(session.settleDelay(SHADER_WARMUP_LINK_SETTLE_MS)).toBe(17);
+    session.settle(SHADER_WARMUP_LINK_SETTLE_MS + 17, one());
+    expect(uses(programs)).toEqual([1, 1, 0]);
+    expect(session.settleDelay(SHADER_WARMUP_LINK_SETTLE_MS + 17)).toBe(17);
+    session.settle(SHADER_WARMUP_LINK_SETTLE_MS + 34, one());
+    expect(uses(programs)).toEqual([1, 1, 1]);
+    expect(session.pending).toBe(0);
+    // Links that have all had their time still settle a frame apart.
+    const ready = [linked(200), linked(201)];
+    session.settle(400, one());
+    expect(uses(ready)).toEqual([1, 0]);
+    expect(session.settleDelay(400)).toBe(SHADER_WARMUP_SETTLE_FRAME_MS);
   });
 
   it("asks a parallel compiler whether a link has finished", () => {
@@ -884,6 +1017,48 @@ describe("shader warm-up live sweep", () => {
     // Four workspace rigs, plus the fade twin under the descent's.
     expect(callsFor(compiles, parent)).toBe(5);
     expect(callsFor(compiles, child)).toBe(5);
+  });
+
+  it("finishes a double-sided material that three prepares once per side", () => {
+    const { renderer, compiles } = fakeRenderer();
+    const { scene } = landingScene();
+    // Play's confetti, hidden until a win: opaque and double-sided, so its
+    // transparent fade twin is prepared once per side.
+    const confetti = new THREE.InstancedMesh(
+      new THREE.PlaneGeometry(),
+      new THREE.MeshBasicMaterial({ side: THREE.DoubleSide }),
+      4,
+    );
+    confetti.setColorAt(0, new THREE.Color());
+    confetti.visible = false;
+    // Shown, lit, transparent and double-sided: prepared per side as it is.
+    const veil = new THREE.Mesh(
+      new THREE.PlaneGeometry(),
+      new THREE.MeshStandardMaterial({
+        transparent: true,
+        side: THREE.DoubleSide,
+      }),
+    );
+    scene.add(confetti, veil);
+    const session = new ShaderWarmupSession(
+      renderer,
+      SHADER_WARMUP_MATERIALS,
+      8,
+    );
+    const { now, statuses } = warmUp(session, renderer, scene);
+    // Three's per-side updates are no change of the material's own: the
+    // sweep ends instead of compiling the same passes forever.
+    expect(statuses.at(-1)).toBe("idle");
+    expect(session.nextJob(scene, camera, true)).toBeUndefined();
+    // Four workspace rigs, plus the fade twin under the descent's.
+    expect(callsFor(compiles, confetti)).toBe(5);
+    // The descent's rig only, as it is: it is transparent already.
+    expect(callsFor(compiles, veil)).toBe(1);
+    for (const { material } of [confetti, veil])
+      expect((material as THREE.Material).side).toBe(THREE.DoubleSide);
+    const total = compiles.length;
+    warmUp(session, renderer, scene, { start: now + 5000 });
+    expect(compiles).toHaveLength(total);
   });
 
   it("compiles a material shared by a mesh and an instanced batch for each", () => {
