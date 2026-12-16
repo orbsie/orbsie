@@ -685,6 +685,7 @@ function parallelGeometryTarget(
   record: unknown,
   project: Project,
   assetPolicy: AssetPolicyContext,
+  compiledAssembly: boolean,
   reservation?: Entity,
 ) {
   if (
@@ -695,14 +696,15 @@ function parallelGeometryTarget(
   )
     return;
   try {
-    // A prefetch only: the ordered path decides acceptance. Server-compiled
-    // records (detail generator expansions) parse with their stored shape.
+    // A prefetch only: the ordered path decides acceptance. It parses like
+    // that path, so server-compiled records (detail generator expansions)
+    // keep their stored recipe shape and provenance.
     const command = parseModelCommandForProcessing(
       record,
       false,
       true,
       project,
-      true,
+      compiledAssembly,
     );
     if (
       command.type !== "set_geometry" ||
@@ -6265,6 +6267,7 @@ export const useOrb = create<State>((setState, getState) => ({
                 record,
                 scene,
                 assetPolicy,
+                connection.provider !== "chatgpt-hosted",
                 staged?.reservation,
               )
             : undefined;
