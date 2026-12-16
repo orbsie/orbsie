@@ -4253,7 +4253,7 @@ function Player({
     if (pressed.length > 0)
       onInputLatencyRef.current?.(input.getLatencySnapshot());
     for (const action of pressed) session.queueInput(action);
-    session.advanceFrame(dt, performance.now());
+    session.advanceFrame(dt, performance.now(), (delta - dt) * 1000);
     const didResetBeforeWorld = resetAvatar(true);
     const continuePhysics =
       !didResetBeforeWorld &&

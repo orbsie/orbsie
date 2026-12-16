@@ -3675,7 +3675,11 @@ export default function SoftwareWorld({
         if (current.playing && !campaign?.paused && !document.hidden) {
           const pressed = inputRef.current.consumePressed();
           for (const action of pressed) session.queueInput(action);
-          session.advanceFrame(delta, performance.now());
+          session.advanceFrame(
+            delta,
+            performance.now(),
+            (frameDelta - delta) * 1000,
+          );
           // Input/start/tick actions can run a reset rule. Reconcile that
           // generation before physics and use the post-reset store score.
           const didResetBeforeWorld = resetAvatar(true);

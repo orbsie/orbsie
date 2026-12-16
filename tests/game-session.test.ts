@@ -153,6 +153,28 @@ describe("GameSession", () => {
     },
   );
 
+  it("runs a countdown on play time when slow frames hold the clock back", () => {
+    // At 12 fps the physics step simulates 40 ms of each 83 ms frame, and
+    // moving platforms keep that pace: the countdown must too.
+    const value = session(stormProgram(3));
+    value.advanceFrame(0, 0);
+    value.emitCollections(["key"]);
+    const frameMs = 83;
+    const stepMs = 40;
+    const expiresAtFrame = Math.ceil(3000 / stepMs);
+    for (let frame = 1; frame < expiresAtFrame; frame += 1)
+      value.advanceFrame(stepMs / 1000, frame * frameMs, frameMs - stepMs);
+    expect(value.state?.status).toBe("playing");
+    expect(value.state?.countdowns?.storm).toBeCloseTo(0.04);
+    value.advanceFrame(
+      stepMs / 1000,
+      expiresAtFrame * frameMs,
+      frameMs - stepMs,
+    );
+    expect(value.state?.status).toBe("lost");
+    expect(value.state?.countdownExpirations?.storm).toBe(1);
+  });
+
   it("counts only active portions of frame gaps, including after resuming", () => {
     const value = session(stormProgram(3));
     value.advanceFrame(0, 1000);
