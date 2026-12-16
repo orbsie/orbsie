@@ -119,34 +119,124 @@ export function applyArtDirectionPatch(
   };
 }
 
+type RecipeGraphNode = {
+  readonly id: string;
+  readonly kind: string;
+  readonly color?: string;
+  readonly input?: string;
+  readonly inputs?: readonly string[];
+  readonly operands?: readonly string[];
+};
+
 /**
- * Distinct colours an entity's recipe authors for its own parts: custom part
- * colours, generated-recipe material colours and modeling-job part colours.
+ * The colours a browser-manifold recipe paints on its output: each material
+ * node reached from the output (an outer material repaints everything under
+ * it), plus `undefined` when some primitive reaches the output through no
+ * material node, because the bake paints those faces in the entity colour.
+ * Nodes the output never reaches do not count.
+ */
+function browserRecipeOutputColors(recipe: {
+  readonly output: string;
+  readonly nodes: readonly RecipeGraphNode[];
+}): Set<string | undefined> {
+  const byId = new Map<string, RecipeGraphNode>();
+  for (const node of recipe.nodes) if (!byId.has(node.id)) byId.set(node.id, node);
+  const colors = new Set<string | undefined>();
+  const visited = new Set<string>();
+  const pending = [recipe.output];
+  while (pending.length) {
+    const id = pending.pop()!;
+    if (visited.has(id)) continue;
+    visited.add(id);
+    const node = byId.get(id);
+    if (!node) continue;
+    if (node.kind === "material" && typeof node.color === "string") {
+      colors.add(node.color.toLowerCase());
+      continue;
+    }
+    const references = [
+      ...(typeof node.input === "string" ? [node.input] : []),
+      ...(Array.isArray(node.inputs) ? node.inputs : []),
+      ...(Array.isArray(node.operands) ? node.operands : []),
+    ];
+    if (!references.length) colors.add(undefined);
+    else pending.push(...references);
+  }
+  return colors;
+}
+
+/**
+ * A recipe's own colours (lower case), and whether it also draws faces in
+ * the entity colour. Geometry objects are replaced, never edited, so this
+ * is computed once per recipe however often a scene renders.
+ */
+type AuthoredRecipeColors = {
+  readonly colors: ReadonlySet<string>;
+  readonly entityColor: boolean;
+};
+const authoredRecipeColorCache = new WeakMap<object, AuthoredRecipeColors>();
+const ENTITY_COLOR_ONLY: AuthoredRecipeColors = {
+  colors: new Set(),
+  entityColor: true,
+};
+
+function authoredRecipeColors(
+  geometry: NonNullable<Entity["geometry"]>,
+): AuthoredRecipeColors {
+  const cached = authoredRecipeColorCache.get(geometry);
+  if (cached) return cached;
+  let result = ENTITY_COLOR_ONLY;
+  if (
+    geometry.kind !== "asset" &&
+    geometry.tint === undefined &&
+    geometry.kind !== "ramp" &&
+    geometry.kind !== "decal"
+  ) {
+    const colors = new Set<string>();
+    let entityColor = false;
+    if (geometry.kind === "generated") {
+      const job = geometry.job;
+      if ("backend" in job) {
+        for (const color of browserRecipeOutputColors(job.recipe))
+          if (color === undefined) entityColor = true;
+          else colors.add(color);
+      } else {
+        for (const part of job.parts) colors.add(part.color.toLowerCase());
+        entityColor = !colors.size;
+      }
+    } else {
+      const parts = geometry.parts ?? [];
+      for (const part of parts) colors.add(part.color.toLowerCase());
+      // A built-in kind (or a custom recipe without parts) draws a body in
+      // the entity colour beside any parts.
+      entityColor = geometry.kind !== "custom" || !parts.length;
+    }
+    result = { colors, entityColor };
+  }
+  authoredRecipeColorCache.set(geometry, result);
+  return result;
+}
+
+/**
+ * Distinct colours an entity's model shows of its own: custom part colours,
+ * the material colours a generated recipe's output reaches, modeling-job
+ * part colours, and the entity colour wherever the model draws faces in it.
  * Everything that follows the entity colour (a built-in kind's body, its
- * fixed kit accents and shade slots) counts once, as the entity colour; a
- * recipe tint paints every part and leaves one colour.
+ * fixed kit accents and shade slots, a recipe's unmaterialed primitives)
+ * counts once, as the entity colour; a recipe tint paints every part and
+ * leaves one colour.
  */
 export function authoredRecipeColorCount(entity: Entity): number {
   const geometry = entity.geometry;
-  if (!geometry || geometry.kind === "asset") return 1;
-  if (geometry.tint !== undefined) return 1;
-  const colors = new Set<string>();
-  if (geometry.kind === "generated") {
-    const job = geometry.job;
-    if ("backend" in job) {
-      for (const node of job.recipe.nodes)
-        if (node.kind === "material") colors.add(node.color.toLowerCase());
-    } else for (const part of job.parts) colors.add(part.color.toLowerCase());
-    return Math.max(1, colors.size);
-  }
-  if (geometry.kind === "ramp" || geometry.kind === "decal") return 1;
-  const parts = geometry.parts ?? [];
-  for (const part of parts) colors.add(part.color.toLowerCase());
-  // A built-in kind (or a custom recipe without parts) draws a body in the
-  // entity colour beside any parts.
-  if (geometry.kind !== "custom" || !parts.length)
-    colors.add(entity.color.toLowerCase());
-  return colors.size;
+  if (!geometry) return 1;
+  const { colors, entityColor } = authoredRecipeColors(geometry);
+  const count =
+    colors.size +
+    (entityColor &&
+    !(typeof entity.color === "string" && colors.has(entity.color.toLowerCase()))
+      ? 1
+      : 0);
+  return Math.max(1, count);
 }
 
 /**

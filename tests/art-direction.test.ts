@@ -15,6 +15,7 @@ import {
   projectSchema,
   type Command,
   type Cursor,
+  type Entity,
   type Project,
 } from "../src/lib/protocol";
 import { createRefinementCandidateDigest } from "../src/lib/scene-binding";
@@ -306,6 +307,119 @@ describe("saved art direction", () => {
     expect(paletteColorForEntity(style, modeled(["#26395f", "#26395f"]))).toBe(
       "#ffc84c",
     );
+  });
+
+  it("counts the colours a generated recipe's output shows, including faces baked in the entity colour", () => {
+    const style = { palette: { primary: "#ffc84c" } };
+    const box = (id: string, x = 0) => [
+      { id: `${id}-raw`, kind: "box", size: [0.2, 0.2, 0.2] },
+      {
+        id,
+        kind: "transform",
+        input: `${id}-raw`,
+        position: [x, 0, 0],
+        rotation: [0, 0, 0],
+        scale: [1, 1, 1],
+      },
+    ];
+    const material = (id: string, input: string, color: string) => ({
+      id,
+      kind: "material",
+      input,
+      color,
+      roughness: 0.5,
+      metalness: 0,
+    });
+    const recipe = (output: string, nodes: unknown[], parse = true) => {
+      const geometry = {
+        kind: "generated",
+        job: {
+          backend: "browser-manifold",
+          recipe: { version: 1, revision: 0, output, nodes },
+        },
+      };
+      return (
+        parse ? entitySchema.shape.geometry.parse(geometry) : geometry
+      ) as NonNullable<Entity["geometry"]>;
+    };
+    const courier = (geometry: NonNullable<Entity["geometry"]>) =>
+      entitySchema.parse({
+        id: "courier",
+        label: "Golden courier",
+        position: [0, 0, 0],
+        color: "#ffc84c",
+        materialRole: "primary",
+        stage: "ready",
+        geometry,
+      });
+    // An unmaterialed gold body (baked in the entity colour) and one navy
+    // cap material: two colours, so the cap stays navy.
+    const capped = courier(
+      recipe("all", [
+        ...box("body"),
+        ...box("cap", 0.3),
+        material("cap-navy", "cap", "#26395f"),
+        { id: "all", kind: "compose", inputs: ["body", "cap-navy"] },
+      ]),
+    );
+    expect(authoredRecipeColorCount(capped)).toBe(2);
+    expect(paletteColorForEntity(style, capped)).toBeUndefined();
+    // The same recipe with its one material in the entity colour is one.
+    const plain = courier(
+      recipe("all", [
+        ...box("body"),
+        ...box("cap", 0.3),
+        material("cap-gold", "cap", "#FFC84C"),
+        { id: "all", kind: "boolean", operation: "union", operands: ["body", "cap-gold"] },
+      ]),
+    );
+    expect(authoredRecipeColorCount(plain)).toBe(1);
+    expect(paletteColorForEntity(style, plain)).toBe("#ffc84c");
+    // A material the output never reaches does not count. The schema now
+    // rejects such recipes, so build this one as older saved data holds it.
+    const stray: Entity = {
+      ...plain,
+      geometry: recipe(
+        "body-gold",
+        [
+          ...box("body"),
+          material("body-gold", "body", "#eab23e"),
+          ...box("spare", 0.3),
+          material("spare-navy", "spare", "#26395f"),
+        ],
+        false,
+      ),
+    };
+    expect(authoredRecipeColorCount(stray)).toBe(1);
+    expect(paletteColorForEntity(style, stray)).toBe("#ffc84c");
+    // An outer material repaints everything under it, inner materials and
+    // bare primitives alike.
+    const repainted = courier(
+      recipe("outer", [
+        ...box("body"),
+        ...box("cap", 0.3),
+        material("cap-navy", "cap", "#26395f"),
+        { id: "both", kind: "compose", inputs: ["body", "cap-navy"] },
+        material("outer", "both", "#d22f2f"),
+      ]),
+    );
+    expect(authoredRecipeColorCount(repainted)).toBe(1);
+    // A cutter's material colours the cavity it leaves.
+    const carved = courier(
+      recipe("carved", [
+        ...box("body"),
+        material("body-gold", "body", "#ffc84c"),
+        ...box("cut", 0.1),
+        material("cut-ink", "cut", "#14223e"),
+        { id: "carved", kind: "boolean", operation: "subtract", operands: ["body-gold", "cut-ink"] },
+      ]),
+    );
+    expect(authoredRecipeColorCount(carved)).toBe(2);
+    // The count follows the entity colour for one shared recipe.
+    expect(
+      authoredRecipeColorCount({ ...capped, color: "#26395f" }),
+    ).toBe(1);
+    expect(authoredRecipeColorCount(capped)).toBe(2);
   });
 
   it("counts custom part colours and a built-in kind's body as authored colours", () => {
