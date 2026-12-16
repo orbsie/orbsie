@@ -527,6 +527,9 @@ const repairableAddOnTypes = new Set<string>([
   "build_level_layout",
   "revise_level_zone",
   "bind_interaction_prefab",
+  // Only a detail spec its generator rejected skips set_geometry on its own
+  // (dependency skips use their owner's type); the object has no shape yet.
+  "set_geometry",
 ]);
 /** Application failures that mean a referenced scene node does not exist. */
 const missingReferenceReasons = new Set<string>([
@@ -1644,6 +1647,8 @@ export async function generateCommands({
         dependsOn?: IsolatedSceneCommandType;
         validationFailure?: ReturnType<typeof safeSceneFailureDetails>;
         rejectedCommand?: unknown;
+        /** The detail generator's own rejection message, for the model. */
+        modelBuildError?: string;
       };
       type SkippedAddOn = {
         context: SkippedCommand;
@@ -1664,6 +1669,8 @@ export async function generateCommands({
       const unresolvedAddOns = () =>
         skippedAddOns.filter(({ resolved }) => !resolved);
       const sceneSchemaRejections = new WeakSet<z.ZodError>();
+      // Detail specs a generator rejected before any expanded command applied.
+      const detailSpecRejections = new WeakSet<SceneProtocolError>();
       let topLevelCommandType: string | undefined;
       let topLevelInput: unknown;
       // Cursor sequence when a top-level expansion started relaying, so a
@@ -1894,7 +1901,15 @@ export async function generateCommands({
         )
           return false;
         const owner = skippedDependencyOwner(error);
-        if (!owner && !isolatedCommandTypes.has(commandType)) return false;
+        const detailRejected =
+          error instanceof SceneProtocolError &&
+          detailSpecRejections.has(error);
+        if (
+          !owner &&
+          !isolatedCommandTypes.has(commandType) &&
+          !detailRejected
+        )
+          return false;
         const dependsOn = owner
           ? (owner.context.dependsOn ??
             (owner.context.commandType as IsolatedSceneCommandType))
@@ -1920,6 +1935,7 @@ export async function generateCommands({
               MAX_REJECTED_COMMAND_CONTEXT_BYTES / 4
               ? { rejectedCommand }
               : {}),
+            ...(detailRejected && modelBuildError ? { modelBuildError } : {}),
           },
           key: addOnResolutionKey(commandType, rejectedCommand),
           ...(owner ? { owner } : {}),
@@ -2329,13 +2345,19 @@ export async function generateCommands({
               text: line,
               error,
             });
-            throw new SceneProtocolError(finishReason, {
-              message:
-                error instanceof DetailSpecError
-                  ? error.message
-                  : "The detail object could not be built.",
+            // The generator's message names the field to fix; the repair
+            // round sends it to the model as modelBuildError.
+            modelBuildError =
+              error instanceof DetailSpecError
+                ? error.message
+                : "The detail object could not be built.";
+            const rejection = new SceneProtocolError(finishReason, {
+              message: modelBuildError,
               protocolSubreason: "command-apply-rejected",
             });
+            // Nothing was applied, so it can be skipped as a rejected record.
+            detailSpecRejections.add(rejection);
+            throw rejection;
           }
           count -= 1;
           expansionStartSequence = cursor.sequence;

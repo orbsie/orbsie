@@ -747,6 +747,7 @@ describe("flag-on transcript", () => {
     vi.doUnmock("../src/lib/detail-generators/flags");
     vi.resetModules();
     vi.unstubAllGlobals();
+    vi.unstubAllEnvs();
   });
 
   it("streams ten detail commands as generated records that bundle and publish", async () => {
@@ -962,43 +963,167 @@ describe("flag-on transcript", () => {
     ]);
   }, 60_000);
 
-  it("rejects an invalid detail spec with a model-actionable message", async () => {
+  /** One provider round in the json-object envelope. */
+  function chatRound(commands: unknown[]) {
+    return new Response(
+      `data: ${JSON.stringify({
+        choices: [
+          {
+            delta: { content: JSON.stringify({ commands }) },
+            finish_reason: "stop",
+          },
+        ],
+      })}\n\ndata: [DONE]\n\n`,
+    );
+  }
+  const rockEntity = (id: string) => ({
+    type: "reserve_entity",
+    entity: {
+      id,
+      label: "Rock",
+      position: [id === "rock-a" ? 0 : 3, 0, 0],
+      scale: [1, 1, 1],
+      color: "#888888",
+      stage: "seed",
+    },
+  });
+  const rockSpec = (id: string, style: string) => ({
+    type: "set_geometry",
+    id,
+    geometry: {
+      kind: "detail",
+      generator: "rock",
+      seed: 3,
+      size: [1, 1, 1],
+      params: { style },
+    },
+  });
+  const rockCommit = { type: "commit_revision", message: "Two rocks." };
+  const rockStyleError =
+    'Detail generator rock rejected its params: style: Invalid option: expected one of "boulder"|"slab"|"spire"|"cluster".';
+
+  async function flagOnGenerate(
+    rounds: Response[],
+    streamFeatures?: { rejectedRecords: boolean },
+  ) {
     const { harness } = await flagOnModules();
-    const result = await harness.runReplay({
-      name: "flag-on-invalid",
-      model: "synthetic",
-      outputFormat: "ndjson",
+    const { generateCommands } = await import("../src/lib/server/generation");
+    const { OPENAI_DEFAULT_MODEL } =
+      await import("../src/lib/openai-model-catalog");
+    vi.stubEnv("ORBSIE_GENERATION_CONTINUATIONS", "");
+    vi.stubEnv("ORBSIE_CATALOG_LOOKUP_ROUNDS", "0");
+    const bodies: string[] = [];
+    const fetcher = vi.fn(async (_url: unknown, init?: RequestInit) => {
+      bodies.push(String(init?.body ?? ""));
+      const round = rounds.shift();
+      if (!round) throw Error("unexpected extra provider call");
+      return round;
+    });
+    vi.stubGlobal("fetch", fetcher);
+    const claim = vi.fn(async () => true);
+    const stream = await generateCommands({
+      provider: "openai",
+      model: OPENAI_DEFAULT_MODEL,
+      key: "sk-synthetic-test-key-0000",
       browserModeling: true,
       surfaceSlotEditing: true,
-      prompt: "A rock.",
-      project: () => harness.fixedProject("flag-on-invalid"),
-      records: () => [
-        {
-          type: "reserve_entity",
-          entity: {
-            id: "rock",
-            label: "Rock",
-            position: [0, 0, 0],
-            scale: [1, 1, 1],
-            color: "#888888",
-            stage: "seed",
-          },
-        },
-        {
-          type: "set_geometry",
-          id: "rock",
-          geometry: {
-            kind: "detail",
-            generator: "rock",
-            seed: 3,
-            size: [1, 1, 1],
-            params: { style: "castle" },
-          },
-        },
-        { type: "commit_revision", message: "A rock." },
-      ],
+      prompt: "Two rocks.",
+      project: harness.fixedProject("flag-on-invalid"),
+      signal: new AbortController().signal,
+      keepaliveIntervalMs: 0,
+      outputFormat: "json-object",
+      claimGenerationContinuation: claim,
+      ...(streamFeatures ? { streamFeatures } : {}),
     });
-    expect(result.records).not.toContain('"kind":"generated"');
-    expect(result.records).toMatch(/error|rejected/);
+    const output = (await new Response(stream).text())
+      .split("\n")
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, unknown>);
+    // The repair request is the last user message of the second body.
+    const repair = bodies[1]
+      ? (JSON.parse(
+          (
+            JSON.parse(bodies[1]) as {
+              messages: { role: string; content: string }[];
+            }
+          ).messages.at(-1)!.content,
+        ) as Record<string, unknown>)
+      : undefined;
+    return { output, bodies, repair, claim };
+  }
+  const generatedIds = (output: Record<string, unknown>[]) =>
+    output
+      .filter(
+        (record) =>
+          record.type === "set_geometry" &&
+          (record.geometry as { kind?: string }).kind === "generated",
+      )
+      .map(({ id }) => id);
+
+  it("skips a rejected detail spec as a rejected record and repairs it with the generator's message", async () => {
+    const { output, bodies, repair, claim } = await flagOnGenerate(
+      [
+        chatRound([
+          rockEntity("rock-a"),
+          rockEntity("rock-b"),
+          rockSpec("rock-a", "castle"),
+          rockSpec("rock-b", "boulder"),
+          rockCommit,
+        ]),
+        chatRound([rockSpec("rock-a", "slab"), rockCommit]),
+      ],
+      { rejectedRecords: true },
+    );
+    // The invalid spec is a typed rejected record; its valid sibling builds.
+    expect(output).toContainEqual(
+      expect.objectContaining({
+        type: "scene_command_rejected",
+        commandType: "set_geometry",
+        failure: "rejected",
+      }),
+    );
+    expect(bodies).toHaveLength(2);
+    expect(claim).toHaveBeenCalledOnce();
+    // The held-commit repair round names the field the model must fix.
+    expect(repair?.reason).toBe("rejected-add-on");
+    const [skipped] = repair?.skippedCommands as {
+      commandType: string;
+      modelBuildError?: string;
+      rejectedCommand?: unknown;
+    }[];
+    expect(skipped.commandType).toBe("set_geometry");
+    expect(skipped.modelBuildError).toBe(rockStyleError);
+    expect(skipped.rejectedCommand).toEqual(rockSpec("rock-a", "castle"));
+    // The repaired spec builds and nothing is reported missing.
+    expect(generatedIds(output)).toEqual(["rock-b", "rock-a"]);
+    expect(output.at(-2)).toEqual({
+      type: "scene_command_skips",
+      version: 1,
+      unresolved: [],
+    });
+    expect(output.at(-1)).toEqual(rockCommit);
+  }, 60_000);
+
+  it("sends the generator's message to the repair round when records are not isolated", async () => {
+    const { output, bodies, repair } = await flagOnGenerate([
+      chatRound([
+        rockEntity("rock-a"),
+        rockEntity("rock-b"),
+        rockSpec("rock-a", "castle"),
+        rockSpec("rock-b", "boulder"),
+        rockCommit,
+      ]),
+      chatRound([
+        rockSpec("rock-a", "slab"),
+        rockSpec("rock-b", "boulder"),
+        rockCommit,
+      ]),
+    ]);
+    expect(bodies).toHaveLength(2);
+    expect(repair?.reason).toBe("rejected-command");
+    expect(repair?.modelBuildError).toBe(rockStyleError);
+    expect(repair?.rejectedCommand).toEqual(rockSpec("rock-a", "castle"));
+    expect(generatedIds(output)).toEqual(["rock-a", "rock-b"]);
+    expect(output.at(-1)).toEqual(rockCommit);
   }, 60_000);
 });
