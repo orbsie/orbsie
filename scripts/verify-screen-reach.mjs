@@ -494,7 +494,10 @@ async function measurePhonePlay(page, name, result) {
     const peekBox = peek?.getBoundingClientRect();
     const lines = [...document.querySelectorAll("#world-chat .message")];
     const last = lines.at(-1)?.cloneNode(true);
-    last?.querySelectorAll("button").forEach((button) => button.remove());
+    // Buttons and icons are not the line's words.
+    last
+      ?.querySelectorAll("button, [aria-hidden='true'], .assistant-icon")
+      .forEach((element) => element.remove());
     return {
       peek: peek && {
         text: peek.textContent,

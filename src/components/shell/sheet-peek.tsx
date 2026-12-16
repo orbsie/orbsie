@@ -2,14 +2,16 @@
 
 import { useEffect, useState, type RefObject } from "react";
 
-/** Text of a chat line without its buttons, on one line. */
+/** Text of a chat line without its buttons or icons, on one line. */
 export function chatLineText(line: Element): string {
   const walker = line.ownerDocument.createTreeWalker(
     line,
     NodeFilter.SHOW_TEXT,
     {
       acceptNode: (node) =>
-        node.parentElement?.closest("button, [aria-hidden='true']")
+        node.parentElement?.closest(
+          "button, [aria-hidden='true'], .assistant-icon",
+        )
           ? NodeFilter.FILTER_REJECT
           : NodeFilter.FILTER_ACCEPT,
     },
