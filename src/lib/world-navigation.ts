@@ -161,6 +161,176 @@ export function worldNavigationPlayMinimumDistance(
   );
 }
 
+/**
+ * Play framing, an owner sign-off item: 2 (the default) starts and keeps
+ * Play close enough for the avatar and the nearby objects to read, backing
+ * off only as far as the goals near the spawn need; 1 is the earlier
+ * framing, at least the editor's distance (often 24 m or more).
+ */
+export const PLAY_FRAMING_MODEL: 1 | 2 = 2;
+/** Model 2's play distance in a landscape or square view, in metres. */
+export const PLAY_FRAMING_DISTANCE = 11;
+/** Model 2 widens a portrait view by the root of its aspect, to this far. */
+export const PLAY_FRAMING_MAX_PORTRAIT_DISTANCE = 15;
+
+/**
+ * Model 2's play distance for a viewport: 11 m, or in portrait
+ * min(11·√(h/w), 15) m, so a phone keeps a usable width of the world.
+ */
+export function worldNavigationPlayFramingDistance(
+  viewport?: WorldNavigationViewportSize,
+): number {
+  if (
+    !viewport ||
+    !Number.isFinite(viewport.width) ||
+    viewport.width <= 0 ||
+    !Number.isFinite(viewport.height) ||
+    viewport.height <= 0
+  )
+    return PLAY_FRAMING_DISTANCE;
+  const portraitScale = Math.max(1, viewport.height / viewport.width);
+  return Math.min(
+    PLAY_FRAMING_MAX_PORTRAIT_DISTANCE,
+    PLAY_FRAMING_DISTANCE * Math.sqrt(portraitScale),
+  );
+}
+
+/**
+ * Collect and portal entities this close to the spawn, in metres, are in
+ * the play-start frame: model 2 frames farther, never beyond model 1, until
+ * they are.
+ */
+export const PLAY_FRAMING_GOAL_RADIUS = 12;
+/** A fitted goal reads at least this far inside the frame edge (NDC). */
+export const PLAY_FRAMING_GOAL_EDGE = 0.9;
+/** Where a portal reads: its swirl disc's centre (portal-swirl.tsx). */
+export const PLAY_FRAMING_PORTAL_FOCUS_Y = 1.2;
+/** The play camera's vertical field of view, as both renderers set it. */
+const PLAY_CAMERA_VERTICAL_FOV_RADIANS = (43 * Math.PI) / 180;
+
+/**
+ * What a world asks of its play camera, fixed for a Play session: the spawn
+ * the camera first follows and where the collect and portal entities near it
+ * read. Grid boards and worlds with an authored camera composition keep the
+ * editor's distance (framing model 1): seeing the whole board, or the
+ * authored shot, is the point there.
+ */
+export type WorldNavigationPlayFraming = Readonly<{
+  spawn: WorldNavigationVec3;
+  goals: readonly WorldNavigationVec3[];
+  keepEditorDistance: boolean;
+}>;
+
+type PlayFramingProject = Readonly<{
+  entities: readonly Readonly<{
+    id: string;
+    position: WorldNavigationVec3;
+    scale: WorldNavigationVec3;
+    behavior?: Readonly<{ type: string }>;
+  }>[];
+  game?: Readonly<{ controller?: Readonly<{ type: string }> }>;
+  environment: Readonly<{ artDirection?: Readonly<{ camera?: string }> }>;
+}>;
+
+/** Resolved entity world matrices (scene-transform's ResolvedScene). */
+type PlayFramingScene = Readonly<{
+  entities: ReadonlyMap<
+    string,
+    Readonly<{ worldMatrix: Readonly<{ elements: ArrayLike<number> }> }>
+  >;
+}>;
+
+/**
+ * The play framing of a world whose player starts at `spawn`: a collect
+ * entity reads at its origin, a portal at its disc. `scene` resolves
+ * grouped entities; without it, positions are taken as world positions.
+ */
+export function worldNavigationPlayFraming(
+  project: PlayFramingProject,
+  spawn: WorldNavigationVec3,
+  scene?: PlayFramingScene,
+): WorldNavigationPlayFraming {
+  const keepEditorDistance =
+    project.game?.controller?.type === "grid" ||
+    Boolean(project.environment.artDirection?.camera);
+  const goals: WorldNavigationVec3[] = [];
+  if (!keepEditorDistance && spawn.every(Number.isFinite))
+    for (const entity of project.entities) {
+      const type = entity.behavior?.type;
+      if (type !== "collect" && type !== "portal") continue;
+      const lift = type === "portal" ? PLAY_FRAMING_PORTAL_FOCUS_Y : 0;
+      const matrix = scene?.entities.get(entity.id)?.worldMatrix.elements;
+      const goal: WorldNavigationVec3 = matrix
+        ? [
+            matrix[4] * lift + matrix[12],
+            matrix[5] * lift + matrix[13],
+            matrix[6] * lift + matrix[14],
+          ]
+        : [
+            entity.position[0],
+            entity.position[1] + entity.scale[1] * lift,
+            entity.position[2],
+          ];
+      if (
+        goal.every(Number.isFinite) &&
+        Math.hypot(
+          goal[0] - spawn[0],
+          goal[1] - spawn[1],
+          goal[2] - spawn[2],
+        ) <= PLAY_FRAMING_GOAL_RADIUS
+      )
+        goals.push(goal);
+    }
+  return { spawn, goals, keepEditorDistance };
+}
+
+/**
+ * The play camera's distance. Model 1, and a framing that keeps the editor
+ * distance, use at least the editor's distance (often 24 m or more). Model 2
+ * starts from worldNavigationPlayFramingDistance and moves back only as far
+ * as it must for every goal to read PLAY_FRAMING_GOAL_EDGE inside the frame
+ * with the camera on the spawn, at the saved heading and elevation; it never
+ * goes farther than model 1. A goal at camera-aligned offset (x, y, z) from
+ * the target is inside at distance d when |x| <= e·tanH·(d + z) and
+ * |y| <= e·tanV·(d + z), so the fit is a maximum over the goals.
+ */
+export function worldNavigationPlayDistance(
+  savedNavigation: WorldNavigationState,
+  viewport?: WorldNavigationViewportSize,
+  framing?: WorldNavigationPlayFraming,
+  model: 1 | 2 = PLAY_FRAMING_MODEL,
+): number {
+  const saved = createWorldNavigationState(savedNavigation);
+  const editor = Math.max(
+    saved.distance,
+    worldNavigationPlayMinimumDistance(viewport),
+  );
+  if (model === 1 || framing?.keepEditorDistance) return editor;
+  let distance = Math.min(editor, worldNavigationPlayFramingDistance(viewport));
+  if (!framing?.goals.length) return distance;
+  const ratio = viewport ? viewport.width / viewport.height : 1;
+  const aspect = ratio > 0 && ratio < Infinity ? ratio : 1;
+  const vertical =
+    Math.tan(PLAY_CAMERA_VERTICAL_FOV_RADIANS / 2) * PLAY_FRAMING_GOAL_EDGE;
+  const horizontal = vertical * aspect;
+  const axes = frameAxes(
+    saved.heading,
+    saved.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
+  );
+  const [x, y, z] = framing.spawn;
+  for (const goal of framing.goals) {
+    const offset: WorldNavigationVec3 = [goal[0] - x, goal[1] - y, goal[2] - z];
+    const ahead = dot(offset, axes.forward);
+    distance = Math.max(
+      distance,
+      Math.abs(dot(offset, axes.right)) / horizontal - ahead,
+      Math.abs(dot(offset, axes.up)) / vertical - ahead,
+      FRAME_NEAR_CLEARANCE - ahead,
+    );
+  }
+  return Math.min(editor, distance);
+}
+
 function clamp(value: number, low: number, high: number) {
   return Math.max(low, Math.min(high, value));
 }
@@ -259,14 +429,17 @@ export function worldNavigationCameraPose(
 
 /**
  * Derive a temporary play camera target from the authoritative player world
- * position while retaining the editor's heading and any zoom wider than the
- * comfortable play minimum. The saved state is never changed, so ending play
- * restores the authored view automatically.
+ * position while retaining the editor's heading and elevation, at
+ * worldNavigationPlayDistance: pass the session's play framing so model 2
+ * keeps the goals near the spawn in view. The saved state is never changed,
+ * so ending play restores the authored view automatically.
  */
 export function worldNavigationFollowState(
   savedNavigation: WorldNavigationState,
   playerPosition: WorldNavigationVec3,
   viewport?: WorldNavigationViewportSize,
+  framing?: WorldNavigationPlayFraming,
+  model: 1 | 2 = PLAY_FRAMING_MODEL,
 ): WorldNavigationState {
   const saved = createWorldNavigationState(savedNavigation);
   const positionIsFinite =
@@ -276,10 +449,7 @@ export function worldNavigationFollowState(
   return {
     ...saved,
     target: positionIsFinite ? boundedTarget(playerPosition) : saved.target,
-    distance: Math.max(
-      saved.distance,
-      worldNavigationPlayMinimumDistance(viewport),
-    ),
+    distance: worldNavigationPlayDistance(saved, viewport, framing, model),
   };
 }
 

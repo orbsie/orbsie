@@ -23,33 +23,37 @@ import {
   usesRuntimeSceneMatrices,
 } from "@/lib/scene-runtime";
 import { useOrb } from "@/lib/store";
+import {
+  PORTAL_DISC_CENTER_Y,
+  PORTAL_DISC_RADIUS,
+  setPortalSwirlOpenness,
+} from "./portal-swirl";
 
 /**
  * A locked or open state for each portal that wins the game.
  *
- * The portal's own disc is drawn by its Formation; this adds a ring in the
- * same plane: dim with a lock while the win conditions fail, then bright,
- * slowly turning and lit by a few motes once they pass, over a 400 ms
- * ease. Walking into a locked portal publishes a short hint for the HUD,
- * naming what that portal's own rule still needs.
+ * The portal's own swirl is drawn by its Formation (portal-swirl.tsx); this
+ * adds a ring in the same plane: dim with a lock while the win conditions
+ * fail, then bright, slowly turning and lit by a few motes once they pass,
+ * over a 400 ms ease, and it reports that ease to the swirl, which dims
+ * with the ring. Walking into a locked portal publishes a short hint for the
+ * HUD, naming what that portal's own rule still needs.
  * Display only: nothing here changes what the game does. The software
  * renderer (no WebGL) draws neither the ring nor the hint.
  */
 
 /** Local frame of the portal disc that Formation draws (world.tsx). */
-const DISC_CENTER_Y = 1.2;
-const DISC_RADIUS = 0.63;
+const DISC_CENTER_Y = PORTAL_DISC_CENTER_Y;
+const DISC_RADIUS = PORTAL_DISC_RADIUS;
 const TRANSITION_SECONDS = 0.4;
 const MOTES = 18;
 const LOCKED = {
   ring: new THREE.Color("#6d8279"),
   arc: new THREE.Color("#8b9d94"),
-  veil: new THREE.Color("#1f3a33"),
 };
 const OPEN = {
   ring: new THREE.Color("#fff3b0"),
   arc: new THREE.Color("#ffd970"),
-  veil: new THREE.Color("#fff6cf"),
 };
 const ignoreRaycast = () => undefined;
 let motionPreference: MediaQueryList | undefined;
@@ -149,14 +153,6 @@ function GateRing({
       opacity: 0.55,
       toneMapped: false,
     });
-    const veil = new THREE.MeshBasicMaterial({
-      color: LOCKED.veil.clone(),
-      transparent: true,
-      opacity: 0.4,
-      depthWrite: false,
-      side: THREE.DoubleSide,
-      toneMapped: false,
-    });
     const lockMap = lockTexture();
     const lock = new THREE.MeshBasicMaterial({
       map: lockMap,
@@ -173,7 +169,8 @@ function GateRing({
       transparent: true,
       opacity: 0,
       depthWrite: false,
-      blending: THREE.AdditiveBlending,
+      // Over the gold ring or the swirl, additive motes summed to near-white
+      // sparkles that read as the win's glint; blended, they stay gold.
       toneMapped: false,
     });
     const positions = new Float32Array(MOTES * 3);
@@ -192,7 +189,6 @@ function GateRing({
     return {
       ring,
       arc,
-      veil,
       lock,
       lockMap,
       motes,
@@ -206,7 +202,6 @@ function GateRing({
         72,
         Math.PI * 1.35,
       ),
-      veilGeometry: new THREE.CircleGeometry(DISC_RADIUS, 48),
       lockGeometry: new THREE.PlaneGeometry(0.46, 0.46),
     };
   }, []);
@@ -215,6 +210,11 @@ function GateRing({
       for (const resource of Object.values(resources)) resource.dispose();
     },
     [resources],
+  );
+  // Out of Play, or no longer a gate: the portal's swirl shines again.
+  useEffect(
+    () => () => setPortalSwirlOpenness(gate.entityId),
+    [gate.entityId],
   );
   const transition = useRef<number | undefined>(undefined);
   const touching = useRef(false);
@@ -262,13 +262,12 @@ function GateRing({
       root.scale.set(...entity.scale);
     }
 
-    const { ring, arc, veil, lock, motes } = resources;
+    const { ring, arc, lock, motes } = resources;
     ring.color.lerpColors(LOCKED.ring, OPEN.ring, mix);
     ring.opacity = 0.8 + 0.2 * mix;
     arc.color.lerpColors(LOCKED.arc, OPEN.arc, mix);
     arc.opacity = 0.55 + 0.4 * mix;
-    veil.color.lerpColors(LOCKED.veil, OPEN.veil, mix);
-    veil.opacity = 0.4 + 0.22 * mix;
+    setPortalSwirlOpenness(gate.entityId, mix);
     lock.opacity = 1 - mix;
     motes.opacity = 0.95 * mix;
     if (spin.current && !reducedMotion())
@@ -327,13 +326,6 @@ function GateRing({
   return (
     <group ref={group} position={entity.position} scale={entity.scale}>
       <group position={[0, DISC_CENTER_Y, 0]}>
-        <mesh
-          geometry={resources.veilGeometry}
-          material={resources.veil}
-          position={[0, 0, 0.012]}
-          raycast={ignoreRaycast}
-          renderOrder={3}
-        />
         <mesh
           geometry={resources.ringGeometry}
           material={resources.ring}

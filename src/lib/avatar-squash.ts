@@ -150,3 +150,14 @@ export function avatarSquashHeight(squash: AvatarSquash): number {
 export function avatarSquashWidth(squash: AvatarSquash): number {
   return 1 / Math.sqrt(avatarSquashHeight(squash));
 }
+
+/**
+ * The vertical shift that keeps the feet planted when a model centred
+ * `halfHeight` above its feet is scaled to `height` about its centre.
+ */
+export function avatarSquashBaseOffset(
+  height: number,
+  halfHeight: number,
+): number {
+  return (height - 1) * halfHeight;
+}

@@ -47,6 +47,11 @@ export type ShaderWarmupMaterials = Readonly<{
   selectionHalo: () => THREE.Material;
   /** A shape's contact shadow and glow ring on the ground (each has one). */
   groundMark: () => THREE.Material;
+  /** A portal's swirl (portal-swirl.tsx). */
+  portal: () => THREE.Material;
+  /** The Play avatar's posed material and its shadow-pass depth twin. */
+  avatar: () => THREE.Material;
+  avatarDepth: () => THREE.Material;
 }>;
 
 /**
@@ -190,8 +195,9 @@ function attributeGeometry(
  * needs them: seed points first, then solids, their glow, ground mark and
  * shadow, catalog models (a base-colour map, alone or in a static instanced
  * batch), the
- * portal disc, and finally the selection outline and ground halo and the
- * plain lit material of the Play avatar and loading proxies.
+ * portal swirl, the selection outline and ground halo, the plain lit
+ * material of the loading proxies, and finally the Play avatar and its
+ * posed shadow.
  */
 export function createShaderWarmupVariants(
   materials: ShaderWarmupMaterials,
@@ -217,6 +223,15 @@ export function createShaderWarmupVariants(
     new THREE.MeshDepthMaterial({ side: THREE.BackSide, map });
   const instanced = (material: THREE.Material) =>
     new THREE.InstancedMesh(formationGeometry, material, 1);
+  const avatarGeometry = attributeGeometry({
+    position: 3,
+    normal: 3,
+    color: 3,
+    aLimb: 1,
+  });
+  // The shadow pass draws a front-sided caster's back faces.
+  const avatarDepth = materials.avatarDepth();
+  avatarDepth.side = THREE.BackSide;
   return [
     {
       id: "formation-particles",
@@ -269,15 +284,9 @@ export function createShaderWarmupVariants(
       ];
     }),
     {
-      // Formation's portal disc.
+      // Formation's portal swirl.
       id: "portal",
-      object: new THREE.Mesh(
-        planeGeometry,
-        new THREE.MeshBasicMaterial({
-          transparent: true,
-          side: THREE.DoubleSide,
-        }),
-      ),
+      object: new THREE.Mesh(planeGeometry, materials.portal()),
     },
     {
       // The planet's parcel beacon: hidden on the landing, so the live sweep
@@ -303,10 +312,22 @@ export function createShaderWarmupVariants(
       workspaceOnly: true,
     },
     {
-      // The Play avatar's and the loading proxies' meshStandardMaterial.
+      // The loading proxies' meshStandardMaterial.
       id: "standard",
       object: new THREE.Mesh(planeGeometry, new THREE.MeshStandardMaterial()),
       workspaceOnly: true,
+    },
+    {
+      // The Play avatar: one mesh whose limbs carry a limb id.
+      id: "avatar",
+      object: new THREE.Mesh(avatarGeometry, materials.avatar()),
+      workspaceOnly: true,
+    },
+    {
+      // Its shadow pass, posed by the same vertex shader.
+      id: "avatar-shadow-depth",
+      object: new THREE.Mesh(avatarGeometry, avatarDepth),
+      shadowPass: true,
     },
   ];
 }

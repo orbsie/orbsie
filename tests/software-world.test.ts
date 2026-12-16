@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import * as THREE from "three";
 import {
   bakeSoftwareTextureColors,
+  drawPlayer,
   playableEntities,
   projectSoftwareResidencyProxy,
   projectSoftwareTerrainChunk,
@@ -1080,5 +1081,104 @@ describe("software scene-review readiness", () => {
     expect(softwareSceneReviewSettled(false, true, motion)).toBe(false);
     // Without eased motion the drawn pose is the committed pose.
     expect(softwareSceneReviewSettled(true, false, undefined)).toBe(true);
+  });
+});
+
+/**
+ * A 2D context that records where its fills and strokes land in canvas
+ * pixels, through the translate, rotate and scale the silhouette applies.
+ */
+function recordingContext() {
+  let transform = new THREE.Matrix3();
+  const stack: THREE.Matrix3[] = [];
+  const points: THREE.Vector2[] = [];
+  const fills = new Set<string>();
+  const add = (x: number, y: number) =>
+    points.push(new THREE.Vector2(x, y).applyMatrix3(transform));
+  const context = {
+    fillStyle: "",
+    strokeStyle: "",
+    lineWidth: 1,
+    lineJoin: "miter",
+    lineCap: "butt",
+    save: () => stack.push(transform.clone()),
+    restore: () => (transform = stack.pop() ?? new THREE.Matrix3()),
+    translate: (x: number, y: number) =>
+      transform.multiply(new THREE.Matrix3().makeTranslation(x, y)),
+    rotate: (angle: number) =>
+      transform.multiply(new THREE.Matrix3().makeRotation(-angle)),
+    scale: (x: number, y: number) =>
+      transform.multiply(new THREE.Matrix3().makeScale(x, y)),
+    beginPath: () => {},
+    closePath: () => {},
+    moveTo: add,
+    lineTo: add,
+    quadraticCurveTo: (cx: number, cy: number, x: number, y: number) => {
+      add(cx, cy);
+      add(x, y);
+    },
+    ellipse: (x: number, y: number, rx: number, ry: number) => {
+      add(x - rx, y - ry);
+      add(x + rx, y + ry);
+    },
+    arc: (x: number, y: number, radius: number) => {
+      add(x - radius, y - radius);
+      add(x + radius, y + radius);
+    },
+    fillRect: (x: number, y: number, width: number, height: number) => {
+      fills.add(context.fillStyle);
+      add(x, y);
+      add(x + width, y + height);
+    },
+    fill: () => fills.add(context.fillStyle),
+    stroke: () => {},
+  };
+  const bounds = () => new THREE.Box2().setFromPoints(points);
+  return {
+    context: context as unknown as CanvasRenderingContext2D,
+    points,
+    fills,
+    bounds,
+  };
+}
+
+describe("software avatar silhouette", () => {
+  const width = 390;
+  const height = 844;
+  const camera = (distance: number, lookAway = false) => {
+    const view = new THREE.PerspectiveCamera(43, width / height, 0.1, 5000);
+    view.position.set(0, 0.5 + distance * 0.5, 5 + distance * 0.866);
+    view.lookAt(0, 0.5, lookAway ? 1e3 : 5);
+    view.updateMatrixWorld(true);
+    return view;
+  };
+  const player = { position: [0, 0.5, 5] as [number, number, number], velocityY: 0 };
+
+  it("stands upright between the projected feet and antenna, in the avatar's colours", () => {
+    const { context, bounds, fills } = recordingContext();
+    drawPlayer(context, player, camera(4), width, height);
+    const box = bounds();
+    const size = box.getSize(new THREE.Vector2());
+    // Taller than wide, and centred on the player's projection.
+    expect(size.y).toBeGreaterThan(size.x);
+    const centre = new THREE.Vector3(0, 0.5, 5).project(camera(4));
+    expect(box.min.y).toBeLessThan((-centre.y * 0.5 + 0.5) * height);
+    expect(box.max.y).toBeGreaterThan((-centre.y * 0.5 + 0.5) * height);
+    for (const colour of ["#fff8db", "#3a665c", "#16201d", "#f1c071"])
+      expect(fills).toContain(colour);
+  });
+
+  it("never draws smaller than 24 px, however far the camera", () => {
+    const { context, bounds } = recordingContext();
+    drawPlayer(context, player, camera(400), width, height);
+    const size = bounds().getSize(new THREE.Vector2());
+    expect(size.y).toBeGreaterThanOrEqual(24);
+    expect(size.y).toBeLessThan(40);
+  });
+
+  it("draws nothing when the player is behind the camera", () => {
+    const { context, points } = recordingContext();
+    drawPlayer(context, player, camera(4, true), width, height);
+    expect(points).toHaveLength(0);
   });
 });

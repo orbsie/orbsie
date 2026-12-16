@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   AVATAR_SQUASH_DEPTH,
   advanceAvatarSquash,
+  avatarSquashBaseOffset,
   avatarSquashHeight,
   avatarSquashWidth,
   createAvatarSquash,
@@ -240,5 +241,45 @@ describe("avatar squash and stretch", () => {
       expect(Math.abs(amount)).toBeLessThanOrEqual(1.2);
     resetAvatarSquash(squash);
     expect(squash).toEqual({ amount: 0, velocity: 0 });
+  });
+});
+
+describe("avatar squash on the detailed avatar", () => {
+  it("keeps the avatar's feet planted and its head inside its bounds through a hard landing and a jump", async () => {
+    const { buildAvatarGeometry, AVATAR_HALF_HEIGHT } = await import(
+      "../src/lib/avatar-model"
+    );
+    const { geometry } = buildAvatarGeometry();
+    geometry.computeBoundingBox();
+    const box = geometry.boundingBox!;
+    const sphere = geometry.boundingSphere!;
+    // The old capsule's half height: world.tsx squashes the avatar and its
+    // anchor capsule about the same base.
+    expect(AVATAR_HALF_HEIGHT).toBe(0.4);
+    for (const event of ["landing", "jump"] as const) {
+      const squash = createAvatarSquash();
+      if (event === "landing") kickAvatarSquash(squash, ...flatLanding(9), STEP);
+      else
+        kickAvatarSquash(
+          squash,
+          { velocityY: 0 },
+          { velocityY: 5.75, jumped: true },
+          STEP,
+        );
+      for (let frame = 0; frame < 60; frame++) {
+        advanceAvatarSquash(squash, STEP);
+        const height = avatarSquashHeight(squash);
+        const width = avatarSquashWidth(squash);
+        const offset = avatarSquashBaseOffset(height, AVATAR_HALF_HEIGHT);
+        // The feet stay on the ground the capsule stood on.
+        expect(box.min.y * height + offset).toBeCloseTo(-AVATAR_HALF_HEIGHT, 6);
+        // The scaled culling sphere still holds the squashed model.
+        const top = box.max.y * height + offset;
+        expect(Math.abs(top)).toBeLessThanOrEqual(
+          sphere.radius * Math.max(height, width) + Math.abs(offset),
+        );
+        expect(width * Math.max(-box.min.x, box.max.x)).toBeLessThan(0.3);
+      }
+    }
   });
 });
