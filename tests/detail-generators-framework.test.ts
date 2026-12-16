@@ -736,14 +736,16 @@ describe("authoring snapshots", () => {
     }
     // Provenance whose spec or recipe digest does not match keeps the recipe.
     const entity = project.entities[0];
+    const geometry = entity.geometry;
     if (
-      entity.geometry?.kind !== "generated" ||
-      !("backend" in entity.geometry.job) ||
-      !entity.geometry.job.authoring ||
-      !("generator" in entity.geometry.job.authoring)
+      geometry?.kind !== "generated" ||
+      !("backend" in geometry.job) ||
+      !geometry.job.authoring ||
+      !("generator" in geometry.job.authoring)
     )
       throw Error("Expected generator provenance.");
-    const { authoring } = entity.geometry.job;
+    const { job } = geometry;
+    const { authoring } = geometry.job;
     const tampered = [
       { ...authoring, recipeHash: "0".repeat(64) },
       { ...authoring, specHash: "0".repeat(64) },
@@ -760,10 +762,7 @@ describe("authoring snapshots", () => {
         entities: [
           {
             ...entity,
-            geometry: {
-              ...entity.geometry,
-              job: { ...entity.geometry.job, authoring: provenance },
-            },
+            geometry: { ...geometry, job: { ...job, authoring: provenance } },
           },
         ],
       }),
