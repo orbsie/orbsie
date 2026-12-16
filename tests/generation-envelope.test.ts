@@ -1188,7 +1188,7 @@ describe("structured generation envelopes", () => {
     },
   );
 
-  it("rejects a cyclic proposal before allowing preview commands or a commit", async () => {
+  it("never relays a cyclic proposal and still applies the scene commands after it", async () => {
     const cyclic = structuredClone(plan);
     cyclic.steps[1].dependsOn = ["finish"];
     vi.stubGlobal(
@@ -1201,14 +1201,20 @@ describe("structured generation envelopes", () => {
         ),
       ),
     );
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
     const records = await recordsOf(
       await generateCommands({
         ...generationOptions("ndjson"),
         authoringPlan: true,
       }),
     );
-    expect(records).toHaveLength(1);
-    expect(records[0]).toHaveProperty("error");
+    expect(records).toEqual([reservation, commit]);
+    expect(
+      warn.mock.calls.some(([line]) =>
+        String(line).includes('"reason":"step-dependency"'),
+      ),
+    ).toBe(true);
+    warn.mockRestore();
   });
   it("includes custom-part contact guidance in every capability and format branch", () => {
     const formats = [
@@ -3106,18 +3112,52 @@ describe("structured generation envelopes", () => {
     },
   );
 
+  it("ignores a plan repeated during plan-only recovery and applies the scene commands", async () => {
+    const fetcher = vi
+      .fn()
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [plan])),
+      )
+      .mockResolvedValueOnce(
+        responseFor(encodePlanResponse("json-object", [plan, refine, commit])),
+      );
+    vi.stubGlobal("fetch", fetcher);
+    const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+    const options = planStopOptions("json-object");
+    const onComplete = vi.fn();
+    const onFailure = vi.fn();
+    const records = await recordsOf(
+      await generateCommands({
+        ...options,
+        claimGenerationContinuation: vi.fn(async () => true),
+        lifecycle: { onComplete, onFailure },
+      }),
+    );
+
+    expect(records).toEqual([compiledPlan, refine, commit]);
+    expect(fetcher).toHaveBeenCalledTimes(2);
+    expect(onFailure).not.toHaveBeenCalled();
+    expect(onComplete).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({
+        project: expect.objectContaining({
+          entities: [{ ...savedTree, geometry: refine.geometry }, savedMarker],
+        }),
+      }),
+    );
+    expect(
+      warn.mock.calls.some(([line]) =>
+        String(line).includes('"reason":"position"'),
+      ),
+    ).toBe(true);
+    warn.mockRestore();
+  });
+
   it.each([
     {
       name: "the continuation budget is exhausted",
       response: undefined,
       subreason: "plan-only-budget-unavailable",
       failure: "clean-eof-without-commit",
-    },
-    {
-      name: "the provider repeats the plan",
-      response: [plan, refine, commit],
-      subreason: "invalid-authoring-plan",
-      failure: "parser-failure",
     },
     {
       name: "the provider sends only progress notes during recovery",

@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import type { AuthoringPlanRejection } from "../authoring-plan";
 import {
   createGenerationObservation as createPureGenerationObservation,
   validatedGenerationRequestId,
@@ -85,6 +86,48 @@ export function logAddOnRepairWindowClosed(event: { requestId?: string }) {
       ...(validatedGenerationRequestId(event.requestId)
         ? { requestId: event.requestId }
         : {}),
+    }),
+  );
+}
+
+const droppedPlanReasons = new Set<string>([
+  "not-requested",
+  "resumed",
+  "position",
+  "schema",
+  "proofs",
+  "all-optional",
+  "duplicate-id",
+  "duplicate-reference",
+  "unknown-requirement",
+  "uncovered-requirement",
+  "requirement-target",
+  "step-dependency",
+]);
+const ISSUE_PATH = /^[\w.-]{0,120}$/;
+
+/**
+ * The model's build plan could not be used and was dropped; the scene
+ * commands after it still apply. Logs which check failed, never plan text.
+ */
+export function logAuthoringPlanDropped(event: {
+  requestId?: string;
+  reason: "not-requested" | "resumed" | "position" | AuthoringPlanRejection;
+  issues?: readonly { path: string; code: string }[];
+}) {
+  const issues = (event.issues ?? [])
+    .slice(0, 8)
+    .filter(
+      ({ path, code }) => ISSUE_PATH.test(path) && /^[a-z_]{1,40}$/.test(code),
+    );
+  console.warn(
+    JSON.stringify({
+      event: "generation-authoring-plan-dropped",
+      ...(validatedGenerationRequestId(event.requestId)
+        ? { requestId: event.requestId }
+        : {}),
+      reason: droppedPlanReasons.has(event.reason) ? event.reason : "schema",
+      ...(issues.length ? { issues } : {}),
     }),
   );
 }
