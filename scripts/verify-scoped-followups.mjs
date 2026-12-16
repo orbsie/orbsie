@@ -7,6 +7,7 @@ import { join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
 import { storageSnapshot } from "./lib/browser-storage-snapshot.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const app = process.env.TEST_URL && new URL(process.env.TEST_URL);
 assert(
@@ -312,14 +313,8 @@ async function proveOffline(files) {
     const player = await offline.newPage();
     player.on("pageerror", (error) => errors.push(error.message));
     await player.goto(origin);
-    await expect(player.locator("main[data-ready=true]")).toBeVisible({
-      timeout: 25000,
-    });
     // A shared game opens on its title card; Play starts it.
-    await player
-      .locator("[data-play-card=start]")
-      .getByRole("button", { name: "Play", exact: true })
-      .click();
+    await startStandalonePlay(player, { timeout: 25000 });
     await expect(player.locator(".score")).toHaveText("Score: 0");
     await player.keyboard.press("Space", { delay: 80 });
     await expect(

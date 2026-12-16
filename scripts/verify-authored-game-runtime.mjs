@@ -3,6 +3,7 @@ import { readFile, writeFile } from "node:fs/promises";
 import { createHash } from "node:crypto";
 import { createServer } from "node:http";
 import { unzipSync, zipSync, strFromU8 } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 const provider = process.argv[2];
 if (!["openrouter", "chatgpt"].includes(provider))
   throw Error("Choose openrouter or chatgpt saved evidence.");
@@ -79,6 +80,8 @@ try {
   await expect(player.locator("main[data-ready=true]")).toBeVisible({
     timeout: 30000,
   });
+  // Players since wave 7 open on a start card; Play starts the game.
+  await startStandalonePlay(player, { card: "auto" });
   await expect(player.locator(".score")).toHaveText("Score: 0");
   await player.evaluate(() => {
     document.body.dispatchEvent(

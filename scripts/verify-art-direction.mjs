@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { unzipSync } from "fflate";
 import sharp from "sharp";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3164").origin;
 const output = process.argv[2];
@@ -441,6 +442,8 @@ try {
       await expect(page.locator("main[data-ready=true]")).toBeVisible({
         timeout: 30_000,
       });
+      // The export opens on its start card; Play starts the game.
+      await startStandalonePlay(page);
       assert.equal(
         await page.locator(".software-world canvas").count(),
         renderer === "software" ? 1 : 0,

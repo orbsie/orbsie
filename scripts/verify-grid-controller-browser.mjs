@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://localhost:3157").origin;
 const screenshots = process.env.ORBSIE_GRID_SCREENSHOTS;
@@ -366,6 +367,8 @@ try {
   await expect(page.locator("main[data-ready=true]")).toBeVisible({
     timeout: 20_000,
   });
+  // The export opens on its start card; Play starts the game.
+  await startStandalonePlay(page);
   await expect(page.locator("footer")).toContainText("Arrow keys to step");
   await playRoute(page, { editor: false });
   assert.deepEqual(errors, []);

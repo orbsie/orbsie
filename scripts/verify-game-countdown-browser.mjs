@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3162").origin;
 const button = (action) => ({ type: "input", action });
@@ -291,10 +292,7 @@ try {
   await expect(startCard).toBeVisible({ timeout: 20_000 });
   await page.waitForTimeout(1500);
   await expect(page.locator(".gameplay-region[data-playing]")).toHaveCount(0);
-  await startCard.getByRole("button", { name: "Play", exact: true }).click();
-  await expect(page.locator("main[data-ready=true]")).toBeVisible({
-    timeout: 20_000,
-  });
+  await startStandalonePlay(page, { timeout: 20_000 });
   await verifyPlay(page, "webgl", false);
   assert.deepEqual(outsideRequests, []);
   assert.deepEqual(pageErrors, []);

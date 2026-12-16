@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { extname, join, resolve } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const FIXTURE_ZIP = "docs/evidence/solid-wall-browser/world.zip";
 const EVIDENCE_DIRECTORY = "docs/evidence/android-solid-wall";
@@ -604,6 +605,8 @@ try {
   await expect(page.locator('main[data-ready="true"]')).toBeVisible({
     timeout: 30_000,
   });
+  // Players since wave 7 open on a start card; Play starts the game.
+  await startStandalonePlay(page, { card: "auto" });
   await expect(page.locator(".software-world")).toBeVisible({
     timeout: 30_000,
   });

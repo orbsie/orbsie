@@ -4,6 +4,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { build } from "esbuild";
+import { pressPlayStartCard } from "./lib/play-start-card.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3147").origin;
 const out = process.argv[2];
@@ -128,6 +129,8 @@ try {
       await expect(
         page.locator("[data-renderer-availability=ready]"),
       ).toBeVisible({ timeout: 20000 });
+      // A play link opens on its start card; Play starts the game.
+      await pressPlayStartCard(page);
       await expect(
         page.getByRole("button", { name: "Restart game" }),
       ).toBeVisible();

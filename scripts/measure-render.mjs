@@ -5,6 +5,7 @@ import { mkdtemp, writeFile, rm, mkdir } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { pressPlayStartCard } from "./lib/play-start-card.mjs";
 
 // Fixture-only shared playback: no generation requests or model calls.
 const url = process.env.TEST_URL ?? "http://localhost:3001";
@@ -61,6 +62,8 @@ await page.route("**/api/generate", (route) => {
 });
 await page.goto(`${url}/#orb=${world}`);
 await page.waitForSelector("canvas");
+// A play link opens on its start card; Play starts the game.
+await pressPlayStartCard(page);
 await page.waitForTimeout(18000);
 const measurements = await page.evaluate(
   (sampleCount) =>

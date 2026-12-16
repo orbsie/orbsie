@@ -5,6 +5,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3165").origin;
 const useKeyframes = process.argv.includes("--keyframes");
@@ -393,6 +394,8 @@ try {
   await expect(page.locator("main[data-ready=true]")).toBeVisible({
     timeout: 25_000,
   });
+  // The export opens on its start card; Play starts the game.
+  await startStandalonePlay(page);
   await playRoute(page, false, "webgl");
   cases.push("offline ZIP player");
   assert.deepEqual(errors, []);

@@ -50,6 +50,7 @@ import {
   truncatedDetail,
   winKeys,
 } from "./fixtures/game-delight.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const root = fileURLToPath(new URL("..", import.meta.url));
 const build = resolve(process.env.ORBSIE_DELIGHT_BUILD_ROOT ?? root);
@@ -1280,6 +1281,8 @@ async function offlinePlayback(name, { phone = false, webgl = false } = {}) {
     await expect(page.locator("main[data-ready=true]")).toBeVisible({
       timeout,
     });
+    // The export opens on its start card; Play starts the game.
+    await startStandalonePlay(page);
     await expect(page.getByText(instructions, { exact: true })).toBeVisible();
     await expect.poll(() => roundState(page)).toEqual(atSpawn);
     const initial = await read(page);

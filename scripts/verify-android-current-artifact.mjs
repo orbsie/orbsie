@@ -14,6 +14,7 @@ import {
   runFreshFlagshipGameplay,
 } from "./provider-browser-e2e.mjs";
 import { preflightArtifact } from "./verify-provider-artifact-publication.mjs";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const FIXTURE_ZIP =
   process.env.ORBSIE_ANDROID_FIXTURE_ZIP ??
@@ -536,6 +537,8 @@ try {
   await expect(page.locator('main[data-ready="true"]')).toBeVisible({
     timeout: 30_000,
   });
+  // Players since wave 7 open on a start card; Play starts the game.
+  await startStandalonePlay(page, { card: "auto" });
   phase = "android-renderer-and-viewport";
   if (RENDERER_MODE === "canvas2d") {
     await expect(page.locator(".software-world")).toBeVisible({

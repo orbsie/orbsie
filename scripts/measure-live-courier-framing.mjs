@@ -8,6 +8,7 @@ import { build } from "esbuild";
 import { strFromU8, unzipSync } from "fflate";
 import { PerspectiveCamera, Vector3 } from "three";
 import sharp from "sharp";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const [archivePath, output] = process.argv.slice(2);
 if (!archivePath || !output || process.argv.length !== 4)
@@ -365,6 +366,8 @@ try {
   await expect(player.locator("main[data-ready=true]")).toBeVisible({
     timeout: 25_000,
   });
+  // Players since wave 7 open on a start card; Play starts the game.
+  await startStandalonePlay(player, { card: "auto" });
   const initial = await measure(player, "01-standalone-rendered");
   await player.waitForTimeout(3000);
   const settled = await measure(player, "02-standalone-after-wait");

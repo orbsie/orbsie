@@ -3,6 +3,7 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { unzipSync, strFromU8 } from "fflate";
 import sharp from "sharp";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 const dir =
   process.env.ORBSIE_GAME_ACTIONS_EVIDENCE_DIRECTORY ??
   "docs/evidence/game-actions";
@@ -617,6 +618,8 @@ try {
   });
   await player.goto(origin);
   await expect(player.locator("main[data-ready=true]")).toBeVisible();
+  // The export opens on its start card; Play starts the game.
+  await startStandalonePlay(player);
   await expect(player.locator(".software-world canvas")).toBeVisible();
   await expect(player.locator(".score")).toBeVisible();
   await expect(player.locator(".message")).not.toContainText(

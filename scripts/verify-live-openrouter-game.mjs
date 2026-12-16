@@ -2,6 +2,7 @@ import { chromium, expect } from "@playwright/test";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { unzipSync, strFromU8 } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 if (
   process.env.ORBSIE_LIVE_E2E !== "1" ||
   process.env.ORBSIE_OUTPUT_CAP_TOKENS !== "512"
@@ -228,6 +229,8 @@ try {
   await expect(player.locator("main[data-ready=true]")).toBeVisible({
     timeout: 30000,
   }); // Allow the first WebGL frame to install input handlers.
+  // Players since wave 7 open on a start card; Play starts the game.
+  await startStandalonePlay(player, { card: "auto" });
   await expect(player.locator(".score")).toHaveText("Score: 0");
   await player.keyboard.press("d", { delay: 100 });
   await expect(player.locator(".score")).toHaveText("Score: 7");

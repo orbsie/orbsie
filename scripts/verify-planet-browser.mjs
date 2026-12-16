@@ -6,6 +6,7 @@ import { resolve } from "node:path";
 import { chromium } from "@playwright/test";
 import { build } from "esbuild";
 import sharp from "sharp";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const directory = resolve(process.argv[2] ?? "/tmp/orbsie-planet-browser");
 await mkdir(directory, { recursive: true });
@@ -235,6 +236,8 @@ try {
         }
       }, renderer);
       await page.goto(origin + path);
+      // The standalone player opens on its start card; Play starts the game.
+      if (mode === "standalone-software") await startStandalonePlay(page);
       if (mode === "editor-webgl") {
         await page
           .locator('main[data-ready="true"]')

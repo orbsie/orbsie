@@ -5,6 +5,10 @@ import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { compressSync, strToU8 } from "fflate";
 import { chromium, expect } from "@playwright/test";
+import {
+  pressPlayStartCard,
+  startStandalonePlay,
+} from "./lib/play-start-card.mjs";
 const output = process.argv[2];
 if (!output) throw Error("Provide a new evidence directory.");
 await mkdir(output, { recursive: false });
@@ -137,6 +141,10 @@ try {
   ).toString("base64url");
   await page.goto(standalone ? base : `${base}/#orb=${encoded}`);
   await expect(page.locator("canvas")).toBeVisible({ timeout: 30000 });
+  // A shared game opens on its start card, after a reload too; Play starts it.
+  const start = () =>
+    standalone ? startStandalonePlay(page) : pressPlayStartCard(page);
+  await start();
   await expect(
     page.getByText("You found every crystal and made it home.", {
       exact: true,
@@ -146,6 +154,7 @@ try {
   if (standalone)
     await expect(page.locator('main[data-ready="true"]')).toBeVisible();
   await page.reload();
+  await start();
   await expect(
     page.getByText("You found every crystal and made it home.", {
       exact: true,

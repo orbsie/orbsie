@@ -3,6 +3,7 @@ import { readFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { chromium, expect } from "@playwright/test";
 import { unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const origin = new URL(process.env.TEST_URL ?? "http://127.0.0.1:3171").origin;
 const spawn = [0, 0.42, 0];
@@ -339,6 +340,8 @@ async function player(files, renderer, grid) {
     await expect(page.locator("main[data-ready=true]")).toBeVisible({
       timeout: 25_000,
     });
+    // The export opens on its start card; Play starts the game.
+    await startStandalonePlay(page);
     await runChecks(page, {
       name: `independent ${renderer} ${grid ? "grid" : "free"}`,
       grid,

@@ -6,6 +6,7 @@ import { createServer } from "node:http";
 import { join } from "node:path";
 import { chromium, expect } from "@playwright/test";
 import { strFromU8, unzipSync } from "fflate";
+import { startStandalonePlay } from "./lib/play-start-card.mjs";
 
 const [scenePath, archivePath, output] = process.argv.slice(2);
 if (!scenePath || !archivePath || !output || process.argv.length !== 5)
@@ -252,6 +253,8 @@ try {
   await expect(page.locator("main[data-ready=true]")).toBeVisible({
     timeout: 25_000,
   });
+  // Players since wave 7 open on a start card; Play starts the game.
+  await startStandalonePlay(page, { card: "auto" });
   await expectRound(0);
   await waitForColor("cage", brass);
   const sound = page.getByRole("button", { name: "Mute game sounds" });
