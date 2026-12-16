@@ -522,6 +522,7 @@ const code = await build({
       'export { applyOperation, blankProject, projectSchema } from "./src/lib/protocol";',
       'export { runGameVerification } from "./src/lib/authoring-playtest";',
       'export { missingGameVerificationCoverage } from "./src/lib/game-verification-plan";',
+      'export { evaluateGameProgress, gameProgressGoal, progressResultDetail } from "./src/lib/game-progress";',
     ].join("\n"),
     resolveDir: root,
   },
@@ -541,6 +542,43 @@ const app = await (async () => {
     await rm(bundleDir, { recursive: true, force: true });
   }
 })();
+
+/**
+ * The result card's goal line for a round's expected outcome, as the product
+ * words it from the fixture's own goal ("You collected all 1 beacon.",
+ * "Final score: 2"): a pattern only where the count comes from a variable the
+ * gameplay read does not expose.
+ */
+function expectedResultDetail(fixture, expected, status) {
+  const goal = app.gameProgressGoal(fixture.project);
+  if (!goal) return `Final score: ${expected.score}`;
+  const won = status === "won";
+  const detail = (variables) =>
+    app.progressResultDetail(
+      app.evaluateGameProgress(goal, {
+        score: expected.score,
+        collected: expected.collected ?? [],
+        ...(variables && { variables }),
+      }),
+      won,
+    );
+  if (goal.operand.type !== "variable") return detail();
+  const { name, initial } = goal.operand;
+  // A won round met the goal: "You collected all 2 crates.", "Crests: 2 / 2".
+  if (won && (goal.collects || goal.comparison === "eq"))
+    return detail({ [name]: goal.target });
+  // Any count, with the goal's own noun and target.
+  const escaped = detail({ [name]: initial }).replace(
+    /[.*+?^${}()|[\]\\]/g,
+    "\\$&",
+  );
+  return new RegExp(
+    `^${escaped.replace(
+      goal.collects ? /^(You collected )\S+/ : /(: )\S+(?= \/ )/,
+      "$1[\\d.]+",
+    )}$`,
+  );
+}
 
 async function verifyRuntime(project, fixture) {
   assert.deepEqual(
@@ -594,6 +632,7 @@ for (const [index, fixture] of fixtures.entries()) {
     ));
   }
   project = app.projectSchema.parse(project);
+  fixture.project = project;
   const witness = await verifyRuntime(project, fixture);
   const reloaded = app.projectSchema.parse(JSON.parse(JSON.stringify(project)));
   assert.deepEqual(await verifyRuntime(reloaded, fixture), witness);
@@ -606,6 +645,15 @@ for (const [index, fixture] of fixtures.entries()) {
     digest: witness.digest,
     verification: witness.cases,
     serializedReplayMatched: true,
+    resultDetail: Object.fromEntries(
+      [
+        ["won", fixture.browser.win],
+        ["lost", fixture.browser.loss],
+      ].map(([status, expected]) => [
+        status,
+        String(expectedResultDetail(fixture, expected, status)),
+      ]),
+    ),
   });
   if (fixture.id === survival.id) {
     const harder = app.projectSchema.parse({
@@ -790,16 +838,12 @@ async function verifyBrowserRounds(page, fixture, editorMode) {
     }
     if (status !== "playing") {
       // The card reports the goal's progress when the game has one
-      // ("You collected all 3 keys.", "Shield: 2 / 2"), else the score.
+      // ("You collected all 3 keys."), else the score.
       await expect(
         page.locator(
           editorMode ? "#play-result-detail" : "#player-result-detail",
         ),
-      ).toHaveText(
-        new RegExp(
-          `^(?:Final score: ${expected.score}|You collected (?:all \\d+|\\d+ of \\d+) [\\w -]+\\.|[\\w -]+: [\\d.]+ / \\d+)$`,
-        ),
-      );
+      ).toHaveText(expectedResultDetail(fixture, expected, status));
     }
     return {
       status,

@@ -1195,16 +1195,19 @@ async function runPlatform(page, entity, mapping, run, asset) {
   await release("carry-release");
   // Below 25 fps play runs in slow motion (the runtime holds its clock to the
   // 40 ms physics step), so a ride that starts near a turnaround can need more
-  // wall time to show its displacement. Keep watching, within a bound, until
-  // the unchanged carry criteria hold.
-  for (let index = 0; index < 60; index++) {
+  // wall time to show its displacement. Under a forced frame rate keep
+  // watching, within a bound, until the unchanged carry criteria hold, also
+  // when the landing showed only in these samples. Other runs keep 20.
+  const carryWindow = forcedFps === null ? 20 : 60;
+  for (let index = 0; index < carryWindow; index++) {
     run.carrySamples.push(await sample("released-input"));
-    if (
-      index + 1 >= 20 &&
-      (!landedAt ||
-        carryAnalysis([landedAt, ...run.carrySamples], entity).carried)
-    )
-      break;
+    if (index + 1 >= 20) {
+      const analysis = carryAnalysis(
+        [...(landedAt ? [landedAt] : []), ...run.carrySamples],
+        entity,
+      );
+      if (analysis.carried || (!landedAt && !analysis.onTopSampleCount)) break;
+    }
     await page.waitForTimeout(70);
   }
   run.inputReleasedBeforeCarrySampling = true;
