@@ -125,7 +125,11 @@ import {
   type FormationTextureSample,
 } from "@/lib/formation-particles";
 import type { Entity, Project } from "@/lib/protocol";
-import { AVATAR_COLORS } from "@/lib/avatar-model";
+import {
+  AVATAR_COLORS,
+  AVATAR_HALF_HEIGHT,
+  AVATAR_VISUAL_HEIGHT,
+} from "@/lib/avatar-model";
 import {
   worldNavigationBoundsByEntity,
   type WorldNavigationEntityBounds,
@@ -163,6 +167,7 @@ import {
 } from "@/lib/parcel-transition";
 import {
   WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
+  WORLD_NAVIGATION_PLAY_MAX_ELEVATION_RADIANS,
   worldNavigationCameraPose,
   worldNavigationFarPlane,
   worldNavigationFollowState,
@@ -173,8 +178,15 @@ import {
 } from "@/lib/world-navigation";
 import type {
   WorldNavigationCommand,
+  WorldNavigationFrameViewport,
   WorldNavigationMotion,
 } from "@/lib/world-navigation";
+import {
+  PlayCamera,
+  playCameraOccluders,
+  type PlayCameraOccluders,
+} from "@/lib/play-camera";
+import { entityMovesContinuously } from "@/lib/render-budget";
 import { WorldNavigationGestureController } from "@/lib/world-navigation-gestures";
 import {
   selectWorldTerrainChunks,
@@ -268,6 +280,8 @@ type SoftwareWorldProps = {
   onRendererReady?: (renderer?: "software") => void;
   onError?: (message: string) => void;
   landingTheme?: LandingOrbTheme;
+  /** The unobscured canvas in Play, measured by the editor shell. */
+  playFrameViewport?: { current: WorldNavigationFrameViewport | undefined };
 };
 
 const softwareRendererError =
@@ -1549,16 +1563,17 @@ export function drawPlayer(
         new THREE.Vector3(1, 1, 1),
       )
     : new THREE.Matrix4().makeTranslation(...state.position);
-  // The WebGL avatar is 0.8 m tall, centred on the player position.
+  // The WebGL avatar stands on the capsule's feet, 0.4 m below the player
+  // position, and is drawn AVATAR_VISUAL_HEIGHT tall.
   const foot = projectPoint(
-    new THREE.Vector3(0, -0.4, 0),
+    new THREE.Vector3(0, -AVATAR_HALF_HEIGHT, 0),
     matrix,
     camera,
     width,
     height,
   );
   const top = projectPoint(
-    new THREE.Vector3(0, 0.4, 0),
+    new THREE.Vector3(0, AVATAR_VISUAL_HEIGHT - AVATAR_HALF_HEIGHT, 0),
     matrix,
     camera,
     width,
@@ -1748,12 +1763,16 @@ export function terrainChunksForView(
     const baseCell = worldTerrainChunkKeyAt(focusX, focusZ, 0);
     const heightBucket = Math.ceil(focusY / 4);
     terrainFocus = [focusX, heightBucket * 4, focusZ];
+    // The play camera eases its distance and rise: re-select once per
+    // 0.1 m or 0.25 degree of an ease, not on every frame of it.
     selectionKey = [
       baseCell.x,
       baseCell.z,
       heightBucket,
-      navigation.distance,
-      navigation.elevation,
+      Math.round(navigation.distance * 10),
+      navigation.elevation === undefined
+        ? "default"
+        : Math.round((navigation.elevation * 720) / Math.PI),
       aspect,
     ].join(":");
   } catch {
@@ -2922,6 +2941,7 @@ export default function SoftwareWorld({
   onRendererReady,
   onError,
   landingTheme = DEFAULT_LANDING_ORB_THEME,
+  playFrameViewport,
 }: SoftwareWorldProps) {
   const navigationRef = useRef(navigation);
   navigationRef.current = navigation;
@@ -3205,6 +3225,8 @@ export default function SoftwareWorld({
     navigationEnabled && phase === "editing" && !playing;
   const previousViewportMobile = useRef<boolean | undefined>(undefined);
   const navigationMotionRef = useRef(navigationMotion);
+  const playFrameViewportRef = useRef(playFrameViewport);
+  playFrameViewportRef.current = playFrameViewport;
   navigationMotionRef.current = navigationMotion;
   const getNavigationRef = useRef(getNavigation);
   getNavigationRef.current = getNavigation;
@@ -3483,10 +3505,16 @@ export default function SoftwareWorld({
     let last = performance.now();
     // Play time the capped physics step did not simulate (see `time` below).
     let heldMs = 0;
-    // The play camera's framing for this Play session, as in world.tsx.
+    // The play camera's framing for this Play session and the boxes it keeps
+    // out from in front of the avatar, as in world.tsx.
     let playFraming:
-      | { project: Project; framing: WorldNavigationPlayFraming }
+      | {
+          project: Project;
+          framing: WorldNavigationPlayFraming;
+          occluders: PlayCameraOccluders;
+        }
       | undefined;
+    const playCamera = new PlayCamera();
     // The beacon hands the parcel over to the first seed once one arrives.
     let beaconHandoff = 0;
     // The world radius the parcel is fitted to, and the project it is for.
@@ -3856,6 +3884,9 @@ export default function SoftwareWorld({
           } catch {
             scene = undefined;
           }
+          const bounds = worldNavigationBoundsByEntity(projectNow, {
+            includeMotion: false,
+          });
           playFraming = {
             project: projectNow,
             framing: worldNavigationPlayFraming(
@@ -3863,18 +3894,35 @@ export default function SoftwareWorld({
               playerSpawnForProject(projectNow),
               scene,
             ),
+            occluders: playCameraOccluders(
+              projectNow.entities.flatMap((entity) =>
+                entity.behavior?.type === "collect" ||
+                entityMovesContinuously(entity)
+                  ? []
+                  : [bounds.get(entity.id)],
+              ),
+            ),
           };
         }
+        if (!current.playing) playCamera.reset();
         const activeNavigation = current.playing
-          ? worldNavigationFollowState(
-              savedNavigation,
-              playerRef.current.position,
-              {
+          ? playCamera.update({
+              saved: savedNavigation,
+              player: playerRef.current.position,
+              viewport: {
                 width: canvas.clientWidth,
                 height: canvas.clientHeight,
+                frameViewport: playFrameViewportRef.current?.current,
               },
-              playFraming?.framing,
-            )
+              framing: playFraming?.framing,
+              collected: current.score,
+              occluders:
+                projectNow.game?.controller?.type === "planet"
+                  ? undefined
+                  : playFraming?.occluders,
+              delta: visible ? frameDelta : 0,
+              reducedMotion,
+            })
           : displayedNavigation;
         const transition = parcelTransitionController.step(
           visible ? frameDelta : 0,
@@ -3960,7 +4008,13 @@ export default function SoftwareWorld({
             ? planetFollowCamera(playerRef.current, planetController)
             : undefined;
           const pose =
-            planetPose ?? worldNavigationCameraPose(activeNavigation);
+            planetPose ??
+            worldNavigationCameraPose(
+              activeNavigation,
+              current.playing
+                ? WORLD_NAVIGATION_PLAY_MAX_ELEVATION_RADIANS
+                : undefined,
+            );
           camera.position.set(...pose.position);
           if (planetPose) camera.up.set(...planetPose.up);
           else camera.up.set(0, 1, 0);

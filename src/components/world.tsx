@@ -162,11 +162,14 @@ import {
   type WorldNavigationCommand,
   type WorldNavigationVec3,
   type WorldNavigationBounds,
+  type WorldNavigationFrameViewport,
   WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
   WORLD_NAVIGATION_DEFAULT_DISTANCE,
+  WORLD_NAVIGATION_PLAY_MAX_ELEVATION_RADIANS,
   usesObjectInspection,
   WORLD_NAVIGATION_PLAY_MIN_DISTANCE,
 } from "@/lib/world-navigation";
+import { PlayCamera, playCameraOccluders } from "@/lib/play-camera";
 import {
   worldNavigationKeyCommand,
   worldNavigationTurn,
@@ -174,6 +177,7 @@ import {
 import {
   markEditorNoticeBand,
   measureEditorFrameViewport,
+  measurePlayFrameViewport,
   observeEditorFrameViewport,
   sameEditorFrameViewport,
   type EditorFrameViewport,
@@ -342,6 +346,7 @@ import {
   kickAvatarSquash,
   resetAvatarSquash,
 } from "@/lib/avatar-squash";
+import { AVATAR_VISUAL_SCALE, avatarGeometry } from "@/lib/avatar-model";
 import {
   displayedGameplayRecipeMatchesCurrent,
   displayedGameplayRecipeScopeForProject,
@@ -3972,6 +3977,30 @@ function avatarAnchor() {
   return avatarAnchorParts;
 }
 
+/**
+ * The avatar seen through whatever stands in front of it. A twin of the
+ * posed avatar material (the same program, so nothing new compiles when
+ * Play starts) drawn pale where the avatar is behind other surfaces: it
+ * passes the depth test only where something nearer was drawn. It draws
+ * after the world and before the avatar, whose own visible surfaces then
+ * cover it, so it shows only where trees, arches or walls hide the hero.
+ */
+function createAvatarSilhouetteMaterial(source: THREE.MeshStandardMaterial) {
+  const material = source.clone();
+  material.onBeforeCompile = source.onBeforeCompile;
+  material.customProgramCacheKey = source.customProgramCacheKey;
+  material.color.setScalar(0.35);
+  material.emissive.set(AVATAR_SILHOUETTE_GLOW);
+  material.emissiveIntensity = 0.55;
+  material.depthFunc = THREE.GreaterDepth;
+  material.depthWrite = false;
+  return material;
+}
+const AVATAR_SILHOUETTE_GLOW = "#fff4d6";
+/** Draw order after the world: the silhouette, then the avatar over it. */
+const AVATAR_SILHOUETTE_RENDER_ORDER = 1;
+const AVATAR_RENDER_ORDER = 2;
+
 /** Off the ground: falling, rising or bouncing, on a plane or a planet. */
 function avatarAirborne(state: PlayerState) {
   return state.planet ? !state.planet.grounded : state.velocityY !== 0;
@@ -4026,13 +4055,19 @@ function Player({
   const ref = useRef<THREE.Group>(null);
   const anchorRef = useRef<THREE.Mesh>(null);
   const avatarRef = useRef<THREE.Mesh>(null);
+  const silhouetteRef = useRef<THREE.Mesh>(null);
   const [squash] = useState(createAvatarSquash);
   const [avatarRig] = useState(createAvatarRig);
+  const [silhouetteMaterial] = useState(() =>
+    createAvatarSilhouetteMaterial(avatarRig.material),
+  );
+  useEffect(() => () => silhouetteMaterial.dispose(), [silhouetteMaterial]);
   const avatarAccent = useOrb(
     (s) => renderedProject(s).environment.artDirection?.palette?.accent,
   );
   useLayoutEffect(() => {
     anchorRef.current?.layers.disableAll();
+    if (avatarRef.current) avatarRef.current.renderOrder = AVATAR_RENDER_ORDER;
   }, []);
   const [initialPlayerState] = useState<PlayerState>(
     () =>
@@ -4186,11 +4221,19 @@ function Player({
       squashWidth,
       squashHeight,
     );
+    // The drawn mascot is AVATAR_VISUAL_SCALE larger than the capsule,
+    // about the same planted feet; the anchor keeps the capsule's size.
     squashAvatarPart(
       avatarRef.current,
       AVATAR_BODY_POSITION,
-      squashWidth,
-      squashHeight,
+      squashWidth * AVATAR_VISUAL_SCALE,
+      squashHeight * AVATAR_VISUAL_SCALE,
+    );
+    squashAvatarPart(
+      silhouetteRef.current,
+      AVATAR_BODY_POSITION,
+      squashWidth * AVATAR_VISUAL_SCALE,
+      squashHeight * AVATAR_VISUAL_SCALE,
     );
   };
   useFrame(({ clock }, delta) => {
@@ -4510,6 +4553,14 @@ function Player({
         name="player-anchor"
         geometry={avatarAnchor().geometry}
         material={avatarAnchor().material}
+        raycast={ignoreRaycast}
+      />
+      <mesh
+        ref={silhouetteRef}
+        name="player-avatar-silhouette"
+        geometry={avatarGeometry()}
+        material={silhouetteMaterial}
+        renderOrder={AVATAR_SILHOUETTE_RENDER_ORDER}
         raycast={ignoreRaycast}
       />
       <PlayerAvatar rig={avatarRig} accent={avatarAccent} meshRef={avatarRef} />
@@ -5286,6 +5337,7 @@ const Scene = memo(function Scene({
   resume,
   playResumeSource,
   frameIdleSource,
+  playFrameViewport,
 }: {
   onReady?: () => void;
   onInputLatency?: (snapshot: PlayerInputLatencySnapshot) => void;
@@ -5312,6 +5364,8 @@ const Scene = memo(function Scene({
     current: (() => ScenePlayResume | undefined) | undefined;
   };
   frameIdleSource?: { current: (() => boolean) | undefined };
+  /** The unobscured canvas in Play, measured by the editor shell. */
+  playFrameViewport?: { current: WorldNavigationFrameViewport | undefined };
 }) {
   const project = useOrb(renderedProject);
   const projectId = project.id;
@@ -5399,6 +5453,7 @@ const Scene = memo(function Scene({
     readonly WorldTerrainChunkKey[] | undefined
   >();
   const followTerrainSelectionKey = useRef<string | undefined>(undefined);
+  const followTerrainChunkKey = useRef<string | undefined>(undefined);
   const terrainAspect =
     size.width > 0 && size.height > 0 ? size.width / size.height : 1;
   // Terrain, visibility, and residency follow the displayed pose from the
@@ -5616,6 +5671,23 @@ const Scene = memo(function Scene({
         : undefined,
     [playing, project, resolvedScene],
   );
+  // The play camera's eased look-ahead and line of sight, and the boxes of
+  // the entities that stay put, which it keeps out from in front of the
+  // avatar (collectibles and moving pieces are never in the way for long).
+  const [playCamera] = useState(() => new PlayCamera());
+  const playOccluders = useMemo(() => {
+    if (!playing) return undefined;
+    const bounds = worldNavigationBoundsByEntity(project, {
+      includeMotion: false,
+    });
+    return playCameraOccluders(
+      project.entities.flatMap((entity) =>
+        entity.behavior?.type === "collect" || entityMovesContinuously(entity)
+          ? []
+          : [bounds.get(entity.id)],
+      ),
+    );
+  }, [playing, project]);
   const hierarchicalScene = useMemo(
     () => usesRuntimeSceneMatrices(project),
     [project],
@@ -5686,15 +5758,20 @@ const Scene = memo(function Scene({
   // What play residency sees from the follow camera at a focus.
   const playbackResidencyView = useCallback(
     (focus: WorldNavigationVec3): FormationResidencyView => {
-      const follow = worldNavigationFollowState(
-        navigation,
-        focus,
-        {
-          width: size.width,
-          height: size.height,
-        },
-        playFraming,
-      );
+      // The play camera's drawn view (look-ahead and line of sight
+      // included) once it draws; the plain follow view before that.
+      const follow =
+        playCamera.viewAt(focus) ??
+        worldNavigationFollowState(
+          navigation,
+          focus,
+          {
+            width: size.width,
+            height: size.height,
+            frameViewport: playFrameViewport?.current,
+          },
+          playFraming,
+        );
       const visibleIds = visibleWebGLNavigationEntityIds(
         project,
         boundsByEntity,
@@ -5715,6 +5792,8 @@ const Scene = memo(function Scene({
     [
       boundsByEntity,
       navigation,
+      playCamera,
+      playFrameViewport,
       playFraming,
       project,
       proxyBoundsByEntity,
@@ -6742,16 +6821,22 @@ const Scene = memo(function Scene({
       snapshot.settled &&
       snapshot.progress >= 1 &&
       initialized.current;
+    if (!playViewActive) playCamera.reset();
     const activeNavigation = playViewActive
-      ? worldNavigationFollowState(
-          navigation,
-          playerStateRef.current.position,
-          {
+      ? playCamera.update({
+          saved: navigation,
+          player: playerStateRef.current.position,
+          viewport: {
             width: size.width,
             height: size.height,
+            frameViewport: playFrameViewport?.current,
           },
-          playFraming,
-        )
+          framing: playFraming,
+          collected: useOrb.getState().score,
+          occluders: planetController ? undefined : playOccluders,
+          delta: visible ? dt : 0,
+          reducedMotion,
+        })
       : displayedNavigation;
     const planetPose =
       playViewActive && planetController
@@ -6768,35 +6853,49 @@ const Scene = memo(function Scene({
       const conservativeHeightBucket = Math.ceil(
         activeNavigation.target[1] / 4,
       );
+      // The play camera eases its distance and rise over seconds: the chunk
+      // choice re-runs once per 0.1 m or 0.25 degree of that ease, and
+      // React commits (re-rendering the Scene) only when the chunk set
+      // itself changes.
       const selectionKey = [
         terrainCell.x,
         terrainCell.z,
         conservativeHeightBucket,
-        activeNavigation.distance,
-        activeNavigation.elevation,
+        Math.round(activeNavigation.distance * 10),
+        Math.round(
+          ((activeNavigation.elevation ??
+            WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS) *
+            720) /
+            Math.PI,
+        ),
         terrainAspect,
       ].join(":");
       if (followTerrainSelectionKey.current !== selectionKey) {
         followTerrainSelectionKey.current = selectionKey;
+        let chunks: readonly WorldTerrainChunkKey[];
         try {
-          setFollowTerrainChunks(
-            selectWorldTerrainChunks({
-              focus: [
-                activeNavigation.target[0],
-                conservativeHeightBucket * 4,
-                activeNavigation.target[2],
-              ],
-              distance: activeNavigation.distance,
-              elevation: activeNavigation.elevation,
-              aspect: terrainAspect,
-            }),
-          );
+          chunks = selectWorldTerrainChunks({
+            focus: [
+              activeNavigation.target[0],
+              conservativeHeightBucket * 4,
+              activeNavigation.target[2],
+            ],
+            distance: activeNavigation.distance,
+            elevation: activeNavigation.elevation,
+            aspect: terrainAspect,
+          });
         } catch {
-          setFollowTerrainChunks([]);
+          chunks = [];
+        }
+        const chunkKey = terrainChunkSetKey(chunks);
+        if (followTerrainChunkKey.current !== chunkKey) {
+          followTerrainChunkKey.current = chunkKey;
+          setFollowTerrainChunks(chunks);
         }
       }
     } else if (followTerrainSelectionKey.current !== undefined) {
       followTerrainSelectionKey.current = undefined;
+      followTerrainChunkKey.current = undefined;
       setFollowTerrainChunks(undefined);
     }
     if (
@@ -6814,7 +6913,11 @@ const Scene = memo(function Scene({
           activeNavigation.distance,
         );
       const worldPose =
-        planetPose ?? worldNavigationCameraPose(activeNavigation);
+        planetPose ??
+        worldNavigationCameraPose(
+          activeNavigation,
+          playViewActive ? WORLD_NAVIGATION_PLAY_MAX_ELEVATION_RADIANS : undefined,
+        );
       let nextRenderOrigin = selectRenderOrigin(
         activeNavigation.target,
         renderOrigin.current,
@@ -8123,6 +8226,46 @@ function World({
       markEditorNoticeBand(host, true);
     };
   }, [frameContent, phase, playing]);
+  // The unobscured canvas in Play, kept current as the shell lays out: the
+  // play camera places the avatar in it and keeps the goals out from under
+  // the panel, the toolbar and the game HUD. Browser checks read it from
+  // the canvas's data-play-frame (left right bottom top, in NDC), and the
+  // touch controls in it from data-play-controls.
+  const playFrameViewportRef = useRef<
+    WorldNavigationFrameViewport | undefined
+  >(undefined);
+  useEffect(() => {
+    playFrameViewportRef.current = undefined;
+    if (phase !== "editing" || !playing) return;
+    const host = frameAnchorRef.current?.parentElement;
+    if (!host) return;
+    // Chrome shown once this session keeps covering while laid out.
+    const seen = new WeakSet<Element>();
+    const measure = () => {
+      const frame = measurePlayFrameViewport(host, seen)?.frameViewport;
+      playFrameViewportRef.current = frame;
+      const canvas = host.querySelector("canvas");
+      if (!canvas) return;
+      const edges = (rect: WorldNavigationFrameViewport) =>
+        [rect.left, rect.right, rect.bottom, rect.top]
+          .map((edge) => edge.toFixed(4))
+          .join(" ");
+      canvas.dataset.playFrame = frame ? edges(frame) : "";
+      // The touch controls the avatar keeps out from under, comma-separated.
+      canvas.dataset.playControls = (frame?.controls ?? [])
+        .map(edges)
+        .join(",");
+    };
+    measure();
+    const stop = observeEditorFrameViewport(host, measure, { play: true });
+    return () => {
+      stop();
+      playFrameViewportRef.current = undefined;
+      const canvas = host.querySelector("canvas");
+      delete canvas?.dataset.playFrame;
+      delete canvas?.dataset.playControls;
+    };
+  }, [phase, playing]);
   useEffect(() => {
     const previous = previousInitialFrameLifecycleRef.current;
     const current: InitialProjectFrameLifecycle = {
@@ -8648,6 +8791,7 @@ function World({
             onError={notifySoftwareFailure}
             onNavigationReady={notifyNavigationReady}
             landingTheme={landingTheme}
+            playFrameViewport={playFrameViewportRef}
           />
         </Boundary>
       );
@@ -8744,6 +8888,7 @@ function World({
             resume={restoringContext ? currentRestore.resume : undefined}
             playResumeSource={playResumeSourceRef}
             frameIdleSource={frameIdleSourceRef}
+            playFrameViewport={playFrameViewportRef}
           />
           <FrameCadence
             idleSource={frameIdleSourceRef}

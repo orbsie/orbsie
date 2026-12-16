@@ -17,6 +17,7 @@ import {
   createWorldNavigationState,
   worldNavigationCameraPose,
   worldNavigationFollowState,
+  worldNavigationPlayAvatarDistance,
   worldNavigationPlayDistance,
   worldNavigationPlayFraming,
   worldNavigationPlayFramingDistance,
@@ -324,7 +325,7 @@ describe("fitting play framing to the goals near the spawn", () => {
       );
   });
 
-  it("keeps the editor distance on grid boards and with an authored camera composition", () => {
+  it("keeps as much of the editor distance on grid boards and with an authored camera composition as the avatar's size allows", () => {
     const goals: TestEntity[] = [
       { id: "coin", behavior: "collect", position: [1, 0.5, 4] },
     ];
@@ -339,14 +340,81 @@ describe("fitting play framing to the goals near the spawn", () => {
     };
     for (const project of [grid, composed]) {
       const framing = worldNavigationPlayFraming(project, spawn);
-      expect(framing).toEqual({ spawn, goals: [], keepEditorDistance: true });
-      for (const viewport of [desktop, phone])
-        expect(
-          worldNavigationFollowState(saved, spawn, viewport, framing).distance,
-        ).toBe(
+      expect(framing).toEqual({
+        spawn,
+        goals: [[1, 0.5, 4]],
+        keepEditorDistance: true,
+        objectives: [{ id: "coin", position: [1, 0.5, 4], portal: false }],
+      });
+      for (const viewport of [desktop, phone]) {
+        const distance = worldNavigationFollowState(
+          saved,
+          spawn,
+          viewport,
+          framing,
+        ).distance;
+        // Closer than the editor's 30 m: the avatar keeps its minimum size,
+        // but never closer than the open-world play distance.
+        expect(distance).toBeCloseTo(
+          worldNavigationPlayAvatarDistance(viewport),
+          10,
+        );
+        expect(distance).toBeGreaterThan(
+          worldNavigationPlayFramingDistance(viewport),
+        );
+        expect(distance).toBeLessThan(
           worldNavigationFollowState(saved, spawn, viewport, undefined, 1)
             .distance,
         );
+      }
+    }
+    // A close editor view is kept as it is.
+    const close = createWorldNavigationState({ distance: 9, heading: 0.4 });
+    expect(
+      worldNavigationFollowState(
+        close,
+        spawn,
+        desktop,
+        worldNavigationPlayFraming(grid, spawn),
+      ).distance,
+    ).toBe(WORLD_NAVIGATION_PLAY_MIN_DISTANCE);
+  });
+
+  it("fits every goal of a grid board within 25 m of the spawn", () => {
+    const board = {
+      ...openWorld([
+        { id: "near", behavior: "collect", position: [2, 0.5, 4] },
+        { id: "far", behavior: "portal", position: [-9, 0, -14] },
+        { id: "beyond", behavior: "collect", position: [0, 0.5, -26] },
+      ]),
+      game: { controller: { type: "grid" } },
+    };
+    const framing = worldNavigationPlayFraming(board, spawn);
+    expect(framing.goals).toHaveLength(2);
+    expect(framing.objectives.map(({ id }) => id)).toEqual([
+      "near",
+      "far",
+      "beyond",
+    ]);
+    const saved = createWorldNavigationState({
+      distance: 40,
+      heading: DEFAULT_MOVEMENT_HEADING,
+    });
+    for (const viewport of [desktop, phone]) {
+      const view = worldNavigationFollowState(saved, spawn, viewport, framing);
+      expect(view.distance).toBeLessThan(
+        worldNavigationFollowState(saved, spawn, viewport, undefined, 1)
+          .distance,
+      );
+      for (const goal of framing.goals) {
+        const point = ndc(goal, view, viewport);
+        expect(Math.abs(point.x)).toBeLessThanOrEqual(
+          PLAY_FRAMING_GOAL_EDGE + 1e-9,
+        );
+        expect(Math.abs(point.y)).toBeLessThanOrEqual(
+          PLAY_FRAMING_GOAL_EDGE + 1e-9,
+        );
+      }
     }
   });
 });
@@ -439,10 +507,10 @@ describe("play-start framing on the acceptance worlds", () => {
           viewport,
           framing,
         );
-        expect(view.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS).toBe(
-          saved.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
-        );
-        // Never farther than model 1; a grid board keeps model 1 exactly.
+        expect(
+          view.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS,
+        ).toBe(saved.elevation ?? WORLD_NAVIGATION_CAMERA_ELEVATION_RADIANS);
+        // Never farther than model 1, nor closer than the close frame.
         const model1 = worldNavigationFollowState(
           saved,
           world.spawn,
@@ -450,13 +518,10 @@ describe("play-start framing on the acceptance worlds", () => {
           undefined,
           1,
         ).distance;
-        if (world.controller === "grid") expect(view.distance).toBe(model1);
-        else {
-          expect(view.distance).toBeLessThanOrEqual(model1);
-          expect(view.distance).toBeGreaterThanOrEqual(
-            worldNavigationPlayFramingDistance(viewport),
-          );
-        }
+        expect(view.distance).toBeLessThanOrEqual(model1);
+        expect(view.distance).toBeGreaterThanOrEqual(
+          worldNavigationPlayFramingDistance(viewport),
+        );
         const frustum = playFrustum(view, viewport);
         const spawn = new THREE.Vector3(...world.spawn);
         const near = world.entities.filter(
@@ -469,21 +534,20 @@ describe("play-start framing on the acceptance worlds", () => {
           .map(({ id }) => id);
         expect(outside).toEqual([]);
         // Fitted goals read inside the frame's inset, not on its edge.
-        if (world.controller !== "grid")
-          for (const entity of near)
-            if (entity.behavior !== "bounce") {
-              const point = ndc(
-                entityFocus(entity).toArray() as [number, number, number],
-                view,
-                viewport,
-              );
-              expect(Math.abs(point.x)).toBeLessThanOrEqual(
-                PLAY_FRAMING_GOAL_EDGE + 1e-9,
-              );
-              expect(Math.abs(point.y)).toBeLessThanOrEqual(
-                PLAY_FRAMING_GOAL_EDGE + 1e-9,
-              );
-            }
+        for (const entity of near)
+          if (entity.behavior !== "bounce") {
+            const point = ndc(
+              entityFocus(entity).toArray() as [number, number, number],
+              view,
+              viewport,
+            );
+            expect(Math.abs(point.x)).toBeLessThanOrEqual(
+              PLAY_FRAMING_GOAL_EDGE + 1e-9,
+            );
+            expect(Math.abs(point.y)).toBeLessThanOrEqual(
+              PLAY_FRAMING_GOAL_EDGE + 1e-9,
+            );
+          }
         // The avatar itself, feet to antenna, is in view.
         for (const dy of [-0.4, 0.4])
           expect(
@@ -510,12 +574,15 @@ describe("play-start framing on the acceptance worlds", () => {
     // Closer than model 1 (12 m and 26 m) where the goals allow: the
     // gateway route runs diagonally away from the camera, so on a phone
     // held upright its crystals 8 and 11 m out need more than 15 m. The
-    // grid puzzle keeps the overview composition's 25 m (26 m on a phone).
+    // grid puzzle comes in from the overview composition's 25 m (26 m on a
+    // phone) to where its avatar reads 55 px (40 on a phone) at that
+    // composition's 45° elevation, and on a phone backs off again for its
+    // goals.
     expect(distances).toMatchInlineSnapshot(`
       {
         "astra-courier-grid": [
-          25,
-          25.97,
+          14.22,
+          20.17,
         ],
         "gateway-flagship-20260929-r5": [
           11,
