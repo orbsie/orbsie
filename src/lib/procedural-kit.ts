@@ -290,11 +290,11 @@ function crystal(slot: SlotMaker) {
   const pavilion = slot(0.58, undefined, false, GEM);
   // A stout centre prism (k = 0), then six smaller ones fanned round it.
   for (let k = 0; k < 7; k++) {
-    const yaw = k * 2.2;
+    const yaw = k * 2.0;
     const out = k && 0.12;
-    const lean = k && 0.42;
-    const radius = k ? 0.17 - k * 0.012 : 0.23;
-    const length = k ? 0.7 - k * 0.05 : 1.05;
+    const lean = k && 0.55;
+    const radius = k ? 0.13 - k * 0.008 : 0.18;
+    const length = k ? 0.66 - k * 0.05 : 1.05;
     put(
       [pavilion, pavilion, body, crown],
       lathe(
@@ -351,9 +351,10 @@ function rock(slot: SlotMaker) {
         [0, -1, 0, 0.5],
       ],
     ],
-    [0, 0.18, [-0.5, 0.02, 0.38], [0.4, 0.9, 0.3], [0.19, 0.17, 0.17], []],
-    [0, 0.2, [-0.48, 0, -0.4], [0.5, 0.2, 0], [0.17, 0.14, 0.16], []],
-    [0, 0.2, [0.6, 0, -0.38], [0.2, 0.7, 0.4], [0.15, 0.11, 0.14], []],
+    [0, 0.18, [-0.46, 0.04, 0.4], [0.4, 0.9, 0.3], [0.22, 0.2, 0.18], []],
+    [0, 0.2, [-0.48, 0.02, -0.4], [0.5, 0.2, 0], [0.2, 0.17, 0.18], []],
+    [0, 0.2, [0.58, 0.02, -0.4], [0.2, 0.7, 0.4], [0.2, 0.15, 0.18], []],
+    [0, 0.2, [0.2, 0.02, 0.5], [0.3, 0.4, 0.2], [0.17, 0.14, 0.13], []],
   ] as const)
     facets(
       tones,
@@ -634,12 +635,12 @@ function platform(slot: SlotMaker) {
   put(lower, slab, matrix([0, 0.1025, 0]));
 }
 
-/** Eleven voussoir stones and a gilded keystone on drum columns and plinths. */
+/** Thirteen voussoir stones and a gilded keystone on drum columns and plinths. */
 function arch(slot: SlotMaker) {
   const plinth = slot(0.78, undefined, true);
-  const shaft = slot();
+  const shafts = [slot(), slot(0.84)];
   const impost = slot(0.78);
-  const stones = [slot(), slot(0.8)];
+  const stones = [slot(), slot(0.66)];
   const keystone = slot(1, "#f8d88d", false, GOLD);
   for (const x of [-0.8, 0.8]) {
     put(plinth, roundedBox(0.65, 0.2, 0.65, 0.035), matrix([x, 0.1, 0]));
@@ -647,7 +648,7 @@ function arch(slot: SlotMaker) {
     for (let k = 0; k < 3; k++) {
       const r = 0.22 - k * 0.01;
       put(
-        shaft,
+        shafts[k % 2],
         lathe(
           [
             [0, 0],
@@ -667,7 +668,7 @@ function arch(slot: SlotMaker) {
       ...block([0.28, 0.07, 0.25], 0.025, (p) => p.add(v3(x, 1.83, 0))),
     );
   }
-  const count = 11;
+  const count = 13;
   for (let i = 0; i < count; i++) {
     const key = i === (count - 1) / 2;
     const span = Math.PI / count;
@@ -678,11 +679,12 @@ function arch(slot: SlotMaker) {
     const half = (span / 2 - 0.012) * radius;
     (key ? keystone : stones[i % 2]).positions.push(
       // The block's axis runs through the arch, so each stone's face is
-      // outlined by its chamfers.
+      // outlined by its chamfers. Depth is -y so the bend keeps the winding
+      // (front faces outward).
       ...block([half, key ? 0.27 : 0.24, (outer - inner) / 2], 0.025, (p) => {
         const angle = middle - p.x / radius;
         const r = radius + p.z;
-        return p.set(Math.cos(angle) * r, 1.9 + Math.sin(angle) * r, p.y);
+        return p.set(Math.cos(angle) * r, 1.9 + Math.sin(angle) * r, -p.y);
       }),
     );
   }

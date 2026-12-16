@@ -342,6 +342,27 @@ describe("built-in procedural kit", () => {
     }
   });
 
+  it("winds solid parts outward, so their front faces render", () => {
+    // The materials cull back faces: an inside-out part (for example a
+    // mirrored placement) would show its far side. Each slot of these kinds
+    // holds closed solids or up-facing surfaces above the origin, so its
+    // signed volume is positive. (Tree, mushroom and flower slots hold
+    // down-facing undersides on purpose and are left out.)
+    for (const kind of ["arch", "crystal", "platform", "pond", "rock"])
+      proceduralKitPieces(kind)!.forEach((piece, index) => {
+        const geometry = piece.create();
+        const p = geometry.getAttribute("position").array;
+        let volume = 0;
+        for (let i = 0; i < p.length; i += 9)
+          volume +=
+            p[i] * (p[i + 4] * p[i + 8] - p[i + 5] * p[i + 7]) -
+            p[i + 1] * (p[i + 3] * p[i + 8] - p[i + 5] * p[i + 6]) +
+            p[i + 2] * (p[i + 3] * p[i + 7] - p[i + 4] * p[i + 6]);
+        expect(volume, `${kind} slot ${index}`).toBeGreaterThan(0);
+        geometry.dispose();
+      });
+  });
+
   it("shades multi-tone parts from the entity colour", () => {
     for (const kind of ["crystal", "rock", "tree"]) {
       const slots: ProceduralColorSlot[] = [];
