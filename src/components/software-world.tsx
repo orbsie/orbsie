@@ -3481,6 +3481,8 @@ export default function SoftwareWorld({
     camera.updateMatrixWorld();
     let frame = 0;
     let last = performance.now();
+    // Play time the capped physics step did not simulate (see `time` below).
+    let heldMs = 0;
     // The play camera's framing for this Play session, as in world.tsx.
     let playFraming:
       | { project: Project; framing: WorldNavigationPlayFraming }
@@ -3604,6 +3606,13 @@ export default function SoftwareWorld({
         const projectNow = renderedProject(current);
         const campaign = activeCampaignView(current);
         const currentPhase = current.phase;
+        // Moving platforms and timed poses follow `time` while the avatar's
+        // step is capped at 40 ms: as in world.tsx, below 25 fps hold the
+        // clock back by what the avatar did not simulate so a jump still
+        // lands where it would at full frame rate.
+        if (current.playing && !campaign?.paused && !document.hidden)
+          heldMs += (frameDelta - delta) * 1000;
+        const time = (now - heldMs) / 1000;
         advanceCatalogSceneClock(session, {
           projectId: projectNow.id,
           playing: current.playing,
@@ -3676,7 +3685,7 @@ export default function SoftwareWorld({
               projectNow,
               playerRef.current.position,
               delta,
-              now / 1000,
+              time,
               useOrb.getState().score,
             );
           const didAdvanceReset = resetAvatar(true) || didResetBeforeWorld;
@@ -3690,7 +3699,7 @@ export default function SoftwareWorld({
                   runtimeEntityMatrix(
                     resolveRuntimeScene(projectNow),
                     entity,
-                    now / 1000,
+                    time,
                     session.entityOverride(entity.id),
                     session.entityOverride,
                     session.catalogAttachmentPose,
@@ -3715,7 +3724,7 @@ export default function SoftwareWorld({
                 ),
                 playable,
                 collected,
-                now / 1000,
+                time,
                 session.state && session.state.status !== "playing" ? 0 : delta,
                 session.collisionTargets,
                 matrices,
@@ -3762,7 +3771,7 @@ export default function SoftwareWorld({
                     matrix.elements[13],
                     matrix.elements[14],
                   ] as [number, number, number])
-                : movingEntityPosition(entity, now / 1000);
+                : movingEntityPosition(entity, time);
               return {
                 id: entity.id,
                 behavior: entity.behavior?.type ?? null,
@@ -4027,7 +4036,7 @@ export default function SoftwareWorld({
           playerRef.current,
           current.selected,
           useOrb.getState().score,
-          now / 1000,
+          time,
           camera,
           picksRef.current,
           pickFacesRef.current,
