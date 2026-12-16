@@ -93,6 +93,11 @@ const PLAIN_PROGRESS =
 // without the ellipsis of work in progress.
 const FINISHED_PROGRESS =
   /^(?:Planned your (?:world|change)|Continued your build|(?:Planted|Shaped|Updated|Built|Added) [^.…]+|Set up the game rules|Placed your starting point|Saved your progress so far|Tested the game [^.…]+)$/u;
+// A build's progress lines, and the cue on the latest one while it builds.
+const STATUS_LINE = ".authoring-activity-message";
+const BUILDING_CUE = ".authoring-activity-message .pulse-orb";
+// The conversation, whose newer rows arrive after the lines measured in it.
+const CONVERSATION = "#world-chat";
 const KEPT_PREFIX = "Continue this request from the kept objects.";
 
 const report = {
@@ -367,30 +372,39 @@ const HIDDEN = "data-contrast-hidden";
 const PROBE_ATTEMPTS = 8;
 
 /**
- * Marks the last `limit` visible matches of a selector and returns their text
- * boxes, in one task.
+ * Marks the last `limit` visible matches of a selector, in one task, and
+ * returns their tokens. A match marked before keeps its token, so a set that
+ * is marked again keeps the results of the matches it already measured.
  */
 function markVisibleText({ selector, limit, probe }, textBox) {
-  for (const node of document.querySelectorAll(`[${probe}]`))
-    node.removeAttribute(probe);
-  return [...document.querySelectorAll(selector)]
+  const matches = [...document.querySelectorAll(selector)]
     .map((node, index) => ({ node, index, box: textBox(node) }))
     .filter(({ box }) => box)
-    .slice(-limit)
-    .map(({ node, index, box }) => {
-      const token = `${index}-${Math.random().toString(36).slice(2)}`;
+    .slice(-limit);
+  const current = new Set(matches.map(({ node }) => node));
+  for (const node of document.querySelectorAll(`[${probe}]`))
+    if (!current.has(node)) node.removeAttribute(probe);
+  return matches.map(({ node, index }) => {
+    let token = node.getAttribute(probe);
+    if (!token) {
+      token = `${index}-${Math.random().toString(36).slice(2)}`;
       node.setAttribute(probe, token);
-      return { token, index, box };
-    });
+    }
+    return { token, index };
+  });
 }
 
 /**
  * Hides a marked element's text, waits two frames for the style to paint and
  * starts watching for anything that could move or redraw it. Returns its
- * text box and color as shown, its box while hidden, and whether any of its
- * text is still drawn.
+ * text box and color as shown, its box while hidden, whether any of its text
+ * is still drawn, whether it is a build's status line and whether a build is
+ * running.
  */
-async function hideProbe({ token, probe, hidden }, textBox) {
+async function hideProbe(
+  { token, probe, hidden, statusLine, buildingCue, list },
+  textBox,
+) {
   const node = document.querySelector(`[${probe}="${token}"]`);
   const shown = node && textBox(node);
   if (!shown) return { gone: true };
@@ -415,9 +429,30 @@ async function hideProbe({ token, probe, hidden }, textBox) {
     document.adoptedStyleSheets = [...document.adoptedStyleSheets, sheet];
     window.__contrastSheet = sheet;
   }
-  const watch = { changed: 0 };
+  // Nothing of an earlier capture outlives it.
+  const stale = window.__contrastWatch;
+  if (stale) {
+    stale.active = false;
+    stale.observer.disconnect();
+    removeEventListener("scroll", stale.scrolled, { capture: true });
+  }
+  for (const element of document.querySelectorAll(`[${hidden}]`))
+    element.removeAttribute(hidden);
+  const watch = { changed: 0, active: true };
   const touches = (target) =>
     node.contains(target) || target.contains(node) || !node.isConnected;
+  // A row added after the text in its list (a newer line of a live
+  // conversation) neither moves nor covers it; if it does after all, the
+  // check of every frame below sees it.
+  const rows = list ? node.closest(list) : null;
+  const appendedAfter = (record) =>
+    record.type === "childList" &&
+    record.target === rows &&
+    !record.removedNodes.length &&
+    [...record.addedNodes].every(
+      (added) =>
+        node.compareDocumentPosition(added) & Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   watch.count = (records) => {
     for (const record of records)
       if (
@@ -425,10 +460,23 @@ async function hideProbe({ token, probe, hidden }, textBox) {
         record.attributeName !== hidden &&
         (record.type === "attributes"
           ? node.contains(record.target)
-          : touches(record.target))
+          : touches(record.target) && !appendedAfter(record))
       )
         watch.changed += 1;
   };
+  // Every frame of the capture shows the text box where it was read, and
+  // nothing over its corners.
+  const moved = (box) =>
+    !box ||
+    ["x", "y", "width", "height"].some(
+      (side) => Math.abs(box[side] - shown[side]) >= 0.5,
+    );
+  const everyFrame = () => {
+    if (!watch.active) return;
+    if (moved(node.isConnected ? textBox(node) : undefined)) watch.changed += 1;
+    requestAnimationFrame(everyFrame);
+  };
+  requestAnimationFrame(everyFrame);
   watch.observer = new MutationObserver(watch.count);
   watch.observer.observe(document, {
     subtree: true,
@@ -436,7 +484,16 @@ async function hideProbe({ token, probe, hidden }, textBox) {
     characterData: true,
     attributes: true,
   });
-  watch.scrolled = () => (watch.changed += 1);
+  // Only a scroll that can move the text counts: the page's own, or one of a
+  // scroller around the text. A scroll elsewhere (the chat beside a title)
+  // cannot move it.
+  watch.scrolled = ({ target }) => {
+    if (
+      target === document ||
+      (target instanceof Node && target.contains(node))
+    )
+      watch.changed += 1;
+  };
   addEventListener("scroll", watch.scrolled, { capture: true, passive: true });
   window.__contrastWatch = watch;
   node.setAttribute(hidden, "");
@@ -462,25 +519,36 @@ async function hideProbe({ token, probe, hidden }, textBox) {
           );
         })),
   );
-  return { shown, box: node.isConnected && textBox(node), opaque };
+  return {
+    shown,
+    box: node.isConnected && textBox(node),
+    opaque,
+    statusLine: Boolean(node.closest(statusLine)),
+    building: Boolean(document.querySelector(buildingCue)),
+  };
 }
 
 /**
- * Shows a marked element's text again after its capture. Returns its box as
- * it was at the capture and whether anything moved or redrew it meanwhile.
+ * Shows a marked element's text again after its capture and stops watching.
+ * Returns its box as it was at the capture, whether anything moved or redrew
+ * it meanwhile and whether a build was still running. Safe to call when the
+ * hide did not finish.
  */
-async function restoreProbe({ token, probe, hidden }, textBox) {
+async function restoreProbe({ token, probe, hidden, buildingCue }, textBox) {
   const node = document.querySelector(`[${probe}="${token}"]`);
   const watch = window.__contrastWatch;
+  if (watch) watch.active = false;
   watch?.count(watch.observer.takeRecords());
   watch?.observer.disconnect();
   if (watch) removeEventListener("scroll", watch.scrolled, { capture: true });
   window.__contrastWatch = undefined;
   const box = node?.isConnected ? textBox(node) : undefined;
-  node?.removeAttribute(hidden);
+  const building = Boolean(document.querySelector(buildingCue));
+  for (const element of document.querySelectorAll(`[${hidden}]`))
+    element.removeAttribute(hidden);
   for (let frame = 0; frame < 2; frame += 1)
     await new Promise((done) => requestAnimationFrame(done));
-  return { box, changed: !watch || watch.changed > 0 };
+  return { box, changed: !watch || watch.changed > 0, building };
 }
 
 function sameBox(a, b) {
@@ -551,44 +619,75 @@ function visibleTextBox(node) {
 
 /**
  * The worst text contrast over the last `limit` visible matches of a
- * selector, measured as one consistent set: when a match leaves while the set
- * is measured, the set is marked and measured again. Nothing visible gives
- * null; a set that never holds still long enough gives no ratio and fails.
+ * selector. When a match leaves while they are measured, the matches are
+ * marked again and the ones not yet measured are measured; each result is
+ * kept, so a live list that keeps changing still gets measured. Nothing
+ * visible gives null; matches that never hold still long enough give no
+ * ratio and fail. Each sample records whether it was a build's status line
+ * and whether the build was running throughout its capture.
  */
 async function worstVisibleContrast(page, selector, name, limit = 4) {
+  // Each measured match's result, by its token, and the matches that left
+  // before they could be measured.
+  const results = new Map();
+  const gone = [];
+  const names = new Set();
+  const sampleName = (index) => {
+    let sample = `${name}-${index}`;
+    for (let copy = 2; names.has(sample); copy += 1)
+      sample = `${name}-${index}-${copy}`;
+    names.add(sample);
+    return sample;
+  };
+  const measured = () =>
+    [...results.values()].map(
+      ({ sample, worst, attempts, ms, statusLine, building }) => ({
+        sample,
+        worst,
+        attempts,
+        ms,
+        statusLine,
+        building,
+      }),
+    );
+  const summary = () => {
+    if (!results.size) return null;
+    const worst = [...results.values()].reduce((worst, result) =>
+      !(result.worst >= worst.worst) ? result : worst,
+    );
+    return { ...worst, measured: measured(), ...(gone.length && { gone }) };
+  };
   try {
     for (let attempt = 0; attempt < PROBE_ATTEMPTS; attempt += 1) {
       const probes = await page.evaluate(
         probeCall(markVisibleText, { selector, limit, probe: PROBE }),
       );
-      if (!probes.length) return null;
-      const results = [];
-      for (const { token, index } of probes) {
-        const result = await worstPixelContrast(
-          page,
-          token,
-          `${name}-${index}`,
-        );
-        if (!result) break;
-        results.push(result);
+      let left = false;
+      // The newest match first: in a live list it is the one that stays
+      // longest.
+      for (const { token, index } of probes.toReversed()) {
+        if (results.has(token)) continue;
+        const sample = sampleName(index);
+        const started = performance.now();
+        const result = await worstPixelContrast(page, token, sample);
+        if (!result) {
+          gone.push({ sample, ms: Math.round(performance.now() - started) });
+          left = true;
+          break;
+        }
+        results.set(token, {
+          ...result,
+          ms: Math.round(performance.now() - started),
+        });
       }
-      if (results.length < probes.length) continue;
-      const worst = results.reduce((worst, result) =>
-        !(result.worst >= worst.worst) ? result : worst,
-      );
-      return {
-        ...worst,
-        measured: results.map(({ sample, worst, attempts }) => ({
-          sample,
-          worst,
-          attempts,
-        })),
-      };
+      if (!left) return summary();
     }
     return {
       worst: null,
       sample: name,
       error: "the matches kept changing while they were measured",
+      measured: measured(),
+      gone,
     };
   } finally {
     await page.evaluate((probe) => {
@@ -606,23 +705,41 @@ async function worstVisibleContrast(page, selector, name, limit = 4) {
  * box with the text shown. Returns null when the element is gone.
  */
 async function worstPixelContrast(page, token, name) {
-  const args = { token, probe: PROBE, hidden: HIDDEN };
+  const args = {
+    token,
+    probe: PROBE,
+    hidden: HIDDEN,
+    statusLine: STATUS_LINE,
+    buildingCue: BUILDING_CUE,
+    list: CONVERSATION,
+  };
   let failure = "the text could not be hidden";
   for (let attempt = 0; attempt < PROBE_ATTEMPTS; attempt += 1) {
-    const hidden = await page.evaluate(probeCall(hideProbe, args));
-    if (hidden.gone) return null;
+    let hidden;
     let image;
-    if (!hidden.opaque && sameBox(hidden.shown, hidden.box))
-      image = await page.screenshot({
-        clip: {
-          x: hidden.box.x,
-          y: hidden.box.y,
-          width: hidden.box.width,
-          height: hidden.box.height,
-        },
-      });
-    const restored = await page.evaluate(probeCall(restoreProbe, args));
-    if (!restored.box) return null;
+    let restored;
+    let threw = true;
+    try {
+      hidden = await page.evaluate(probeCall(hideProbe, args));
+      if (!hidden.gone && !hidden.opaque && sameBox(hidden.shown, hidden.box))
+        image = await page.screenshot({
+          clip: {
+            x: hidden.box.x,
+            y: hidden.box.y,
+            width: hidden.box.width,
+            height: hidden.box.height,
+          },
+        });
+      threw = false;
+    } finally {
+      // The text is shown again and the watch stops, also after a throw;
+      // then the first error is the one reported.
+      const restoring = page.evaluate(probeCall(restoreProbe, args));
+      restored = threw
+        ? await restoring.catch(() => undefined)
+        : await restoring;
+    }
+    if (hidden.gone || !restored.box) return null;
     if (!image) {
       failure = hidden.opaque
         ? "some of the text was still drawn while hidden"
@@ -649,6 +766,8 @@ async function worstPixelContrast(page, token, name) {
     return {
       ...(await imageContrast(page, image, hidden.shown.color, name)),
       attempts: attempt + 1,
+      statusLine: hidden.statusLine,
+      building: hidden.building && restored.building,
     };
   }
   return {
@@ -760,17 +879,20 @@ async function launchMoment(browser, size) {
       page.getByRole("button", { name: "Create", exact: true }),
       size,
     );
-    // The title reads over the world while it builds.
+    // The status lines read over the sheet, and the title over the world,
+    // while it builds. A capture costs seconds under software rendering and
+    // the status lines only last as long as the build, so they come first,
+    // newest first.
     await page.waitForTimeout(2_000);
-    const buildingTitle = await worstVisibleContrast(
-      page,
-      ".workspace-heading h2",
-      `${size}-title-building`,
-    );
     const buildingAssistant = await worstVisibleContrast(
       page,
       "#world-chat .message.assistant p",
       `${size}-assistant-building`,
+    );
+    const buildingTitle = await worstVisibleContrast(
+      page,
+      ".workspace-heading h2",
+      `${size}-title-building`,
     );
     await page.screenshot({ path: `${evidence}/${size}-02-building.png` });
     await waitForCompletion(page);
@@ -898,6 +1020,16 @@ async function launchMoment(browser, size) {
         Number.parseFloat(invited.play?.fontSize ?? "0") >= 12,
         { fontSize: invited.play?.fontSize },
       );
+
+    // The building measurement read at least one status line of the build
+    // while it was running, not only what the finished build left.
+    check(
+      `${size}: building contrast measured a status line`,
+      buildingAssistant?.measured?.some(
+        ({ statusLine, building }) => statusLine && building,
+      ),
+      { measured: buildingAssistant?.measured ?? null },
+    );
 
     // Contrast of the conversation and the composer's mode button.
     const assistant = await worstVisibleContrast(
