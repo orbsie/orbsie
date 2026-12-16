@@ -506,11 +506,14 @@ export function environmentTweenAmount(
 /**
  * Share of the project's own ground colour in the rendered terrain during the
  * descent. The parcel first appears in the landing planet's colour and
- * settles into the project's palette as the camera arrives. Renderer only:
+ * settles into the project's palette as the camera arrives. It keeps the
+ * planet's colour until it has faded in (the terrain is about 97% opaque at
+ * p = 0.9): settling from 0.88 already moved a dark or pale planet's parcel
+ * 7-18% toward the project ground before it was fully shown. Renderer only:
  * the project's environment is never rewritten.
  */
 export function landingGroundBlend(progress: number): number {
-  return smoothStep(0.88, 1, Number.isFinite(progress) ? progress : 1);
+  return smoothStep(0.9, 1, Number.isFinite(progress) ? progress : 1);
 }
 
 type Vec3 = readonly [number, number, number];
