@@ -4210,6 +4210,13 @@ function Player({
       return;
     }
     const dt = Math.min(delta, 0.04);
+    // Moving platforms and every other timed pose follow this clock, while
+    // the avatar's step is capped. Below 25 fps, hold the clock back by the
+    // part of the frame the avatar did not simulate so both advance together
+    // and a jump lands where it would at full frame rate. This callback runs
+    // first (priority -1): the gameplay step below and every later frame
+    // callback read the same simulation time.
+    if (delta > dt) clock.elapsedTime -= delta - dt;
     const pressed = input.consumePressed();
     if (pressed.length > 0)
       onInputLatencyRef.current?.(input.getLatencySnapshot());

@@ -158,6 +158,17 @@ if (!["sweep-end", "immediate"].includes(jumpTimingMode))
   throw Error("FLAGSHIP_JUMP_TIMING must be sweep-end or immediate.");
 if (sequential && process.env.FLAGSHIP_JUMP_TIMING)
   throw Error("FLAGSHIP_JUMP_TIMING applies to per-platform runs only.");
+// Optional: hold the page to at most this many animation frames per second
+// (for example FLAGSHIP_FORCE_FPS=20) to check landings on a slow device. The
+// runtime's physics step is capped at 40 ms, so below 25 fps every frame is
+// slower than one step.
+const forcedFpsText = process.env.FLAGSHIP_FORCE_FPS?.trim() || null;
+const forcedFps = forcedFpsText === null ? null : Number(forcedFpsText);
+if (
+  forcedFps !== null &&
+  !(Number.isFinite(forcedFps) && forcedFps >= 5 && forcedFps <= 60)
+)
+  throw Error("FLAGSHIP_FORCE_FPS must be a number from 5 to 60.");
 const selectedPlatformId = process.env.FLAGSHIP_PLATFORM_ID;
 if (
   selectedPlatformId &&
@@ -284,6 +295,7 @@ const report = {
   provider,
   liveProvider: false,
   jumpTiming: sequential ? null : jumpTimingMode,
+  forcedFps,
   startedAt,
   finishedAt: null,
   repoHead: rootHead,
@@ -423,6 +435,61 @@ function geometryBounds(geometry) {
     max[2] = Math.max(max[2], position.getZ(index));
   }
   return { min, max };
+}
+
+// Runs in the page before any runtime script. Every requestAnimationFrame
+// callback waits for the next native frame at least 1/fps after the last
+// released one, and all callbacks pending then run together, as one slow
+// display frame would run them.
+function throttleAnimationFrames(fps) {
+  const interval = 1000 / fps;
+  const native = window.requestAnimationFrame.bind(window);
+  const nativeCancel = window.cancelAnimationFrame.bind(window);
+  const pending = new Map();
+  let nextId = 1;
+  let scheduled = 0;
+  let lastReleased = -Infinity;
+  const flush = (timestamp) => {
+    scheduled = 0;
+    // A millisecond of slack keeps a 60 Hz display from skipping a slot.
+    if (timestamp - lastReleased < interval - 1) {
+      scheduled = native(flush);
+      return;
+    }
+    lastReleased = timestamp;
+    const frames = (window.__orbForcedFrames ??= {
+      fps,
+      released: 0,
+      firstMs: timestamp,
+      lastMs: timestamp,
+    });
+    frames.released++;
+    frames.lastMs = timestamp;
+    const due = [...pending.values()];
+    pending.clear();
+    for (const callback of due) {
+      try {
+        callback(timestamp);
+      } catch (error) {
+        setTimeout(() => {
+          throw error;
+        });
+      }
+    }
+  };
+  window.requestAnimationFrame = (callback) => {
+    const id = nextId++;
+    pending.set(id, callback);
+    if (!scheduled) scheduled = native(flush);
+    return id;
+  };
+  window.cancelAnimationFrame = (id) => {
+    pending.delete(id);
+    if (!pending.size && scheduled) {
+      nativeCancel(scheduled);
+      scheduled = 0;
+    }
+  };
 }
 
 function makeInitScript() {
@@ -1126,8 +1193,18 @@ async function runPlatform(page, entity, mapping, run, asset) {
       finalSample: run.landingSamples.at(-1)?.sourceContact ?? null,
     };
   await release("carry-release");
-  for (let index = 0; index < 20; index++) {
+  // Below 25 fps play runs in slow motion (the runtime holds its clock to the
+  // 40 ms physics step), so a ride that starts near a turnaround can need more
+  // wall time to show its displacement. Keep watching, within a bound, until
+  // the unchanged carry criteria hold.
+  for (let index = 0; index < 60; index++) {
     run.carrySamples.push(await sample("released-input"));
+    if (
+      index + 1 >= 20 &&
+      (!landedAt ||
+        carryAnalysis([landedAt, ...run.carrySamples], entity).carried)
+    )
+      break;
     await page.waitForTimeout(70);
   }
   run.inputReleasedBeforeCarrySampling = true;
@@ -1716,6 +1793,8 @@ try {
     hasTouch: touchInput,
     recordVideo: { dir: output },
   });
+  if (forcedFps !== null)
+    await context.addInitScript(throttleAnimationFrames, forcedFps);
   await context.addInitScript(makeInitScript());
   await context.route("**/*", async (route) => {
     const request = route.request();
@@ -1828,6 +1907,22 @@ try {
       } catch (error) {
         run.status = "failed";
         run.failure = String(error).slice(0, 2000);
+      }
+      if (forcedFps !== null) {
+        // The page's own frame rate over this run, from load to now.
+        const frames = await page.evaluate(() => window.__orbForcedFrames);
+        run.forcedFrames = frames && {
+          ...frames,
+          measuredFps:
+            frames.released > 1
+              ? ((frames.released - 1) * 1000) /
+                (frames.lastMs - frames.firstMs)
+              : null,
+        };
+        if (!(run.forcedFrames?.measuredFps <= forcedFps * 1.05)) {
+          run.status = "failed";
+          run.failure ??= `The page ran faster than the forced ${forcedFps} fps.`;
+        }
       }
       // Fresh page state for the next platform; this keeps each jump independent
       // while retaining the same immutable ZIP bytes and runtime.
