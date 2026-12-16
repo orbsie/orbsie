@@ -94,6 +94,23 @@ Two further checks (`checks/`):
   wall time, 0 significant deltas, every per-capture metric within 1.5% of
   the baseline (largest: F 1.46% and E_half 1.30% on courier/desktop/focus-2),
   summary medians within 0.75% (`checks/quick-self-compare-deltas.json`).
+- The same quick compare after the comparison and CLI fixes (bench and target
+  4cce206e, clean tree). It was run from the bench checkout with
+  `--app-dir <abs> --profile visual,bundle,export --gate
+  scripts/detail-bench/gates.example.json --blind`, 70 captures, 188 s wall
+  time. Results:
+  - 0 significant deltas, and all 48 summary verdicts within noise. Every
+    per-capture metric is within 2.3% (largest: F_edge 2.2% on
+    lantern/desktop/focus-2, E_full 1.7%).
+  - The BUILD_ID check passed.
+  - The fresh scratch player build is 0 B from the baseline on every bundle
+    file, and the export smoke passed.
+  - 0 forbidden requests.
+  - The blind sheet holds 20 pairs, and its page source shows no path or
+    side.
+  - The run exits 1, as designed: the example's two +10% detail gates and
+    the unmeasured perf gate fail
+    (`checks/quick-self-compare-4cce206e-deltas.json`).
 
 ## Coverage
 
