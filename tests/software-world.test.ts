@@ -13,6 +13,7 @@ import {
   softwareEntityPassesVisibility,
   softwareEntityMatrix,
   softwareGeometryVisibleInFrustum,
+  softwarePickAt,
   softwarePickCenterIsVisible,
   softwareFaceBaseColor,
   softwareSceneReviewSettled,
@@ -729,7 +730,10 @@ describe("software palette roles", () => {
     );
 
   it("keeps a multi-colour model's own face colours, like the WebGL path", () => {
-    const palette = paletteColorForEntity(style, entity(["#26395f", "#ffc84c"]));
+    const palette = paletteColorForEntity(
+      style,
+      entity(["#26395f", "#ffc84c"]),
+    );
     expect(palette).toBeUndefined();
     expect(face(palette)).toEqual([navy.r, navy.g, navy.b]);
   });
@@ -880,6 +884,51 @@ describe("software visibility and picking", () => {
     expect(
       softwarePickCenterIsVisible({ x: Number.NaN, y: 240, z: 0 }, 390, 844),
     ).toBe(false);
+  });
+
+  it("picks the object painted on top, not only near its center", () => {
+    // A near flower: its center circle sits on the stem and its head is
+    // drawn 70 px above, over a far flower whose circle lies behind it.
+    const picks = [
+      { id: "far-flower", x: 300, y: 120, radius: 32 },
+      { id: "near-flower", x: 300, y: 260, radius: 32 },
+    ];
+    const square = (x: number, y: number, size: number) => [
+      { x, y, z: 0 },
+      { x: x + size, y, z: 0 },
+      { x: x + size, y: y + size, z: 0 },
+      { x, y: y + size, z: 0 },
+    ];
+    const faces = [
+      { entityId: "far-flower", points: square(280, 100, 40) },
+      { entityId: "near-flower", points: square(250, 120, 100) },
+      { entityId: "near-flower", points: square(290, 220, 20) },
+    ];
+    // The head, outside every circle, hits the near flower.
+    expect(softwarePickAt(picks, faces, 300, 190)?.id).toBe("near-flower");
+    // The face painted last covers the far flower and its circle.
+    expect(softwarePickAt(picks, faces, 300, 130)?.id).toBe("near-flower");
+    // Off every face, the center circles still give small objects slack.
+    expect(softwarePickAt(picks, faces, 300, 285)?.id).toBe("near-flower");
+    expect(softwarePickAt(picks, faces, 300, 95)?.id).toBe("far-flower");
+    expect(softwarePickAt(picks, faces, 500, 500)).toBeUndefined();
+    // A forming object's proxy disc is painted over every face.
+    const forming = { id: "forming", x: 300, y: 190, radius: 24, proxy: true };
+    expect(softwarePickAt([...picks, forming], faces, 300, 190)?.id).toBe(
+      "forming",
+    );
+    // A face the caller rejects, or one without a pick this frame, leaves
+    // the choice to the circles.
+    expect(
+      softwarePickAt(
+        picks,
+        faces,
+        300,
+        190,
+        (pick) => pick.id !== "near-flower",
+      ),
+    ).toBeUndefined();
+    expect(softwarePickAt([picks[0]], faces, 300, 130)?.id).toBe("far-flower");
   });
 
   it("culls distant gameplay geometry but keeps missing or invalid bounds visible", () => {
@@ -1152,7 +1201,10 @@ describe("software avatar silhouette", () => {
     view.updateMatrixWorld(true);
     return view;
   };
-  const player = { position: [0, 0.5, 5] as [number, number, number], velocityY: 0 };
+  const player = {
+    position: [0, 0.5, 5] as [number, number, number],
+    velocityY: 0,
+  };
 
   it("stands upright between the projected feet and antenna, in the avatar's colours", () => {
     const { context, bounds, fills } = recordingContext();

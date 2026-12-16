@@ -42,15 +42,15 @@ const report = {
   checks: {},
 };
 
+/** 2 for a pink petal pixel, 1 for lavender, 0 for anything else. */
 function flowerPixel(r, g, b) {
   const max = Math.max(r, g, b);
   const min = Math.min(r, g, b);
-  if (max - min < 28 || max < 90) return false;
+  if (max - min < 28 || max < 90) return 0;
   // Petal colors only: the garden's yellow flowers match the sandstone arch
   // and sunlit grass too closely to tell apart by color.
-  const pink = r > 115 && b > 95 && r > g * 1.12 && b > g * 1.04;
-  const lavender = b > 125 && b > r * 1.04 && r > g * 0.92;
-  return pink || lavender;
+  if (r > 115 && b > 95 && r > g * 1.12 && b > g * 1.04) return 2;
+  return b > 125 && b > r * 1.04 && r > g * 0.92 ? 1 : 0;
 }
 
 const cdpSessions = new WeakMap();
@@ -94,8 +94,11 @@ async function componentsInImage(screenshot) {
   for (let y = 130; y < height - 90; y++) {
     for (let x = 80; x < width - 40; x++) {
       const offset = (y * width + x) * 4;
-      if (flowerPixel(data[offset], data[offset + 1], data[offset + 2]))
-        mask[y * width + x] = 1;
+      mask[y * width + x] = flowerPixel(
+        data[offset],
+        data[offset + 1],
+        data[offset + 2],
+      );
     }
   }
   const components = [];
@@ -104,6 +107,7 @@ async function componentsInImage(screenshot) {
     for (let x = 80; x < width - 40; x++) {
       const start = y * width + x;
       if (!mask[start]) continue;
+      let pink = mask[start] === 2 ? 1 : 0;
       mask[start] = 0;
       stack.push(start);
       let area = 0;
@@ -134,6 +138,7 @@ async function componentsInImage(screenshot) {
             continue;
           const next = ny * width + nx;
           if (mask[next]) {
+            if (mask[next] === 2) pink += 1;
             mask[next] = 0;
             stack.push(next);
           }
@@ -142,6 +147,7 @@ async function componentsInImage(screenshot) {
       if (area >= 20)
         components.push({
           area,
+          pink,
           x: xsum / area,
           y: ysum / area,
           minX,
@@ -266,6 +272,61 @@ async function pauseSoon(page) {
   }
 }
 
+/** Records the WebGL contexts a page creates, so their work can be drained. */
+function recordWebglContexts() {
+  const contexts = (window.__gardenWebglContexts = []);
+  const getContext = HTMLCanvasElement.prototype.getContext;
+  HTMLCanvasElement.prototype.getContext = function (kind, ...args) {
+    const context = getContext.call(this, kind, ...args);
+    if (
+      context &&
+      String(kind).includes("webgl") &&
+      !contexts.some((recorded) => recorded.deref() === context)
+    )
+      contexts.push(new WeakRef(context));
+    return context;
+  };
+}
+
+/**
+ * Pause the page's fake clock and wait for the WebGL work already queued.
+ *
+ * The fake clock fires requestAnimationFrame from timers, not from the
+ * compositor, so on SwiftShader the page queues frames faster than the GPU
+ * process runs them. A navigation, or any other page in this browser, then
+ * waits behind that queue: after a garden build a reload took 17-37 s on the
+ * fake clock (wave 6 and wave 7 alike) but 1.3-1.8 s on real frames, where
+ * the compositor holds frames back. A canvas readback returns only once its
+ * context has run everything queued before it (Chromium's WebGL finish() is
+ * just a flush). Returns the drain time; the caller resumes the clock when
+ * it needs time again.
+ */
+async function pauseAndDrainFrames(page) {
+  await pauseSoon(page);
+  const started = Date.now();
+  let timer;
+  try {
+    await Promise.race([
+      page.evaluate(() => {
+        for (const recorded of window.__gardenWebglContexts ?? []) {
+          const context = recorded.deref();
+          if (context && !context.isContextLost()) context.canvas.toDataURL();
+        }
+      }),
+      new Promise((_, reject) => {
+        timer = setTimeout(
+          () =>
+            reject(new Error("Queued WebGL frames did not drain in 120 s.")),
+          120_000,
+        );
+      }),
+    ]);
+  } finally {
+    clearTimeout(timer);
+  }
+  return Date.now() - started;
+}
+
 /**
  * A flower click in a world with a game program: the program scores it and
  * the flower opens. The page runs on Playwright's fake clock, paused here,
@@ -275,6 +336,14 @@ async function pauseSoon(page) {
 async function programBloomFromRenderedFlower(page, prefix, target) {
   const before = await renderedFlowers(page);
   assert.ok(before.length, "No rendered flower color was found before click.");
+  // One flower head, not touching heads merged into one piece. The closer
+  // play camera shows a head up to about 110 px wide (Canvas2D, 1440 px).
+  const oneHead = (component) =>
+    component.maxX - component.minX <= 120 &&
+    component.maxY - component.minY <= 70;
+  // Pink heads are found whole. A lavender head's pale lit facets fail the
+  // petal test under the authored key light, so its shaded facets can show
+  // as separate pieces, and the growth samples would follow the wrong piece.
   const candidate = target
     ? nearestComponent(
         before.filter(({ area }) => area >= 60),
@@ -282,9 +351,10 @@ async function programBloomFromRenderedFlower(page, prefix, target) {
       )
     : (before.find(
         (component) =>
-          component.maxX - component.minX <= 70 &&
-          component.maxY - component.minY <= 70,
-      ) ?? before[0]);
+          oneHead(component) && component.pink * 2 >= component.area,
+      ) ??
+      before.find(oneHead) ??
+      before[0]);
   assert.ok(
     candidate &&
       (!target ||
@@ -514,6 +584,7 @@ try {
   await page.addInitScript(() => {
     window.__orbsieLookProbe = {};
   });
+  await page.addInitScript(recordWebglContexts);
   // Modern bloom timing is stepped on a fake clock, installed before load.
   if (modern) await page.clock.install();
   page.on("request", (request) => {
@@ -543,7 +614,17 @@ try {
   report.checks.generation = true;
   await page.screenshot({ path: `${evidenceDirectory}/generated.png` });
 
+  // The reload keeps Playwright's 30 s budget once the fake clock's queued
+  // frames have run (see pauseAndDrainFrames). The reloaded page replays the
+  // pause, so time resumes once it has loaded.
+  const reloadDrainMs = modern ? await pauseAndDrainFrames(page) : 0;
+  const reloadStarted = Date.now();
   await page.reload();
+  report.checks.reload = {
+    queuedFrameDrainMs: reloadDrainMs,
+    reloadMs: Date.now() - reloadStarted,
+  };
+  if (modern) await page.clock.resume();
   // A reload either offers the saved world or reopens it directly.
   const resume = page.getByRole("button", {
     name: "Continue your saved world",
@@ -642,6 +723,10 @@ try {
     standaloneServer.listen(0, "127.0.0.1", resolve),
   );
   const standaloneOrigin = `http://127.0.0.1:${standaloneServer.address().port}`;
+  // The editor is done: leave its fake clock paused and its frames drained,
+  // so it does not hold the GPU process the standalone player shares.
+  if (modern)
+    report.checks.editorQueuedFrameDrainMs = await pauseAndDrainFrames(page);
   const standaloneContext = await browser.newContext({
     viewport: { width: 1280, height: 800 },
   });
@@ -662,6 +747,12 @@ try {
     timeout: 20000,
   });
   report.checks.standaloneReady = true;
+  // A shared game opens on its title card; a visitor presses Play.
+  const startCard = standalonePage.locator("[data-play-card=start]");
+  await expect(startCard).toBeVisible();
+  await startCard.getByRole("button", { name: "Play", exact: true }).click();
+  await expect(standalonePage.locator("[data-play-card]")).toHaveCount(0);
+  report.checks.standaloneStartCardPlayed = true;
   report.checks.standaloneBloom = modern
     ? await programBloomFromRenderedFlower(
         standalonePage,

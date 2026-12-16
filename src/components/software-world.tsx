@@ -592,12 +592,14 @@ function SoftwareEntity({
 }
 
 type ProjectedPoint = { x: number; y: number; z: number };
-type PickedEntity = {
+export type PickedEntity = {
   id: string;
   x: number;
   y: number;
   radius: number;
   decalTargetId?: string;
+  /** A forming object's proxy disc, painted over every face. */
+  proxy?: true;
 };
 type SoftwareMarker = {
   entity: Entity;
@@ -712,6 +714,64 @@ export function softwarePickCenterIsVisible(
     center.z >= -1 &&
     center.z <= 1
   );
+}
+
+/** Whether a canvas point lies inside a painted face's polygon. */
+function softwareFaceContains(
+  points: readonly Readonly<{ x: number; y: number }>[],
+  x: number,
+  y: number,
+) {
+  let inside = false;
+  for (
+    let index = 0, previous = points.length - 1;
+    index < points.length;
+    previous = index++
+  ) {
+    const a = points[index];
+    const b = points[previous];
+    if (
+      a.y > y !== b.y > y &&
+      x < ((b.x - a.x) * (y - a.y)) / (b.y - a.y) + a.x
+    )
+      inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * What a pointer at a canvas point lands on, in the order the frame was
+ * painted: a forming object's proxy disc (drawn over every face), then the
+ * object whose face is on top there, as a WebGL ray would hit it, then the
+ * center circles as before. A circle sits on an object's center, so a near
+ * tall object, such as a flower's head, is drawn well outside it.
+ * `accepts` filters the candidates.
+ */
+export function softwarePickAt(
+  picks: readonly PickedEntity[],
+  faces: readonly Readonly<{
+    entityId: string;
+    points: readonly Readonly<{ x: number; y: number }>[];
+  }>[],
+  x: number,
+  y: number,
+  accepts: (pick: PickedEntity) => boolean = () => true,
+): PickedEntity | undefined {
+  const inside = (pick: PickedEntity) =>
+    Math.hypot(pick.x - x, pick.y - y) < pick.radius;
+  const latestFirst = [...picks].reverse();
+  const disc = latestFirst.find(
+    (pick) => pick.proxy && accepts(pick) && inside(pick),
+  );
+  if (disc) return disc;
+  for (let index = faces.length - 1; index >= 0; index--) {
+    const face = faces[index];
+    if (!softwareFaceContains(face.points, x, y)) continue;
+    const painted = latestFirst.find((pick) => pick.id === face.entityId);
+    if (painted && accepts(painted)) return painted;
+    break;
+  }
+  return latestFirst.find((pick) => accepts(pick) && inside(pick));
 }
 
 /** Keep the gameplay and transition draw paths uncullled. */
@@ -2315,6 +2375,8 @@ function drawScene(
   time: number,
   camera: THREE.PerspectiveCamera,
   picks: PickedEntity[],
+  /** Filled with this frame's entity faces in paint order, for picks. */
+  pickFaces: SoftwareFace[],
   settledWorkspace: boolean,
   landingProgress: number | undefined,
   descentPose: ParcelDescentPose | undefined,
@@ -2454,7 +2516,8 @@ function drawScene(
   const islandHidden =
     landingProgress !== undefined &&
     (landingProgress <= 0 || Boolean(parcelDescentProbe()?.hideIsland));
-  const faces: SoftwareFace[] = [];
+  const faces = pickFaces;
+  faces.length = 0;
   const markers: SoftwareMarker[] = [];
   const decalReceivers = softwareDecalReceivers(project.entities);
   const visibleEntityIds =
@@ -2623,6 +2686,7 @@ function drawScene(
         x: projected.point.x,
         y: projected.point.y,
         radius: Math.max(24, projected.radius + 8),
+        proxy: true,
       });
       markers.push({
         entity: effective,
@@ -3110,6 +3174,7 @@ export default function SoftwareWorld({
   const announcedReady = useRef(false);
   const rendererReady = useRef(false);
   const picksRef = useRef<PickedEntity[]>([]);
+  const pickFacesRef = useRef<SoftwareFace[]>([]);
   const terrainCacheRef = useRef<TerrainChunkSelectionCache>({
     selectionKey: undefined,
     chunks: [],
@@ -3960,6 +4025,7 @@ export default function SoftwareWorld({
           now / 1000,
           camera,
           picksRef.current,
+          pickFacesRef.current,
           workspaceSettled,
           // The reopen arrival draws the fading globe like the descent does.
           currentPhase === "landing" ||
@@ -4213,12 +4279,9 @@ export default function SoftwareWorld({
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
       if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
-      return [...picksRef.current]
-        .reverse()
-        .some(
-          (candidate) =>
-            Math.hypot(candidate.x - x, candidate.y - y) < candidate.radius,
-        );
+      return Boolean(
+        softwarePickAt(picksRef.current, pickFacesRef.current, x, y),
+      );
     };
     const pointerDown = (event: PointerEvent) => {
       pointerStarts.set(event.pointerId, {
@@ -4269,21 +4332,17 @@ export default function SoftwareWorld({
       const x = event.clientX - rect.left;
       const y = event.clientY - rect.top;
       const current = useOrb.getState();
-      const picks = [...picksRef.current].reverse();
-      const includesPoint = (candidate: PickedEntity) =>
-        Math.hypot(candidate.x - x, candidate.y - y) < candidate.radius;
-      const hit = picks.find(
-        (candidate) =>
-          !(current.playing && candidate.decalTargetId) &&
-          includesPoint(candidate),
+      const pickAt = (accepts: (candidate: PickedEntity) => boolean) =>
+        softwarePickAt(picksRef.current, pickFacesRef.current, x, y, accepts);
+      const hit = pickAt(
+        (candidate) => !(current.playing && candidate.decalTargetId),
       );
       if (current.playing) {
         // A mark can sit above the receiver's center-based hit area.
         const target =
           hit?.id ??
-          picks.find(
-            (candidate) => candidate.decalTargetId && includesPoint(candidate),
-          )?.decalTargetId;
+          pickAt((candidate) => Boolean(candidate.decalTargetId))
+            ?.decalTargetId;
         if (target) session.queueClick(target);
       } else if (hit) current.set({ selected: hit.id });
     };
