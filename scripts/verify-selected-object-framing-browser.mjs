@@ -265,7 +265,16 @@ try {
       await page.evaluate(() => window.frameFixture.open());
       await expect(frame).toBeEnabled();
       await expect(frameSelected).toHaveCount(0);
-      await expect(controls.getByRole("button")).toHaveCount(3);
+      // Zoom in, zoom out and frame, plus Rotate left and right (WCAG 2.5.7)
+      // where the toolbar has a row of its own: wider than 900px and not a
+      // short touch landscape (globals.css .editor-camera-turn).
+      const viewport = page.viewportSize();
+      const turnButtons =
+        viewport.width > 900 &&
+        !(touch && viewport.width > viewport.height && viewport.height <= 600)
+          ? 2
+          : 0;
+      await expect(controls.getByRole("button")).toHaveCount(3 + turnButtons);
       await expect(controls).toHaveText("");
       // Facing north, the compass keeps its slot but is hidden and inert.
       await expect(compass).toHaveCount(0);
@@ -278,7 +287,13 @@ try {
               [...svg.classList].find((name) => name.startsWith("lucide-")),
             ),
           ),
-        ["lucide-plus", "lucide-minus", "lucide-scan"],
+        [
+          "lucide-plus",
+          "lucide-minus",
+          "lucide-scan",
+          "lucide-rotate-ccw",
+          "lucide-rotate-cw",
+        ],
       );
       for (const control of await controls.getByRole("button").all())
         assert.ok(await control.getAttribute("title"));
@@ -343,9 +358,9 @@ try {
       await expect(frameSelected).toBeEnabled();
       const heading = await readHeading();
       await expect(frame).toHaveCount(0);
-      // A turned view adds the compass after the three camera buttons.
+      // A turned view adds the compass after the camera buttons.
       await expect(controls.getByRole("button")).toHaveCount(
-        heading === "0" ? 3 : 4,
+        (heading === "0" ? 3 : 4) + turnButtons,
       );
 
       if (touch) await frameSelected.tap();
@@ -744,10 +759,30 @@ try {
       await press(button("Edit"));
       await expect(controls).not.toHaveAttribute("data-inactive", "");
       const edited = await boxes();
-      for (const [mode, sample] of [
-        ["play", playing],
-        ["edit again", edited],
-      ])
+      // Phone Play folds the chrome into one compact corner bar (globals.css,
+      // "Phone Play"): there Edit sits right beside the pressed Play. Edit
+      // mode always returns both buttons to their places.
+      const viewport = page.viewportSize();
+      const compactPlay =
+        viewport.width <= 650 &&
+        (viewport.height > viewport.width || !touch);
+      if (compactPlay) {
+        const gap = playing.play.x - (playing.edit.x + playing.edit.width);
+        assert.ok(
+          Math.abs(gap) <= 16,
+          `${label} compact Play bar keeps Edit beside Play (gap ${gap})`,
+        );
+        assert.ok(
+          playing.play.x + playing.play.width >= viewport.width - 64,
+          `${label} compact Play bar sits in the top-right corner`,
+        );
+      }
+      for (const [mode, sample] of compactPlay
+        ? [["edit again", edited]]
+        : [
+            ["play", playing],
+            ["edit again", edited],
+          ])
         for (const name of ["edit", "play"])
           assert.equal(
             sample[name].x,
