@@ -96,7 +96,7 @@ const SIGHT_POINT_CLEARANCE = 0.05;
 const SIGHT_END_CLEARANCE = 0.3;
 /** Easing rates (1/s): look-ahead, pulling in or rising, letting go. */
 const LOOK_AHEAD_RATE = 2.5;
-const OCCLUSION_IN_RATE = 18;
+const OCCLUSION_IN_RATE = 10;
 const OCCLUSION_OUT_RATE = 2.5;
 /** Where a portrait avatar may slide for look-ahead, as shares of the frame. */
 const LOOK_AHEAD_SIDE = 0.6;
