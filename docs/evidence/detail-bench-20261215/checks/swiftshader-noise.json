@@ -1,0 +1,212 @@
+{
+ "summary": {
+  "desktop/all": {
+   "E_half": 0,
+   "E_full": 0,
+   "HB": 0,
+   "V": 0,
+   "S": 0,
+   "concavity": 0,
+   "C": 0,
+   "F": 0,
+   "blobIndex": 0,
+   "band_E_half": 0,
+   "avatarCssHeight": 0
+  },
+  "desktop/play+zoom": {
+   "E_half": 0,
+   "E_full": 0,
+   "HB": 0,
+   "V": 0,
+   "S": 0,
+   "concavity": 0,
+   "C": 0,
+   "F": 0,
+   "blobIndex": 0,
+   "band_E_half": 0,
+   "avatarCssHeight": 0
+  },
+  "phone/all": {
+   "E_half": 0,
+   "E_full": 0,
+   "HB": 0,
+   "V": 0,
+   "S": 0,
+   "concavity": 0,
+   "C": 0,
+   "F": 0,
+   "blobIndex": 0,
+   "band_E_half": 0,
+   "avatarCssHeight": 0
+  },
+  "phone/play+zoom": {
+   "E_half": 0,
+   "E_full": 0,
+   "HB": 0,
+   "V": 0,
+   "S": 0,
+   "concavity": 0,
+   "C": 0,
+   "F": 0,
+   "blobIndex": 0,
+   "band_E_half": 0,
+   "avatarCssHeight": 0
+  }
+ },
+ "perMetric": {
+  "E_half": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "E_full": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "HB": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "V": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "S": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "concavity": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "C": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "F": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "blobIndex": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "band_E_half": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "band_HB": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "objectPixels": {
+   "n": 56,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "avatarCssHeight": {
+   "n": 16,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  },
+  "wallTopFront": {
+   "n": 22,
+   "maxRel": 0,
+   "maxAbs": 0,
+   "worst": null,
+   "meanRel": 0
+  }
+ },
+ "mad": {
+  "images": 56,
+  "max": 0,
+  "mean": 0,
+  "worst": [
+   {
+    "key": "astra/desktop/overview",
+    "mad": 0
+   },
+   {
+    "key": "astra/desktop/zoom",
+    "mad": 0
+   },
+   {
+    "key": "astra/desktop/focus-1",
+    "mad": 0
+   },
+   {
+    "key": "astra/desktop/focus-2",
+    "mad": 0
+   },
+   {
+    "key": "astra/desktop/focus-3",
+    "mad": 0
+   },
+   {
+    "key": "astra/desktop/play-start",
+    "mad": 0
+   },
+   {
+    "key": "astra/desktop/play-walk",
+    "mad": 0
+   },
+   {
+    "key": "astra/phone/overview",
+    "mad": 0
+   },
+   {
+    "key": "astra/phone/zoom",
+    "mad": 0
+   },
+   {
+    "key": "astra/phone/focus-1",
+    "mad": 0
+   }
+  ]
+ },
+ "rule": "A delta counts only if it exceeds max(3 x noise, 5%): summary deltas use the summary-median noise, per-capture deltas the per-capture maxRel.",
+ "runs": [
+  {
+   "seconds": 552
+  },
+  {
+   "seconds": 682
+  }
+ ]
+}

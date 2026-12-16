@@ -33,7 +33,8 @@ TMPDIR=/dev/shm node scripts/detail-bench.mjs --origin http://127.0.0.1:3811 \
 ```
 
 Wall time 605 s for both runs (269 s of captures per run, about 30 s of
-analysis per run, then noise and packaging). The committed baseline is 6.2 MB.
+analysis per run, then noise and packaging). The committed baseline is 6.2 MB;
+with `baseline-perf/` and `checks/` the evidence directory is under 7 MB.
 
 ## Determinism
 
@@ -50,6 +51,20 @@ image (E_full 1.7%, flicker F 5% on one tidepool shot), from an app-side
 appearance state of `courier-details` that sometimes settles differently.
 Summary deltas are judged against the summary-median noise and per-capture
 flags against the per-capture noise, both with a 5% floor.
+
+Two further checks (`checks/`):
+
+- SwiftShader (`--renderer swiftshader --worlds astra,courier,kind-gallery,tidepool
+  --repeat 2`, 56 captures per run, 0 forbidden requests): the two runs are
+  bit-identical, MAD 0/255 and every metric 0% apart
+  (`checks/swiftshader-noise.json`). 1254 s wall time; SwiftShader is for
+  goldens, not routine runs.
+- Quick compare of this same commit against the committed baseline from a
+  separate `next build` and server (`--app-dir . --port 3812 --worlds
+  astra,courier,lantern,kind-gallery,stress-96 --blind`, 70 captures): 128 s
+  wall time, 0 significant deltas, every per-capture metric within 1.5% of
+  the baseline (largest: F 1.46% and E_half 1.30% on courier/desktop/focus-2),
+  summary medians within 0.75% (`checks/quick-self-compare-deltas.json`).
 
 ## Coverage
 
