@@ -397,10 +397,14 @@ async function undoAfterKeptFailure(browser, name, viewport) {
     await undo.click();
     await expect(page.locator(".toast.error")).toHaveCount(0);
     await expect(page.locator(".toast")).toContainText("First build undone.");
+    assert.equal(await toastButton(page, "Continue building").count(), 0);
+    await page.screenshot({ path: join(output, `${name}-undo-notice.png`) });
+    // Once the note leaves, the empty parcel keeps a hint in its place.
+    await expect(page.locator(".toast")).toHaveCount(0, { timeout: 10_000 });
+    await expect(page.locator(".scene-caption")).toBeVisible();
     await expect(page.locator(".scene-caption")).toContainText(
       "This world is empty. Redo brings your build back",
     );
-    assert.equal(await toastButton(page, "Continue building").count(), 0);
     // The parcel stays: the workspace and its ground are still there.
     await expect(page.locator("main.app.is-workspace")).toBeVisible();
     await page.waitForTimeout(800);

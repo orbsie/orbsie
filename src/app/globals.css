@@ -2892,6 +2892,10 @@ button.entity-chip:hover {
 .is-workspace .scene-caption:not([data-building="true"]) {
   display: none;
 }
+/* An empty world (its first build undone) keeps a hint on the parcel. */
+.is-workspace .scene-caption[data-empty-world="true"] {
+  display: flex;
+}
 
 .is-workspace .saved {
   font-size: 0;

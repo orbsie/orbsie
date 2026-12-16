@@ -2763,8 +2763,6 @@ export const useOrb = create<State>((setState, getState) => ({
           checkpoint,
           keptFinished: finished,
         },
-        error: "",
-        generationErrorCode: undefined,
         notice: `Your build was interrupted. ${keptObjectsCopy(finished)} Continue building to finish it.`,
       });
     };

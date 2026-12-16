@@ -7468,6 +7468,16 @@ export default function Orbsie() {
             <div
               className="scene-caption"
               data-building={nextBuildStep ? "true" : undefined}
+              // The hint waits for any toast, which sits in the same place.
+              data-empty-world={
+                emptyWorldHint &&
+                !s.playing &&
+                s.phase === "editing" &&
+                !s.notice &&
+                !s.error
+                  ? "true"
+                  : undefined
+              }
               // Progress is announced by the shell's status region, which
               // speaks whether the chat sheet is open or collapsed.
             >
