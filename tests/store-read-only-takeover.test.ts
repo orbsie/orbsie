@@ -9,6 +9,7 @@ vi.mock("idb-keyval", () => ({
   clear: async () => db.values.clear(),
 }));
 
+import { compileAuthoringPlan } from "../src/lib/authoring-plan";
 import { blankProject, type Project } from "../src/lib/protocol";
 import { fixtureEntities } from "../src/lib/fixtures";
 
@@ -115,6 +116,39 @@ it("reports another tab taking the world over as a notice", async () => {
   expect(state.readOnly).toBe(true);
   expect(state.error).toBe("");
   expect(state.notice).toMatch(/^Another tab took over this world\./);
+});
+
+it("offers open build requirements as a neutral notice, not an error", async () => {
+  const base = world();
+  const id = base.entities[0].id;
+  const plan = compileAuthoringPlan(
+    {
+      type: "authoring_plan",
+      version: 1,
+      intent: "object",
+      design: { purpose: "A garden bed" },
+      requirements: [{ id: "bed-ready", kind: "ready-entities", targets: [id] }],
+      steps: [
+        {
+          id: "bed",
+          summary: "Plant the bed",
+          targets: [id],
+          dependsOn: [],
+          requirements: ["bed-ready"],
+        },
+      ],
+    },
+    [id],
+  );
+  expect(await orb.getState().load({ ...base, authoring: { plan } })).toBe(
+    true,
+  );
+  const state = orb.getState();
+  expect(state.readOnly).toBe(false);
+  expect(state.error).toBe("");
+  expect(state.notice).toBe(
+    "Some build requirements are still open. Continue when you’re ready.",
+  );
 });
 
 it("reclaims the world when the other tab releases it", async () => {
