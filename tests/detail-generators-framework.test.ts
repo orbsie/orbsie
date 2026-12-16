@@ -15,7 +15,9 @@ import {
 import {
   BROWSER_MANIFOLD_KERNEL_VERSION,
   browserModelRecipeSchema,
+  parseBrowserModelRecipe,
 } from "../src/lib/browser-modeling";
+import { validateProceduralRecipe } from "../src/lib/browser-procedural";
 import {
   GLB_BUDGET_BYTES,
   bakeDetailRecipe,
@@ -431,6 +433,51 @@ describe("detail generators stay off the model surface", () => {
         command,
       ).success,
     ).toBe(false);
+  });
+
+  it("never accepts the stored-only shading field from model-authored recipes", () => {
+    const { build } = expandDetailSpec({
+      kind: "detail",
+      generator: "rock",
+      seed: 5,
+      size: [1, 1, 1],
+      params: { style: "boulder" },
+    });
+    const shaded = build.recipe;
+    expect(shaded.shading).toEqual({ creaseDegrees: 0.5 });
+    // Stored recipes (kernel, workers, saved worlds) keep their shading.
+    expect(browserModelRecipeSchema.parse(shaded)).toEqual(shaded);
+    // Recipes a model wrote, directly or through procedural source, an
+    // assembly or a kit, are parsed without it.
+    expect(() => parseBrowserModelRecipe(shaded)).toThrow();
+    expect(() => validateProceduralRecipe(shaded)).toThrow(
+      expect.objectContaining({ code: "invalid-recipe" }),
+    );
+    const { shading: _shading, ...plain } = shaded;
+    expect(parseBrowserModelRecipe(plain)).toEqual(plain);
+    const direct = {
+      type: "set_geometry",
+      id: "rock",
+      geometry: {
+        kind: "generated",
+        detail: "refined",
+        job: { backend: "browser-manifold", recipe: shaded },
+      },
+    };
+    expect(() => parseModelCommandForProcessing(direct, false, true)).toThrow();
+    expect(
+      parseModelCommandForProcessing(
+        {
+          ...direct,
+          geometry: {
+            ...direct.geometry,
+            job: { ...direct.geometry.job, recipe: plain },
+          },
+        },
+        false,
+        true,
+      ).type,
+    ).toBe("set_geometry");
   });
 
   it("fails closed when a detail spec reaches applyOperation", () => {

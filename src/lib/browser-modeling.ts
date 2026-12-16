@@ -1042,17 +1042,22 @@ export const authoredBrowserModelRecipeSchema =
   });
 
 /**
- * The stored recipe. Model-authored recipes keep the advertised wire shape
- * above; `shading` is written only by server-side generators, so every
- * advertised schema and system prompt stays unchanged.
+ * The stored recipe, which the kernel, workers, bake paths and saved worlds
+ * read. Model-authored recipes keep the advertised wire shape above;
+ * `shading` is written only by server-side generators, so every advertised
+ * schema and system prompt stays unchanged.
  */
 export const browserModelRecipeSchema =
   authoredBrowserModelRecipeSchema.safeExtend({
     shading: browserModelShadingSchema.optional(),
   });
 
+/**
+ * Parse a recipe that a model wrote, directly or through procedural source,
+ * an assembly or a kit. It never accepts the stored-only `shading` field.
+ */
 export function parseBrowserModelRecipe(input: unknown): BrowserModelRecipe {
-  return browserModelRecipeSchema.parse(input);
+  return authoredBrowserModelRecipeSchema.parse(input);
 }
 
 /** Resolve a dangling provider output only if the graph has one valid root. */
@@ -1066,15 +1071,17 @@ export function recoverBrowserModelRecipeOutput(
   const inputs = new Set(recipe.nodes.flatMap(references));
   const roots = recipe.nodes.filter(({ id }) => !inputs.has(id));
   if (roots.length !== 1) return;
-  return browserModelRecipeSchema.safeParse({ ...recipe, output: roots[0].id })
-    .data;
+  return authoredBrowserModelRecipeSchema.safeParse({
+    ...recipe,
+    output: roots[0].id,
+  }).data;
 }
 
 /** Remove unused nodes from a provider recipe that has no other errors. */
 export function pruneUnusedModelRecipeNodes(
   input: unknown,
 ): BrowserModelRecipe | undefined {
-  const validation = browserModelRecipeSchema.safeParse(input);
+  const validation = authoredBrowserModelRecipeSchema.safeParse(input);
   if (validation.success) return;
 
   const unused = new Set<number>();
@@ -1100,7 +1107,7 @@ export function pruneUnusedModelRecipeNodes(
   const recipe = parsed.data;
   if ([...unused].some((index) => index >= recipe.nodes.length)) return;
 
-  const normalized = browserModelRecipeSchema.safeParse({
+  const normalized = authoredBrowserModelRecipeSchema.safeParse({
     ...recipe,
     nodes: recipe.nodes.filter((_, index) => !unused.has(index)),
   });
