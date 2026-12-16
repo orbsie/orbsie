@@ -138,6 +138,7 @@ import {
   pendingInFlightWorlds,
   pruneInFlightBuilds,
   readInFlightBuild,
+  supersedeInFlightBuilds,
   trackInFlightBuild,
   writeInFlightBuild,
   type InFlightBuild,
@@ -1595,9 +1596,70 @@ function reclaimReleasedLease(projectId: string) {
     return;
   void state.takeOverWorld(false).catch(() => undefined);
 }
+/**
+ * A page that holds a world's writer lease answers when another page asks
+ * whether it is still alive, so a page that crashed or was discarded
+ * mid-build can be told apart from a live one (see reclaimInterruptedLease).
+ */
+let leaseChannel: BroadcastChannel | null | undefined;
+function writerChannel() {
+  if (leaseChannel !== undefined) return leaseChannel ?? undefined;
+  try {
+    leaseChannel =
+      typeof BroadcastChannel === "function"
+        ? new BroadcastChannel("orbsie-writer")
+        : null;
+  } catch {
+    leaseChannel = null;
+  }
+  leaseChannel?.addEventListener("message", (event: MessageEvent) => {
+    const message = event.data as
+      { type?: unknown; projectId?: unknown; nonce?: unknown } | undefined;
+    if (
+      message?.type === "ping" &&
+      leasedProject &&
+      message.projectId === leasedProject
+    )
+      leaseChannel?.postMessage({
+        type: "pong",
+        projectId: leasedProject,
+        owner: tabId,
+        nonce: message.nonce,
+      });
+  });
+  return leaseChannel ?? undefined;
+}
+const LEASE_PING_MS = 400;
+/** Whether the page holding the world's lease answers; unknown counts as alive. */
+function leaseHolderAnswers(projectId: string, owner: string) {
+  const channel = writerChannel();
+  if (!channel) return Promise.resolve(true);
+  const nonce = crypto.randomUUID();
+  return new Promise<boolean>((resolve) => {
+    const settle = (alive: boolean) => {
+      clearTimeout(timer);
+      channel.removeEventListener("message", answer);
+      resolve(alive);
+    };
+    const answer = (event: MessageEvent) => {
+      const message = event.data as
+        { type?: unknown; owner?: unknown; nonce?: unknown } | undefined;
+      if (
+        message?.type === "pong" &&
+        message.nonce === nonce &&
+        message.owner === owner
+      )
+        settle(true);
+    };
+    const timer = setTimeout(() => settle(false), LEASE_PING_MS);
+    channel.addEventListener("message", answer);
+    channel.postMessage({ type: "ping", projectId, nonce });
+  });
+}
 function watchDraftLeases() {
   if (leaseListeners) return;
   leaseListeners = true;
+  writerChannel();
   window.addEventListener("pagehide", () => {
     if (leasedProject) releaseDraftLease(localStorage, leasedProject, tabId);
   });
@@ -1874,6 +1936,8 @@ export type InFlightRestore = {
  * building; any other save of the world means the build moved on.
  */
 const inFlightPins = new Map<string, number>();
+/** The revision each running build in this tab started from. */
+const inFlightBases = new Map<string, number>();
 /** Number of ready objects: changes when the build finishes one. */
 function readyObjectCount(project: Project) {
   let ready = 0;
@@ -1897,19 +1961,29 @@ function tabSessionId() {
 }
 /**
  * A page that crashed or was discarded mid-build never released its writer
- * lease. When this same browser tab reopens the build, that page is gone, so
- * the lease is taken back at once instead of after it expires.
+ * lease, which would leave its world read-only here until the lease expires.
+ * The lease is taken back at once when its holder is that same browser tab's
+ * earlier page, or when the holder no longer answers.
  */
-function reclaimInterruptedLease(record: InFlightBuild) {
-  if (typeof window === "undefined" || !record.tab || record.tab === tabId)
-    return false;
-  if (!record.tabSession || record.tabSession !== tabSessionId()) return false;
+async function reclaimInterruptedLease(record: InFlightBuild) {
+  if (typeof window === "undefined") return false;
+  let lease: DraftLease | null;
   try {
-    const lease = JSON.parse(
+    lease = JSON.parse(
       localStorage.getItem(`orbsie-writer:${record.projectId}`) ?? "null",
     ) as DraftLease | null;
-    if (lease?.owner !== record.tab || lease.expiresAt <= Date.now())
-      return false;
+  } catch {
+    return false;
+  }
+  if (!lease || lease.owner === tabId || lease.expiresAt <= Date.now())
+    return false;
+  const sameTab =
+    lease.owner === record.tab &&
+    record.tabSession !== undefined &&
+    record.tabSession === tabSessionId();
+  if (!sameTab && (await leaseHolderAnswers(record.projectId, lease.owner)))
+    return false;
+  try {
     return forceClaimDraftLease(
       localStorage,
       record.projectId,
@@ -1920,9 +1994,20 @@ function reclaimInterruptedLease(record: InFlightBuild) {
     return false;
   }
 }
+/** Timing marks for checks: when a restore began, showed the world, offered. */
+function markInFlightRestore(step: "start" | "world" | "offer") {
+  try {
+    performance.mark?.(`orbsie-in-flight-restore-${step}`);
+  } catch {
+    /* Marks are only for measurement. */
+  }
+}
 /** Settle the world's in-flight record once a save holds the build. */
 function settleInFlightRecord(project: Project) {
   if (inFlightPins.get(project.id) === project.revision) return;
+  // A late save of the world a running build started from holds none of it.
+  const base = inFlightBases.get(project.id);
+  if (base !== undefined && project.revision <= base) return;
   inFlightPins.delete(project.id);
   if (hasInFlightBuild(project.id)) void clearInFlightBuild(project.id);
 }
@@ -1960,8 +2045,10 @@ function beginInFlightBuild(options: {
     ...(tabSessionId() && { tabSession: tabSessionId() }),
   };
   inFlightPins.delete(record.projectId);
+  inFlightBases.set(record.projectId, record.baseRevision);
+  supersedeInFlightBuilds(record.projectId, record.tabSession);
   void writeInFlightBuild(record);
-  let tracker: ReturnType<typeof trackInFlightBuild>;
+  let tracker: ReturnType<typeof trackInFlightBuild> | undefined;
   try {
     tracker = trackInFlightBuild({
       record,
@@ -1980,14 +2067,18 @@ function beginInFlightBuild(options: {
     });
   } catch {
     // The record at submit still keeps the request.
-    return undefined;
+    tracker = undefined;
   }
-  const unsubscribe = useOrb.subscribe((state, previous) => {
-    if (state.project !== previous.project) tracker.changed();
-  });
+  const unsubscribe = tracker
+    ? useOrb.subscribe((state, previous) => {
+        if (state.project !== previous.project) tracker!.changed();
+      })
+    : undefined;
   return () => {
-    unsubscribe();
-    tracker.dispose();
+    if (inFlightBases.get(record.projectId) === record.baseRevision)
+      inFlightBases.delete(record.projectId);
+    unsubscribe?.();
+    tracker?.dispose();
   };
 }
 /**
@@ -2613,6 +2704,7 @@ export const useOrb = create<State>((setState, getState) => ({
     return latest ? openSaved(latest) : false;
   },
   async restoreInFlightBuild(projectId, isCurrent) {
+    markInFlightRestore("start");
     const record = await readInFlightBuild(projectId);
     if (!isCurrent()) return;
     if (!record) {
@@ -2636,9 +2728,9 @@ export const useOrb = create<State>((setState, getState) => ({
     };
     const kept = record.finished > 0 ? await parse(record.project) : undefined;
     if (!isCurrent()) return;
-    // The page that ran the build crashed or was discarded in this tab.
+    // The page that ran the build crashed or was discarded.
     if (
-      reclaimInterruptedLease(record) &&
+      (await reclaimInterruptedLease(record)) &&
       getState().readOnly &&
       getState().project.id === projectId &&
       getState().phase !== "landing"
@@ -2662,6 +2754,7 @@ export const useOrb = create<State>((setState, getState) => ({
       return;
     }
     const offer = (checkpoint: Project, finished: number) => {
+      markInFlightRestore("offer");
       inFlightPins.set(projectId, checkpoint.revision);
       setState({
         generationRecovery: {
@@ -2684,8 +2777,11 @@ export const useOrb = create<State>((setState, getState) => ({
       loaded?.revision === kept.revision &&
       sameObjects(loaded, kept)
     ) {
-      offer(loaded, record.finished);
+      // Saved first, so Continue building never races the save.
+      inFlightPins.set(projectId, loaded.revision);
       if (!state.saved) await getState().save();
+      if (!isCurrent() || getState().project !== loaded) return;
+      offer(loaded, record.finished);
       return { kind: "world", request: record.request };
     }
     // The world was saved after this build started: the record is stale.
@@ -2704,6 +2800,7 @@ export const useOrb = create<State>((setState, getState) => ({
       if (!(await getState().load(kept, false, isCurrent))) return;
       if (getState().project.id !== projectId || getState().readOnly) return;
       const restored = getState().project;
+      markInFlightRestore("world");
       setState({
         history,
         future: [],
@@ -2719,8 +2816,11 @@ export const useOrb = create<State>((setState, getState) => ({
           },
         }),
       });
-      offer(restored, record.finished);
+      // Saved first, so Continue building never races the save.
+      inFlightPins.set(projectId, restored.revision);
       await getState().save();
+      if (!isCurrent() || getState().project !== restored) return;
+      offer(restored, record.finished);
       return { kind: "world", request: record.request };
     }
     // Nothing finished. A continuation of kept objects still continues them.

@@ -50,9 +50,13 @@ export const inFlightBuildSchema = z.strictObject({
 });
 export type InFlightBuild = z.infer<typeof inFlightBuildSchema>;
 
-type IndexEntry = { projectId: string; startedAt: number };
+type IndexEntry = { projectId: string; startedAt: number; tabSession?: string };
 const indexSchema = z.array(
-  z.object({ projectId, startedAt: z.number().int().nonnegative() }),
+  z.object({
+    projectId,
+    startedAt: z.number().int().nonnegative(),
+    tabSession: z.string().max(80).optional(),
+  }),
 );
 
 function storage(): Storage | undefined {
@@ -116,7 +120,11 @@ export function writeInFlightBuild(record: InFlightBuild): Promise<void> {
     (entry) => entry.projectId !== record.projectId,
   );
   writeIndex([
-    { projectId: record.projectId, startedAt: record.startedAt },
+    {
+      projectId: record.projectId,
+      startedAt: record.startedAt,
+      ...(record.tabSession && { tabSession: record.tabSession }),
+    },
     ...index,
   ]);
   try {
@@ -156,6 +164,19 @@ export function clearInFlightBuild(id: string): Promise<void> {
   } catch {
     return Promise.resolve();
   }
+}
+
+/**
+ * A new request from this browser tab supersedes the tab's earlier records
+ * for other worlds (a failed first build's, say): the tab already showed
+ * their outcome, and the planet must not offer an old request later.
+ */
+export function supersedeInFlightBuilds(id: string, tabSession?: string) {
+  if (!tabSession) return;
+  const superseded = readIndex().filter(
+    (entry) => entry.projectId !== id && entry.tabSession === tabSession,
+  );
+  for (const entry of superseded) void clearInFlightBuild(entry.projectId);
 }
 
 /** Drop index entries and records past their age. */

@@ -417,4 +417,48 @@ it("brings a build back after the tab crashed or was discarded, taking back the 
     await orb.getState().restoreInFlightBuild(id, () => true),
   ).toBeUndefined();
   expect(orb.getState().readOnly).toBe(true);
+
+  // A holder that no longer answers (its page crashed in another tab) is
+  // taken over, and the build is offered again.
+  storage.set(
+    `orbsie-writer:${id}`,
+    JSON.stringify({ owner: "crashed-page", expiresAt: Date.now() + 45_000 }),
+  );
+  tabStorage.clear();
+  await openPage({ crash: true });
+  expect(await orb.getState().openLocalOrb(id, () => true)).toBe(true);
+  expect(orb.getState().readOnly).toBe(true);
+  expect(await orb.getState().restoreInFlightBuild(id, () => true)).toEqual({
+    kind: "world",
+    request: prompt,
+  });
+  expect(orb.getState().readOnly).toBe(false);
+  expect(orb.getState().generationRecovery?.keptFinished).toBe(3);
+});
+
+it("lets a new request from the same tab supersede an earlier world's record", async () => {
+  const first = openStream();
+  void orb.getState().run("Build a quiet pond");
+  await vi.waitFor(() => expect(first.started()).toBe(true));
+  const failedId = orb.getState().project.id;
+  expect(record(failedId)?.request).toBe("Build a quiet pond");
+
+  // The tab moves on to a new world (the first build ended without a save).
+  await openPage();
+  const second = openStream();
+  void orb.getState().run("Build a lantern market");
+  await vi.waitFor(() => expect(second.started()).toBe(true));
+  const id = orb.getState().project.id;
+  expect(id).not.toBe(failedId);
+  await vi.waitFor(() => expect(record(failedId)).toBeUndefined());
+  expect(index().map(({ projectId }) => projectId)).toEqual([id]);
+
+  // Another tab's record is left alone.
+  tabStorage.clear();
+  await openPage();
+  const third = openStream();
+  void orb.getState().run("Build a sunny meadow");
+  await vi.waitFor(() => expect(third.started()).toBe(true));
+  expect(record(id)?.request).toBe("Build a lantern market");
+  expect(index()).toHaveLength(2);
 });
