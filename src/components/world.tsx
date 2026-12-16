@@ -887,6 +887,8 @@ function LandingSceneLights({
       up: new THREE.Vector3(),
       tilt: new THREE.Quaternion(),
       direction: new THREE.Vector3(),
+      // The tilted direction, rewritten each frame without allocating.
+      tuple: [0, 1, 0] as [number, number, number],
     }),
     [],
   );
@@ -977,7 +979,7 @@ function LandingSceneLights({
         localSun.direction
           .fromArray(lightDirection)
           .applyQuaternion(localSun.tilt)
-          .toArray(),
+          .toArray(localSun.tuple),
         follow.distance,
         shadow.mapSize.x,
       );
